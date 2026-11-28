@@ -9243,7 +9243,9 @@ function stateOf(){
     edit: editOf(),
     // made = the editor was reached (Free edit or Shubix AI chosen): the draft edit made while reading the clips is saved too,
     // but a Reel never made opens in its steps again, where Make Reel asks (it opened in the editor, nothing asked)
-    made: root.classList.contains('made') && !root.classList.contains('fopen'),
+    // the editor reached once (this Reel): stays so when the person goes back to its clips (a Reel saved from its clips
+    // reopened there: "Keep old Reel" opened the clips, not the Reel, QA 2026-11-28)
+    made: !!(proj && (proj.made = proj.made || (root.classList.contains('made') && !root.classList.contains('fopen')))),
     kfs: kind === 'talk' && edit.some(e => e.uk && e.uk.length) ? edit.map(e => e.uk && e.uk.length ? e.uk : null) : undefined,
     caps: capAll && capKeyNow ? { key: capKeyNow, all: capAll } : null, vo: vo ? { key: vo.key, sr: vo.sr, fp: fileFp(voFile()) } : null,
     ai: aiSaved() };
@@ -9357,7 +9359,7 @@ async function openProject(id){
   try{
     const p = await idb('meta', 'readonly', s => s.get(id)); if(!p){ say('That Reel is no longer on this phone.'); return; }
     const st = p.state; expectedClips = (st.clips || []).length; savedMade = st.made !== false; const getF = async (fp, name) => { const b = fp ? await idb('files', 'readonly', s => s.get('f:' + fp)) : null; return b ? new File([b], name || b.name || 'file', { type: b.type, lastModified: +fp.split('|').pop() || Date.now() }) : null; };
-    say('Opening "' + p.name + '"…'); proj = { id: p.id, created: p.created };
+    say('Opening "' + p.name + '"…'); proj = { id: p.id, created: p.created, made: savedMade && !!(st.edit && st.edit.length) };
     reelTitle = (st.settings && st.settings.title) || p.name || '';
     const S = st.settings || {};
     keepSaved = st.kind !== 'talk' && !!(st.edit && st.edit.length);   // no plan / rebuild while it opens: its own edit comes back
