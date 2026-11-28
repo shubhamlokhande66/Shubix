@@ -9233,6 +9233,9 @@ function stateOf(){
     overlays: overlays.map(o => { const c = { ...o }; delete c.box; return c; }),
     lmedia: lmedia.map(M => FILLS.includes(M.kind) ? { fill: M.kind, name: M.name } : ({ fp: fileFp(M.file), name: M.name })), layers: lyOf(),
     edit: editOf(),
+    // made = the editor was reached (Free edit or Shubix AI chosen): the draft edit made while reading the clips is saved too,
+    // but a Reel never made opens in its steps again, where Make Reel asks (it opened in the editor, nothing asked)
+    made: root.classList.contains('made') && !root.classList.contains('fopen'),
     kfs: kind === 'talk' && edit.some(e => e.uk && e.uk.length) ? edit.map(e => e.uk && e.uk.length ? e.uk : null) : undefined,
     caps: capAll && capKeyNow ? { key: capKeyNow, all: capAll } : null, vo: vo ? { key: vo.key, sr: vo.sr, fp: fileFp(voFile()) } : null,
     ai: aiSaved() };
@@ -9303,7 +9306,9 @@ let touchedAt = 0;
 }, 2000); ac.signal.addEventListener('abort', () => clearInterval(t)); }
 // leaving or reloading while Shubix is still working, or before the last change is kept: the browser asks first
 window.addEventListener('beforeunload', e => {
-  if(leavingOk) return;   // the person chose to leave (Keep old Reel, Discard Reel): nothing to warn about
+  // the person chose to leave (Keep old Reel, Discard Reel, Continue editing): nothing to warn about, and no crash note
+  // left behind (it said "Your phone ran short of memory" over the Reel opened by Continue editing, 2026-11-28)
+  if(leavingOk){ try{ sessionStorage.removeItem(LIFE_KEY); }catch(err){} return; }
   if(pending || exporting || recording){ e.preventDefault(); e.returnValue = ''; return; }
   if((song || sources.length) && !restoring){ try{ const sig = JSON.stringify(stateOf()); if(sig !== lastSig){ e.preventDefault(); e.returnValue = ''; return; } }catch(err){} }
   // left normally (nothing to ask): the crash note goes now. pagehide did not always come (Chrome, a new address typed
@@ -9331,7 +9336,7 @@ async function resumeOffer(){
   const v = await askCredits({ title: 'Pick up where you left off?', text: '“' + (p.name || 'Your Reel') + '” is saved on this device with its song, clips and edits.',
     list: [n ? n + (n === 1 ? ' clip' : ' clips') + (p.dur ? ' · ' + fmt(p.dur).replace(/\.\d+$/, '') : '') : '', 'Saved ' + ago].filter(Boolean), bal: null, ok: 'Continue editing', no: 'Start a new Reel' });
   // Continue: where it was left: the editor for a made Reel, its steps (the clips) for one not made yet
-  const made = !!(p.state && Array.isArray(p.state.edit) && p.state.edit.length);
+  const made = !!(p.state && Array.isArray(p.state.edit) && p.state.edit.length && p.state.made !== false);
   if(v === true){ leavingOk = true; location.assign(made ? '/editor?p=' + encodeURIComponent(id) : location.pathname + '?p=' + encodeURIComponent(id) + '&step=clips'); }
   else try{ sessionStorage.removeItem('brs-resume:' + location.pathname); }catch(e){}
 }
@@ -9339,10 +9344,10 @@ const press = (seg, attr, val) => { const b = $(seg).querySelector(`[data-${attr
 async function openProject(id){
   // "Opening your Reel…" over the page until the edit is back (flow.ts shows it from the first paint); its line follows say()
   restoring = true; root.classList.add('opening'); const say = t => { $('psaved').textContent = t; $('openstep').textContent = t.replace(/…$/, ''); };
-  let expectedClips = 0;
+  let expectedClips = 0, savedMade = true;
   try{
     const p = await idb('meta', 'readonly', s => s.get(id)); if(!p){ say('That Reel is no longer on this phone.'); return; }
-    const st = p.state; expectedClips = (st.clips || []).length; const getF = async (fp, name) => { const b = fp ? await idb('files', 'readonly', s => s.get('f:' + fp)) : null; return b ? new File([b], name || b.name || 'file', { type: b.type, lastModified: +fp.split('|').pop() || Date.now() }) : null; };
+    const st = p.state; expectedClips = (st.clips || []).length; savedMade = st.made !== false; const getF = async (fp, name) => { const b = fp ? await idb('files', 'readonly', s => s.get('f:' + fp)) : null; return b ? new File([b], name || b.name || 'file', { type: b.type, lastModified: +fp.split('|').pop() || Date.now() }) : null; };
     say('Opening "' + p.name + '"…'); proj = { id: p.id, created: p.created };
     reelTitle = (st.settings && st.settings.title) || p.name || '';
     const S = st.settings || {};
@@ -9389,13 +9394,14 @@ async function openProject(id){
     const unreadable = (st.clips || []).length - sources.length;
     say(missing ? missing + ' file(s) of this Reel are no longer on this phone' : unreadable ? unreadable + ' clip(s) could not be read on this device' : 'Opened "' + p.name + '" · saved on this phone');
   }catch(err){ console.warn('project not opened:', err); say('This Reel could not be opened.'); notify('This Reel could not be opened.', 'err'); }
-  finally{ if(keepSaved && edit.length) aiDoneSig = inputSig(); lastSig = JSON.stringify(stateOf()); restoring = false; root.classList.remove('opening');
+  // (decided = made: a draft never made asks again on Make Reel, Free edit or Shubix AI)
+  finally{ if(keepSaved && edit.length && savedMade) aiDoneSig = inputSig(); lastSig = JSON.stringify(stateOf()); restoring = false; root.classList.remove('opening');
     // nothing to show (gone, or its files are not on this phone): say so, not a blank page
     if(!edit.length && !sources.length && expectedClips){ root.classList.add('openfail'); $('openh').textContent = 'This Reel could not be opened'; }
     // a Reel left in the Create steps (a song, no clips yet; or its clips, never made: Pricing was opened from Make Reel to buy
     // credits): not an empty editor, but its steps again, where it was left. Make Reel there asks Shubix AI or the Free edit
     // again, with the credits now on the account (a draft opened from Home or My Reels is /editor?p=…)
-    else if(!edit.length && (!sources.length || kind !== 'talk') && proj && /^\/(editor|create\/edit)$/.test(location.pathname)){
+    else if((!edit.length || !savedMade) && (!sources.length || kind !== 'talk') && proj && /^\/(editor|create\/edit)$/.test(location.pathname)){
       const slug = { talk: 'talking', photo: 'photo', copy: 'copy' }[kind] || 'music';
       location.replace('/create/' + slug + '?p=' + encodeURIComponent(proj.id) + '&step=' + (song ? 'clips' : 'choose'));
     } }
