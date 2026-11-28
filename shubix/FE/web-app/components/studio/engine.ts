@@ -7924,7 +7924,7 @@ function planGate(list){
     const d = document.createElement('div'); d.className = 'askbg';
     // as the design (frame 9): ✕, a crown, what it is, what is in it, Upgrade Now · Take them out
     d.innerHTML = `<div class="ask lockpop" role="alertdialog" aria-modal="true" aria-labelledby="lkt"><button type="button" class="${Button.close} absolute top-3 right-3" aria-label="Close">✕</button><div class="lkcrown" aria-hidden="true">👑</div><h3 class="lkt" id="lkt"></h3><p class="gt"></p><ul class="gl"></ul><div class="askrow"><a class="${Button.primary}" href="/pricing">Upgrade Now</a><button type="button" class="${Button.secondary}">Take them out</button></div></div>`;
-    d.querySelector('.lkt').textContent = 'This is a ' + PLAN_NAME[top] + ' Feature';
+    d.querySelector('.lkt').textContent = 'This is ' + (/^[AEIOU]/i.test(PLAN_NAME[top]) ? 'an ' : 'a ') + PLAN_NAME[top] + ' Feature';   // ("an Editor", "a Pro")
     d.querySelector('.gt').textContent = 'Your Reel uses ' + PLAN_NAME[top] + ' features. Upgrade to export it as it is, or take them out and export now.';
     const ul = d.querySelector('.gl'); for(const x of list.slice(0, 8)){ const li = document.createElement('li'); li.textContent = x.name + ' · ' + PLAN_NAME[x.need]; ul.appendChild(li); }
     const [no, fix] = d.querySelectorAll('button'), done = v => { d.remove(); res(v); };
@@ -9323,7 +9323,8 @@ async function resumeOffer(){
   if(!id || qs.get('p')) return;
   const p = await idb('meta', 'readonly', st => st.get(id)).catch(() => null); if(!p) return;
   // a new Reel already begun on this page (its song or clips added while this was looked up): not asked over it
-  if(song || sources.length || (proj && proj.id !== id)) return;
+  // (begun = a song or clips in it: a new page always has a new id of its own, and comparing ids hid this offer always)
+  if(song || sources.length) return;
   // what is waiting, in plain words: its name, its clips and length, when it was saved
   const n = (p.state && Array.isArray(p.state.clips)) ? p.state.clips.length : 0, mins = Math.max(0, Math.round((Date.now() - (p.updated || Date.now()))/60000));
   const ago = mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : mins < 1440 ? Math.round(mins/60) + ' h ago' : new Date(p.updated).toLocaleDateString([], { day: 'numeric', month: 'short' });
