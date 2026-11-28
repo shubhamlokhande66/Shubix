@@ -528,10 +528,20 @@ export function initFlow(root: HTMLElement): () => void {
     if (depth > 0) { history.back(); return; } // the screen before, as the browser's own Back does
     // opened part way (no screen before it in this visit): the screen before takes this entry's place. A new entry here would
     // be "the screen before" for the next Back, and Back would go round between two screens
-    if (has("fpost") && revealed) return go("clips", false); // the Reel → back to the clips
+    // the Reel → back to the clips (computers too: their editor has no "fpost", and a Reel opened from My Reels or "Pick up"
+    // left Shubix for the page before it, another site, QA 2026-11-28)
+    if (revealed && (has("fpost") || made())) return go("clips", false);
     const o = order(), i = o.indexOf(step);
     if (phone() && i > 0) return go(o[i - 1], false);
-    if (history.length > 1) history.back();
+    // the page before: only when it was Shubix's own (the studio's Back never leaves for another site)
+    let ours = false;
+    try {
+      ours = !!document.referrer && new URL(document.referrer).origin === location.origin;
+      // reached inside Shubix without a page load (My Reels → the editor): the page first loaded was not the studio's
+      const first = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.name;
+      if (first && !/^\/(create|editor)(\/|$)/.test(new URL(first).pathname)) ours = true;
+    } catch { /* no referrer */ }
+    if (ours && history.length > 1) history.back();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- plain DOM code, leaving the studio is a full load
     else location.href = "/";
   };
