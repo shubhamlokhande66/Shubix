@@ -2436,6 +2436,9 @@ function askCredits(o){
 }
 function askOne(o){
   return new Promise(res => {
+    // o.skip: no longer to be asked ("Pick up where you left off?" waited behind another question, then stood over the new
+    // Reel made meanwhile, its editor too, QA 2026-11-28): checked when it would show, and while it is open
+    if(o.skip && o.skip()){ res(undefined); return; }
     $('cconft').textContent = o.title; $('cconfp').textContent = o.text;
     const L = $('cconfl'); L.hidden = !(o.list && o.list.length); L.textContent = ''; (o.list || []).forEach(t => { const li = document.createElement('li'); li.textContent = t; L.appendChild(li); });
     $('cconf').classList.toggle('upsell', !!o.upsell);
@@ -2445,7 +2448,9 @@ function askOne(o){
     $('cconf').dataset.q = String((+($('cconf').dataset.q || 0)) + 1);   // each question its number (the phone app is asked each one)
     $('cconf').hidden = false; $('cconfok').focus({ preventScroll: true });
     $('cconfex').textContent = o.extra || ''; $('cconfex').hidden = !o.extra;
-    const done = v => { $('cconf').hidden = true; $('cconfok').onclick = $('cconfno').onclick = $('cconfx').onclick = $('cconfex').onclick = null; res(v); };
+    let skipT = 0;
+    const done = v => { clearInterval(skipT); $('cconf').hidden = true; $('cconfok').onclick = $('cconfno').onclick = $('cconfx').onclick = $('cconfex').onclick = null; res(v); };
+    if(o.skip) skipT = setInterval(() => { if(o.skip()) done(undefined); }, 400);
     $('cconfok').onclick = () => done(true); $('cconfno').onclick = () => done(false);
     $('cconfx').onclick = () => done(null);   // ✕: closed, nothing chosen (only its buttons close it)
     $('cconfex').onclick = () => done('extra');
@@ -2861,7 +2866,7 @@ function planData(slots, story, changed, real){
     keys = slots.reduce((a,d) => a + (d && d.keys ? d.keys.length : 0) + (d && d.move && d.move.length ? 1 : 0), 0);
   const chg = !!(changed && changed.size), items = [];
   const head = chg ? 'Shubix changes ' + (changed.size === 1 ? 'shot ' : 'shots ') + [...changed].sort((a, b) => a - b).map(i => i + 1).join(', ') + ' (the rest stays as it is)'
-    : 'Shubix\'s plan: ' + n + ' shots · ' + tr + ' transitions · ' + fx + ' effects · ' + keys + ' keyframes';
+    : 'Shubix\'s plan: ' + [[n, 'shot'], [tr, 'transition'], [fx, 'effect'], [keys, 'keyframe']].map(([k, w]) => k + ' ' + w + (k === 1 ? '' : 's')).join(' · ');   // ("1 shot", not "1 shots")
   // the Reel as made (real): the shots it really shows, in plain words (shotLines); a proposal: the plan asked for
   if(real && !chg && edit.length === plan.length){ shotLines().forEach((t, i) => items.push({ c: 0, t, s: edit[i].src })); return { head, story: story || '', chg, items }; }
   plan.forEach((s, i) => {
@@ -9337,7 +9342,8 @@ async function resumeOffer(){
   const n = (p.state && Array.isArray(p.state.clips)) ? p.state.clips.length : 0, mins = Math.max(0, Math.round((Date.now() - (p.updated || Date.now()))/60000));
   const ago = mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : mins < 1440 ? Math.round(mins/60) + ' h ago' : new Date(p.updated).toLocaleDateString([], { day: 'numeric', month: 'short' });
   const v = await askCredits({ title: 'Pick up where you left off?', text: '“' + (p.name || 'Your Reel') + '” is saved on this device with its song, clips and edits.',
-    list: [n ? n + (n === 1 ? ' clip' : ' clips') + (p.dur ? ' · ' + fmt(p.dur).replace(/\.\d+$/, '') : '') : '', 'Saved ' + ago].filter(Boolean), bal: null, ok: 'Continue editing', no: 'Start a new Reel' });
+    list: [n ? n + (n === 1 ? ' clip' : ' clips') + (p.dur ? ' · ' + fmt(p.dur).replace(/\.\d+$/, '') : '') : '', 'Saved ' + ago].filter(Boolean), bal: null, ok: 'Continue editing', no: 'Start a new Reel', skip: () => !!(song || sources.length) || root.classList.contains('made') });
+  if(v === undefined) return;   // a new Reel was begun meanwhile: not asked (and the old one is still in My Reels)
   // Continue: where it was left: the editor for a made Reel, its steps (the clips) for one not made yet
   const made = !!(p.state && Array.isArray(p.state.edit) && p.state.edit.length && p.state.made !== false);
   if(v === true){ leavingOk = true; location.assign(made ? '/editor?p=' + encodeURIComponent(id) : location.pathname + '?p=' + encodeURIComponent(id) + '&step=clips'); }
