@@ -2379,7 +2379,10 @@ let aiOn = false, aiBusy = false, aiInfo = null, aiLocked = false;
 /* ---- a Reel made by Shubix AI costs credits each time. aiDoneSig: the song and clips of the Reel that was made. While they
  * differ (and the person has not said yes, regenOk), Shubix AI does not run by itself and nothing is saved over that Reel ---- */
 let aiDoneSig = null, regenOk = false, leavingOk = false;
-const inputSig = () => [song && song.file ? fileFp(song.file) : '', (+secStart || 0).toFixed(2), buf ? buf.duration.toFixed(2) : '', ...[...$('clips').children].map(c => c.__src && !c.__src.removed ? fileFp(c.__src.file) : '').filter(Boolean)].join(';');
+// what the person chose (the song, the Reel's length, a start they dragged to, the clips), not what the studio worked out from
+// it: the better beats came after Shubix AI made the Reel and moved the best part's start, and the Reel said "You changed
+// your Reel" and Ask Shubix refused every ask (QA 2026-11-28)
+const inputSig = () => [song && song.file ? fileFp(song.file) : '', (+sec.len || 0).toFixed(2), sec.auto ? 'auto' : (+sec.start || 0).toFixed(2), ...[...$('clips').children].map(c => c.__src && !c.__src.removed ? fileFp(c.__src.file) : '').filter(Boolean)].join(';');
 const aiHeldBack = () => !!aiDoneSig && !regenOk && inputSig() !== aiDoneSig;
 // a Reel has its plan: the AI plans again only when it is asked (Make new Reel, or the chat, which have their charges), never by itself
 const planIsFinal = () => !!aiDoneSig && !regenOk && !chatWaiting;

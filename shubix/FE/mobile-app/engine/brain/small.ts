@@ -23,6 +23,8 @@ export function createSmallBrain(ES, EH){
   const ttsPcm = (c) => { if(!c.pcm) return null; if(ES.au.vfx === 'none') return c.pcm; const k = 'tts' + c.id + '|' + ES.au.vfx; if(!EH.fxCache.has(k)) EH.fxCache.set(k, EH.voiceFx(c.pcm, c.sr, ES.au.vfx)); return EH.fxCache.get(k); };
   const paceKey = () => [ES.wish, ES.tplKind, ES.musicKey, ES.mode, ES.mode === 'copy' && ES.refProfile ? ES.refProfile.name + '|' + ES.refProfile.dur : '', EH.isPhotoMode() ? 'p' : 'v', ES.sources.length, Math.round(ES.sources.reduce((a,s)=>a+(s.removed?0:s.dur||0),0))].join('#');
   const paceSongKey = () => ES.song ? [ES.song.key, ES.mode, ES.mode === 'copy' && ES.refProfile ? ES.refProfile.name + '|' + ES.refProfile.dur : '', EH.isPhotoMode() ? 'p' : 'v', ES.sources.length, Math.round(ES.sources.reduce((a,s)=>a+(s.removed?0:s.dur||0),0))].join('#') : '';
-  const inputSig = () => [ES.song && ES.song.file ? fileFp(ES.song.file) : '', (+ES.secStart || 0).toFixed(2), ES.buf ? ES.buf.duration.toFixed(2) : '', ...EH.clipNames()].join(';');
+  // what the person chose, not what the engine worked out from it (the website's inputSig: better beats moved the best
+  // part's start after Shubix AI made the Reel, and it said "You changed your Reel")
+  const inputSig = () => { const S0 = EH.sec, S = S0 && typeof S0 === 'object' ? S0 : null; return [ES.song && ES.song.file ? fileFp(ES.song.file) : '', ...(S ? [(+S.len || 0).toFixed(2), S.auto ? 'auto' : (+S.start || 0).toFixed(2)] : [(+ES.secStart || 0).toFixed(2), ES.buf ? ES.buf.duration.toFixed(2) : '']), ...EH.clipNames()].join(';'); };
   return { aiBal, aiCostOf, creditWord, aiHeldBack, planIsFinal, csFade, csOf, csVoiced, clipVoiced, musicOut, hexRgb, lyOn, rateAt, reelLen, partOn, storySentences, avgLook, clip, fileFp, ttsPcm, paceKey, paceSongKey, inputSig };
 }
