@@ -7,7 +7,7 @@ import { ValidationFailed } from "../core/errors";
 import { costOf, chargeOnce, refund } from "../credits";
 import { buildSsml, speech, voiceProvider, type VoiceInfo } from "../voice";
 
-/** Fast Studio's text to speech: natural AI voices (OpenAI, Gemini: any language, safe for a paid product), spoken on
+/** Fast Studio's text to speech: natural AI voices (Sarvam: Indian languages; OpenAI, Gemini: any language, safe for a paid product), spoken on
  * the server and mixed on the phone like a voiceover (the song steps back while it speaks). Only the AI voices: the
  * server's own (Windows) voices are not offered to the studio. One credit per piece of speech; the same text in the
  * same voice and style is never charged twice (reopening a saved Reel makes its speech again). */
@@ -21,13 +21,14 @@ export const SpeakIn = z.object({
 });
 export type SpeakInput = z.infer<typeof SpeakIn>;
 
-const aiVoices = async (): Promise<VoiceInfo[]> => (await voiceProvider().listVoices()).filter((v) => v.provider === "openai" || v.provider === "gemini");
-/** The voices the studio can offer, best known first (OpenAI's are steadier for Indian names). */
+const aiVoices = async (): Promise<VoiceInfo[]> => (await voiceProvider().listVoices()).filter((v) => ["sarvam", "openai", "gemini"].includes(v.provider));
+/** The voices the studio can offer, best known first: Sarvam's Indian voices (Hindi, Marathi), then OpenAI's (steadier for
+ * Indian names than Gemini's), then Gemini's. */
 export async function speakOptions(planAi: boolean) {
-  const voices = (await aiVoices()).sort((a, b) => (a.provider === b.provider ? 0 : a.provider === "openai" ? -1 : 1));
+  const rank = (p: string) => ["sarvam", "openai", "gemini"].indexOf(p), voices = (await aiVoices()).sort((a, b) => rank(a.provider) - rank(b.provider));
   let credits = 0;
   try { credits = await costOf(COST_ACTION); } catch { /* prices unreadable: the charge decides */ }
-  return { available: voices.length > 0, planAi, credits, styles: STYLES, voices: voices.map((v) => ({ key: v.id, label: v.name.replace(/ \((OpenAI|AI), any language\)$/, ""), gender: v.gender, provider: v.provider })) };
+  return { available: voices.length > 0, planAi, credits, styles: STYLES, voices: voices.map((v) => ({ key: v.id, label: v.name.replace(/ \((OpenAI|AI), any language\)$| \(Indian, Hindi\/Marathi\)$/, ""), gender: v.gender, provider: v.provider })) };
 }
 
 export const speechKey = (p: SpeakInput) => crypto.createHash("sha1").update(`${p.voice}|${p.style}|${p.text}`).digest("hex").slice(0, 24);
