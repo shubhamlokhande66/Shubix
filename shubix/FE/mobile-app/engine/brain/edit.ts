@@ -34,7 +34,7 @@ function adaptPlan(){ return EH.copyTimed() ? copyPlanTimed() : ES.mode === 'cop
  * a busy mix's onsets are dense everywhere). Smooth keeps its calm; a copied Reel keeps its own edit. */
 // ai: the AI's pace (its sections with "hits" and "flicker" are used as they are, in any style; nothing else is added)
 function beatEdit(p, ai){
-  if(!(ES.mode === 'auto' || ES.mode === 'fast' || ai) || ES.mode === 'copy' || !ES.buf || !ES.rmsF || !ES.hopSec || !ES.hitsRaw || ES.hitsRaw.length < 8 || p.length < 2 || !(ES.period > 0)) return p;
+  if(!(ES.mode === 'auto' || ES.mode === 'fast' || ai) || ES.mode === 'copy' || (!ai && naturalFootage()) || !ES.buf || !ES.rmsF || !ES.hopSec || !ES.hitsRaw || ES.hitsRaw.length < 8 || p.length < 2 || !(ES.period > 0)) return p;
   const dur = ES.buf.duration, H = ES.hitsRaw.filter(t => t > 0.1 && t < dur - 0.15), W = 1, step = 0.25;
   const ss = (ES.hitsStr || []).slice().sort((a,b)=>a-b), sMed = ss.length ? ss[ss.length>>1] : 0;
   const HS = ES.hitsRaw.filter((t, i) => (ES.hitsStr[i] || 0) >= sMed && t > 0.1 && t < dur - 0.15);   // the strong hits
@@ -92,8 +92,40 @@ function paceWell(p){
   for(let i = p.length - 1; i > 1 && p[i].start >= tail; i--) if(!hard(p[i]) && p[i].end - p[i].start < least){ p[i-1].end = p[i].end; p.splice(i, 1); }
   return endWell(p);
 }
+/* ---- Natural: the edit a person makes in VN or CapCut of family, festival, travel and home clips (measured on such a
+ * Reel: shots of 3-15 s, the clip's own camera only, a few soft transitions where the song's phrase changes, no zooms,
+ * shakes or flashes). Chosen by the phone itself in the Auto style when the footage is people and places, not action:
+ * a dance, gym, car or sports Reel keeps the beat edit (the website's naturalFootage, 2026-11-09). ---- */
+const LIFE_TAGS = /travel|wedding|devot|temple|prayer|festival|diwali|holi|ganpati|puja|family|home|house|food|nature|landscape|baby|kid|child|garden|decor|rangoli|light/;
+const ACTION_TAGS = /dance|gym|workout|sport|action|car|bike|race|stunt|party|club|skate/;
+function naturalFootage(){
+  if(ES.mode !== 'auto' || !ES.sources.length) return false;
+  // clips shorter than the Reel play slowed to fill it (shortReel): "as filmed" would run them past their end (QA 2026-11-29)
+  if(ES.buf && ES.sources.reduce((a, s) => a + (s.removed ? 0 : s.dur || 0), 0) < ES.buf.duration) return false;
+  let n = 0, act = 0, life = 0, faces = 0;
+  for(const src of ES.sources){
+    const S = src.samples || []; if(!S.length) continue; n++;
+    const m = S.reduce((a, x) => a + (Number(x.m) || 0), 0)/S.length, tags = aiTags(src).join(' ').toLowerCase();
+    if(m > 0.68 || ACTION_TAGS.test(tags)) act++;
+    if(LIFE_TAGS.test(tags)) life++;
+    const F = src.faces || []; if(F.length && F.filter(x => x.n).length/F.length >= 0.3) faces++;
+  }
+  if(!n || act/n >= 0.4) return false;
+  // family, festival, travel or home clips (the AI's tags), or people on a slow song (100 BPM or less); a beat song
+  // (pop, EDM, Bollywood dance: 100-140 BPM) with people keeps the beat edit
+  return life > 0 || (faces/n >= 0.3 && ES.period >= 0.6) || ES.period >= 0.66;
+}
 function adaptPlan0(){
   if(ES.mode==='copy' && ES.refProfile) return copyPlan();
+  if(naturalFootage()){
+    // one shot per musical phrase: 3-8 s, cut on the song's own part changes
+    const bar = Math.max(1.4, ES.period*4), want = Math.min(8, Math.max(3, 2*bar)), outP = [];
+    ES.basePlan.forEach(s=>{ const last = outP[outP.length-1], since = last ? s.start - last.start : 0;
+      const part = s.type==='drop' || s.type==='break' || EH.isPartStart(s.start);
+      const keep = !last || (part && since >= 2.4) || since >= want - 0.1 || s.end - last.start > 8.5;
+      if(keep) outP.push({...s}); else last.end = s.end; });
+    return outP;
+  }
   if(ES.mode==='smooth'){
     const bar = Math.min(3, Math.max(1.4, ES.period*4)), outP = [];
     ES.basePlan.forEach(s=>{ const last = outP[outP.length-1], minLen = outP.length === 1 ? Math.min(bar, 2.6) : partAt(s.start) === 'drop' ? (bar > 2.2 ? bar/2 : bar) : Math.min(4, 2*bar);
@@ -177,9 +209,17 @@ function snapToBeat(t){ const bt = ES.song.r.beats || []; if(bt.length < 8) retu
  * The edit's drops and breaks come only from here, so every Reel cuts where the song changes and nowhere else. */
 function songParts(mono, sr, beats){
   if(!beats || beats.length < 16) return [];
-  let n = beats.length; const p = (beats[n-1]-beats[0])/(n-1), dur = mono.length/sr;
-  // a quiet intro or ending has no beats found: its pulse goes on, on the same grid
-  { const g = beats.slice(); for(let t=g[0]-p; t>=0; t-=p) g.unshift(t); for(let t=g[g.length-1]+p; t<dur-p; t+=p) g.push(t); beats = g; n = g.length; }
+  let n = beats.length; const dur = mono.length/sr;
+  // Preserve the tracker's local beat spacing. A single song-wide average drifts away from the
+  // real grid when tempo changes; only extrapolate the untracked intro/outro from nearby beats.
+  const median = xs => { const a=xs.filter(x=>x>0).sort((x,y)=>x-y); return a.length ? a[a.length>>1] : 0.5; };
+  const startPeriod = median(beats.slice(1, Math.min(beats.length, 6)).map((t,i)=>t-beats[i]));
+  const endPeriod = median(beats.slice(-5).slice(1).map((t,i)=>t-beats[beats.length-5+i]));
+  const g = beats.slice();
+  if(startPeriod>0) for(let t=g[0]-startPeriod; t>=0; t-=startPeriod) g.unshift(t);
+  if(endPeriod>0) for(let t=g[g.length-1]+endPeriod; t<dur-endPeriod; t+=endPeriod) g.push(t);
+  beats = g; n = g.length;
+  const p = median(beats.slice(1).map((t,i)=>t-beats[i]));
   // per beat: loudness and low end (kick + bass), in dB
   let lp = 0; const a = Math.exp(-2*Math.PI*150/sr), low = new Float32Array(mono.length);
   for(let i=0;i<mono.length;i++){ lp = (1-a)*mono[i] + a*lp; low[i] = lp; }
@@ -756,6 +796,10 @@ function scoreWindow(i, src, a, need, gmax, near){
   // the shot's part in the story (shared/video-engine story.ts): wide and steady to set the scene, people close up at
   // the peak, a calm or strong last shot (a copied Reel follows its reference instead)
   if(ES.mode !== 'copy') sc += storyBonus(storyRole(i), { motion: m, face: st.face, faceSize: st.fs, kind: s.type });
+  // Copy a Reel: the moment most like the reference's shot here (a calm shot for a calm one, action for action, as bright)
+  const rm = ES.mode === 'copy' && ES.refProfile && !ES.refProfile.learned && ES.refProfile.moments ? ES.refProfile.moments[s.ref ?? i] : null;
+  if(rm && rm.mo !== undefined){ sc += 1.4*(1 - Math.min(1, 1.6*Math.abs(m - rm.mo))) - 0.7;
+    if(rm.br !== undefined) sc += 0.5*(1 - Math.min(1, 3*Math.abs(st.b - rm.br))) - 0.25; }
   // drawn to the look of the shots already beside it (a copied Reel follows its reference instead)
   if(near && ES.mode !== 'copy') sc += flowBonus(flowLook(src, a, a+need, st, m), near);
   // a moment people reacted to in the clip's own sound: a cheer, a laugh (video-engine reactions.ts)
@@ -1375,5 +1419,5 @@ function remakeOk(){ if(!ES.restoring) ES.keepSaved = false; }
 function editOf(){
   return ES.kind === 'talk' ? [] : ES.edit.map(e => ({ start: e.start, end: e.end, type: e.type, fx: e.fx, tr: e.tr, efx: e.efx, sp: EH.speedKey(e.sp), src: e.src, in: e.in, scaleR: e.scaleR, cx: e.cx, cy: e.cy, face: e.face, fs: e.fs, uk: e.uk && e.uk.length ? e.uk : undefined, acc: e.acc && e.acc.length ? e.acc : undefined, ak: e.ak && e.ak.length ? e.ak : undefined, cs: e.cs ? JSON.parse(JSON.stringify(e.cs)) : undefined, flick: e.flick || undefined, trd: e.trd ?? undefined, trRev: e.trRev || undefined, black: e.black || undefined }));
 }
-  return { frameStats, flickPick, withMarks, drumness, snap, adaptPlan, beatEdit, paceWell, noFlashCuts, adaptPlan0, buildPlan, partBeats, bestPart, snapToBeat, songParts, applyParts, partAt, gridOf, withPartCuts, partsOfSong, colorHist, saliency, subjectMotion, trackFaces, previewBatchClose, speechParts, rng, kf, uAt, accentAt, reelIdNow, aiTags, aiAt, aiTimes, planLine, recipeNow, tastePlan, finishTransitions, directorCandidates, mixStore, cutMusic, refitDirector, getSoundMap, cleanMoments, refContext, wholeSections, paceFromSong, camPath, camAt, clipFlaw, scoreWindow, flowNear, storyRole, teaserOpen, ukKeep, ukRestore, seqSlots, seqKeepCuts, shotLines, seqPick, kfSummary, speedFor, assignPlayers, repick, kxSet, histSnap, histBase, segAt, strongHit, beatPulse, drawWord, speakingVoice, markKeyWords, emphAt, ovTiming, kxAt, csMat, csFwd, csCam, stabPath, stabAt, upSharp, captionOf, noSongTip, exportDims, cutKind, describeRef, copyPlanTimed, copyPlan, copyStyle, copyShots, copyMatch, fingerprintOf, voPcm, sfxSynth, sfxEvents, pitchShift, voiceFx, csAutoSet, csAutoClear, speechShare, storyVoice, remakeOk, editOf };
+  return { naturalFootage, frameStats, flickPick, withMarks, drumness, snap, adaptPlan, beatEdit, paceWell, noFlashCuts, adaptPlan0, buildPlan, partBeats, bestPart, snapToBeat, songParts, applyParts, partAt, gridOf, withPartCuts, partsOfSong, colorHist, saliency, subjectMotion, trackFaces, previewBatchClose, speechParts, rng, kf, uAt, accentAt, reelIdNow, aiTags, aiAt, aiTimes, planLine, recipeNow, tastePlan, finishTransitions, directorCandidates, mixStore, cutMusic, refitDirector, getSoundMap, cleanMoments, refContext, wholeSections, paceFromSong, camPath, camAt, clipFlaw, scoreWindow, flowNear, storyRole, teaserOpen, ukKeep, ukRestore, seqSlots, seqKeepCuts, shotLines, seqPick, kfSummary, speedFor, assignPlayers, repick, kxSet, histSnap, histBase, segAt, strongHit, beatPulse, drawWord, speakingVoice, markKeyWords, emphAt, ovTiming, kxAt, csMat, csFwd, csCam, stabPath, stabAt, upSharp, captionOf, noSongTip, exportDims, cutKind, describeRef, copyPlanTimed, copyPlan, copyStyle, copyShots, copyMatch, fingerprintOf, voPcm, sfxSynth, sfxEvents, pitchShift, voiceFx, csAutoSet, csAutoClear, speechShare, storyVoice, remakeOk, editOf };
 }

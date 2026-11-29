@@ -297,6 +297,7 @@ function makeEditNow(){
   ES.edit = ES.plan.map((s,i)=>({...s, ...res[i], el: ES.sources[res[i].src].els[(useCount[res[i].src]++)%3]}));
   EH.flickBuild();
   colourMatch();   // a copied flicker montage: its stills (once per set of clips)
+  const natural = EH.naturalFootage();   // family, festival and travel clips: the clips as filmed (the website's, 2026-11-09)
   const taste = { n: ES.edit.length, moves: 0, prevZoom: false, lastZoom: -99, shape: false, drops: ES.edit.filter(x => x.type === 'drop').map(x => x.start) };
   ES.edit.forEach((e,i)=>{
     const d = EH.dirSlotOf(i), shared = sharedDirector.shots.find(x => x.sourceIndex === e.src);
@@ -326,13 +327,18 @@ function makeEditNow(){
           });
         }
       }
-      if(!ES.slowAll && e.type === 'drop' && shared.speed > 1.05 && (e.end - e.start) >= 0.4) e.sp = rampSpeed(e.end - e.start);
+      if(!natural && !ES.slowAll && e.type === 'drop' && shared.speed > 1.05 && (e.end - e.start) >= 0.4) e.sp = rampSpeed(e.end - e.start);
     }
     if(shared && !e.why) e.why = shared.reason;
+    if(natural){   // the clip as it was filmed: the AI's own explicit choices stay
+      if(!e.fxByDir){ e.efx = 'none'; e.why = 'natural: the clip as filmed'; }
+      if(!e.byDir){ e.ak = []; if(!ES.slowAll) e.sp = EH.SPEED.normal; }
+      if(!e.trByDir) e.tr = i > 0 && (e.type === 'drop' || e.type === 'break' || EH.isPartStart(e.start)) && e.end - e.start >= 1.2 ? 'dissolve' : 'hard';
+    }
     e.kf = keyframesFor(e);
     e.beatsIn = ES.beats.filter(b=>b>e.start+0.12 && b<e.end-0.05).map(b=>b-e.start);
   });
-  motionMatch();
+  if(!natural) motionMatch();
   landTransitions(ES.edit);
   EH.ukRestore(keptUk);
   EH.setCanvas(); ES.edit.forEach(e=>EH.camAt(e, 0)); EH.renderEDL();

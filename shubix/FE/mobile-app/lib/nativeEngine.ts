@@ -314,15 +314,24 @@ export function createNativeEngine(io: NativeIo) {
       const key = `${R.name}|${R.dur}|` + ES.edit.map((e: { src: number; in: number }) => `${e.src}:${(+e.in).toFixed(2)}`).join(";");
       if (R.look && ES.look === "copy" && V.GRADES && key !== ES.copyLookKey) {
         const n = ES.edit.length, looks: Record<string, number>[] = [];
-        for (const f of [0.08, 0.25, 0.42, 0.58, 0.75, 0.92]) {
-          const e = ES.edit[Math.min(n - 1, Math.floor(f * n))], src = ES.sources[e.src];
+        // the reference's looks at their own moments, inside this Reel's length (at most 16, spread): the copy is measured
+        // at the same moments, so the same picture is compared (the website's copyLookPoints, 2026-11-28); an older
+        // reading without them: six frames across the Reel, as before
+        type Pt = { t: number; look: Record<string, number> };
+        const t0 = ES.edit[0].start, len = ES.edit[n - 1].end - t0, at = ((R.lookAt || []) as Pt[]).filter((q) => q && q.look && q.t > 0.05 && q.t < len - 0.05);
+        const k = Math.min(16, at.length), pts: Pt[] | null = at.length >= 3 ? Array.from({ length: k }, (_, i) => at[Math.floor(i * at.length / k)]) : null;
+        const spots = pts ? pts.map((q) => { const t = t0 + q.t; return { e: ES.edit.find((x: { start: number; end: number }) => t >= x.start && t < x.end) || ES.edit[n - 1], local: (e: { start: number; end: number }) => Math.max(0, Math.min(e.end - e.start - 0.03, t - e.start)) }; })
+          : [0.08, 0.25, 0.42, 0.58, 0.75, 0.92].map((f) => ({ e: ES.edit[Math.min(n - 1, Math.floor(f * n))], local: (e: { start: number; end: number }) => 0.5 * (e.end - e.start) }));
+        for (const { e, local } of spots) {
+          const src = ES.sources[e.src];
           if (!src || !src.path || !src.w || !src.h) continue;
           const w = 240, hh = Math.max(2, Math.round(w * src.h / src.w / 2) * 2);
-          try { const [p] = await framesOf(src.path, w, hh, src.fps || 30, [srcPos(e, 0.5 * (e.end - e.start))]); if (p) looks.push(lookOfPic(p) as unknown as Record<string, number>); } catch { /* a photo or a clip it cannot read: the others */ }
+          try { const [p] = await framesOf(src.path, w, hh, src.fps || 30, [srcPos(e, local(e))]); if (p) looks.push(lookOfPic(p) as unknown as Record<string, number>); } catch { /* a photo or a clip it cannot read: the others */ }
           if (!live()) return;
         }
         if (looks.length >= 2) {
-          const T = R.look as Record<string, number>, O: Record<string, number> = {};
+          const avg = (L: Record<string, number>[]) => { const o: Record<string, number> = {}; for (const k of ["mean", "std", "sat", "warm", "vig", "p5", "grain", "split"]) o[k] = L.reduce((q, l) => q + (+l[k] || 0), 0) / L.length; return o; };
+          const T = pts ? avg(pts.map((q) => q.look)) : R.look as Record<string, number>, O: Record<string, number> = {};
           for (const k of ["mean", "std", "sat", "warm", "vig", "p5", "grain", "split"]) O[k] = looks.reduce((q, l) => q + (+l[k] || 0), 0) / looks.length;
           const cl = (x: number, a: number, b: number) => Math.min(b, Math.max(a, Number.isFinite(x) ? x : (a + b) / 2)), mono = T.sat < 0.05 ? 1 : 0;
           V.GRADES.copy = { con: cl(T.std / Math.max(0.02, O.std), 0.7, 2), sat: mono ? 1 : cl(T.sat / Math.max(0.02, O.sat), 0.35, 3), bri: cl(T.mean / Math.max(0.03, O.mean), 0.6, 1.4),

@@ -1,0 +1,49 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+/** What the website's engine does that the Android brain must do alike (found missing on Android, 2026-11-29). */
+const read = (f: string) => fs.readFileSync(path.resolve(__dirname, f), "utf8").replace(/\r\n/g, "\n");
+const web = read("../components/studio/engine.ts");
+const B = "../../mobile-app/engine/brain/";
+const edit = read(B + "edit.ts"), reel = read(B + "reel.ts"), chat = read(B + "chat.ts"), core = read(B + "core.ts"), ai = read(B + "ai.ts");
+const native = read("../../mobile-app/lib/nativeEngine.ts");
+const flat = (s: string) => s.replace(/\b(ES|EH)\./g, "");
+
+describe("Android does what the website does", () => {
+  it("Natural edit: family, festival and travel clips as filmed, one shot per phrase", () => {
+    for (const line of [
+      "const LIFE_TAGS = /travel|wedding|devot|temple|prayer|festival|diwali|holi|ganpati|puja|family|home|house|food|nature|landscape|baby|kid|child|garden|decor|rangoli|light/;",
+      "return life > 0 || (faces/n >= 0.3 && period >= 0.6) || period >= 0.66;",
+      "const keep = !last || (part && since >= 2.4) || since >= want - 0.1 || s.end - last.start > 8.5;",
+    ]) { expect(web).toContain(line); expect(flat(edit)).toContain(line); }
+    expect(flat(edit)).toContain("|| (!ai && naturalFootage()) ||");
+    // clips shorter than the Reel play slowed to fill it: never "as filmed" (QA 2026-11-29: it ran a 4 s clip past its end)
+    const short = "if(buf && sources.reduce((a, s) => a + (s.removed ? 0 : s.dur || 0), 0) < buf.duration) return false;";
+    expect(web).toContain(short); expect(flat(edit)).toContain(short);
+    expect(flat(reel)).toContain("if(!e.fxByDir){ e.efx = 'none'; e.why = 'natural: the clip as filmed'; }");
+    expect(flat(reel)).toContain("if(!natural) motionMatch();");
+  });
+  it("Copy a Reel picks moments that move like the reference's", () => {
+    const line = "if(rm && rm.mo !== undefined){ sc += 1.4*(1 - Math.min(1, 1.6*Math.abs(m - rm.mo))) - 0.7;";
+    expect(web).toContain(line); expect(edit).toContain(line);
+  });
+  it("Ask Shubix says nothing changed, and uses no credits, when the plan is the Reel as it is", () => {
+    const same = "const CHAT_SAME = 'That is how your Reel already is, so nothing changed and no credits were used. Tell me what to do differently.';";
+    expect(web).toContain(same); expect(chat).toContain(same);
+    expect(flat(chat)).toContain("if(res.chat && res.chat.unchanged){ chatAnswer(CHAT_SAME); return; }");
+    expect(flat(chat)).toContain("chatAsk = { n, id, text, current: ready ? chatCurrent() : null };");
+    expect(flat(core)).toContain("...(chatAsk.current && chatAsk.current.length ? { current: chatAsk.current } : {})");
+    expect(flat(core)).toContain("if(chatWaiting && chatSame){ chatSame = false;");
+    expect(flat(ai)).toContain("chatSame = !!(res.chat && res.chat.unchanged);");
+  });
+  it("a late answer about an earlier song, or an earlier logo run, changes nothing", () => {
+    expect(flat(ai)).toContain("if(songHeard === key) songFeel = feel;");
+    expect(flat(core)).toContain("if(editGen !== gen || run !== brandBusy) return;");
+  });
+  it("Copy a Reel's colour look is measured at the reference's own moments", () => {
+    expect(web).toContain("if(!edit.length || !R || !R.lookAt || R.lookAt.length < 3) return null;");
+    expect(native).toContain("pts: Pt[] | null = at.length >= 3 ? Array.from({ length: k }, (_, i) => at[Math.floor(i * at.length / k)]) : null;");
+    expect(native).toContain("[srcPos(e, local(e))]");
+  });
+});
