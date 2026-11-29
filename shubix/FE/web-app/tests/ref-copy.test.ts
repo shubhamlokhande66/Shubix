@@ -28,9 +28,10 @@ describe("Copy a Reel: what is known only by its look", () => {
       expect(s).toMatch(/if\(REF_FX\.includes\(m\.fx\) && !(EH\.)?isLocked\('fx', m\.fx\)\) s\.efx = m\.fx;/);
     }
   });
-  it("never copies the other Reel's words: places wait for the creator's own, and stay out of the video", () => {
-    const apply = web.slice(web.indexOf("function refLookApply(R){"), web.indexOf("function refLookApply(R){") + 1800);
-    expect(apply).not.toContain("text: x.text"); expect(apply).toContain("ov.ph = true");
+  it("copies the other Reel's texts with their words unless \"Copy its texts\" is off (2026-11-27); a text with no words is a place that stays out of the video", () => {
+    const apply = web.slice(web.indexOf("function refLookApply(R){"), web.indexOf("function refLookApply(R){") + 2400);
+    expect(apply).toContain("const words = refWordsOn();"); expect(apply).toContain("for(const x of words ? D.texts || [] : [])");
+    expect(apply).toContain("text: x.text || 'YOUR TEXT'"); expect(apply).toContain("if(!x.text) ov.ph = true;");
     expect(web).toContain("if(ov.ph && (recording || exporting || coverMode)) return;");
     expect(web).toContain("ov.text = ti.value; delete ov.ph;");
   });
@@ -80,12 +81,14 @@ describe("Copy a Reel: what is known only by its look", () => {
     const app = read("../../mobile-app/lib/nativeEngine.ts");
     expect(web).toContain("refBoxesSoon(refProfile);"); expect(app).toContain("await host.brain.photoBoxes(0, \"ref\")");
   });
-  it("a copy lands each transition's middle on the reference's cut and adds no effect or move of its own (46 Reels, 2026-11-26)", () => {
+  it("a copy lands each transition where the reference's new shot is fully in and adds no effect or move of its own (46 Reels, 2026-11-26)", () => {
     const reel = read("../../mobile-app/engine/brain/reel.ts"), flow = read("../components/studio/flow.ts"), native = read("../../mobile-app/lib/nativeEngine.ts");
-    expect(web).toContain("if(e.trByRef && copyTimed()) L = L/2;"); expect(reel).toContain("if(e.trByRef && EH.copyTimed()) L = L/2;");
+    // the reader gives a transition's END since 2026-11-28 (800737e4): the whole lead, no half-lead in either engine
+    expect(web).not.toContain("copyTimed()) L = L/2;"); expect(reel).not.toContain("copyTimed()) L = L/2;");
+    expect(web).toContain("as the studio plans one: the whole lead"); expect(reel).toContain("as the studio plans one: the whole lead");
     expect(web).toContain("if(!dirInfo && shared && !copyExact())"); expect(reel).toContain("if(!dirInfo && shared && !EH.copyExact())");
     // another Reel to match: the last one's photo boxes go, and its song follows when the song was the last Reel's own
-    expect(web).toContain("await photoBoxes(0, 'ref')"); expect(web).toContain("layers = layers.filter(L => L.boxes !== 'ref')");
+    expect(web).toContain("await photoBoxes(0, 'ref', R.boxes)"); expect(web).toContain("layers = layers.filter(L => L.boxes !== 'ref')");
     expect(native).toContain('L.boxes !== "ref"'); expect(flow).toContain('(!done("s1") || songFollows)');
   });
   it("the panel transitions exist in both engines and the server", () => {

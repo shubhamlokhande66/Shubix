@@ -85,7 +85,9 @@ life({ path: location.pathname + location.search, stage: 'open' });
 window.addEventListener('pagehide', lifeEnd, SIG);
 ac.signal.addEventListener('abort', lifeEnd);
 // (not on the phone app's hidden engine page, app/engine: the phone itself starts it again and says so)
-if(lifeBefore && Date.now() - lifeBefore.at < 10*60e3 && location.pathname !== '/engine'){
+// (gone to Pricing on purpose and back: no crash, whatever the note says)
+let toPricingBefore = false; try{ toPricingBefore = sessionStorage.getItem('brs-to-pricing') === '1'; sessionStorage.removeItem('brs-to-pricing'); }catch(e){}
+if(lifeBefore && !toPricingBefore && Date.now() - lifeBefore.at < 10*60e3 && location.pathname !== '/engine'){
   try{ window.__shubixReport && window.__shubixReport('crash', 'The phone reloaded the studio at "' + (lifeBefore.stage || '?') + '"' + (lifeBefore.saving ? ' while saving' : '') + (IOS ? ' (iPhone)' : ''), JSON.stringify(lifeBefore)); }catch(e){}
   queueMicrotask(() => {
     if(ac.signal.aborted) return;
@@ -576,6 +578,10 @@ async function loadMusic(file, cached = null){
   songBusy(false); $('s1st').textContent = 'Ready'; $('s1').classList.add('done'); $('s2').classList.remove('locked'); $('lenrow').hidden = kind === 'talk';
   tasks.done('song', 'Song ready' + (sources.length ? '' : ' · now add your clips'));
   if(cached && cached.aiDone && r === cached.r){ $('s1st').textContent = 'Ready · beats as checked before'; rememberSong(file, r, true); }
+  // a saved Reel opened again with its own edit (Back from Pricing, My Reels): its cuts are set, no beat check over it.
+  // The check's tracker took ~90 s to start, its popup over the editor all that time, and it then moved the saved cuts
+  // to its beats (2026-11-28). A new Reel made from this song checks them.
+  else if(keepSaved){ rememberSong(file, r, false); beatsLater = token; }
   else { rememberSong(file, r, false); checkBeatsWithAi(token); }
   if(capsOn) loadCaptions();
 }
@@ -861,7 +867,7 @@ function applyAnalysis(r){
 // Second opinion on the beats: Beat This! (a neural network trained on thousands of hand-annotated songs) runs on this
 // device in the background; the analysis then keeps whichever beats land on stronger hits with a steadier pulse (each
 // tracker misses different songs) and the edit follows. The page stays usable; the first edit never waits for it.
-let beatsBusy = false, beatsFor = -1;
+let beatsBusy = false, beatsFor = -1, beatsLater = -1;   // beatsLater: the song of a saved Reel, checked when a Reel is made from it again
 // An iPhone that reloaded while Shubix checked the beats (out of memory) does not run it again for a week: the page's own
 // beats are good, and the person must be able to make the Reel at all
 const AI_BEATS_OFF = 'brs-ai-beats-off';
@@ -875,14 +881,23 @@ async function checkBeatsWithAi(token){
   try{ await checkBeatsInner(token); } finally { beatsBusy = false; if(lifeNote.stage === 'checking beats') life({ stage: 'song ready' }); }
 }
 async function checkBeatsInner(token){
-  const sr = song.buf.sampleRate, m = song.mono, base = 'Ready';
+  const base = 'Ready';
   const say = t => { if(token === musicToken) $('s1st').textContent = t; };
   say(base + ' · Shubix is checking the beats on this phone…');
   let beatStage = '';
-  if(token === musicToken) tasks.start('beats', 'ai', 'Checking the beats', 'Shubix listens to your song on this phone');
+  // its card (the popup) only while the Reel is being set up or made: over a Reel in the editor it is quiet (the check
+  // goes on behind it; it covered the editor for up to 90 s while the tracker started, 2026-11-28)
+  const card = () => token === musicToken && !root.classList.contains('made');
+  const quiet = () => { if(!card() && tasks.has('beats')) tasks.clear('beats'); };
+  if(card()) tasks.start('beats', 'ai', 'Checking the beats', 'Shubix listens to your song on this phone');
+  const quietT = setInterval(quiet, 1000);   // (the tracker says nothing while it starts: the Reel made meanwhile, its card goes)
+  try{ return await checkBeatsRun(token, say, base, card, quiet, () => beatStage, v => { beatStage = v; }); } finally { clearInterval(quietT); }
+}
+async function checkBeatsRun(token, say, base, card, quiet, getStage, setStage){
+  const sr = song.buf.sampleRate, m = song.mono;
   let bt;
-  try{ bt = await aiBeats(m, sr, (stage, p) => { say(base + (stage === 'download' ? ' · getting the Shubix beat tracker (once) ' : ' · Shubix beat check ') + Math.round(p*100) + '%'); if(token !== musicToken) return;
-      if(stage !== beatStage){ beatStage = stage; tasks.start('beats', 'ai', stage === 'download' ? 'Getting the Shubix beat tracker' : 'Checking the beats', stage === 'download' ? 'Only the first time · kept on this phone' : 'Shubix listens to your song on this phone'); }
+  try{ bt = await aiBeats(m, sr, (stage, p) => { say(base + (stage === 'download' ? ' · getting the Shubix beat tracker (once) ' : ' · Shubix beat check ') + Math.round(p*100) + '%'); if(token !== musicToken) return; if(!card()){ quiet(); return; }
+      if(stage !== getStage()){ setStage(stage); tasks.start('beats', 'ai', stage === 'download' ? 'Getting the Shubix beat tracker' : 'Checking the beats', stage === 'download' ? 'Only the first time · kept on this phone' : 'Shubix listens to your song on this phone'); }
       tasks.update('beats', p, stage === 'download' && p >= 1 ? 'Downloaded · starting Shubix' : undefined); }); }
   catch(err){ beatInfo = { source: 'own', note: String(err && err.message || err) }; say(base); tasks.clear('beats'); console.info('on-device beat tracker not used:', beatInfo.note); rlog('beats', 'On-device beat check (Beat This!) not used: ' + beatInfo.note, null, 'warn'); return; }
   if(token !== musicToken) return;
@@ -899,7 +914,7 @@ async function checkBeatsInner(token){
   await useSection(token);
   if(token !== musicToken) return;
   say(base + (r.beatSource === 'ai' ? ' · beats confirmed by Shubix on this phone (Beat This!)' : ' · beats double-checked: Shubix agrees or fits less well, kept'));
-  if(token === musicToken) tasks.done('beats', 'Beats checked');
+  if(card()) tasks.done('beats', 'Beats checked'); else quiet();
   if(sources.length && was) showMsg('Beats fine-tuned: your edit now follows them. Tap Preview to see it.');
 }
 $('mpick').onclick = () => $('mfile').click();
@@ -2150,7 +2165,8 @@ $('aspect').addEventListener('click', e=>{ const b=e.target.closest('button'); i
 
 /* =============== STEP 3: AUTO-EDIT =============== */
 let edit = [], seed = 1, autoHookUsed = false, autoHookOff = false;   // autoFinish: the opening words
-let hookNone = false; try{ hookNone = localStorage.getItem('shubix.openText') === 'none'; }catch(e){}   // Opening text: None
+// Opening text: None unless the person chose Auto (2026-11-28, the owner: no words over a Reel by default)
+let hookNone = true; try{ hookNone = localStorage.getItem('shubix.openText') !== 'auto'; }catch(e){}
 function rng(){ seed = (seed*16807) % 2147483647; return (seed-1)/2147483646; }
 // Window statistics in O(log n): prefix sums over the clip's samples and faces (built once per clip). The edit scores
 // thousands of windows, so a plain loop here froze the page on long videos.
@@ -2363,7 +2379,10 @@ let aiOn = false, aiBusy = false, aiInfo = null, aiLocked = false;
 /* ---- a Reel made by Shubix AI costs credits each time. aiDoneSig: the song and clips of the Reel that was made. While they
  * differ (and the person has not said yes, regenOk), Shubix AI does not run by itself and nothing is saved over that Reel ---- */
 let aiDoneSig = null, regenOk = false, leavingOk = false;
-const inputSig = () => [song && song.file ? fileFp(song.file) : '', (+secStart || 0).toFixed(2), buf ? buf.duration.toFixed(2) : '', ...[...$('clips').children].map(c => c.__src && !c.__src.removed ? fileFp(c.__src.file) : '').filter(Boolean)].join(';');
+// what the person chose (the song, the Reel's length, a start they dragged to, the clips), not what the studio worked out from
+// it: the better beats came after Shubix AI made the Reel and moved the best part's start, and the Reel said "You changed
+// your Reel" and Ask Shubix refused every ask (QA 2026-11-28)
+const inputSig = () => [song && song.file ? fileFp(song.file) : '', (+sec.len || 0).toFixed(2), sec.auto ? 'auto' : (+sec.start || 0).toFixed(2), ...[...$('clips').children].map(c => c.__src && !c.__src.removed ? fileFp(c.__src.file) : '').filter(Boolean)].join(';');
 const aiHeldBack = () => !!aiDoneSig && !regenOk && inputSig() !== aiDoneSig;
 // a Reel has its plan: the AI plans again only when it is asked (Make new Reel, or the chat, which have their charges), never by itself
 const planIsFinal = () => !!aiDoneSig && !regenOk && !chatWaiting;
@@ -2417,6 +2436,9 @@ function askCredits(o){
 }
 function askOne(o){
   return new Promise(res => {
+    // o.skip: no longer to be asked ("Pick up where you left off?" waited behind another question, then stood over the new
+    // Reel made meanwhile, its editor too, QA 2026-11-28): checked when it would show, and while it is open
+    if(o.skip && o.skip()){ res(undefined); return; }
     $('cconft').textContent = o.title; $('cconfp').textContent = o.text;
     const L = $('cconfl'); L.hidden = !(o.list && o.list.length); L.textContent = ''; (o.list || []).forEach(t => { const li = document.createElement('li'); li.textContent = t; L.appendChild(li); });
     $('cconf').classList.toggle('upsell', !!o.upsell);
@@ -2426,7 +2448,9 @@ function askOne(o){
     $('cconf').dataset.q = String((+($('cconf').dataset.q || 0)) + 1);   // each question its number (the phone app is asked each one)
     $('cconf').hidden = false; $('cconfok').focus({ preventScroll: true });
     $('cconfex').textContent = o.extra || ''; $('cconfex').hidden = !o.extra;
-    const done = v => { $('cconf').hidden = true; $('cconfok').onclick = $('cconfno').onclick = $('cconfx').onclick = $('cconfex').onclick = null; res(v); };
+    let skipT = 0;
+    const done = v => { clearInterval(skipT); $('cconf').hidden = true; $('cconfok').onclick = $('cconfno').onclick = $('cconfx').onclick = $('cconfex').onclick = null; res(v); };
+    if(o.skip) skipT = setInterval(() => { if(o.skip()) done(undefined); }, 400);
     $('cconfok').onclick = () => done(true); $('cconfno').onclick = () => done(false);
     $('cconfx').onclick = () => done(null);   // ✕: closed, nothing chosen (only its buttons close it)
     $('cconfex').onclick = () => done('extra');
@@ -2458,9 +2482,19 @@ async function aiSell(low, cost, bal){
 async function toPricing(where){
   if(IN_APP) return;
   let id = ''; try{ id = await saveNow(); }catch(e){}
-  const inSteps = location.pathname.startsWith('/create') && location.pathname !== '/create/edit';
-  const back = id ? (inSteps ? location.pathname : '/editor') + '?p=' + encodeURIComponent(id) + (inSteps ? '&step=clips' : '') : location.pathname + location.search;
+  // (the steps on screen, not only their address: a phone shows the editor at /create/music too, and Back from Pricing
+  // went to the clips instead of the editor, 2026-11-28)
+  const inSteps = location.pathname.startsWith('/create') && location.pathname !== '/create/edit' && root.classList.contains('fopen');
+  // back in the steps: the Reel's clips again and its Make Reel popup (ask=1), as it was left
+  const back = id ? (inSteps ? location.pathname : '/editor') + '?p=' + encodeURIComponent(id) + (inSteps ? '&step=clips&ask=1' : '') : location.pathname + location.search;
   const u = new URL('/pricing' + where, location.origin); u.searchParams.set('back', back);
+  // the browser's own Back comes here too: this page's address is the saved Reel's (it was the empty steps, so Back lost
+  // the Reel and offered an old draft, 2026-11-28); a page kept in the browser's memory is loaded again from it
+  root.dataset.leaving = '1';   // the steps do not write their own address over it any more (flow.ts setAddress)
+  try{ history.replaceState(history.state, '', back); }catch(e){}
+  try{ sessionStorage.setItem('brs-to-pricing', '1'); }catch(e){}
+  // left on purpose: not a page the phone reloaded (it said "ran short of memory" on Back from Pricing, 2026-11-28)
+  lifeEnd();
   leavingOk = true; location.assign(u.pathname + u.search + u.hash);
 }
 const pricingLink = label => { const a = document.createElement('a'); a.href = '/pricing'; a.className = `${Button.primary} up`; a.textContent = label; a.addEventListener('click', e => { e.preventDefault(); void toPricing(''); }, SIG); return a; };
@@ -2564,6 +2598,8 @@ async function askNotDone(){
   return 'stay';
 }
 async function upsell(){
+  keepSaved = false;   // a Reel opened from its draft is being made now (back from Pricing): Shubix AI may edit it
+  if(beatsLater === musicToken && song && song.r){ beatsLater = -1; void checkBeatsWithAi(musicToken); }
   aiHeld = false; tasks.unlock(); dirFailedKey = ''; paceFailedKey = '';
   // the plan not known yet (nobody was signed in when the studio opened, or its answer is still coming): asked now,
   // so a Free account always gets its choice
@@ -2830,7 +2866,7 @@ function planData(slots, story, changed, real){
     keys = slots.reduce((a,d) => a + (d && d.keys ? d.keys.length : 0) + (d && d.move && d.move.length ? 1 : 0), 0);
   const chg = !!(changed && changed.size), items = [];
   const head = chg ? 'Shubix changes ' + (changed.size === 1 ? 'shot ' : 'shots ') + [...changed].sort((a, b) => a - b).map(i => i + 1).join(', ') + ' (the rest stays as it is)'
-    : 'Shubix\'s plan: ' + n + ' shots · ' + tr + ' transitions · ' + fx + ' effects · ' + keys + ' keyframes';
+    : 'Shubix\'s plan: ' + [[n, 'shot'], [tr, 'transition'], [fx, 'effect'], [keys, 'keyframe']].map(([k, w]) => k + ' ' + w + (k === 1 ? '' : 's')).join(' · ');   // ("1 shot", not "1 shots")
   // the Reel as made (real): the shots it really shows, in plain words (shotLines); a proposal: the plan asked for
   if(real && !chg && edit.length === plan.length){ shotLines().forEach((t, i) => items.push({ c: 0, t, s: edit[i].src })); return { head, story: story || '', chg, items }; }
   plan.forEach((s, i) => {
@@ -3974,7 +4010,11 @@ async function directorRun(key){
 async function aiCheck(){
   try{
     const r = await fetch('/api/studio/rank-shots', ac ? { signal: ac.signal } : undefined); if(!r.ok) return;
-    aiInfo = await r.json(); aiLocked = false; if(!aiInfo || !aiInfo.available){ aiOn = false; return; }
+    aiInfo = await r.json(); aiLocked = false;
+    // a plan without Shubix AI (Free) is known first, also when the AI itself is off (local, or down for a moment): Make Reel
+    // still asks Shubix AI or the Free edit (it went straight to the Free edit with no popup, 2026-11-28)
+    if(aiInfo && aiInfo.planAi === false){ aiOn = false; aiLocked = true; aiStat(IN_APP ? 'Edited on your phone' : 'Edited on your phone · Shubix AI is in the Editor and Pro plans'); return; }
+    if(!aiInfo || !aiInfo.available){ aiOn = false; return; }
     // a plan without Shubix AI (Free): the phone edits; the chat and the plans say how to get it
     if(aiInfo.planAi === false){ aiOn = false; aiLocked = true; aiStat(IN_APP ? 'Edited on your phone' : 'Edited on your phone · Shubix AI is in the Editor and Pro plans'); return; }
     if(aiOn) return;
@@ -4480,8 +4520,7 @@ function landTransitions(list){
     let L = Math.min(d, 0.45*(pv.end - pv.start)); const back = (e.in || 0) >= L*r;
     if(!back) L = Math.min(L, after/r);
     if(!(L >= 1/30)) continue;
-    // a Reel copied to the frame: the reader times a transition by its middle, so the copy's middle lands there (half a lead)
-    if(e.trByRef && copyTimed()) L = L/2;
+    // (a Reel copied: the reader gives a transition where its new shot is fully in, as the studio plans one: the whole lead)
     L = +L.toFixed(3); pv.end -= L; e.start -= L; if(back) e.in = +Math.max(0, e.in - L*r).toFixed(3); e.sp = leadSpeed(e.sp, L); e.trLead = L;
     for(const x of [pv, e]){ x.kf = keyframesFor(x); x.beatsIn = beats.filter(b=>b>x.start+0.12 && b<x.end-0.05).map(b=>b-x.start); }
   }
@@ -7885,6 +7924,7 @@ function lockBar(){
 }
 setInterval(lockBar, 1000);
 $('lockbarp').addEventListener('click', e => { e.preventDefault(); void toPricing(''); }, SIG);
+$('xwmpro').addEventListener('click', e => { e.preventDefault(); void toPricing('?feature=watermark'); }, SIG);   // (the export sheet's PRO tag)
 // the export's question when the Reel uses crowned items: upgrade, or take them out and export
 function planGate(list){
   return new Promise(res => {
@@ -7892,11 +7932,13 @@ function planGate(list){
     const d = document.createElement('div'); d.className = 'askbg';
     // as the design (frame 9): ✕, a crown, what it is, what is in it, Upgrade Now · Take them out
     d.innerHTML = `<div class="ask lockpop" role="alertdialog" aria-modal="true" aria-labelledby="lkt"><button type="button" class="${Button.close} absolute top-3 right-3" aria-label="Close">✕</button><div class="lkcrown" aria-hidden="true">👑</div><h3 class="lkt" id="lkt"></h3><p class="gt"></p><ul class="gl"></ul><div class="askrow"><a class="${Button.primary}" href="/pricing">Upgrade Now</a><button type="button" class="${Button.secondary}">Take them out</button></div></div>`;
-    d.querySelector('.lkt').textContent = 'This is a ' + PLAN_NAME[top] + ' Feature';
+    d.querySelector('.lkt').textContent = 'This is ' + (/^[AEIOU]/i.test(PLAN_NAME[top]) ? 'an ' : 'a ') + PLAN_NAME[top] + ' Feature';   // ("an Editor", "a Pro")
     d.querySelector('.gt').textContent = 'Your Reel uses ' + PLAN_NAME[top] + ' features. Upgrade to export it as it is, or take them out and export now.';
     const ul = d.querySelector('.gl'); for(const x of list.slice(0, 8)){ const li = document.createElement('li'); li.textContent = x.name + ' · ' + PLAN_NAME[x.need]; ul.appendChild(li); }
     const [no, fix] = d.querySelectorAll('button'), done = v => { d.remove(); res(v); };
     no.onclick = () => done(false); fix.onclick = () => { list.forEach(x => x.fix()); done(true); }; d.onclick = e => { if(e.target === d) done(false); };
+    // Upgrade Now: Pricing with the Reel saved, Back opens it again (a plain link lost it, 2026-11-28)
+    d.querySelector('a').addEventListener('click', e => { e.preventDefault(); done(false); void toPricing('?feature=export'); });
     root.appendChild(d); fix.focus();
   });
 }
@@ -8111,7 +8153,7 @@ async function analyzeReference(file, onP){
     await scanMotion(ps, p => onP(0.05 + 0.35*p, 'finding its cuts'));
     const fs = await frameSource(file, player, w, h, dur);
     let read;
-    try{ read = await readReel({ dur, small: async ts => (await fs.small(ts)).map(c => c ? picOf(c) : null), looks: fs.looks, scenes: ps.scenes, samples: ps.samples,
+    try{ read = await readReel({ dur, trDur: k => TR_DUR[k === 'fade' ? 'dip' : k] || 0, small: async ts => (await fs.small(ts)).map(c => c ? picOf(c) : null), looks: fs.looks, scenes: ps.scenes, samples: ps.samples,
       rb, rr, rmap, describeCut, onP }); }
     finally { fs.close(); }
     if(v){ v.removeAttribute('src'); v.load(); }
@@ -8294,11 +8336,20 @@ function showCopyMatch(){
 // them exactly as the reference was measured, correct the grade, measure again. The edit's crops, zooms and effects are
 // part of what is measured, so the result lands on the reference's numbers, not just near them.
 let copyLookKey = '', copyLookBusy = false;
-async function renderedLook(){
+// the reference's looks with their moments, inside this edit's length (at most 16, spread): the copy is measured at the
+// same moments, so the same picture is compared (null: an older reading, or too few)
+function copyLookPoints(R){
+  if(!edit.length || !R || !R.lookAt || R.lookAt.length < 3) return null;
+  const len = edit[edit.length-1].end - edit[0].start, ok = R.lookAt.filter(p => p.t > 0.05 && p.t < len - 0.05);
+  if(ok.length < 3) return null;
+  const n = Math.min(16, ok.length); return Array.from({ length: n }, (_, i) => ok[Math.floor(i*ok.length/n)]);
+}
+async function renderedLook(pts){
   if(!edit.length) return null;
   const sv = showSafe, h = hookText, res = []; showSafe = false; hookText = '';
   try{
-    for(const f of [0.06, 0.15, 0.24, 0.33, 0.42, 0.51, 0.6, 0.69, 0.78, 0.87, 0.95]){
+    if(pts) for(const p of pts){ const t = edit[0].start + p.t; await prepare(segAt(t), t); drawFrame(t); res.push(lookOfImage(out, out.width, out.height)); }
+    else for(const f of [0.06, 0.15, 0.24, 0.33, 0.42, 0.51, 0.6, 0.69, 0.78, 0.87, 0.95]){
       const e = edit[Math.min(edit.length-1, Math.floor(f*edit.length))], L = e.end - e.start, t = e.start + Math.min(L - 0.03, Math.max(0.75, 0.9*L));   // after the shot's own flash / leak
       await prepare(segAt(t), t); drawFrame(t); res.push(lookOfImage(out, out.width, out.height));
     }
@@ -8307,7 +8358,7 @@ async function renderedLook(){
 }
 async function copyLook(){
   const R = refProfile; if(!R || !R.look || copyLookBusy || look !== 'copy') return;
-  const T = R.look, cl = (x,a,b)=>Math.min(b, Math.max(a, x)), mono = T.sat < 0.05 ? 1 : 0;
+  const pts = copyLookPoints(R), T = pts ? avgLook(pts.map(p => p.look)) : R.look, cl = (x,a,b)=>Math.min(b, Math.max(a, x)), mono = T.sat < 0.05 ? 1 : 0;
   const key = R.name + '|' + R.dur + '|' + sources.map(fpOf).join(';') + '|' + aspect;
   if(key === copyLookKey && GRADES.copy) return;
   const G = { con:1, sat:1, bri:1, warm:0, teal:0, mono, lift:0, vig:0, grain:0 };
@@ -8316,7 +8367,7 @@ async function copyLook(){
   copyLookBusy = true;
   try{
     for(let pass=0; pass<4; pass++){
-      const O = await renderedLook(); if(!O) break;
+      const O = await renderedLook(pts); if(!O) break;
       const k = pass === 0 ? 1 : 0.85;
       G.con = cl(G.con * Math.pow(T.std/Math.max(0.02, O.std), k), 0.7, 2.0);
       if(!mono) G.sat = cl(G.sat * Math.pow(T.sat/Math.max(0.02, O.sat), k), 0.35, 3);
@@ -8330,7 +8381,7 @@ async function copyLook(){
     }
     copyLookKey = key;
     // how close the look came: brightness, contrast, colour and warmth, each within 0.15 of the reference = 100%
-    { const O = await renderedLook(); if(O) copyLookScore = ['mean','std','sat','warm'].reduce((q,k)=>q + Math.max(0, 1 - Math.abs((O[k]||0) - (T[k]||0))/0.15), 0)/4; showCopyMatch(); }
+    { const O = await renderedLook(pts); if(O) copyLookScore = ['mean','std','sat','warm'].reduce((q,k)=>q + Math.max(0, 1 - Math.abs((O[k]||0) - (T[k]||0))/0.15), 0)/4; showCopyMatch(); }
   } finally { copyLookBusy = false; }
   LOOKS.copy = { name: 'Copied', filter: 'contrast(' + G.con.toFixed(2) + ') saturate(' + (mono ? 0 : G.sat).toFixed(2) + ') brightness(' + G.bri.toFixed(2) + ')', grain: G.grain };
   if(!playing && !recording) captureLoop();
@@ -9190,6 +9241,11 @@ function stateOf(){
     overlays: overlays.map(o => { const c = { ...o }; delete c.box; return c; }),
     lmedia: lmedia.map(M => FILLS.includes(M.kind) ? { fill: M.kind, name: M.name } : ({ fp: fileFp(M.file), name: M.name })), layers: lyOf(),
     edit: editOf(),
+    // made = the editor was reached (Free edit or Shubix AI chosen): the draft edit made while reading the clips is saved too,
+    // but a Reel never made opens in its steps again, where Make Reel asks (it opened in the editor, nothing asked)
+    // the editor reached once (this Reel): stays so when the person goes back to its clips (a Reel saved from its clips
+    // reopened there: "Keep old Reel" opened the clips, not the Reel, QA 2026-11-28)
+    made: !!(proj && (proj.made = proj.made || (root.classList.contains('made') && !root.classList.contains('fopen')))),
     kfs: kind === 'talk' && edit.some(e => e.uk && e.uk.length) ? edit.map(e => e.uk && e.uk.length ? e.uk : null) : undefined,
     caps: capAll && capKeyNow ? { key: capKeyNow, all: capAll } : null, vo: vo ? { key: vo.key, sr: vo.sr, fp: fileFp(voFile()) } : null,
     ai: aiSaved() };
@@ -9260,10 +9316,18 @@ let touchedAt = 0;
 }, 2000); ac.signal.addEventListener('abort', () => clearInterval(t)); }
 // leaving or reloading while Shubix is still working, or before the last change is kept: the browser asks first
 window.addEventListener('beforeunload', e => {
-  if(leavingOk) return;   // the person chose to leave (Keep old Reel, Discard Reel): nothing to warn about
+  // the person chose to leave (Keep old Reel, Discard Reel, Continue editing): nothing to warn about, and no crash note
+  // left behind (it said "Your phone ran short of memory" over the Reel opened by Continue editing, 2026-11-28)
+  if(leavingOk){ try{ sessionStorage.removeItem(LIFE_KEY); }catch(err){} return; }
   if(pending || exporting || recording){ e.preventDefault(); e.returnValue = ''; return; }
-  if((song || sources.length) && !restoring){ try{ const sig = JSON.stringify(stateOf()); if(sig !== lastSig){ e.preventDefault(); e.returnValue = ''; } }catch(err){} }
+  if((song || sources.length) && !restoring){ try{ const sig = JSON.stringify(stateOf()); if(sig !== lastSig){ e.preventDefault(); e.returnValue = ''; return; } }catch(err){} }
+  // left normally (nothing to ask): the crash note goes now. pagehide did not always come (Chrome, a new address typed
+  // in the editor), so the next page said "Your phone ran short of memory" on a computer (2026-11-28). A page the phone
+  // kills gets no beforeunload, so a real crash still leaves the note; the next step's life() writes it again if one stays.
+  try{ sessionStorage.removeItem(LIFE_KEY); }catch(err){}
 });
+// back from Pricing with the browser's Back, the page kept in its memory: loaded again, from the saved Reel's address
+window.addEventListener('pageshow', e => { if(e.persisted && root.dataset.leaving) location.reload(); });
 // the page was reloaded in the middle of the Create steps: the Reel so far is a draft on this phone; offer it back
 async function resumeOffer(){
   let id = ''; try{ id = sessionStorage.getItem('brs-resume:' + location.pathname) || ''; }catch(e){}
@@ -9273,23 +9337,29 @@ async function resumeOffer(){
   if(qs.get('from') === 'clips'){ try{ sessionStorage.removeItem('brs-resume:' + location.pathname); }catch(e){} return; }
   if(!id || qs.get('p')) return;
   const p = await idb('meta', 'readonly', st => st.get(id)).catch(() => null); if(!p) return;
+  // a new Reel already begun on this page (its song or clips added while this was looked up): not asked over it
+  // (begun = a song or clips in it: a new page always has a new id of its own, and comparing ids hid this offer always)
+  if(song || sources.length) return;
   // what is waiting, in plain words: its name, its clips and length, when it was saved
   const n = (p.state && Array.isArray(p.state.clips)) ? p.state.clips.length : 0, mins = Math.max(0, Math.round((Date.now() - (p.updated || Date.now()))/60000));
   const ago = mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : mins < 1440 ? Math.round(mins/60) + ' h ago' : new Date(p.updated).toLocaleDateString([], { day: 'numeric', month: 'short' });
   const v = await askCredits({ title: 'Pick up where you left off?', text: '“' + (p.name || 'Your Reel') + '” is saved on this device with its song, clips and edits.',
-    list: [n ? n + (n === 1 ? ' clip' : ' clips') + (p.dur ? ' · ' + fmt(p.dur).replace(/\.\d+$/, '') : '') : '', 'Saved ' + ago].filter(Boolean), bal: null, ok: 'Continue editing', no: 'Start a new Reel' });
-  if(v === true) location.assign('/editor?p=' + encodeURIComponent(id));
+    list: [n ? n + (n === 1 ? ' clip' : ' clips') + (p.dur ? ' · ' + fmt(p.dur).replace(/\.\d+$/, '') : '') : '', 'Saved ' + ago].filter(Boolean), bal: null, ok: 'Continue editing', no: 'Start a new Reel', skip: () => !!(song || sources.length) || root.classList.contains('made') });
+  if(v === undefined) return;   // a new Reel was begun meanwhile: not asked (and the old one is still in My Reels)
+  // Continue: where it was left: the editor for a made Reel, its steps (the clips) for one not made yet
+  const made = !!(p.state && Array.isArray(p.state.edit) && p.state.edit.length && p.state.made !== false);
+  if(v === true){ leavingOk = true; location.assign(made ? '/editor?p=' + encodeURIComponent(id) : location.pathname + '?p=' + encodeURIComponent(id) + '&step=clips'); }
   else try{ sessionStorage.removeItem('brs-resume:' + location.pathname); }catch(e){}
 }
 const press = (seg, attr, val) => { const b = $(seg).querySelector(`[data-${attr}="${val}"]`); if(b && b.getAttribute('aria-pressed') !== 'true') b.click(); };
 async function openProject(id){
   // "Opening your Reel…" over the page until the edit is back (flow.ts shows it from the first paint); its line follows say()
   restoring = true; root.classList.add('opening'); const say = t => { $('psaved').textContent = t; $('openstep').textContent = t.replace(/…$/, ''); };
-  let expectedClips = 0;
+  let expectedClips = 0, savedMade = true;
   try{
     const p = await idb('meta', 'readonly', s => s.get(id)); if(!p){ say('That Reel is no longer on this phone.'); return; }
-    const st = p.state; expectedClips = (st.clips || []).length; const getF = async (fp, name) => { const b = fp ? await idb('files', 'readonly', s => s.get('f:' + fp)) : null; return b ? new File([b], name || b.name || 'file', { type: b.type, lastModified: +fp.split('|').pop() || Date.now() }) : null; };
-    say('Opening "' + p.name + '"…'); proj = { id: p.id, created: p.created };
+    const st = p.state; expectedClips = (st.clips || []).length; savedMade = st.made !== false; const getF = async (fp, name) => { const b = fp ? await idb('files', 'readonly', s => s.get('f:' + fp)) : null; return b ? new File([b], name || b.name || 'file', { type: b.type, lastModified: +fp.split('|').pop() || Date.now() }) : null; };
+    say('Opening "' + p.name + '"…'); proj = { id: p.id, created: p.created, made: savedMade && !!(st.edit && st.edit.length) };
     reelTitle = (st.settings && st.settings.title) || p.name || '';
     const S = st.settings || {};
     keepSaved = st.kind !== 'talk' && !!(st.edit && st.edit.length);   // no plan / rebuild while it opens: its own edit comes back
@@ -9335,13 +9405,14 @@ async function openProject(id){
     const unreadable = (st.clips || []).length - sources.length;
     say(missing ? missing + ' file(s) of this Reel are no longer on this phone' : unreadable ? unreadable + ' clip(s) could not be read on this device' : 'Opened "' + p.name + '" · saved on this phone');
   }catch(err){ console.warn('project not opened:', err); say('This Reel could not be opened.'); notify('This Reel could not be opened.', 'err'); }
-  finally{ if(keepSaved && edit.length) aiDoneSig = inputSig(); lastSig = JSON.stringify(stateOf()); restoring = false; root.classList.remove('opening');
+  // (decided = made: a draft never made asks again on Make Reel, Free edit or Shubix AI)
+  finally{ if(keepSaved && edit.length && savedMade) aiDoneSig = inputSig(); lastSig = JSON.stringify(stateOf()); restoring = false; root.classList.remove('opening');
     // nothing to show (gone, or its files are not on this phone): say so, not a blank page
     if(!edit.length && !sources.length && expectedClips){ root.classList.add('openfail'); $('openh').textContent = 'This Reel could not be opened'; }
     // a Reel left in the Create steps (a song, no clips yet; or its clips, never made: Pricing was opened from Make Reel to buy
     // credits): not an empty editor, but its steps again, where it was left. Make Reel there asks Shubix AI or the Free edit
     // again, with the credits now on the account (a draft opened from Home or My Reels is /editor?p=…)
-    else if(!edit.length && (!sources.length || kind !== 'talk') && proj && /^\/(editor|create\/edit)$/.test(location.pathname)){
+    else if((!edit.length || !savedMade) && (!sources.length || kind !== 'talk') && proj && /^\/(editor|create\/edit)$/.test(location.pathname)){
       const slug = { talk: 'talking', photo: 'photo', copy: 'copy' }[kind] || 'music';
       location.replace('/create/' + slug + '?p=' + encodeURIComponent(proj.id) + '&step=' + (song ? 'clips' : 'choose'));
     } }
@@ -9452,6 +9523,8 @@ root.__studio = { aiPrice, askShort, askLow: () => aiGate(true), get songR(){ re
   exportFix: () => { lockedUsed().forEach(x => x.fix()); renderEDL(true); renderOvList(); sheetPaint(); }, caption: () => captionOf(),
   copies: () => sources.map((s, i) => ({ i, name: s.name, blob: s.edFile || null, w: s.edW || 0, h: s.edH || 0 })) };   // read by tests
 // the preview stops (the page or the screen is left); an export going on is never stopped by it
+// the editor's plan tools (views.ts): Pricing the same way as Make Reel's, the Reel saved and Back opens it again (2026-11-28)
+root.__studio.toPricing = where => toPricing(where);
 root.__studio.stopPreview = () => { if(!recording && !exporting && !exportBusy && (playing || starting)) stopAll(); };
 // another page of the website (a link, Back): nothing of the Reel goes on playing there
 { const off = () => root.__studio.stopPreview(); addEventListener('pagehide', off, SIG); }

@@ -13,7 +13,7 @@ const PACKAGES = ["core", "validations", "types", "utils", "video-engine"];
 const DIFFERENT = [
   "core/src/lib/collections.ts", "core/src/lib/features-list.ts", "core/src/lib/nav.ts", "core/src/lib/plan-locks.ts",
   "core/src/lib/shaders.ts",       // the app adds BEAUTY_FRAG (skin smoothing as one pass)
-  "core/src/lib/texts-studio.ts", "core/src/lib/texts.ts",
+  "core/src/lib/texts.ts",
   "validations/src/editor.ts", "types/src/index.ts",
 ];
 /** what the Reel itself is made by: these may never be in DIFFERENT */
