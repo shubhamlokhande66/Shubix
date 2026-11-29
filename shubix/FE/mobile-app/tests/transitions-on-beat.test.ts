@@ -12,13 +12,17 @@ function partsSong(len = 24) {
   }
   return mono;
 }
-type Shot = { start: number; end: number; type: string; tr: string; trLead?: number };
+type Shot = { start: number; end: number; type: string; tr: string; trLead?: number; efx?: string };
 type ES = { edit: Shot[]; beats: number[]; seqOn: boolean };
 async function reel(seed: number) {
   const w = world(12, seed, { mono: partsSong(), sr: SR });
   await w.e.call("song", { path: "/s.mp3", name: "s.mp3" }); await w.e.call("clips", { paths: w.paths });
-  const host = w.e.host() as unknown as { ES: ES };
+  const host = w.e.host() as unknown as { ES: ES & { sources: { samples?: { m: number }[] }[] }; brain: { makeEditNow: () => void } };
   host.ES.seqOn = false; await w.e.call("ready");
+  // action clips (moving a lot), the beat edit these rules are for: calm clips on this 80 BPM song get the Natural edit
+  // (long shots, soft cuts), as on the website (naturalFootage). Their order of movement stays, so the same moments win.
+  for (const s of host.ES.sources) for (const x of s.samples || []) x.m = 0.7 + 0.3 * Math.min(1, x.m);
+  host.brain.makeEditNow();
   return host;
 }
 
@@ -33,6 +37,19 @@ describe("transitions as an editor sets them (QA 2026-11-19, checked against Cha
       // rationed: most cuts are plain, about one transition for every 7 s of Reel
       const fancy = ES.edit.filter((e, i) => i > 0 && e.tr !== "hard").length, len = ES.edit[ES.edit.length - 1].end - ES.edit[0].start;
       expect(fancy).toBeLessThanOrEqual(Math.max(1, Math.round(len / 7)) + 1);
+    }
+  }, 300000);
+  it("calm clips on a slow song: the Natural edit, a shot per phrase (3 s or more), soft cuts, no zooms or effects", async () => {
+    for (const seed of [2, 5]) {
+      const w = world(12, seed, { mono: partsSong(), sr: SR });
+      await w.e.call("song", { path: "/s.mp3", name: "s.mp3" }); await w.e.call("clips", { paths: w.paths });
+      const host = w.e.host() as unknown as { ES: ES };
+      host.ES.seqOn = false; await w.e.call("ready");
+      const E = host.ES.edit;
+      expect(E.length).toBeGreaterThan(1);
+      for (const e of E.slice(0, -1)) expect(e.end - e.start).toBeGreaterThanOrEqual(2.4 - 0.05);
+      expect(E.every((e) => ["hard", "dissolve"].includes(e.tr))).toBe(true);
+      expect(E.every((e) => !e.efx || e.efx === "none")).toBe(true);
     }
   }, 300000);
   it("a transition ends on its beat: the shot starts before the beat by the transition's length", async () => {

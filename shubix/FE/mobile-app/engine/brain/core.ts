@@ -116,6 +116,7 @@ function aiDone(charged, failed){
 }
 // the AI's plan arrived: asked for in the chat, it is shown as a report and waits for Generate; otherwise it is used
 function dirArrived(key, d){
+  if(ES.chatWaiting && ES.chatSame){ ES.chatSame = false; EH.chatAnswer(EH.CHAT_SAME); return false; }   // the plan is the Reel as it is
   if(ES.chatWaiting){ const ask = ES.chatMsgs.filter(m => m.who === 'me').slice(-1)[0]?.text || ''; ES.chatPending = { key, slots: d.slots, story: d.story || '', texts: d.texts, actions: d.actions, cost: ES.chatCost, intent: parseDirectorVisualIntent(ask) }; EH.chatProposal(ES.chatPending); return false; }
   ES.aiDoneSig = EH.inputSig(); ES.regenOk = false;
   ES.director = { key, slots: d.slots, story: d.story || '', texts: d.texts, actions: d.actions }; ES.dirCache.set(key, ES.director); if(d.texts || d.actions) queueMicrotask(() => void aiApply(d)); return true;   // (after the shots are made: makeEdit)
@@ -318,7 +319,7 @@ function aiBudget(){
 }
 function dirRequest(cands){
   const per = Math.max(1, ES.buf.duration/30), music = EH.cutMusic(), pc = EH.paceNow();
-  const req = { mode: ES.mode, reelId: EH.reelIdNow(), ...(ES.tplKind ? { reelKind: ES.tplKind } : {}), ...(ES.chatAsk ? { chat: { n: ES.chatAsk.n, id: ES.chatAsk.id, text: ES.chatAsk.text } } : {}), wish: ES.wish.slice(-800), duration: +ES.buf.duration.toFixed(2), bpm: +(60/ES.period).toFixed(1), hook: ES.hookText.slice(0,60), story: (pc && pc.story || '').slice(0,160), reference: EH.refContext(),
+  const req = { mode: ES.mode, reelId: EH.reelIdNow(), ...(ES.tplKind ? { reelKind: ES.tplKind } : {}), ...(ES.chatAsk ? { chat: { n: ES.chatAsk.n, id: ES.chatAsk.id, text: ES.chatAsk.text }, ...(ES.chatAsk.current && ES.chatAsk.current.length ? { current: ES.chatAsk.current } : {}) } : {}), wish: ES.wish.slice(-800), duration: +ES.buf.duration.toFixed(2), bpm: +(60/ES.period).toFixed(1), hook: ES.hookText.slice(0,60), story: (pc && pc.story || '').slice(0,160), reference: EH.refContext(),
     clips: ES.sources.map((s,k)=>({ alias:'c'+(k+1), about: (s.ai && s.ai.about) || '', summary: (s.ai && s.ai.summary) || '', mood: (s.ai && s.ai.mood) || '' })),
     recent: EH.recentTools(), ...(ES.songFeel ? { song: ES.songFeel } : {}),
     allowed: { fx: Object.keys(EH.FX_NAME).filter(k => !EH.isLocked('fx', k)), tr: Object.keys(TR_DUR).filter(k => !EH.isLocked('tr', k)) },
@@ -634,10 +635,12 @@ const fillMedia = kind => ({ kind, name: { shade: 'End card (dark)', bars: 'Cine
 const mediaIndex = M => { let i = ES.lmedia.indexOf(M); if(i < 0){ ES.lmedia.push(M); i = ES.lmedia.length - 1; } return i; };
 async function brandFinish(){
   if(!ES.edit.length || ES.mode === 'copy' || ES.keepSaved) return;
-  const D = ES.buf ? ES.buf.duration : 0; if(!D) return;
+  // (a later run, or a new edit while the logo was read, wins: two runs both added their logo; the website's guard)
+  const gen = ES.editGen, run = ES.brandBusy = (ES.brandBusy || 0) + 1, D = ES.buf ? ES.buf.duration : 0; if(!D) return;
   const off = ES.brandOff || (ES.brandOff = { mark: false, end: false });
   const B = ES.brand, h = B ? handleOf(B.handle) : '', end = B && B.end && !off.end && (h || B.logoPath) ? endCardTime(D, (ES.beats || []).map(b => b - ES.edit[0].start)) : null;
   const M = B && B.logoPath && ((B.mark && !off.mark) || end) ? (ES.brandLogo && ES.brandLogo.path === B.logoPath ? ES.brandLogo : (ES.brandLogo = await EH.addLayerMedia({ kind: 'photo', path: B.logoPath, name: 'My logo', w: B.logoW || 512, h: B.logoH || 512 }))) : null;
+  if(ES.editGen !== gen || run !== ES.brandBusy) return;
   ES.layers = ES.layers.filter(L => L.brand !== 'auto'); ES.overlays = ES.overlays.filter(o => o.brand !== 'auto');
   if(M && B.mark && !off.mark) ES.layers.push({ id: ++ES.lySeq, m: mediaIndex(M), in: 0, ...JSON.parse(JSON.stringify(EH.LY0)), t0: 0, t1: end ? end.t0 : D, x: MARK.x, y: MARK.y, s: MARK.s, op: MARK.op, brand: 'auto', role: 'mark' });
   if(end){

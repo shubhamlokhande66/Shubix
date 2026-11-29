@@ -150,8 +150,9 @@ async function hearSong(){
   ES.songHeard = key; ES.songFeel = null;
   const tm = timeoutSignal(45000);   // the AI hears the song with retries on the server (20 s was cut short on QA, 2026-11-18)
   try{ const r = await EH.apiFetch('/api/studio/song?reel=' + encodeURIComponent(EH.reelIdNow()), { method:'POST', headers:{'Content-Type':'audio/wav'}, body, signal: tm.signal });
-    if(!r.ok) throw new Error('song ' + r.status); ES.songFeel = await r.json(); }
-  catch(e){ ES.songHeard = ''; console.warn('The song was not heard:', e); }
+    // another song (or part) chosen meanwhile: this answer is not about it (the website's guard)
+    if(!r.ok) throw new Error('song ' + r.status); const feel = await r.json(); if(ES.songHeard === key) ES.songFeel = feel; }
+  catch(e){ if(ES.songHeard === key) ES.songHeard = ''; console.warn('The song was not heard:', e); }
   finally{ tm.done(); }
 }
 async function paceRun(key){
@@ -211,7 +212,7 @@ async function directorRun(key){
     const slots = toSlots(res.slots, cands);
     if(!slots.some(x => x && !x.auto)) throw new Error('Shubix returned no usable plan.');
     EH.chatSync(res); if(typeof res.balance === 'number' && ES.aiInfo){ ES.aiInfo.balance = res.balance; EH.creditsChanged(); }
-    if(ES.chatAsk && req.chat) ES.chatAsk = null;   // that chat message is answered (and charged once)
+    if(ES.chatAsk && req.chat){ ES.chatAsk = null; ES.chatSame = !!(res.chat && res.chat.unchanged); }   // that chat message is answered (and charged once)
     if(!st.plans[mix]) st.plans[mix] = { slots, ctx, sig, story: res.story || '' };   // kept for the song's other parts
     if(late){
       // it came after the phone's edit was shown: offered, never swapped in under the person (or during an export)
