@@ -9255,13 +9255,24 @@ function stateOf(){
 function aiSaved(){
   try{ return JSON.parse(JSON.stringify({ pace: [...paceCache].slice(-6), song: [...songPace].slice(-4),
     dir: [...dirCache].slice(-6).map(([k, v]) => [k, { key: v.key, slots: v.slots, story: v.story || '' }]),
-    clips: sources.filter(s => s.ai && !s.removed).map(s => [fpOf(s), s.ai]) })); }
+    clips: sources.filter(s => s.ai && !s.removed).map(s => [fpOf(s), s.ai]),
+    // the Reel itself, as the server knows it: its id (its Shubix AI paid once, its free Ask Shubix changes counted on it),
+    // the person's choice for it and whether Shubix AI planned it. Without them a reopened Reel was a new Reel to the
+    // server: its first Ask Shubix message counted as making it (free, and its free changes started again), QA 2026-11-29
+    reel: reelId ? { id: reelId, yes: aiReel === reelId ? 1 : aiReel === 'no:' + reelId ? -1 : 0, planned: dirPlannedReel === reelId, used: chatUsed } : null })); }
   catch(e){ return null; }
 }
 // (its own name: as a second aiRestore it replaced the clips' one above, so no clip's labels ever came back and every
 // opened draft had Shubix AI look at its clips again)
-function aiRestoreSaved(a){
+function aiRestoreSaved(a, made){
   if(!a) return;
+  // the same Reel again (its id always: what it paid stays paid); its Shubix AI choice and plan only when it reached the
+  // editor: a Reel left before it asks Free edit / Shubix AI again at Make Reel (the person's rule, 2026-11-28)
+  const R = a.reel;
+  if(R && typeof R.id === 'string' && /^[A-Za-z0-9_-]{4,40}$/.test(R.id)){
+    reelId = R.id; chatUsed = Math.max(0, +R.used || 0);
+    if(made){ if(R.yes === 1) aiReel = reelId; else if(R.yes === -1){ aiReel = 'no:' + reelId; gateNo = reelId; } if(R.planned) dirPlannedReel = reelId; }
+  }
   for(const [k, v] of a.clips || []) if(v && Array.isArray(v.frames)) aiCache.set(k, v);
   for(const [k, v] of a.pace || []) paceCache.set(k, v);
   for(const [k, v] of a.song || []) songPace.set(k, v);
@@ -9385,7 +9396,7 @@ async function openProject(id){
     if(st.sec){ sec.len = st.sec.len; sec.auto = st.sec.auto; sec.start = st.sec.start;
       [...$('slen').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === (!sec.len ? '0' : [15,30,60].includes(sec.len) ? String(sec.len) : 'c'))));
       if(sec.len && ![15,30,60].includes(sec.len)){ $('slenc').value = sec.len; $('slencw').hidden = false; } $('sauto').hidden = !sec.len; $('lenhint').hidden = !sec.len; $('mwave').classList.toggle('drag', !!sec.len); }
-    aiRestoreSaved(st.ai);
+    aiRestoreSaved(st.ai, savedMade && !!(st.edit && st.edit.length));
     const clips = []; for(const c of st.clips || []){ const f = await getF(c.fp, c.name); if(f) clips.push(f); }
     const sf = st.song ? await getF(st.song.fp, st.song.name) : null;
     if(sf){ let cs = null; try{ cs = await idb('songs', 'readonly', s => s.get(st.song.fp)); }catch(e){} await loadMusic(sf, cs && cs.r ? { r: cs.r, aiDone: cs.aiDone } : null); }

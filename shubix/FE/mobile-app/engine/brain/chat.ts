@@ -20,18 +20,23 @@ async function chatApp(text){
   if(!applied && localDone && ES.edit.length) return { applied: true, answer: said || 'Done ✓' };
   return { applied, answer: applied ? 'Done ✓ Your Reel is edited the way you asked' + (ES.director && ES.director.story ? ': ' + ES.director.story : '.') : said || (ES.chatWaiting ? 'Shubix is still working on it. Ask again in a moment.' : 'OK') };
 }
+// what the Reel is now, sent with an Ask Shubix change: the server says when its answer is that same Reel and changes
+// nothing (chat.unchanged), and the chat says so instead of offering a plan that is the Reel as it is (the website's, 2026-11-23)
+const chatCurrent = () => ES.edit.slice(0, 150).map((e, i) => ({ i, clip: 'c' + (e.src + 1), at: +e.in.toFixed(2), transition: e.tr || 'hard', effect: e.efx || 'none', speed: EH.speedKey(e.sp) }));
+const CHAT_SAME = 'That is how your Reel already is, so nothing changed and no credits were used. Tell me what to do differently.';
 async function chatPatch(text, n, id){
   ES.chatWaiting = true; ES.chatPending = null; EH.chatUiBusy(true); EH.chatSay('ai', 'Changing just that part', true);
   const tm = EH.timeoutSignal(45000);
   try{
     const cands = EH.directorCandidates(); ES.dirCands = cands;
     const { req } = EH.dirRequest(cands), key = EH.dirKey(), len = i => ES.edit[i].end - ES.edit[i].start;
-    req.patch = { ask: text, current: ES.edit.map((e, i) => ({ i, clip: 'c' + (e.src + 1), at: +e.in.toFixed(2), transition: e.tr || 'hard', effect: e.efx || 'none', speed: EH.speedKey(e.sp) })) };
+    req.patch = { ask: text, current: chatCurrent() };
     req.chat = { n, id, text };
     const r = await EH.apiFetch('/api/studio/direct', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req), signal: tm.signal });
     const res = await r.json().catch(() => ({}));
     if(!r.ok) throw new Error((res.error && res.error.message) || ('Shubix could not change it (' + r.status + ').'));
     EH.chatSync(res); if(typeof res.balance === 'number' && ES.aiInfo){ ES.aiInfo.balance = res.balance; EH.creditsChanged(); }
+    if(res.chat && res.chat.unchanged){ chatAnswer(CHAT_SAME); return; }
     const base = ES.director && ES.director.key === key ? ES.director.slots.slice() : ES.edit.map((e, i) => ({ cand: { src: e.src, in: e.in }, tr: e.tr, fx: e.efx, sp: EH.speedKey(e.sp),
       keys: (e.acc || []).map(q => ({ at: q.at, do: q.do })), move: (e.ak || []).map(q => ({ at: q.t / Math.max(0.05, len(i)), s: q.s, x: q.x, y: q.y, r: q.r, ez: q.ez })), cs: e.cs || null, why: '' }));
     const got = EH.toSlots(res.slots, cands), changed = new Set();
@@ -135,7 +140,7 @@ async function chatSend(text){
   if(size === 'small') return chatPatch(text, n, id);
   EH.chatLocal(text);
   ES.wish = ES.chatMsgs.filter(m => m.who === 'me').map(m => m.text).join(' · ').slice(-800);
-  ES.chatAsk = { n, id, text };
+  ES.chatAsk = { n, id, text, current: ready ? chatCurrent() : null };
   ES.chatWaiting = true; ES.chatPending = null; EH.chatUiBusy(true); EH.chatSay('ai', 'Planning your Reel: checking every clip', true);
   ES.dirFailedKey = ''; ES.paceFailedKey = '';
   const asked = ES.chatMsgs.length;
@@ -151,5 +156,5 @@ function chatAnswer(text){ EH.chatClearWait(); EH.chatSay('ai', text); ES.chatMs
 /* Shubix AI's history: what it did to this Reel (looked at the clips, chose the pace, planned the shots, could not and left
  * the phone's edit), kept with the Reel and shown in Ask Shubix (the website's aiLog) */
 function aiLog(text){ const last = ES.chatMsgs[ES.chatMsgs.length - 1]; if(last && last.text === text) return; ES.chatMsgs.push({ at: Date.now(), who: 'ai', text, log: true }); }
-  return { chatApp, chatPatch, chatSend, chatAnswer, aiLog };
+  return { chatApp, chatPatch, chatSend, chatAnswer, aiLog, chatCurrent, CHAT_SAME };
 }
