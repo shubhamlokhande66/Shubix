@@ -46,21 +46,38 @@ export function ReviewPrompt() {
 
   useEffect(() => {
     if (!signedIn) return;
+    // never over another popup (it stood over "Pick up where you left off?" when the studio opened, QA 2026-11-28): asked
+    // once none is open; the export sheet is not one (the question comes after the download, as before)
+    // a studio page: not before the studio has started and had a few seconds for its own questions (it starts after
+    // the page, late on a slow phone, and its "Pick up" came up over this one)
+    let studioAt = 0;
+    const studioBusy = () => {
+      const s = document.querySelector(".brs") as (HTMLElement & { __studio?: unknown }) | null;
+      if (!s) return false;
+      if (!s.__studio) return true;
+      if (!studioAt) studioAt = Date.now();
+      return Date.now() - studioAt < 4000;
+    };
+    const busy = () => studioBusy() || [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].some((el) => !el.closest(".xsh") && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
+    const ask = (id: string) => {
+      window.clearTimeout(timer.current);
+      const go = () => { if (busy()) { timer.current = window.setTimeout(go, 1500); return; } setRating(0); setComment(""); setImprovement(""); setDone(false); setError(""); setReelId(id); };
+      timer.current = window.setTimeout(go, 2500);
+    };
     const onDone = (e: Event) => {
       const id = String((e as CustomEvent<{ reelId?: string }>).detail?.reelId ?? "");
       // the phone app's hidden studio (/engine) is never seen: no pop-up there
       if (!/^[A-Za-z0-9_-]{4,40}$/.test(id) || asked(id) || window.location.pathname.startsWith("/engine")) return;
       setPending(id);
-      window.clearTimeout(timer.current);
       // a moment first: the finished Reel and its download/share come up before this
-      timer.current = window.setTimeout(() => { setRating(0); setComment(""); setImprovement(""); setDone(false); setError(""); setReelId(id); }, 2500);
+      ask(id);
     };
     window.addEventListener(REEL_EXPORTED, onDone);
     // a Reel exported last time and never asked about (the page closed before the question came): asked now, after a
     // moment, on any page but the studio's own engine
     const left = pending();
     if (left && /^[A-Za-z0-9_-]{4,40}$/.test(left) && !asked(left) && !window.location.pathname.startsWith("/engine"))
-      timer.current = window.setTimeout(() => { setRating(0); setComment(""); setImprovement(""); setDone(false); setError(""); setReelId(left); }, 2500);
+      ask(left);
     return () => { window.removeEventListener(REEL_EXPORTED, onDone); window.clearTimeout(timer.current); };
   }, [signedIn]);
 

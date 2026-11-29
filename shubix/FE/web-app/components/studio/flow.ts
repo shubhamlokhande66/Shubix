@@ -67,7 +67,17 @@ export function initFlow(root: HTMLElement): () => void {
   let checking = false, wantGen = false, aiLater = false; // Generate pressed: the popup shows what is left, and it goes on by itself
   // back from signing in (?go=1): Generate is pressed by itself once the saved Reel is read again; signInOk: the account
   // check before Generate is done
-  let autoGo = q.get("go") === "1", signInOk = false;
+  // go=1, or ask=1 (back from Pricing, its link or the browser's Back): Make Reel's popup again once the Reel is back
+  // askBack: nothing was chosen for this Reel yet (the edit made while reading was saved with it): the popup, not that edit
+  // (kept on the page's root until used: a second start of this flow on the same page, React's development double start,
+  // found the address already cleaned, so the popup never came and the loader stayed, 2026-11-28 on localhost)
+  let askBack = (q.get("ask") === "1" && q.has("p")) || root.dataset.askBack === "1";
+  let autoGo = q.get("go") === "1" || askBack || root.dataset.autoGo === "1", signInOk = false;
+  if (askBack) root.dataset.askBack = "1";
+  if (autoGo) root.dataset.autoGo = "1";
+  // ✕ on Make Reel's popup (or off to Pricing): nothing was chosen, so the preview waits for the choice and does not show
+  // the edit made while reading (it looked as if the Reel was made, 2026-11-28)
+  let choiceWait = askBack;   // (back from Pricing: nothing chosen yet either)
   // Shubix makes the Reel by itself: once the song and the clips are read (and the edit is made behind the screen), a
   // short countdown, then Generate as if pressed (Shubix AI's price, sign-in and the other questions still come). A tap
   // anywhere in the studio during it waits: the creator is adding or changing something, and presses Generate when done.
@@ -87,7 +97,8 @@ export function initFlow(root: HTMLElement): () => void {
   // signInNeed: known to be signed out, so Make Reel opens sign-in at once (no question first)
   let signInNeed = false;
   if (!inEngine) void needsSignIn().then((need) => { if (!need) signInOk = true; else signInNeed = true; }).catch(() => {});
-  const setAddress = (url: string) => { if (!inEngine) history.replaceState(history.state, "", url); };
+  // (not once the page is leaving for Pricing: its address is the saved Reel's for the browser's Back, data-leaving)
+  const setAddress = (url: string) => { if (!inEngine && !root.dataset.leaving) history.replaceState(history.state, "", url); };
   // a tool open on the phones' Reel (Edit Options) is a screen of its own too: Back closes it
   let toolMarked = "";
   const mark = (push: boolean) => {
@@ -144,10 +155,12 @@ export function initFlow(root: HTMLElement): () => void {
     setFlag($("flenslot"), "hidden", !ask || $("lenrow").hidden);
     if (on) {
       if ($("clipsnd").parentElement !== $("fsndslot")) $("fsndslot").append($("clipsnd"));
-      if (!phone() && $("aspect").parentElement !== $("faspslot")) $("faspslot").append($("aspect"));
-      if (phone() && $("aspect").parentElement === $("faspslot")) homes.asp.append($("aspect"));
+      // (the format is chosen in the editor: no Reel format beside the steps on computers either, 2026-11-28)
+      if ($("aspect").parentElement === $("faspslot")) homes.asp.append($("aspect"));
       // the made Reel plays in the preview card (the engine's own canvas and play button, moved here until Generate)
-      const inCard = !phone() && made();
+      // no Reel preview beside the steps any more (2026-11-28, the owner): the edit made while the clips are read looked like a
+      // finished Reel before anything was chosen; the Reel is seen once Generate Reel opens it
+      const inCard = false;
       if (inCard && pvbox.parentElement !== $("fprevbox")) $("fprevbox").append(pvbox);
       if (!inCard && pvbox.parentElement === $("fprevbox")) homes.pv.insertBefore(pvbox, homes.pvNext);
     } else {
@@ -377,6 +390,7 @@ export function initFlow(root: HTMLElement): () => void {
       let moved = false;
       if (slug && /^\/(editor|create\/edit)$/.test(u.pathname)) { u.pathname = `/create/${slug}`; u.searchParams.delete("p"); u.searchParams.delete("session"); moved = true; }
       if ((u.searchParams.get("step") ?? "") !== want) { if (want) u.searchParams.set("step", want); else u.searchParams.delete("step"); moved = true; }
+      if (u.searchParams.has("ask")) { u.searchParams.delete("ask"); moved = true; }   // (asked once: a reload does not ask again)
       if (moved) setAddress(u.pathname + u.search + u.hash);
     }
     setClass(root, "flive", true); for (const id of ["fhead", "fintro"]) setClass($(id), "invisible", false); // the kind's own words are in: the flow can be seen
@@ -444,8 +458,8 @@ export function initFlow(root: HTMLElement): () => void {
     setText($("freadyt"), aiDone ? "Your Reel is ready!" : aiGo ? "Shubix is editing your Reel…" : "Ready to create your Reel!");
     setText($("freadys"), aiDone ? (openWait ? "Opening your Reel…" : "Press Generate Reel to open it again.") : aiGo ? "Every clip, every beat: it takes a moment." : ready ? "Press Generate Reel to start Shubix." : copy && !refName && !songOk() ? "Pick the Reel to match, then add your clips."
       : copy && songComing ? "Taking the song from the Reel you match…" : !songOk() ? "Add your song, then your clips." : "Add your clips, then press Generate.");
-    setText($("fprevnote"), aiDone ? "Your Reel is ready" : "Your Reel appears here");
-    setClass($("fprevbox"), "ready", made());
+    setText($("fprevnote"), aiDone ? "Your Reel is ready" : choiceWait ? "Waiting for your choice: press Generate Reel" : "Your Reel appears here");
+    setClass($("fprevbox"), "ready", made() && !choiceWait);
     paintAi();
     // the phones' analysing screen: the Reel opens once it is made
     if (step === "analyse" && made() && !aiWorking()) { revealed = true; mark(false); setTimeout(apply, 350); }   // Back from the Reel: the clips
@@ -454,7 +468,7 @@ export function initFlow(root: HTMLElement): () => void {
       if (stopped().song || stopped().clips || !!stop || (!reading && !songComing && !goes)) wantGen = false;
       else if (ready && !busy && working.size === 0 && !aiLater) { aiLater = true; setTimeout(() => { aiLater = false; wantGen = false; const g = $<HTMLButtonElement>("fgen"); g.disabled = false; g.click(); }, 0); }
     }
-    if (autoGo && ready && !busy && working.size === 0 && !has("opening")) { autoGo = false; setTimeout(() => { const g = $<HTMLButtonElement>("fgen"); g.disabled = false; g.click(); }, 0); }
+    if (autoGo && ready && !busy && working.size === 0 && !has("opening")) { autoGo = false; delete root.dataset.autoGo; delete root.dataset.askBack; root.classList.remove("askwait"); setTimeout(() => { const g = $<HTMLButtonElement>("fgen"); g.disabled = false; g.click(); }, 0); }
     // Stop pressed in the popup: the Reel is not made by itself after it (a clip removed then, the rest read, counted down
     // and opened the popup again: QA 2026-11-18); Generate makes it
     if (!autoOff && (stopped().song || stopped().clips)) autoStop(true);
@@ -514,10 +528,20 @@ export function initFlow(root: HTMLElement): () => void {
     if (depth > 0) { history.back(); return; } // the screen before, as the browser's own Back does
     // opened part way (no screen before it in this visit): the screen before takes this entry's place. A new entry here would
     // be "the screen before" for the next Back, and Back would go round between two screens
-    if (has("fpost") && revealed) return go("clips", false); // the Reel → back to the clips
+    // the Reel → back to the clips (computers too: their editor has no "fpost", and a Reel opened from My Reels or "Pick up"
+    // left Shubix for the page before it, another site, QA 2026-11-28)
+    if (revealed && (has("fpost") || made())) return go("clips", false);
     const o = order(), i = o.indexOf(step);
     if (phone() && i > 0) return go(o[i - 1], false);
-    if (history.length > 1) history.back();
+    // the page before: only when it was Shubix's own (the studio's Back never leaves for another site)
+    let ours = false;
+    try {
+      ours = !!document.referrer && new URL(document.referrer).origin === location.origin;
+      // reached inside Shubix without a page load (My Reels → the editor): the page first loaded was not the studio's
+      const first = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.name;
+      if (first && !/^\/(create|editor)(\/|$)/.test(new URL(first).pathname)) ours = true;
+    } catch { /* no referrer */ }
+    if (ours && history.length > 1) history.back();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- plain DOM code, leaving the studio is a full load
     else location.href = "/";
   };
@@ -595,13 +619,16 @@ export function initFlow(root: HTMLElement): () => void {
         const enough = (await st?.askShort?.()) ?? "go";
         if (enough === "stop") { apply(); return; }
         if (enough === "again") { wantGen = true; apply(); return; }
-        const change = st?.changeGate ? await st.changeGate() : "go";   // changed since the Reel was made: a new Reel, or the old one
+        // nothing chosen for this Reel yet (back from Pricing, or its popup closed with ✕): asked again, never "the same Reel"
+        // (the edit made while reading was saved with it and counted as made: ✕, then Make Reel opened the editor, 2026-11-28)
+        const change = askBack || choiceWait ? "go" : st?.changeGate ? await st.changeGate() : "go";   // changed since the Reel was made: a new Reel, or the old one
+        askBack = false; delete root.dataset.askBack;
         if (change === "stay") return;
         if (change === "old") return st?.keepOldReel?.();
         const r = change === "same" ? "skip" : st?.upsell ? await st.upsell() : "skip";   // (nothing changed: the same Reel, no new credits)
         if (r === "close" && change === "new") return st?.keepOldReel?.();
-        if (r === "upgrade" || r === "close") return;
-        aiGo = true; openWait = true; apply();
+        if (r === "upgrade" || r === "close") { choiceWait = true; apply(); return; }
+        choiceWait = false; aiGo = true; openWait = true; apply();
         // the popup shows the work on every screen size; the Reel opens once Shubix is done
         await new Promise((ok) => setTimeout(ok, 400)); apply();
         // the AI's Reel, not the first one: as long as work goes on (50 clips may take minutes; a fixed 3 minutes closed the
@@ -796,5 +823,20 @@ export function initFlow(root: HTMLElement): () => void {
   // this page's first screen (a reload starts the flow again: the song and clips were not kept)
   mark(false);
   apply();
-  return () => { ac.abort(); mo.disconnect(); ro.disconnect(); refMo.disconnect(); place(false); };
+  // go=1 / back from Pricing: nothing else may come to look again once the Reel is back (the last reading ended before
+  // it was ready, 2026-11-28 on qa: the popup never opened), so it is looked at each second for up to 3 minutes
+  if (autoGo) {
+    // back from Pricing: a loader over the page until the popup opens (the page looked done for 2-3 s and was clicked)
+    if (askBack) { root.classList.add("askwait"); setText($("openh"), "Getting your Reel back…"); setText($("openstep"), "Your song and clips, then how to make it"); }
+    const t0 = Date.now(), tick = setInterval(() => {
+      if (!autoGo || Date.now() - t0 > 180_000) { clearInterval(tick); root.classList.remove("askwait"); }
+      else {
+        // it could not open, or another question came first (too few clips…): the loader does not cover it
+        const pop = root.querySelector<HTMLElement>("#cconf");
+        if (has("openfail") || (pop && pop.getBoundingClientRect().height > 0)) root.classList.remove("askwait");
+        if (askBack && !has("opening")) { setText($("openh"), "Getting your Reel back…"); setText($("openstep"), "Your song and clips, then how to make it"); } apply(); }
+    }, 1000);
+    ac.signal.addEventListener("abort", () => clearInterval(tick));
+  }
+  return () => { root.classList.remove("askwait"); ac.abort(); mo.disconnect(); ro.disconnect(); refMo.disconnect(); place(false); };
 }

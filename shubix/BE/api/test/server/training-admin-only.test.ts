@@ -19,7 +19,9 @@ vi.mock("@/server/trends/references", () => ({
   listReferences: async () => [], createReference: async () => ({ id: "t" }), updateReference: async () => ({}), deleteReference: async () => undefined,
   addVideos: async () => ({}), removeVideo: async () => ({}),
 }));
-vi.mock("@/server/studio/styles", async (orig) => ({ ...(await orig<typeof import("../../src/server/studio/styles")>()), saveStyle: async () => ({ id: "s" }), suggestStyle: async () => ({ ok: true }), listSuggestions: async () => ({ items: [], total: 0 }) }));
+vi.mock("@/server/studio/styles", async (orig) => ({ ...(await orig<typeof import("../../src/server/studio/styles")>()), saveStyle: async () => ({ id: "s" }), suggestStyle: async () => ({ ok: true }), listSuggestions: async () => ({ items: [], total: 0 }),
+  // the learning log (no database in this test: it answered 500 for the administrator)
+  learnReport: async () => ({ reels: 0 }), learnedNames: async () => ({ names: [] }), saveLearnLog: async () => ({ ok: true }) }));
 
 const req = (url: string, method: string, admin: boolean, body?: unknown) =>
   new Request("http://x" + url, { method, headers: { "content-type": "application/json", ...(admin ? { "x-test-admin": "1" } : {}) }, body: body ? JSON.stringify(body) : undefined });

@@ -71,9 +71,12 @@ describe("administrators", () => {
     const admin = await user("owner1@x.com"), other = await user("free@x.com");
     expect(await withUser(admin, () => C.charge("studio_ai", "r1", "AI Reel"))).toBe(0);
     expect((await withUser(admin, () => C.chargeOnce("studio_ai", "r2", "AI Reel"))).taken).toBe(0);
-    await expect(withUser(other, () => C.charge("studio_ai", "r3", "AI Reel"))).rejects.toThrow(/credit/);
+    // a new account's 10 welcome credits (Admin → Marketing, since 2026-11-24) pay one AI Reel; the next needs credits
+    expect(await withUser(other, () => C.charge("studio_ai", "r3", "AI Reel"))).toBe(10);
+    await expect(withUser(other, () => C.charge("studio_ai", "r3b", "AI Reel"))).rejects.toThrow(/credit/);
     const due = await user("owner2@x.com", false); // an admin whose daily code is due: charged like everyone
-    await expect(withUser(due, () => C.charge("studio_ai", "r4", "AI Reel"))).rejects.toThrow(/credit/);
+    expect(await withUser(due, () => C.charge("studio_ai", "r4", "AI Reel"))).toBe(10);
+    await expect(withUser(due, () => C.charge("studio_ai", "r4b", "AI Reel"))).rejects.toThrow(/credit/);
   });
 
   it("ask an admin account for an emailed code at sign-in; the admin pages open only with it, for a day", async () => {
