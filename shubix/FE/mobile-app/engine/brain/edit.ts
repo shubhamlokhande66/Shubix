@@ -100,6 +100,8 @@ const LIFE_TAGS = /travel|wedding|devot|temple|prayer|festival|diwali|holi|ganpa
 const ACTION_TAGS = /dance|gym|workout|sport|action|car|bike|race|stunt|party|club|skate/;
 function naturalFootage(){
   if(ES.mode !== 'auto' || !ES.sources.length) return false;
+  // clips shorter than the Reel play slowed to fill it (shortReel): "as filmed" would run them past their end (QA 2026-11-29)
+  if(ES.buf && ES.sources.reduce((a, s) => a + (s.removed ? 0 : s.dur || 0), 0) < ES.buf.duration) return false;
   let n = 0, act = 0, life = 0, faces = 0;
   for(const src of ES.sources){
     const S = src.samples || []; if(!S.length) continue; n++;

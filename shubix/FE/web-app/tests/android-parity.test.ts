@@ -18,6 +18,9 @@ describe("Android does what the website does", () => {
       "const keep = !last || (part && since >= 2.4) || since >= want - 0.1 || s.end - last.start > 8.5;",
     ]) { expect(web).toContain(line); expect(flat(edit)).toContain(line); }
     expect(flat(edit)).toContain("|| (!ai && naturalFootage()) ||");
+    // clips shorter than the Reel play slowed to fill it: never "as filmed" (QA 2026-11-29: it ran a 4 s clip past its end)
+    const short = "if(buf && sources.reduce((a, s) => a + (s.removed ? 0 : s.dur || 0), 0) < buf.duration) return false;";
+    expect(web).toContain(short); expect(flat(edit)).toContain(short);
     expect(flat(reel)).toContain("if(!e.fxByDir){ e.efx = 'none'; e.why = 'natural: the clip as filmed'; }");
     expect(flat(reel)).toContain("if(!natural) motionMatch();");
   });
