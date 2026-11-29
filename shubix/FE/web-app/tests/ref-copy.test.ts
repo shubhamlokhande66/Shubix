@@ -88,7 +88,7 @@ describe("Copy a Reel: what is known only by its look", () => {
     expect(web).toContain("as the studio plans one: the whole lead"); expect(reel).toContain("as the studio plans one: the whole lead");
     expect(web).toContain("if(!dirInfo && shared && !copyExact())"); expect(reel).toContain("if(!dirInfo && shared && !EH.copyExact())");
     // another Reel to match: the last one's photo boxes go, and its song follows when the song was the last Reel's own
-    expect(web).toContain("await photoBoxes(0, 'ref')"); expect(web).toContain("layers = layers.filter(L => L.boxes !== 'ref')");
+    expect(web).toContain("await photoBoxes(0, 'ref', R.boxes)"); expect(web).toContain("layers = layers.filter(L => L.boxes !== 'ref')");
     expect(native).toContain('L.boxes !== "ref"'); expect(flow).toContain('(!done("s1") || songFollows)');
   });
   it("the panel transitions exist in both engines and the server", () => {
