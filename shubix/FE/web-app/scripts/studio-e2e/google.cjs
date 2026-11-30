@@ -18,7 +18,7 @@ const short = (u) => { try { const x = new URL(u); return (x.host === new URL(BA
 // one run: `how` says how the API and Google behave
 async function run(browser, id, how) {
   const log = (...a) => console.log(`[${id}]`, ...a);
-  const ctx = await browser.newContext({ ...PHONE });
+  const ctx = await browser.newContext({ ...PHONE, serviceWorkers: 'block' });
   let signedIn = false, n = 0, starts = 0, callbacks = 0;
   const cookieOf = (h, k) => (new RegExp('(?:^|;\\s*)' + k + '=([^;]*)').exec(h || '') || [])[1] || '';
   const me = () => ({ authEnabled: true, user: signedIn ? { id: 'u1', email: 'someone@example.com', emailVerified: true } : null });
@@ -35,7 +35,9 @@ async function run(browser, id, how) {
       const g = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       g.search = new URLSearchParams({ redirect_uri: BASE + '/api/auth/google/callback', state, prompt: 'select_account' }).toString();
       const next = u.searchParams.get('next') || '/';
-      return route.fulfill({ status: 302, headers: { Location: g.toString(), 'Set-Cookie': `g_oauth=${state}.${Buffer.from(JSON.stringify({ n: next })).toString('base64url')}; Max-Age=600; Path=/api/auth/google; HttpOnly; SameSite=Lax` } });
+      // (as a page that goes on at once, not a 302: a redirect's next request is not seen by this script, and Google's
+      // real page would answer)
+      return route.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><script>location.replace(${JSON.stringify(g.toString())})</script>`, headers: { 'Set-Cookie': `g_oauth=${state}.${Buffer.from(JSON.stringify({ n: next })).toString('base64url')}; Max-Age=600; Path=/api/auth/google; HttpOnly; SameSite=Lax` } });
     }
     if (p === '/api/auth/google/callback') {
       callbacks++;
@@ -63,8 +65,8 @@ async function run(browser, id, how) {
   const watch = (p, why) => { const k = pages.length; pages.push(p); log(`TAB ${k} opened (${why}) at ${short(p.url())}`);
     p.on('framenavigated', (f) => { if (f === p.mainFrame()) log(`TAB ${k} → ${short(f.url())}`); });
     p.on('close', () => log(`TAB ${k} closed`)); p.on('pageerror', (e) => log(`TAB ${k} PAGE ERROR ${String(e.message).slice(0, 200)}`)); };
-  ctx.on('page', (p) => { if (!pages.includes(p)) watch(p, 'by the page'); });
   const page = await ctx.newPage(); watch(page, 'by the person');
+  ctx.on('page', (p) => { if (!pages.includes(p)) watch(p, 'by the page'); });
   const open = () => pages.filter((p) => !p.isClosed());
   const tapGoogle = async (p) => { const b = p.getByRole('button', { name: /google/i }).first(); await b.waitFor({ timeout: 30000 }); await b.tap(); log(`tapped Continue with Google on ${short(p.url())}`); };
   const shot = async (p, name) => { try { const b = await p.screenshot({ type: 'jpeg', quality: 40 }); fs.writeFileSync(path.join(OUT, `${id}-${name}.jpg`), b); if (process.env.SHOTS_IN_LOG !== '0') console.log(`SHOT ${id}-${name} ${b.toString('base64')} END`); } catch { /* closed */ } };
