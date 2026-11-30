@@ -5,7 +5,8 @@ import { Container, getContainer } from "@cloudflare/containers";
  * stays up while its job runs and sleeps a few minutes after (billed only while up).
  *   cron "30 0 * * *"    make     (06:00 IST)
  *   cron "40 7,13 * * *" publish  (13:10 and 19:10 IST: post, collect the numbers, report)
- * By hand: POST /run/make | /run/publish | /run/report and GET /status, with "Authorization: Bearer <AUTOPOST_KEY>". */
+ * Only when Admin → Autopost says Cloudflare (chosenRunner); else GitHub's workflow runs them.
+ * By hand (always, whatever is chosen): POST /run/make | /run/publish | /run/report and GET /status, with "Authorization: Bearer <AUTOPOST_KEY>". */
 
 interface Env {
   BOX: DurableObjectNamespace<AutopostBox>;
@@ -49,10 +50,30 @@ async function run(env: Env, what: string): Promise<Response> {
   return c.fetch(new Request(`http://box/run/${what}`, { method: "POST" }));
 }
 
+/** Where Autopost runs (Admin → Autopost: "github" or "cloudflare"), asked of the API before a scheduled job; GitHub's
+ * workflow asks the same, so only one of them makes and posts. The API may be asleep: asked for up to ~2 min. */
+async function chosenRunner(env: Env): Promise<string | null> {
+  const api = typeof env.AUTOPOST_API === "string" ? env.AUTOPOST_API.replace(/\/$/, "") : "", key = env.AUTOPOST_KEY;
+  if (!api || !key) return null;
+  for (let i = 0; i < 6; i++) {
+    try {
+      const r = await fetch(`${api}/api/autopost/runner`, { headers: { "x-autopost-key": key }, signal: AbortSignal.timeout(20_000) });
+      if (r.ok) return String(((await r.json()) as { runner?: unknown }).runner ?? "");
+    } catch { /* asleep: asked again */ }
+    await new Promise((ok) => setTimeout(ok, 5000));
+  }
+  return null;
+}
+
 export default {
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
     const what = event.cron === MAKE_CRON ? "make" : "publish";
-    ctx.waitUntil(run(env, what).then(async (r) => console.log(`autopost cron ${event.cron}: ${what} ${r.status} ${await r.text()}`)));
+    ctx.waitUntil((async () => {
+      const runner = await chosenRunner(env);
+      if (runner !== "cloudflare") { console.log(`autopost cron ${event.cron}: ${what} not run here (Admin → Autopost runs it on ${runner ?? "? (the API did not answer)"})`); return; }
+      const r = await run(env, what);
+      console.log(`autopost cron ${event.cron}: ${what} ${r.status} ${await r.text()}`);
+    })());
   },
   async fetch(req: Request, env: Env): Promise<Response> {
     const key = env.AUTOPOST_KEY;

@@ -24,6 +24,7 @@ export function AutopostTab() {
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-5">
       <p className="m-0 text-[12.5px] text-muted">Shubix&apos;s own daily video for Instagram, Facebook and YouTube: made every morning from a song and clips below, posted at its hour once you approve it. The songs and clips here are only for these marketing videos: people never see them.</p>
+      <RunsOn />
       <div className="flex gap-2" role="tablist">
         {PARTS.map((p) => <Button key={p.id} size="sm" role="tab" aria-selected={part === p.id} variant={part === p.id ? "primary" : "secondary"} onClick={() => setPart(p.id)}>{p.label}</Button>)}
       </div>
@@ -34,6 +35,34 @@ export function AutopostTab() {
       {part === "songs" && <><FreeSongs /><AutopostSongs /></>}
       {part === "clips" && <AutopostClips />}
     </div>
+  );
+}
+
+// ------------------------------------------------------------------ Where it runs: GitHub Actions or Cloudflare
+const RUNNERS = [
+  { id: "github" as const, label: "GitHub", hint: "GitHub Actions (free while the repository is public)" },
+  { id: "cloudflare" as const, label: "Cloudflare", hint: "Cloudflare container (about ₹300 a month; the repository can be private)" },
+];
+
+/** Both are scheduled at the same hours; each asks first and only the chosen one makes and posts. The other is the
+ * fallback when one breaks: one click here. */
+function RunsOn() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["admin", "autopost-runner"], queryFn: api.autopostRunner });
+  const set = useMutation({ meta: { errorShown: true }, mutationFn: api.setAutopostRunner, onSuccess: (d) => qc.setQueryData(["admin", "autopost-runner"], d) });
+  const now = set.isPending ? set.variables : q.data?.runner;
+  return (
+    <Card className="flex flex-wrap items-center gap-3">
+      <div className="grid gap-0.5">
+        <span className="text-[13.5px] font-semibold">Where it runs</span>
+        <span className="text-[12px] text-muted">{RUNNERS.find((r) => r.id === now)?.hint ?? "…"}. The next morning&apos;s run uses this.</span>
+      </div>
+      <div className="ml-auto flex gap-2" role="radiogroup" aria-label="Where Autopost runs">
+        {RUNNERS.map((r) => <Button key={r.id} size="sm" role="radio" aria-checked={now === r.id} variant={now === r.id ? "primary" : "secondary"} disabled={q.isLoading || set.isPending}
+          onClick={() => { if (now !== r.id) set.mutate(r.id); }}>{r.label}</Button>)}
+      </div>
+      {(q.isError || set.isError) && <ErrorBanner message={errorMessage(q.error ?? set.error)} />}
+    </Card>
   );
 }
 

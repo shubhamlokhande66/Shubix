@@ -407,6 +407,9 @@ export const api = {
   researchTrends: () => request<TrendDay>("/api/admin/autopost/trends", { method: "POST", body: JSON.stringify({ force: true }) }, 330_000),
   decideShowcase: (id: string, action: "approve" | "reject") => request<{ ok: boolean; jobId?: string }>(`/api/admin/autopost/showcase/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ action }) }, 300_000),
   autopostJobs: () => request<{ jobs: AutopostJob[] }>("/api/admin/autopost/jobs"),
+  /** Admin → Autopost: where it runs, GitHub Actions or Cloudflare (both are scheduled; only this one makes and posts) */
+  autopostRunner: () => request<{ runner: "github" | "cloudflare"; updatedAt: number | null }>("/api/admin/autopost/runner"),
+  setAutopostRunner: (runner: "github" | "cloudflare") => request<{ runner: "github" | "cloudflare"; updatedAt: number | null }>("/api/admin/autopost/runner", { method: "PUT", body: JSON.stringify({ runner }) }),
   deleteAutopostJob: (id: string) => request<{ ok: boolean }>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
   changeAutopostJob: (id: string, c: { action: "approve" | "skip" | "edit"; caption?: string; title?: string }) => request<AutopostJob>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(c) }),
   // Admin → Songs → Song sites: where the studio's Get songs sends people (server/songSites.ts)
