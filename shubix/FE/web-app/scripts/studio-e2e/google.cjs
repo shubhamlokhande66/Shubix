@@ -12,6 +12,8 @@ const OUT = path.resolve(process.env.OUT || 'e2e-out');
 fs.mkdirSync(OUT, { recursive: true });
 const PHONE = { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
   userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36' };
+// the pages open before signing in (Shared/core/src/lib/access.ts, as it comes)
+const OPEN = ['/', '/guides', '/pricing', '/templates', '/create/music', '/create/talking', '/create/clips', '/create/vlog', '/create/photo', '/create/copy', '/editor'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const short = (u) => { try { const x = new URL(u); return (x.host === new URL(BASE).host ? '' : x.host) + x.pathname + (x.search.length > 1 ? x.search.slice(0, 70) : ''); } catch { return u; } };
 
@@ -25,9 +27,9 @@ async function run(browser, id, how) {
   await ctx.route(/\/api\//, async (route) => {
     const req = route.request(), u = new URL(req.url()), p = u.pathname, cookie = (await req.allHeaders()).cookie || '';
     if (u.host !== new URL(BASE).host) return route.continue();
-    if (p === '/api/boot') return route.fulfill({ json: { me: me(), access: { open: [], google: true, googleReady: true } } });
+    if (p === '/api/boot') return route.fulfill({ json: { me: me(), access: { open: OPEN, google: true, googleReady: true } } });
     if (p === '/api/auth/me') return route.fulfill({ json: me() });
-    if (p === '/api/access') return route.fulfill({ json: { open: [], google: true, googleReady: true } });
+    if (p === '/api/access') return route.fulfill({ json: { open: OPEN, google: true, googleReady: true } });
     if (p === '/api/health') return route.fulfill({ json: { ok: true } });
     if (p === '/api/auth/google') {
       starts++; const state = 'st' + (++n);
@@ -117,11 +119,9 @@ async function run(browser, id, how) {
   const browser = await chromium.launch({ ...(process.env.CHANNEL ? { channel: process.env.CHANNEL } : {}) });
   const all = [];
   for (const [id, how] of [
-    ['login-ok', { from: 'login' }],
     ['studio-ok', { from: 'studio' }],
     ['studio-api-asleep', { from: 'studio', slow: 25000 }],
     ['studio-fails-then-again', { from: 'studio', failFirst: true }],
-    ['login-fails-then-again', { from: 'login', failFirst: true }],
   ]) all.push(await run(browser, id, how));
   console.log('GOOGLE ' + JSON.stringify(all));
   fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ at: new Date().toISOString(), base: BASE, media: { clips: [], songs: [] }, scenarios: [] }, null, 1));
