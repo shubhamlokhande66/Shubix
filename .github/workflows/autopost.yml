@@ -1,7 +1,7 @@
 # Autopost: Shubix's own daily marketing video (shubix/Marketing/autopost/README.md).
 #  - make (06:00 IST): the day's plan, its song and clips, the Reel made by the Shubix studio itself in Chrome, finished
 #    and kept on the API; it waits in Admin → Autopost → Videos for an approval (brand.json mode "approve").
-#  - publish (13:10 and 19:10 IST, the brand's hours): approved videos whose hour has come are posted; then the numbers of
+#  - publish (every 6 hours, when due; the times are set in Admin → Autopost): approved videos whose time has come are posted; then the numbers of
 #    posts a day and a week old are collected and learned from.
 # Scheduled runs use the default branch's copy of this file. Only when Admin → Autopost says GitHub (job "which"). Nothing is posted while brand.json says dryRun: true.
 # Secrets: AUTOPOST_API (https://shubix.in), AUTOPOST_KEY (also on the API server), PIXABAY_API_KEY, PEXELS_API_KEY,
@@ -11,7 +11,8 @@ name: Autopost
 on:
   schedule:
     - cron: "30 0 * * *"        # make: 06:00 IST
-    - cron: "40 7,13 * * *"     # publish + collect: 13:10 and 19:10 IST
+    - cron: "40 1,7,13,19 * * *"   # publish + collect, when something is due: 07:10, 13:10, 19:10, 01:10 IST (every 6 hours;
+                                  # on Cloudflare a video goes out at its minute, here up to 6 hours after it)
   workflow_dispatch:
     inputs:
       what:
@@ -46,7 +47,10 @@ jobs:
           if [ "${{ github.event_name }}" != schedule ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           r=""; for i in 1 2 3 4 5 6; do r=$(curl -fsS -m 20 -H "x-autopost-key: $AUTOPOST_KEY" "${AUTOPOST_API%/}/api/autopost/runner" || true); [ -n "$r" ] && break; sleep 5; done
           echo "runner: ${r:-no answer}"
-          if echo "$r" | grep -q '"runner":"github"'; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "::notice::Autopost runs on Cloudflare (Admin → Autopost): nothing to do here"; echo "go=false" >> "$GITHUB_OUTPUT"; fi
+          if ! echo "$r" | grep -q '"runner":"github"'; then echo "::notice::Autopost runs on Cloudflare (Admin → Autopost): nothing to do here"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # a publish run only when a video's time has come or numbers are to be collected
+          if [ "${{ github.event.schedule }}" != "30 0 * * *" ] && ! echo "$r" | grep -q '"due":true'; then echo "nothing due"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
 
   make:
     needs: which

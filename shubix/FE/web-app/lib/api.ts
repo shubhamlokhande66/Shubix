@@ -242,6 +242,7 @@ export type FreeSong = { id: string; title: string; creator: string; licence: st
 /** the brand's own raw clip for the marketing videos */
 export type AutopostClip = { id: string; name: string; topic: string; dur: number; width: number; height: number; on: boolean; uses: number; lastUsed: string | null; createdAt: string; url: string };
 /** a marketing video (shubix/Marketing/autopost): planned, made (waiting), approved, posted, skipped, missed, failed */
+export interface AutopostSettings { runner: "github" | "cloudflare"; times: string[]; updatedAt: number | null }
 export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string>; title?: string; caption?: string; hook?: string; videoUrl?: string; noMusicUrl?: string; say?: string; seconds?: number; error?: string;
   noYoutube?: boolean; song?: { name: string; royaltyFree: boolean; credit: string }; posts: { platform: string; remoteId?: string; error?: string; at: number; day?: { views?: number; likes?: number }; score?: number }[] };
 type TrendLang = { hooks: { screen: string; say: string }[]; captions: string[]; tips: string[][] };
@@ -407,9 +408,10 @@ export const api = {
   researchTrends: () => request<TrendDay>("/api/admin/autopost/trends", { method: "POST", body: JSON.stringify({ force: true }) }, 330_000),
   decideShowcase: (id: string, action: "approve" | "reject") => request<{ ok: boolean; jobId?: string }>(`/api/admin/autopost/showcase/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ action }) }, 300_000),
   autopostJobs: () => request<{ jobs: AutopostJob[] }>("/api/admin/autopost/jobs"),
-  /** Admin → Autopost: where it runs, GitHub Actions or Cloudflare (both are scheduled; only this one makes and posts) */
-  autopostRunner: () => request<{ runner: "github" | "cloudflare"; updatedAt: number | null }>("/api/admin/autopost/runner"),
-  setAutopostRunner: (runner: "github" | "cloudflare") => request<{ runner: "github" | "cloudflare"; updatedAt: number | null }>("/api/admin/autopost/runner", { method: "PUT", body: JSON.stringify({ runner }) }),
+  /** Admin → Autopost: where it runs, GitHub Actions or Cloudflare (both are scheduled; only this one makes and posts),
+   * and the posting times (India time, "13:00") */
+  autopostSettings: () => request<AutopostSettings>("/api/admin/autopost/runner"),
+  setAutopostSettings: (v: { runner?: AutopostSettings["runner"]; times?: string[] }) => request<AutopostSettings>("/api/admin/autopost/runner", { method: "PUT", body: JSON.stringify(v) }),
   deleteAutopostJob: (id: string) => request<{ ok: boolean }>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
   changeAutopostJob: (id: string, c: { action: "approve" | "skip" | "edit"; caption?: string; title?: string }) => request<AutopostJob>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(c) }),
   // Admin → Songs → Song sites: where the studio's Get songs sends people (server/songSites.ts)

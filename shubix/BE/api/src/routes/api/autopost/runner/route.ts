@@ -1,6 +1,7 @@
 import { route } from "../../../../server/core/http";
 import { requireAutopostKey } from "../../../../server/autopostSongs";
-import { getAutopostRunner } from "../../../../server/autopostRunner";
+import { autopostDue, autopostNext, getAutopostSettings } from "../../../../server/autopostRunner";
 
-/** The schedulers (AUTOPOST_KEY): which one runs Autopost, "github" or "cloudflare" (Admin → Autopost). */
-export const GET = route(async (req) => { requireAutopostKey(req); return getAutopostRunner(); });
+/** The schedulers and the maker (AUTOPOST_KEY): where Autopost runs ("github" or "cloudflare"), its posting times, and
+ * whether a publish run has work now (due) and when it next will (next) (Admin → Autopost). */
+export const GET = route(async (req) => { requireAutopostKey(req); return { ...(await getAutopostSettings()), due: await autopostDue(), next: await autopostNext() }; });

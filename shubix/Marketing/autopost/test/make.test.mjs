@@ -171,3 +171,15 @@ describe("the day's trends", () => {
   });
   it("other hooks keep the brand's own words", () => assert.equal(wordsFor(config, { kind: "reel", hook: "question", lang: "hinglish" }, { rand: () => 0 }).hook, "Khud edit?"));
 });
+
+import { hourLabel, nextSlot as slot2, toHour } from "../src/run.mjs";
+describe("posting times from Admin", () => {
+  it("reads 19, \"19\" and \"19:30\", and writes them back as the plan's hour", () => {
+    assert.equal(toHour(19), 19); assert.equal(toHour("19:30"), 19.5); assert.equal(hourLabel(19), "19"); assert.equal(hourLabel(19.5), "19:30");
+  });
+  it("plans at a half hour, India time", () => {
+    const now = Date.UTC(2026, 10, 30, 0, 0);   // 05:30 IST
+    const at = slot2({ hours: ["18:30"], utcOffsetMinutes: 330 }, [], now);
+    assert.equal(new Date(at).toISOString(), "2026-11-30T13:00:00.000Z");   // 18:30 IST
+  });
+});
