@@ -51,7 +51,7 @@ function AutopostVideos() {
   if (list.isError) return <ErrorBanner message={errorMessage(list.error)} onRetry={() => void list.refetch()} />;
   if (list.isLoading) return <Spinner />;
   const jobs = list.data?.jobs ?? [];
-  if (!jobs.length) return <EmptyState icon="send" title="No videos yet" hint="The first one is made by the next morning's run (Actions → Autopost). Add songs first; clips are optional (free stock fills in)." />;
+  if (!jobs.length) return <EmptyState icon="send" title="No videos yet" hint="The first one is made by the next morning's run (Actions → Autopost). It needs songs and at least 3 clips (Songs, Clips above). Free stock clips are added only when PIXABAY_API_KEY or PEXELS_API_KEY is set." />;
   return (
     <section className="grid gap-3" aria-label="Marketing videos">
       {jobs.map((j) => <VideoCard key={j.jobId} j={j} busy={act.isPending} onAct={(c) => act.mutate({ id: j.jobId, c })} />)}
@@ -216,26 +216,51 @@ function FreeSongs() {
 }
 
 // ------------------------------------------------------------------ Clips: the brand's own raw clips
+/** a big box to click (or drop files on): the browser's own file input is a line of grey text, easy to miss */
+function FilePick({ accept, files, what, onPick }: { accept: string; files: File[]; what: string; onPick: (f: File[]) => void }) {
+  const [over, setOver] = useState(false);
+  return (
+    <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); onPick([...e.dataTransfer.files]); }}
+      className={`grid cursor-pointer place-items-center gap-1 rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-colors ${over ? "border-[var(--brand)] bg-[var(--brand)]/10" : "border-[var(--border)] hover:border-[var(--brand)]"}`}>
+      <input type="file" multiple accept={accept} className="sr-only" onChange={(e) => { onPick([...(e.target.files ?? [])]); e.target.value = ""; }} />
+      <b className="text-[14px]">{files.length ? `${files.length} chosen: ${files.slice(0, 3).map((f) => f.name).join(", ")}${files.length > 3 ? "…" : ""}` : `Click to choose ${what}`}</b>
+      <span className="text-[12px] text-muted">{files.length ? "Click to choose others" : "or drop them here"}</span>
+    </label>
+  );
+}
+
+const MAX_CLIP = 95 * 1024 * 1024;
 function AutopostClips() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["admin", "autopost-clips"], queryFn: api.autopostClips });
   const [files, setFiles] = useState<File[]>([]), [topic, setTopic] = useState(""), [pct, setPct] = useState(0), [note, setNote] = useState("");
   const refresh = () => void qc.invalidateQueries({ queryKey: ["admin", "autopost-clips"] });
-  const add = useMutation({ meta: { errorShown: true }, mutationFn: () => api.addAutopostClips(files, topic, (f) => setPct(Math.round(f * 100))),
-    onSuccess: (r) => { setNote(`${r.added.length} added${r.failed.length ? `; not clips: ${r.failed.join(", ")}` : ""}.`); setFiles([]); setPct(0); refresh(); } });
+  // one clip per request (a phone clip is often 30–90 MB and a request holds about 100 MB): any number can be chosen
+  const fits = files.filter((f) => f.size <= MAX_CLIP), big = files.filter((f) => f.size > MAX_CLIP);
+  const add = useMutation({ meta: { errorShown: true }, mutationFn: async () => {
+      const total = fits.reduce((t, f) => t + f.size, 0) || 1, failed: string[] = []; let done = 0, added = 0;
+      for (const f of fits) {
+        try { const r = await api.addAutopostClips([f], topic, (x) => setPct(Math.round(((done + x * f.size) / total) * 100))); added += r.added.length; failed.push(...r.failed); }
+        catch { failed.push(f.name); }
+        done += f.size; refresh();
+      }
+      return { added, failed: [...failed, ...big.map((f) => f.name)] };
+    },
+    onSuccess: (r) => { setNote(`${r.added} added${r.failed.length ? `; not added: ${r.failed.join(", ")}` : ""}.`); setFiles([]); setPct(0); refresh(); } });
   const change = useMutation({ mutationFn: ({ id, c }: { id: string; c: { on?: boolean; topic?: string } }) => api.changeAutopostClip(id, c), onSuccess: refresh });
   const del = useMutation({ meta: { success: "Deleted" }, mutationFn: api.deleteAutopostClip, onSuccess: refresh });
   const clips = list.data?.clips ?? [];
-  const mb = files.reduce((t, f) => t + f.size, 0) / 1048576;
+  const mb = fits.reduce((t, f) => t + f.size, 0) / 1048576;
   return (
     <div className="grid gap-4">
       <Card className="grid gap-3">
         <Heading as="h3">Add clips</Heading>
-        <p className="m-0 text-[13px] text-muted">Your own raw clips (a shoot, the app on a screen). They are used before free stock clips, the least used first. With none, Pixabay and Pexels clips for the day&apos;s topic are used.</p>
-        <Field label="Video clips (up to 95 MB each; send a few at a time)"><input type="file" multiple accept="video/*" onChange={(e) => { setFiles([...(e.target.files ?? [])]); setNote(""); }} /></Field>
+        <p className="m-0 text-[13px] text-muted">Your own raw clips (a shoot, the app on a screen). They are used before free stock clips, the least used first. Free Pixabay and Pexels clips for the day&apos;s topic join them only when their keys are set; without the keys, add at least 3 clips here.</p>
+        <Field label="Video clips (as many as you like; up to 95 MB each)"><FilePick accept="video/*" files={files} what="clips" onPick={(f) => { setFiles(f); setNote(""); }} /></Field>
         <Field label="Topic (optional: travel, gym, food… empty = any video)"><Input value={topic} maxLength={40} onChange={(e) => setTopic(e.target.value)} /></Field>
-        {add.isPending ? <ProgressBar value={pct} label="Uploading…" /> : <Button icon="upload" disabled={!files.length || mb > 95} onClick={() => add.mutate()}>{files.length ? `Add ${files.length} clip${files.length > 1 ? "s" : ""} (${mb.toFixed(0)} MB)` : "Add clips"}</Button>}
-        {mb > 95 && <p className="m-0 text-[12.5px] text-danger">Up to 95 MB in one go: choose fewer.</p>}
+        {add.isPending ? <ProgressBar value={pct} label="Uploading…" /> : <Button icon="upload" disabled={!fits.length} onClick={() => add.mutate()}>{fits.length ? `Add ${fits.length} clip${fits.length > 1 ? "s" : ""} (${mb.toFixed(0)} MB)` : "Add clips"}</Button>}
+        {big.length > 0 && <p className="m-0 text-[12.5px] text-danger">Over 95 MB, left out: {big.map((f) => f.name).join(", ")}. Trim or export it smaller (1080p) first.</p>}
         {note && <p className="m-0 text-[13px]">{note}</p>}
       </Card>
       {list.isError && <ErrorBanner message={errorMessage(list.error)} onRetry={() => void list.refetch()} />}
@@ -285,7 +310,7 @@ function AutopostSongs() {
         <Heading as="h3">Add songs</Heading>
         <p className="m-0 text-[13px] text-muted">Give a song, or a video (a Reel you saved): only its sound is kept. Several at once is fine. The name is taken from the file; change it below.</p>
         <Field label="Songs or videos (MP3, M4A, WAV · MP4, MOV, WEBM; up to 95 MB each)">
-          <input type="file" multiple accept="audio/*,video/*" onChange={(e) => { setFiles([...(e.target.files ?? [])]); setFailed([]); }} />
+          <FilePick accept="audio/*,video/*" files={files} what="songs or videos" onPick={(f) => { setFiles(f); setFailed([]); }} />
         </Field>
         <Toggle on={free} onChange={setFree} label="Royalty-free (YouTube Audio Library, Pixabay, bought)"
           hint={free ? "Posted on Instagram, Facebook and YouTube." : "Not royalty-free (e.g. a film song from Instagram): never posted on YouTube; Instagram and Facebook may mute it."} />
