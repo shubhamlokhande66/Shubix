@@ -61,6 +61,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes ffmpeg fonts-dejavu-core
           npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright-core@1.56.1
+          # app-demo films the studio: Playwright records with its own FFmpeg build
+          node "$RUNNER_TEMP/pw/node_modules/playwright-core/cli.js" install ffmpeg
       - name: Install and build the website
         run: |
           pnpm install --frozen-lockfile
