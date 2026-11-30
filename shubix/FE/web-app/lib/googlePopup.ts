@@ -14,6 +14,30 @@ export function openGoogle(): boolean {
   return !!window.open("/signed-in?google=1", NAME, feat);
 }
 
+/** /signed-in?google=1: this tab is the Google tab. Opened from the studio (its page is cross-origin isolated, next.config)
+ * the tab starts in a new browsing context group and loses the name window.open gave it: if Google failed there and the
+ * person tried again on the sign-in page it showed, a new tab opened each time (2026-11-30, the phone website). */
+export function markSignInTab() { try { window.name = NAME; } catch { /* kept as it is */ } }
+
+/** An app's own browser (Instagram, Facebook, Snapchat, LinkedIn… or any Android web view), where Google refuses to sign
+ * anyone in ("disallowed_useragent"): its name, else null. Google is not opened there: the person is told to open the page
+ * in Chrome or Safari (or uses their email). */
+export function inAppBrowser(ua = typeof navigator === "undefined" ? "" : navigator.userAgent): string | null {
+  if (/Instagram/i.test(ua)) return "Instagram";
+  if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return "Facebook";
+  if (/Snapchat/i.test(ua)) return "Snapchat";
+  if (/LinkedInApp/i.test(ua)) return "LinkedIn";
+  if (/\bLine\//i.test(ua)) return "LINE";
+  if (/Twitter|TwitterAndroid/i.test(ua)) return "X";
+  if (/Android/i.test(ua) && /; wv\)/.test(ua)) return "this app";
+  return null;
+}
+/** Android: this page in Chrome itself (an intent link an app's browser hands to Chrome); null elsewhere */
+export function chromeLink(href = typeof window === "undefined" ? "" : window.location.href): string | null {
+  if (typeof navigator === "undefined" || !/Android/i.test(navigator.userAgent)) return null;
+  try { const u = new URL(href); return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;end`; } catch { return null; }
+}
+
 /** /signed-in: tell the page that opened this window */
 export function tellSignedIn() {
   try { const c = new BroadcastChannel(CHANNEL); c.postMessage("in"); c.close(); } catch { /* an old browser: the page looks by itself */ }

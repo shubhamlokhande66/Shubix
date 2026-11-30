@@ -20,7 +20,7 @@ const short = (u) => { try { const x = new URL(u); return (x.host === new URL(BA
 // one run: `how` says how the API and Google behave
 async function run(browser, id, how) {
   const log = (...a) => console.log(`[${id}]`, ...a);
-  const ctx = await browser.newContext({ ...PHONE, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ ...PHONE, ...(how.ua ? { userAgent: how.ua } : {}), serviceWorkers: 'block' });
   let signedIn = false, n = 0, starts = 0, callbacks = 0;
   const cookieOf = (h, k) => (new RegExp('(?:^|;\\s*)' + k + '=([^;]*)').exec(h || '') || [])[1] || '';
   const me = () => ({ authEnabled: true, user: signedIn ? { id: 'u1', email: 'someone@example.com', emailVerified: true } : null });
@@ -39,11 +39,14 @@ async function run(browser, id, how) {
       const next = u.searchParams.get('next') || '/';
       // (as a page that goes on at once, not a 302: a redirect's next request is not seen by this script, and Google's
       // real page would answer)
-      return route.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><script>location.replace(${JSON.stringify(g.toString())})</script>`, headers: { 'Set-Cookie': `g_oauth=${state}.${Buffer.from(JSON.stringify({ n: next })).toString('base64url')}; Max-Age=600; Path=/api/auth/google; HttpOnly; SameSite=Lax` } });
+      // (as the API does: the starts still waiting are kept, three at most, newest first)
+      const kept = [`${state}.${Buffer.from(JSON.stringify({ n: next })).toString('base64url')}`, ...cookieOf(cookie, 'g_oauth').split('~').filter(Boolean)].slice(0, 3).join('~');
+      return route.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><script>location.replace(${JSON.stringify(g.toString())})</script>`, headers: { 'Set-Cookie': `g_oauth=${kept}; Max-Age=600; Path=/api/auth/google; HttpOnly; SameSite=Lax` } });
     }
     if (p === '/api/auth/google/callback') {
       callbacks++;
-      const [state, packed = ''] = cookieOf(cookie, 'g_oauth').split('.');
+      const starts = cookieOf(cookie, 'g_oauth').split('~').filter(Boolean), mine = starts.find((x) => x.split('.')[0] === u.searchParams.get('state')) || starts[0] || '';
+      const [state, packed = ''] = mine.split('.');
       let saved = {}; try { saved = JSON.parse(Buffer.from(packed, 'base64url').toString()); } catch { /* none */ }
       const next = saved.n || '/';
       log(`API: callback #${callbacks}, cookie state ${state || '(none)'}, Google's state ${u.searchParams.get('state')}, signed in already: ${signedIn}`);
@@ -73,7 +76,7 @@ async function run(browser, id, how) {
   const tapGoogle = async (p) => { const b = p.getByRole('button', { name: /google/i }).first(); await b.waitFor({ timeout: 30000 }); await b.tap(); log(`tapped Continue with Google on ${short(p.url())}`); };
   const shot = async (p, name) => { try { const b = await p.screenshot({ type: 'jpeg', quality: 40 }); fs.writeFileSync(path.join(OUT, `${id}-${name}.jpg`), b); if (process.env.SHOTS_IN_LOG !== '0') console.log(`SHOT ${id}-${name} ${b.toString('base64')} END`); } catch { /* closed */ } };
   // the newest tab on Google's page (or wherever it got to)
-  const googleTab = async () => { for (let k = 0; k < 60; k++) { const g = open().find((p) => /accounts\.google\.com/.test(p.url())); if (g) return g; await wait(500); } return null; };
+  const googleTab = async () => { for (let k = 0; k < 60; k++) { const g = open().find((p) => /accounts\.google\.com/.test(p.url()) && !p.__picked); if (g) { g.__picked = true; return g; } await wait(500); } return null; };
   const pickAccount = async () => { const g = await googleTab(); if (!g) { log('no tab reached Google'); return false; }
     log(`Google's page in TAB ${pages.indexOf(g)} (its window name: "${await g.evaluate(() => window.name).catch(() => '?')}")`); await shot(g, 'google');
     await g.locator('#acct').tap(); return true; };
@@ -89,7 +92,14 @@ async function run(browser, id, how) {
     }
     await wait(1500); await shot(page, '1-before');
     await tapGoogle(page);
-    if (await pickAccount()) {
+    if (how.ua) {   // an app's own browser: no Google, the way out said
+      await wait(2500); await shot(page, '2-in-app');
+      log(`in an app's browser: ${open().length - 1} tab(s) opened; says: ${(await page.locator('[role=alert]').first().innerText({ timeout: 3000 }).catch(() => '(nothing)')).slice(0, 200)}`);
+    } else if (how.twice) {   // the person comes back to the studio before choosing an account, and taps Google again
+      await googleTab().then((g) => { if (g) g.__picked = false; }); await page.bringToFront(); await wait(800); await tapGoogle(page);
+      await wait(3000); log(`tapped twice: ${open().length - 1} tab(s) open beside the studio`);
+      await pickAccount();   // the account chosen in the FIRST Google tab
+    } else if (await pickAccount()) {
       if (how.failFirst || how.stateLost) {
         if (how.stateLost) await ctx.clearCookies({ name: 'g_oauth' }).catch(async () => { const keep = (await ctx.cookies()).filter((c) => c.name !== 'g_oauth'); await ctx.clearCookies(); await ctx.addCookies(keep); });
         await wait(4000);
@@ -122,6 +132,8 @@ async function run(browser, id, how) {
     ['studio-ok', { from: 'studio' }],
     ['studio-api-asleep', { from: 'studio', slow: 25000 }],
     ['studio-fails-then-again', { from: 'studio', failFirst: true }],
+    ['studio-google-twice', { from: 'studio', twice: true }],
+    ['login-in-instagram', { from: 'login', ua: 'Mozilla/5.0 (Linux; Android 14; SM-S918B Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.6723.58 Mobile Safari/537.36 Instagram 356.0.0.41.101 Android' }],
   ]) all.push(await run(browser, id, how));
   console.log('GOOGLE ' + JSON.stringify(all));
   fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ at: new Date().toISOString(), base: BASE, media: { clips: [], songs: [] }, scenarios: [] }, null, 1));

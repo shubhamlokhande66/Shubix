@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button, Icon, Spinner } from "@/components/atoms";
 import { api, patiently } from "@/lib/api";
-import { googleUrl, tellSignedIn } from "@/lib/googlePopup";
+import { googleUrl, markSignInTab, tellSignedIn } from "@/lib/googlePopup";
 import { lastPage } from "@/lib/returnTo";
 import { AuthFrame } from "@/components/molecules/AuthFrame";
 
@@ -15,6 +15,7 @@ export default function SignedInPage() {
   useEffect(() => {
     // opened by "Continue with Google": the server awake first, then Google's page, which comes back here
     if (new URLSearchParams(window.location.search).has("google")) {
+      markSignInTab();   // a try again in this tab stays in this tab
       const go = () => window.location.replace(googleUrl("/signed-in"));
       void Promise.resolve().then(() => setOff(true));
       void patiently(() => api.health()).then(go, go);
