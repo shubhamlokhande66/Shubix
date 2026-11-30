@@ -28,9 +28,14 @@ const say = (s) => console.log(`[maker] ${s}`);
   p.on('pageerror', (e) => say('page error: ' + String(e.message).slice(0, 200)));
   try {
     await ctx.route('**/api/auth/me', (r) => r.fulfill({ json: { authEnabled: false, user: null } }));
-    const MODELS = JSON.parse(fs.readFileSync(path.join(API, 'src/server/studio/model-files.json'), 'utf8')).files;
-    await ctx.route('**/api/studio/model/*', (r) => { const m = MODELS.find((f) => r.request().url().endsWith('/' + f.name));
-      return m ? r.fulfill({ body: fs.readFileSync(path.join(API, m.dir, m.name)), contentType: 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' }); });
+    // the AI model files from the repository's API when it is here (a local site has no API); on the live site (the
+    // Cloudflare container, BASE=https://...) the site serves them itself
+    const list = path.join(API, 'src/server/studio/model-files.json');
+    if (fs.existsSync(list)) {
+      const MODELS = JSON.parse(fs.readFileSync(list, 'utf8')).files;
+      await ctx.route('**/api/studio/model/*', (r) => { const m = MODELS.find((f) => r.request().url().endsWith('/' + f.name));
+        return m ? r.fulfill({ body: fs.readFileSync(path.join(API, m.dir, m.name)), contentType: 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' }); });
+    }
 
     // the popups on the way, answered as a creator would (the server is not here: Close; too few clips: the shorter Reel)
     const settle = async (rounds = 6) => { for (let k = 0; k < rounds; k++) {
