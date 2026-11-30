@@ -93,8 +93,25 @@ const MOOD_WORDS: Record<Mood, string> = { energetic: "energetic upbeat", happy:
 interface OvTrack { id: string; title?: string; creator?: string; license?: string; license_version?: string; url?: string; foreign_landing_url?: string; duration?: number | null; source?: string; tags?: { name: string }[] }
 const creditOf = (t: OvTrack) => (t.license === "cc0" ? "" : `Music: "${(t.title || "").slice(0, 80)}" by ${(t.creator || "unknown").slice(0, 60)} (CC BY${t.license_version ? ` ${t.license_version}` : ""})`);
 
+/* Openverse refuses anonymous searches from cloud servers (401): with OPENVERSE_CLIENT_ID and OPENVERSE_CLIENT_SECRET (a
+ * free app registered at api.openverse.org/v1/auth_tokens/register/) each search carries a token, renewed before it ends */
+let ovToken: { value: string; until: number } | null = null;
+async function ovAuth(): Promise<Record<string, string>> {
+  const id = process.env.OPENVERSE_CLIENT_ID, secret = process.env.OPENVERSE_CLIENT_SECRET;
+  if (!id || !secret) return {};
+  if (!ovToken || ovToken.until < Date.now() + 60_000) {
+    const r = await fetch("https://api.openverse.org/v1/auth_tokens/token/", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "client_credentials", client_id: id, client_secret: secret }), signal: AbortSignal.timeout(20_000) }).catch(() => null);
+    const j = r && r.ok ? ((await r.json()) as { access_token?: string; expires_in?: number }) : null;
+    if (!j?.access_token) { console.warn("openverse: no token", r?.status ?? "unreachable"); return {}; }
+    ovToken = { value: j.access_token, until: Date.now() + (j.expires_in || 3600) * 1000 };
+  }
+  return { authorization: `Bearer ${ovToken.value}` };
+}
+
 async function ov<T>(url: string): Promise<T> {
-  const r = await fetch(url, { headers: { "user-agent": "ShubixAutopost/1.0" }, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+  const r = await fetch(url, { headers: { "user-agent": "ShubixAutopost/1.0", ...(await ovAuth()) }, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+  if (r?.status === 401) ovToken = null;
   if (!r || !r.ok) throw new AppError("The free music search is not answering. Try again in a minute.", { code: "FREE_MUSIC_DOWN", status: 502, details: r ? r.status : "unreachable" });
   return (await r.json()) as T;
 }
