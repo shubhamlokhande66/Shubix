@@ -27,7 +27,7 @@ const AUD = "aresample=44100,aformat=channel_layouts=stereo";
 /** the song cut to `len` seconds (from a quarter in when it is long), faded out at the end */
 export async function cutSong(src, out, len) {
   const dur = await seconds(src), start = dur > len + 20 ? Math.min(30, dur * 0.25) : 0, take = Math.min(len, Math.max(5, dur - start));
-  await run("ffmpeg", ["-y", "-v", "error", "-ss", String(start), "-t", String(take), "-i", src, "-af", `afade=t=out:st=${Math.max(0, take - 1.2)}:d=1.2`, "-c:a", "aac", "-b:a", "192k", out]);
+  await run("ffmpeg", ["-y", "-v", "error", "-ss", String(start), "-t", String(take), "-i", src, "-map", "0:a:0", "-vn", "-af", `afade=t=out:st=${Math.max(0, take - 1.2)}:d=1.2`, "-c:a", "aac", "-b:a", "192k", out]);
   return take;
 }
 
