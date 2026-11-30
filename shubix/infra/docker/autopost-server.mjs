@@ -1,0 +1,40 @@
+// The Autopost container's only server (infra/cloudflare/src/autopost.ts asks it): one job at a time, run by the same
+// command line as the GitHub workflow did (Marketing/autopost/src/run.mjs), its last lines kept to be read back.
+//   POST /run/make | /run/publish (publish, then collect, then report) | /run/report   GET /status
+import { spawn } from "node:child_process";
+import http from "node:http";
+
+const DIR = process.env.AUTOPOST_DIR || "/app/autopost/brands/shubix", RUN = "/app/autopost/src/run.mjs";
+const STEPS = { make: ["make"], publish: ["publish", "collect", "report"], report: ["report"] };
+let job = null, last = null;
+const lines = [];
+const keep = (s) => { for (const l of String(s).split("\n")) if (l.trim()) { lines.push(`${new Date().toISOString().slice(11, 19)} ${l}`); console.log(l); } if (lines.length > 400) lines.splice(0, lines.length - 400); };
+
+const step = (cmd) => new Promise((done) => {
+  const c = spawn(process.execPath, [RUN, cmd], { cwd: DIR, env: process.env });
+  c.stdout.on("data", keep); c.stderr.on("data", keep);
+  c.on("close", (code) => done(code ?? 1));
+  c.on("error", (e) => { keep(`${cmd}: ${e.message}`); done(1); });
+});
+
+async function start(what) {
+  job = { what, startedAt: Date.now() };
+  lines.length = 0; keep(`== ${what}`);
+  let code = 0;
+  for (const s of STEPS[what]) { code = await step(s); if (code) { keep(`== ${s} failed (${code})`); break; } }
+  last = { what, startedAt: job.startedAt, endedAt: Date.now(), ok: code === 0 };
+  keep(`== ${what} ${code === 0 ? "done" : "failed"} in ${Math.round((Date.now() - job.startedAt) / 60000)} min`);
+  job = null;
+}
+
+http.createServer((req, res) => {
+  const send = (status, body) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
+  const m = /^\/run\/(make|publish|report)$/.exec(req.url || "");
+  if (req.method === "POST" && m) {
+    if (job) return send(409, { busy: true, job });
+    start(m[1]).catch((e) => { keep(String(e?.stack || e)); job = null; });
+    return send(202, { started: m[1] });
+  }
+  if (req.url === "/status") return send(200, { busy: !!job, job, last, log: lines.slice(-120) });
+  send(404, { error: "not found" });
+}).listen(Number(process.env.PORT || 8080), () => console.log("autopost container ready"));
