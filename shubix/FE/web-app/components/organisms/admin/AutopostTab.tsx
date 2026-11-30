@@ -52,6 +52,7 @@ function AutopostSettingsCard() {
   const q = useQuery({ queryKey: ["admin", "autopost-settings"], queryFn: api.autopostSettings });
   const set = useMutation({ meta: { errorShown: true }, mutationFn: api.setAutopostSettings, onSuccess: (d) => { qc.setQueryData(["admin", "autopost-settings"], d); setTimes(null); } });
   const [times, setTimes] = useState<string[] | null>(null), [add, setAdd] = useState("");
+  const now = useMutation({ meta: { errorShown: true }, mutationFn: api.runAutopostNow, onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] }) });
   const saved = q.data?.times ?? [], shown = times ?? saved, runner = set.isPending && set.variables?.runner ? set.variables.runner : q.data?.runner;
   const changed = times !== null && times.join() !== saved.join();
   const addTime = () => { if (!/^([01]\d|2[0-3]):(00|30)$/.test(add) || shown.includes(add) || shown.length >= 4) return; setTimes([...shown, add].sort()); setAdd(""); };
@@ -96,7 +97,20 @@ function AutopostSettingsCard() {
           </div>
         )}
       </div>
-      {(q.isError || set.isError) && <ErrorBanner message={errorMessage(q.error ?? set.error)} />}
+      <div className="grid gap-2">
+        <div className="grid gap-0.5">
+          <span className="text-[13.5px] font-semibold">Run now</span>
+          <span className="text-[12px] text-muted">The same run the schedule starts, at once, on {runner === "cloudflare" ? "Cloudflare" : "GitHub"}: a new video (it waits here for your approval), or the approved videos whose time has come posted.</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" disabled={now.isPending || q.isLoading} onClick={() => now.mutate("make")}>Make a video now</Button>
+          <Button size="sm" variant="secondary" disabled={now.isPending || q.isLoading} onClick={() => now.mutate("publish")}>Post now</Button>
+          {now.isPending && <Spinner />}
+          {now.data && <span className="text-[12.5px] text-muted">{now.data.message}</span>}
+          {now.data?.open && <a href={now.data.open} target="_blank" rel="noreferrer" className="text-[12.5px] font-semibold text-brand underline">Open Actions ↗</a>}
+        </div>
+      </div>
+      {(q.isError || set.isError || now.isError) && <ErrorBanner message={errorMessage(q.error ?? set.error ?? now.error)} />}
     </Card>
   );
 }

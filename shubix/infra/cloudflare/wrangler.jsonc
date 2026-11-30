@@ -41,6 +41,8 @@
     "R2_BUCKET": "smgroup",
     "R2_ACCOUNT_ID": "2d7702f8679dc5b3d44ce59ab951ca00",
     "PUBLIC_BASE_URL": "https://shubix.in",
+    // Admin → Autopost → Make a video now / Post now, when Autopost runs on Cloudflare (infra/cloudflare/autopost.wrangler.jsonc)
+    "AUTOPOST_WORKER_URL": "https://shubix-autopost.shubhlokhande850.workers.dev",
     "AUTH_ENABLED": "true",
     // plans and credits: Free / Editor / Pro, page locks and Shubix AI credits (off: every page open, no credits counted)
     "BILLING_ENABLED": "true",
@@ -83,6 +85,8 @@
         "R2_BUCKET": "smgroup-qa",
         "R2_ACCOUNT_ID": "2d7702f8679dc5b3d44ce59ab951ca00",
         "PUBLIC_BASE_URL": "https://qa.shubix.in",
+        // Admin → Autopost → Make a video now / Post now, when Autopost runs on Cloudflare (infra/cloudflare/autopost.wrangler.jsonc)
+        "AUTOPOST_WORKER_URL": "https://shubix-autopost.shubhlokhande850.workers.dev",
         "CASHFREE_ENV": "production",
         "MONGODB_DB": "shubix_qa",
         "AUTH_ENABLED": "true",
@@ -118,6 +122,8 @@
         "R2_BUCKET": "smgroup-uat",
         "R2_ACCOUNT_ID": "2d7702f8679dc5b3d44ce59ab951ca00",
         "PUBLIC_BASE_URL": "https://uat.shubix.in",
+        // Admin → Autopost → Make a video now / Post now, when Autopost runs on Cloudflare (infra/cloudflare/autopost.wrangler.jsonc)
+        "AUTOPOST_WORKER_URL": "https://shubix-autopost.shubhlokhande850.workers.dev",
         "CASHFREE_ENV": "production",
         "MONGODB_DB": "shubix_uat",
         "AUTH_ENABLED": "true",

@@ -411,6 +411,8 @@ export const api = {
   /** Admin → Autopost: where it runs, GitHub Actions or Cloudflare (both are scheduled; only this one makes and posts),
    * and the posting times (India time, "13:00") */
   autopostSettings: () => request<AutopostSettings>("/api/admin/autopost/runner"),
+  /** Admin → Autopost → Make a video now / Post now: the scheduled run started at once, where Autopost runs */
+  runAutopostNow: (what: "make" | "publish") => request<{ started: boolean; on: AutopostSettings["runner"]; open?: string; message: string }>("/api/admin/autopost/run", { method: "POST", body: JSON.stringify({ what }) }, 120_000),
   setAutopostSettings: (v: { runner?: AutopostSettings["runner"]; times?: string[] }) => request<AutopostSettings>("/api/admin/autopost/runner", { method: "PUT", body: JSON.stringify(v) }),
   deleteAutopostJob: (id: string) => request<{ ok: boolean }>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
   changeAutopostJob: (id: string, c: { action: "approve" | "skip" | "edit"; caption?: string; title?: string }) => request<AutopostJob>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(c) }),
