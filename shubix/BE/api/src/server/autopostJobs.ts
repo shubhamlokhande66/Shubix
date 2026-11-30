@@ -1,0 +1,102 @@
+import fs from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import { mainDb } from "./core/db";
+import { AppError, NotFoundError, ValidationFailed } from "./core/errors";
+import { readUpload } from "./media/upload";
+import { localPath, mediaPath, moveFileAsync, keepLocalCopy } from "./storage/local";
+
+/**
+ * Autopost's jobs: the daily marketing videos and their posts (shubix/Marketing/autopost keeps them here, not in a file,
+ * so Admin → Autopost can show and approve them). The maker reads and writes the whole state ({ jobs, posts }) with a
+ * version: a write over a newer one (an approval made meanwhile) is refused and the maker reads again. The finished
+ * videos are kept here too and served publicly (Instagram and Facebook fetch the video from its address).
+ */
+const BRAND = /^[a-z0-9-]{1,30}$/, JOB = /^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]{1,8}(-nomusic)?$/;   // -nomusic: the copy without the song (Instagram: its trending sound added in the app)
+interface Job { jobId: string; status: string; postAt: number; plan?: Record<string, string>; title?: string; caption?: string; videoUrl?: string; seconds?: number; [k: string]: unknown }
+interface Post { jobId: string; platform: string; remoteId?: string; at: number; error?: string; day?: Record<string, unknown>; score?: number; [k: string]: unknown }
+interface State { jobs: Job[]; posts: Post[] }
+interface Doc { _id: string; version: number; state: State; updatedAt: Date }
+const col = async () => (await mainDb()).collection<Doc>("autopost_state");
+const brandOf = (b: string | null | undefined) => { const x = (b || "shubix").toLowerCase(); if (!BRAND.test(x)) throw new ValidationFailed("Unknown brand.", { code: "BRAND" }); return x; };
+
+export async function getAutopostState(brand?: string | null) {
+  const d = await (await col()).findOne({ _id: brandOf(brand) });
+  return { version: d?.version ?? 0, state: d?.state ?? { jobs: [], posts: [] } };
+}
+
+export const StateIn = z.object({ version: z.number().int().min(0), state: z.object({ jobs: z.array(z.record(z.string(), z.unknown())).max(2000), posts: z.array(z.record(z.string(), z.unknown())).max(20000) }) });
+/** the maker's write: only over the version it read */
+export async function putAutopostState(brand: string | null | undefined, v: z.infer<typeof StateIn>) {
+  const _id = brandOf(brand), c = await col(), state = v.state as unknown as State;
+  if (v.version === 0) {
+    const r = await c.updateOne({ _id }, { $setOnInsert: { _id, version: 1, state, updatedAt: new Date() } }, { upsert: true });
+    if (r.upsertedCount) return { version: 1 };
+  } else {
+    const r = await c.updateOne({ _id, version: v.version }, { $set: { state, updatedAt: new Date() }, $inc: { version: 1 } });
+    if (r.modifiedCount) return { version: v.version + 1 };
+  }
+  throw new AppError("The state changed meanwhile: read it again.", { code: "STATE_CHANGED", status: 409 });
+}
+
+/** one change to a job (approve, skip, a new caption), made over the newest state */
+async function changeJob(brand: string | null | undefined, jobId: string, fn: (j: Job) => void) {
+  for (let i = 0; i < 5; i++) {
+    const { version, state } = await getAutopostState(brand), j = state.jobs.find((x) => x.jobId === jobId);
+    if (!j) throw new NotFoundError("Video not found.", { code: "JOB_NOT_FOUND" });
+    fn(j);
+    try { await putAutopostState(brand, { version, state: state as never }); return j; } catch (e) { if ((e as AppError).code !== "STATE_CHANGED") throw e; }
+  }
+  throw new AppError("Busy: try again.", { code: "STATE_BUSY", status: 409 });
+}
+
+export const JobChange = z.object({ action: z.enum(["approve", "skip", "edit"]), caption: z.string().max(2200).optional(), title: z.string().trim().min(1).max(100).optional() });
+export async function changeAutopostJob(brand: string | null | undefined, jobId: string, c: z.infer<typeof JobChange>) {
+  return changeJob(brand, jobId, (j) => {
+    if (c.action === "approve") { if (!j.videoUrl) throw new ValidationFailed("This video is not made yet.", { code: "JOB_NOT_READY" }); if (j.status !== "waiting" && j.status !== "skipped") throw new ValidationFailed(`This video is ${j.status}.`, { code: "JOB_STATE" }); j.status = "approved"; j.approvedAt = Date.now(); }
+    else if (c.action === "skip") { if (j.status === "posted") throw new ValidationFailed("This video is already posted.", { code: "JOB_STATE" }); j.status = "skipped"; }
+    else { if (j.status === "posted") throw new ValidationFailed("This video is already posted.", { code: "JOB_STATE" }); if (c.caption !== undefined) j.caption = c.caption; if (c.title) j.title = c.title; }
+  });
+}
+
+/** Admin → Autopost → Videos: the newest jobs, each with its posts */
+export async function listAutopostJobs(brand?: string | null) {
+  const { state } = await getAutopostState(brand);
+  return state.jobs.slice(-40).reverse().map((j) => ({ ...j, posts: state.posts.filter((p) => p.jobId === j.jobId) }));
+}
+
+// ------------------------------------------------------------------ the finished videos
+const videoKey = (brand: string, jobId: string) => `autopost/videos/${brand}/${jobId}.mp4`;
+/** the maker's finished video for a job: kept, and its public address given back */
+export async function addAutopostVideo(req: Request, brand: string | null | undefined, jobId: string) {
+  const b = brandOf(brand);
+  if (!JOB.test(jobId)) throw new ValidationFailed("Unknown video.", { code: "JOB" });
+  const up = await readUpload(req, 95 * 1024 * 1024, 1);
+  try {
+    const f = up.files.find((x) => x.field === "file");
+    if (!f || f.tooLarge || f.size < 10_000) throw new ValidationFailed("An MP4 up to 95 MB.", { code: "VIDEO_FILE" });
+    const key = videoKey(b, jobId);
+    fs.mkdirSync(path.dirname(localPath(key)), { recursive: true });
+    await keepLocalCopy(f.tmp, key);
+    await moveFileAsync(f.tmp, localPath(key));
+    return { path: `/api/autopost/videos/${b}/${jobId}.mp4`, bytes: f.size };
+  } finally { up.cleanup(); }
+}
+
+/** a finished video, for anyone (Instagram, Facebook, the admin's preview); ranges answered (players and fetchers ask) */
+export async function autopostVideoFile(req: Request, brand: string, file: string) {
+  const b = brandOf(brand), jobId = file.replace(/\.mp4$/, "");
+  if (!JOB.test(jobId)) throw new NotFoundError("Video not found.", { code: "VIDEO_NOT_FOUND" });
+  const p = await mediaPath(videoKey(b, jobId)), stat = await fs.promises.stat(p).catch(() => null);
+  if (!stat) throw new NotFoundError("Video not found.", { code: "VIDEO_NOT_FOUND" });
+  const size = stat.size, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") || "");
+  const base = { "content-type": "video/mp4", "accept-ranges": "bytes", "cache-control": "public, max-age=86400" };
+  if (m && (m[1] || m[2])) {
+    const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])), end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+    const fd = await fs.promises.open(p, "r"), buf = Buffer.alloc(end - start + 1);
+    try { await fd.read(buf, 0, buf.length, start); } finally { await fd.close(); }
+    return new Response(buf, { status: 206, headers: { ...base, "content-length": String(buf.length), "content-range": `bytes ${start}-${end}/${size}` } });
+  }
+  return new Response(fs.readFileSync(p), { headers: { ...base, "content-length": String(size) } });
+}

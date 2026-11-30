@@ -38,7 +38,7 @@ import { InstallApp } from "@/components/molecules/InstallApp";
 import { StoreBadges } from "@/components/molecules/StoreBadges";
 import { HelpChat } from "@/components/organisms/HelpChat";
 import { InstallBanner } from "@/components/molecules/InstallBanner";
-import { captureRef } from "@/lib/marketing";
+import { captureRef, captureSource, sendSourceOnce } from "@/lib/marketing";
 import { OfferStrip } from "@/components/molecules/OfferStrip";
 import { TOP_SLOT, useCustomTitle } from "@/components/templates/TopBar";
 import { useAccess, useAdmin, useCredits, useFeatures, useLockCheck, useMe, useText } from "@/hooks/useApi";
@@ -238,7 +238,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [needCredits, setNeedCredits] = useState<string | null>(null);
   const customTitle = useCustomTitle();
   usePresence(pathname === "/engine" ? "" : pathname); // "online now" on the admin dashboard (not the phone's hidden studio)
-  useEffect(() => { captureRef(); }, []); // a friend's invite link (?ref=username): kept for the sign-up
+  useEffect(() => { captureRef(); captureSource(); }, []); // a friend's invite link (?ref=username), a marketing video's (?src=): kept for the sign-up
+  const signedIn = !!me.data?.user;
+  useEffect(() => { if (signedIn) sendSourceOnce(); }, [signedIn]);
   // a video playing stops when the person goes to another page, tab or app (the studio stops its own preview too)
   useEffect(() => pauseAllMedia, [pathname]);
   useEffect(() => { const hide = () => isHidden() && pauseAllMedia(); document.addEventListener("visibilitychange", hide); return () => document.removeEventListener("visibilitychange", hide); }, []);

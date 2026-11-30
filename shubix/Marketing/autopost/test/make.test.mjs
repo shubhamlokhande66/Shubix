@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { chooseOwnClips, chooseSong } from "../src/make.mjs";
+import { merge, withRemoteState } from "../src/remote.mjs";
+import { stockClips } from "../src/stock.mjs";
+import { lengthOf, wordsFor } from "../src/words.mjs";
+import { wrap } from "../src/finish.mjs";
+import { publish } from "../src/run.mjs";
+
+const still = () => 0;
+
+describe("the day's song and clips", () => {
+  const songs = [
+    { id: "a", moods: ["calm"], royaltyFree: true, uses: 0 },
+    { id: "b", moods: ["energetic"], royaltyFree: false, uses: 0 },
+    { id: "c", moods: ["energetic"], royaltyFree: true, uses: 4 },
+    { id: "d", moods: ["energetic"], royaltyFree: true, uses: 0, on: false },
+  ];
+  it("its mood first, royalty-free first when YouTube is posted to, the least used, never one turned off", () => {
+    assert.equal(chooseSong(songs, { mood: "energetic", youtube: false, rand: still }).id, "b");
+    assert.equal(chooseSong(songs, { mood: "energetic", youtube: true, rand: still }).id, "c");   // a used royalty-free song beats a fresh one YouTube cannot take
+  });
+  it("no songs: none", () => assert.equal(chooseSong([], { mood: "x", youtube: true }), null));
+  it("own clips: the topic's and the ones for any topic, least used first", () => {
+    const clips = [{ id: "1", topic: "gym", uses: 2 }, { id: "2", topic: "", uses: 0 }, { id: "3", topic: "food", uses: 0 }, { id: "4", topic: "gym", uses: 0 }];
+    assert.deepEqual(chooseOwnClips(clips, { topic: "gym", count: 2 }).map((c) => c.id), ["2", "4"]);
+  });
+});
+
+describe("words", () => {
+  const config = { hooks: { number: ["{clips} clips → 1 Reel"] }, captions: { reel: ["A {topic} Reel."] } };
+  it("the brand's lines filled in, the song's credit under the caption", () => {
+    const w = wordsFor(config, { hook: "number", kind: "reel", topic: "gym" }, { clips: 7, credit: "Music: X by Y (CC BY 3.0)", rand: still });
+    assert.equal(w.hook, "7 clips → 1 Reel"); assert.equal(w.title, w.hook);
+    assert.equal(w.caption, "A gym Reel.\nMusic: X by Y (CC BY 3.0)");
+  });
+  it("a length inside the range; a line wrapped for the screen", () => {
+    assert.equal(lengthOf("13-20s", () => 0), 13); assert.equal(lengthOf("13-20s", () => 0.999), 20); assert.equal(lengthOf("?"), 15);
+    assert.ok(wrap("Raw clips in. Reel out. One tap and done.").split("\n").every((l) => l.length <= 22));
+  });
+});
+
+describe("stock clips", () => {
+  it("both sites asked, upright first, none used before, a refused site skipped", async () => {
+    const fetchImpl = async (url) => {
+      if (String(url).includes("pixabay")) return new Response(JSON.stringify({ hits: [
+        { id: 1, duration: 10, videos: { large: { url: "https://p/1.mp4", width: 1920, height: 1080 } } },
+        { id: 2, duration: 10, videos: { large: { url: "https://p/2.mp4", width: 1080, height: 1920 } } },
+        { id: 3, duration: 99, videos: { large: { url: "https://p/3.mp4", width: 1080, height: 1920 } } }] }));
+      return new Response("no", { status: 403 });
+    };
+    const got = await stockClips({ query: "gym", count: 5, used: new Set(["pixabay:9"]), env: { PIXABAY_API_KEY: "k", PEXELS_API_KEY: "k" }, fetchImpl, rand: still });
+    assert.deepEqual(got.map((c) => c.id), ["pixabay:2", "pixabay:1"]);   // 3 is too long
+  });
+});
+
+describe("the server's state", () => {
+  it("this run's changes laid over an approval made meanwhile; a job both changed keeps what was done", () => {
+    const base = { jobs: [{ jobId: "A", status: "approved" }, { jobId: "B", status: "waiting" }], posts: [] };
+    const fresh = { jobs: [{ jobId: "A", status: "skipped" }, { jobId: "B", status: "approved" }], posts: [] };
+    const mine = { jobs: [{ jobId: "A", status: "posted" }, { jobId: "B", status: "waiting" }, { jobId: "C", status: "planned" }], posts: [{ jobId: "A", platform: "instagram", remoteId: "1" }] };
+    const m = merge(fresh, base, mine);
+    assert.deepEqual(m.jobs.map((j) => j.status), ["posted", "approved", "planned"]);
+    assert.equal(m.posts.length, 1);
+  });
+  it("a write refused (changed meanwhile) is merged, never run again", async () => {
+    let version = 1, stored = { jobs: [{ jobId: "A", status: "waiting" }], posts: [] }, runs = 0, first = true;
+    const api = { getState: async () => ({ version, state: structuredClone(stored) }),
+      putState: async (v, s) => { if (first) { first = false; stored.jobs.push({ jobId: "Z", status: "waiting" }); version++; const e = new Error("changed"); e.status = 409; throw e; }
+        assert.equal(v, version); stored = s; version++; return { version }; } };
+    await withRemoteState(api, {}, (s) => { runs++; s.posts.push({ jobId: "A", platform: "x", remoteId: "1" }); });
+    assert.equal(runs, 1);
+    assert.deepEqual(stored.jobs.map((j) => j.jobId), ["A", "Z"]);
+    assert.equal(stored.posts.length, 1);
+  });
+});
+
+describe("publishing rules", () => {
+  const cfg = { dryRun: false, platforms: ["youtube", "instagram"], maxPostsPerDay: 1, choices: {} };
+  it("a song that is not royalty-free never goes to YouTube; a video a day late is missed, not posted", async () => {
+    const now = Date.now(), posted = [];
+    const P = (name) => ({ name, publish: async () => { posted.push(name); return { remoteId: name + "1" }; } });
+    const s = { config: cfg, posts: [], jobs: [
+      { jobId: "2026-11-30-a", status: "approved", postAt: now - 1000, videoUrl: "https://x/v.mp4", seconds: 15, title: "T", caption: "c", noYoutube: true },
+      { jobId: "2026-11-28-b", status: "waiting", postAt: now - 2 * 86400000 }] };
+    const lines = []; await publish(s, [P("youtube"), P("instagram")], { now, log: (l) => lines.push(l) });
+    assert.deepEqual(posted, ["instagram"]);
+    assert.equal(s.jobs[1].status, "missed");
+    assert.ok(lines.some((l) => /not royalty-free/.test(l)));
+  });
+});
+
+describe("a mix of videos", async () => {
+  const { plan } = await import("../src/run.mjs");
+  it("never the same kind (or topic) as the last video", () => {
+    const s = { posts: [], jobs: [], config: { choices: { kind: ["a", "b", "c"], topic: ["x", "y"] }, noRepeat: ["kind", "topic"], explore: 0, hours: [19], utcOffsetMinutes: 330 } };
+    const kinds = [];
+    for (let i = 0; i < 6; i++) { const j = plan(s, Date.now() + i * 86400000, () => 0.5); kinds.push(j.plan.kind + j.plan.topic); }
+    for (let i = 1; i < kinds.length; i++) { assert.notEqual(kinds[i][0], kinds[i - 1][0]); assert.notEqual(kinds[i][1], kinds[i - 1][1]); }
+    assert.equal(new Set(kinds.map((k) => k[0])).size, 3);   // every kind is tried
+  });
+});
+
+describe("the Instagram token", async () => {
+  const { instagramToken } = await import("../src/run.mjs");
+  const http = (answer) => { const calls = []; const f = async (_p, url) => { calls.push(url); if (answer instanceof Error) throw answer; return answer; }; f.calls = calls; return f; };
+  const DAY = 86400000, now = Date.now();
+  it("renewed when due and kept in the state (hidden from logs); a fresh one is used as it is", async () => {
+    const st = {}, h = http({ access_token: "NEWTOKEN123", expires_in: 5184000 }), secrets = [];
+    assert.equal(await instagramToken(st, { IG_TOKEN: "OLDTOKEN123" }, h, { now, log: () => {}, secrets }), "NEWTOKEN123");
+    assert.match(h.calls[0], /^https:\/\/graph\.instagram\.com\/refresh_access_token\?grant_type=ig_refresh_token/);
+    assert.ok(st.igToken.until > now + 59 * DAY); assert.deepEqual(secrets, ["NEWTOKEN123"]);
+    const h2 = http({ access_token: "X" });
+    assert.equal(await instagramToken(st, { IG_TOKEN: "OLDTOKEN123" }, h2, { now, log: () => {} }), "NEWTOKEN123");
+    assert.equal(h2.calls.length, 0);
+  });
+  it("a renewal refused: the token there is still used; none at all: none", async () => {
+    assert.equal(await instagramToken({}, { IG_TOKEN: "OLDTOKEN123" }, http(new Error("refused")), { now, log: () => {} }), "OLDTOKEN123");
+    assert.equal(await instagramToken({}, {}, http({}), { now }), null);
+  });
+});
+
+describe("links, languages and two videos a day", async () => {
+  const { captionFor, plan } = await import("../src/run.mjs");
+  const C = { link: "Free: https://shubix.in/?src={src}", linkFor: { instagram: "Free: link in bio" } };
+  it("each platform's own link; Instagram's says the bio", () => {
+    const cap = "A Reel.\nFree: https://shubix.in/?src={src}\n\n#x";
+    assert.equal(captionFor(cap, C, "youtube", "2026-11-30-ab"), "A Reel.\nFree: https://shubix.in/?src=ap-yt-2026-11-30-ab\n\n#x");
+    assert.equal(captionFor(cap, C, "instagram", "2026-11-30-ab"), "A Reel.\nFree: link in bio\n\n#x");
+  });
+  it("two videos planned together go to the two hours, not the same one a day apart", () => {
+    const s = { posts: [], jobs: [], config: { choices: { kind: ["a"], hour: ["13", "19"] }, explore: 0, hours: [13, 19], utcOffsetMinutes: 330 } };
+    const now = Date.UTC(2026, 10, 30, 0, 30);   // 06:00 IST
+    const a = plan(s, now, () => 0.9), b = plan(s, now, () => 0.9);
+    assert.notEqual(a.postAt, b.postAt);
+    assert.ok(Math.abs(a.postAt - b.postAt) <= 6 * 3600000);
+    assert.notEqual(a.plan.hour, b.plan.hour);
+  });
+  it("the words in the plan's language: shown in Roman letters, said in its own script", () => {
+    const config = { words: { english: { hooks: { q: ["Hi"] }, voice: "en" }, hinglish: { hooks: { q: [{ screen: "Ye Reel 1 tap mein", say: "ये रील एक टैप में" }] }, captions: { reel: ["रील"] }, end: "Free: shubix.in", voice: "hi" } } };
+    const w = wordsFor(config, { lang: "hinglish", hook: "q", kind: "reel" }, { rand: still });
+    assert.deepEqual([w.hook, w.say, w.voice, w.end, w.caption], ["Ye Reel 1 tap mein", "ये रील एक टैप में", "hi", "Free: shubix.in", "रील"]);
+    assert.equal(wordsFor(config, { lang: "tamil", hook: "q", kind: "reel" }, { rand: still }).hook, "Hi");   // no words for it: english
+  });
+});

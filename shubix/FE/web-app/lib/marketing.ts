@@ -15,6 +15,29 @@ export function captureRef() {
     localStorage.setItem(REF_KEY, JSON.stringify({ ref: ref.toLowerCase(), at: Date.now() }));
   } catch { /* private mode: no invite remembered */ }
 }
+const SRC_KEY = "shubix-src", SRC_RE = /^[a-z0-9][a-z0-9-]{1,47}$/;
+const post = (url: string, body: unknown) => fetch(url, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+/** A marketing video's link (?src=ap-yt-…): its visit counted once per browser and day, and the source remembered 30 days
+ * (the first wins), so an account made from it says where it came from (Admin → Autopost → Results). */
+export function captureSource() {
+  try {
+    const src = new URLSearchParams(window.location.search).get("src")?.trim().toLowerCase();
+    if (!src || !SRC_RE.test(src)) return;
+    const k = `shubix-src-visit-${src}-${new Date().toISOString().slice(0, 10)}`;
+    if (!localStorage.getItem(k)) { localStorage.setItem(k, "1"); void post("/api/marketing/visit", { src }).catch(() => {}); }
+    const old = JSON.parse(localStorage.getItem(SRC_KEY) || "null") as { src: string; at: number } | null;
+    if (!old || Date.now() - old.at > REF_DAYS * 864e5) localStorage.setItem(SRC_KEY, JSON.stringify({ src, at: Date.now(), sent: false }));
+  } catch { /* private mode: no source remembered */ }
+}
+/** signed in: the remembered source told once (the server keeps it only for a new account) */
+export function sendSourceOnce() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SRC_KEY) || "null") as { src: string; at: number; sent?: boolean } | null;
+    if (!v || v.sent || Date.now() - v.at > REF_DAYS * 864e5) return;
+    localStorage.setItem(SRC_KEY, JSON.stringify({ ...v, sent: true }));
+    void post("/api/marketing/source", { src: v.src }).catch(() => {});
+  } catch { /* nothing */ }
+}
 export function savedRef(): string | undefined {
   try {
     const v = JSON.parse(localStorage.getItem(REF_KEY) || "null") as { ref: string; at: number } | null;
