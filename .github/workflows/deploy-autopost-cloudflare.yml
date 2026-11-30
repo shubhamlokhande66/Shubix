@@ -1,0 +1,51 @@
+# Autopost on Cloudflare (shubix/infra/cloudflare/autopost.wrangler.jsonc): the Worker with its cron triggers and the
+# container that makes and posts the daily video. By hand only. It deploys the branch picked in "Use workflow from".
+# The repository's Autopost secrets are copied into the Worker on each deploy (only those that are set), so they are
+# kept in one place: Settings → Secrets → Actions.
+name: Deploy Autopost (Cloudflare)
+on:
+  workflow_dispatch:
+concurrency:
+  group: deploy-autopost
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: shubix/infra/cloudflare
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: What is deployed
+        run: echo "::notice::Autopost gets branch ${{ github.ref_name }} at $(git rev-parse --short HEAD)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx wrangler deploy -c autopost.wrangler.jsonc
+      - name: The Autopost secrets into the Worker
+        env:
+          AUTOPOST_API: ${{ secrets.AUTOPOST_API }}
+          AUTOPOST_KEY: ${{ secrets.AUTOPOST_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          node -e '
+            const names = ["AUTOPOST_API","AUTOPOST_KEY","PIXABAY_API_KEY","PEXELS_API_KEY","IG_USER_ID","IG_TOKEN","FB_PAGE_ID","FB_PAGE_TOKEN","YT_CLIENT_ID","YT_CLIENT_SECRET","YT_REFRESH_TOKEN"];
+            const set = Object.fromEntries(names.filter((n) => process.env[n]).map((n) => [n, process.env[n]]));
+            console.log("secrets set: " + Object.keys(set).join(", ") + "; not set: " + (names.filter((n) => !set[n]).join(", ") || "none"));
+            require("fs").writeFileSync(process.env.RUNNER_TEMP + "/ap-secrets.json", JSON.stringify(set));'
+          npx wrangler secret bulk "$RUNNER_TEMP/ap-secrets.json" -c autopost.wrangler.jsonc
+          rm -f "$RUNNER_TEMP/ap-secrets.json"
