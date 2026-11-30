@@ -1652,8 +1652,11 @@ async function compressHighResolutionPreview(src, dd){
   if(heavy){
     // this browser decodes the original: the clip is read and the Reel made from it now, its smooth copy is made behind
     // (one at a time) and the players move to it when it is there. Else the copy first: nothing can read the clip without it.
+    // On a phone the copy comes first here too: reading the 4K original, copying it behind and the preview playing the
+    // originals meanwhile were three 4K HDR decodes at once, and 28 iPhone clips (4K HDR 60 fps) froze the preview of a
+    // 12 GB Android phone for 10 minutes (prod, 2026-11-30). The clip is then read and played from its 960p copy.
     const job = async () => { if(!(await makeEditCopy(src, dd, src.facts, plan, true)) && !src.removed) editCopyFailNote(src, src.facts); };
-    if(src.facts.decodes) bgCopy(src, job); else await job();
+    if(src.facts.decodes && !phoneLike()) bgCopy(src, job); else await job();
     return;
   }
   if(!plan){
@@ -7239,6 +7242,9 @@ function livePerf(t0, ms, e){ if(LP.sent) return; if(!LP.at || t0 - LP.last > 10
   try{ window.__shubixReport && window.__shubixReport('perf', 'Preview on iPhone: ' + (LP.n/s).toFixed(1) + ' pictures a second, ' + (LP.ms/LP.n).toFixed(1) + ' ms each, video ' + (v ? v.videoWidth + 'x' + v.videoHeight : '?') + ', canvas ' + out.width + 'x' + out.height); }catch(err){} }
 async function startPlayback(from, destNode){
   if(!destNode && root.classList.contains('aineed')) return;   // waiting for Shubix AI: nothing to play yet
+  // a place on the song before 0 or past its end (a timeline tap, or a place kept from the song before a new one) made
+  // the sound's start() throw and Play stop (prod: "offset -168.759 is less than the minimum bound")
+  from = Number.isFinite(from) ? Math.min(Math.max(0, from), Math.max(0, (buf ? buf.duration : 0) - 0.05)) : 0;
   stopAll();
   const g0 = playGen; starting = true; setPlayLabel(true);
   life({ stage: destNode ? 'exporting' : 'playing the preview', players: sources.reduce((n, s) => n + (s.els || []).filter(v => v.getAttribute('src')).length, 0) });
