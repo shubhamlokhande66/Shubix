@@ -34,7 +34,8 @@ env:
 jobs:
   make:
     if: (github.event_name == 'schedule' && github.event.schedule == '30 0 * * *') || inputs.what == 'make'
-    runs-on: ubuntu-latest
+    # 24.04, not ubuntu-latest: Playwright has no FFmpeg (it films app-demo with it) for Ubuntu 26.04 (run #5, 2026-11-30)
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     defaults:
       run:
