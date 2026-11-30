@@ -1,6 +1,9 @@
 /** A public ads file from the API (it follows the ids in Admin → Settings → Ads). Every page asks for ads.txt (the root
  * layout's AdSense tag): kept 5 minutes in this server's memory too, because Cloudflare Workers has no Next.js data cache
  * (on Vercel `revalidate` did that), else each page waited for the API. */
+/** The AdSense publisher id the root layout's tag loads (app/layout.tsx): what ads.txt says when the API cannot be asked. */
+export const ADSENSE_PUB = "pub-2674245962230934";
+
 const kept = new Map<string, { at: number; status: number; body: string }>();
 const KEEP_MS = 300_000;
 
@@ -15,6 +18,9 @@ export async function fetchAdsFile(name: "ads.txt" | "app-ads.txt", wait = 2500)
   if (r && (r.ok || r.status === 404)) { kept.set(name, { at: Date.now(), status: r.status, body: r.body }); return new Response(r.body, { status: r.status }); }
   // the API did not answer: the last copy, however old, rather than an error (an ad crawler that gets an error reads "not found")
   if (k) return new Response(k.body, { status: k.status });
+  // no copy yet (a fresh worker while the API sleeps): the site's own AdSense id, never an error. A 503 here told Google's
+  // checker "no ads.txt" and took the AdSense tag off the page it was reading (both read through this)
+  if (name === "ads.txt") return new Response(`google.com, ${ADSENSE_PUB}, DIRECT, f08c47fec0942fa0\n`, { status: 200 });
   return new Response("# Try again in a minute.\n", { status: 503, headers: { "Retry-After": "60" } });
 }
 
