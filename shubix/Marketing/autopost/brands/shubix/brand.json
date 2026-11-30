@@ -1,20 +1,160 @@
 {
   "brand": "Shubix",
+  "id": "shubix",
   "mode": "approve",
   "dryRun": true,
-  "platforms": ["instagram", "facebook", "youtube"],
+  "platforms": [
+    "instagram",
+    "facebook",
+    "youtube"
+  ],
   "utcOffsetMinutes": 330,
-  "hours": [13, 19],
+  "hours": [
+    13,
+    19
+  ],
   "maxPostsPerDay": 1,
   "explore": 0.2,
+  "noRepeat": [
+    "kind",
+    "topic"
+  ],
   "synthetic": false,
   "link": "Make yours free: https://shubix.in",
-  "hashtags": ["#shubix", "#reels", "#videoediting", "#reelsindia", "#aivideo"],
+  "hashtags": [
+    "#shubix",
+    "#reels",
+    "#videoediting",
+    "#reelsindia",
+    "#aivideo"
+  ],
   "choices": {
-    "kind": ["before-after", "copy-trend", "feature-demo", "creator-tip", "story"],
-    "hook": ["result-first", "question", "number", "challenge"],
-    "length": ["8-12s", "13-20s", "21-35s"],
-    "hour": ["13", "19"]
+    "kind": [
+      "before-after",
+      "app-demo",
+      "copy-style",
+      "tip",
+      "reel"
+    ],
+    "hook": [
+      "result-first",
+      "question",
+      "number",
+      "challenge"
+    ],
+    "length": [
+      "8-12s",
+      "13-20s",
+      "21-35s"
+    ],
+    "hour": [
+      "13",
+      "19"
+    ],
+    "topic": [
+      "travel",
+      "friends",
+      "food",
+      "gym",
+      "wedding",
+      "city night",
+      "beach",
+      "festival",
+      "dance",
+      "nature"
+    ]
   },
+  "moodOf": {
+    "travel": "happy",
+    "friends": "happy",
+    "food": "happy",
+    "gym": "energetic",
+    "wedding": "romantic",
+    "city night": "energetic",
+    "beach": "calm",
+    "festival": "festive",
+    "dance": "energetic",
+    "nature": "cinematic"
+  },
+  "hooks": {
+    "result-first": [
+      "Raw clips in. Reel out. 1 tap.",
+      "This Reel took 30 seconds",
+      "Made with one tap on Shubix"
+    ],
+    "question": [
+      "Still editing Reels by hand?",
+      "Can AI edit your {topic} Reel?",
+      "Why spend an hour on one Reel?"
+    ],
+    "number": [
+      "{clips} clips → 1 Reel in 30 sec",
+      "0 editing skills. 1 tap.",
+      "1 song + {clips} clips = this"
+    ],
+    "challenge": [
+      "Edit this faster than AI. Go.",
+      "Beat this edit in 30 seconds",
+      "Your editor vs Shubix"
+    ]
+  },
+  "kindHooks": {
+    "app-demo": [
+      "How Shubix makes a Reel",
+      "Song + clips → 1 tap. Watch.",
+      "This is the whole edit"
+    ],
+    "copy-style": [
+      "Copy any Reel style in 1 tap",
+      "Same cuts. Your clips.",
+      "Like a Reel? Copy its style"
+    ]
+  },
+  "captions": {
+    "before-after": [
+      "Before: {clips} raw {topic} clips. After: one tap on Shubix. The cuts land on the beat by themselves.",
+      "From raw {topic} clips to a Reel, no editing. Shubix did it in one tap."
+    ],
+    "app-demo": [
+      "This is the whole edit: pick a song, add your clips, tap once. Shubix finds the beats and cuts on them.",
+      "No timeline, no keyframes. Shubix edits the Reel for you, here it is from start to end."
+    ],
+    "copy-style": [
+      "Like a Reel? Give it to Shubix: Copy a Reel takes its cuts, moves and look and puts them on your clips.",
+      "Left: a Reel. Right: Shubix copied its style onto other clips, in one tap."
+    ],
+    "tip": [
+      "Save this for your next Reel. Shubix does all of it by itself.",
+      "Reel tips that work, and an app that does them for you."
+    ],
+    "reel": [
+      "A {topic} Reel, edited by Shubix in one tap: cuts on the beat, the best moments first.",
+      "No timeline, no editing. Just your {topic} clips and a song."
+    ]
+  },
+  "tips": [
+    [
+      "Cut on the beat, not between",
+      "Put your best clip first",
+      "Keep it under 15 seconds"
+    ],
+    [
+      "Start with movement",
+      "Change the shot every beat",
+      "End on your strongest clip"
+    ],
+    [
+      "Hook in the first second",
+      "One song, one mood",
+      "Shorter Reels get rewatched"
+    ]
+  ],
+  "stock": {
+    "orientation": "portrait",
+    "clips": 8,
+    "minSec": 4,
+    "maxSec": 30
+  },
+  "maker": "node maker/studio.cjs",
   "stateFile": "state/state.json"
 }

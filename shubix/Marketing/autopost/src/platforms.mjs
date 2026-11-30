@@ -1,36 +1,44 @@
 // The three platforms, from their official APIs only (read 2026-11-30):
-//  - Instagram Reels: container (media_type=REELS, video_url) -> status_code FINISHED -> media_publish
+//  - Instagram Reels (Instagram API with Instagram Login, graph.instagram.com): container (media_type=REELS, video_url)
+//    -> status_code FINISHED -> media_publish; its long-lived token lasts 60 days and is renewed (refreshInstagramToken)
 //  - Facebook Page Reels: video_reels start -> rupload with file_url -> finish (video_state=PUBLISHED)
 //  - YouTube: OAuth refresh -> resumable videos.insert (snippet, status) -> PUT the bytes
 // The video is read from its public https address (Instagram and Facebook fetch it themselves).
-const V = "v27.0", G = `https://graph.facebook.com/${V}`;
+const V = "v27.0", G = `https://graph.facebook.com/${V}`, IG = `https://graph.instagram.com/${V}`;
 const form = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)]));
 
 export function instagram({ http, userId, token, wait }) {
   return {
     name: "instagram",
     async publish(post) {
-      const c = await http("instagram", `${G}/${userId}/media`, { method: "POST", body: form({ media_type: "REELS", video_url: post.videoUrl, caption: post.caption, share_to_feed: true, thumb_offset: post.coverMs ?? 0, access_token: token }) });
+      const c = await http("instagram", `${IG}/${userId}/media`, { method: "POST", body: form({ media_type: "REELS", video_url: post.videoUrl, caption: post.caption, share_to_feed: true, thumb_offset: post.coverMs ?? 0, access_token: token }) });
       // the docs: ask once a minute, for no more than 5 minutes (here 10 tries, 30 s apart: short Reels finish sooner)
       for (let i = 0; ; i++) {
-        const s = await http("instagram", `${G}/${c.id}?fields=status_code,status&access_token=${encodeURIComponent(token)}`);
+        const s = await http("instagram", `${IG}/${c.id}?fields=status_code,status&access_token=${encodeURIComponent(token)}`);
         if (s.status_code === "FINISHED") break;
         if (s.status_code === "ERROR" || s.status_code === "EXPIRED" || i >= 9) throw new Error(`instagram: the video was not accepted (${s.status_code}${s.status ? ": " + s.status : ""})`);
         await wait(30000);
       }
-      const p = await http("instagram", `${G}/${userId}/media_publish`, { method: "POST", body: form({ creation_id: c.id, access_token: token }) }, { tries: 1 });   // never twice: a retry could post it again
+      const p = await http("instagram", `${IG}/${userId}/media_publish`, { method: "POST", body: form({ creation_id: c.id, access_token: token }) }, { tries: 1 });   // never twice: a retry could post it again
       return { remoteId: p.id };
     },
     async stats(remoteId) {
-      const m = await http("instagram", `${G}/${remoteId}?fields=like_count,comments_count,permalink&access_token=${encodeURIComponent(token)}`);
+      const m = await http("instagram", `${IG}/${remoteId}?fields=like_count,comments_count,permalink&access_token=${encodeURIComponent(token)}`);
       const out = { likes: m.like_count ?? 0, comments: m.comments_count ?? 0, url: m.permalink };
       // insights names change between versions: each asked alone, a refused one is left out
       for (const k of ["views", "reach", "saved", "shares"]) {
-        try { const r = await http("instagram", `${G}/${remoteId}/insights?metric=${k}&access_token=${encodeURIComponent(token)}`, {}, { tries: 1 }); const v = r.data?.[0]?.values?.[0]?.value; if (typeof v === "number") out[k] = v; } catch { /* not offered */ }
+        try { const r = await http("instagram", `${IG}/${remoteId}/insights?metric=${k}&access_token=${encodeURIComponent(token)}`, {}, { tries: 1 }); const v = r.data?.[0]?.values?.[0]?.value; if (typeof v === "number") out[k] = v; } catch { /* not offered */ }
       }
       return out;
     },
   };
+}
+
+/** a new long-lived Instagram token for one at least a day old and not expired (60 days more): GET refresh_access_token */
+export async function refreshInstagramToken(http, token) {
+  const r = await http("instagram", `https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(token)}`, {}, { tries: 2 });
+  if (!r.access_token) throw new Error("instagram: no token came back");
+  return { token: r.access_token, until: Date.now() + (r.expires_in || 5184000) * 1000 };
 }
 
 export function facebook({ http, pageId, token }) {

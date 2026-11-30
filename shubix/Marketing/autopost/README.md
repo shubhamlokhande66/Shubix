@@ -19,8 +19,10 @@ only the platforms' official APIs, over `fetch` (Node 20+).
 
 | Name | What |
 | --- | --- |
-| `IG_USER_ID`, `IG_TOKEN` | the Instagram professional account's id and a token with `instagram_business_basic`, `instagram_business_content_publish` |
+| `IG_USER_ID`, `IG_TOKEN` | the Instagram professional account's id and a long-lived token from "API setup with Instagram login" (`instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_insights`); renewed by itself before its 60 days end and kept in the state |
 | `FB_PAGE_ID`, `FB_PAGE_TOKEN` | the Page and a Page token with `pages_manage_posts`, `pages_read_engagement`, `read_insights` |
+| `AUTOPOST_API`, `AUTOPOST_KEY` | the brand's server (https://shubix.in) and the maker's key (the same value on the API server) |
+| `PIXABAY_API_KEY`, `PEXELS_API_KEY` | free stock clips (pixabay.com/api/docs, pexels.com/api) |
 | `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN` | a Google OAuth client and a refresh token with `youtube.upload` (and `youtube.readonly` for the numbers) |
 
 A platform without its secrets is skipped.
@@ -28,15 +30,45 @@ A platform without its secrets is skipped.
 ## Commands (run in the brand's folder, or set `AUTOPOST_DIR`)
 
 ```
-node src/run.mjs plan                      # the next video's plan, from what worked
-node src/run.mjs ready <job> <https-url> <seconds> <title> [caption-file]
-node src/run.mjs approve <job>
-node src/run.mjs publish                   # approved videos whose hour has come
-node src/run.mjs collect                   # numbers a day and a week after posting, and the scores
-node src/run.mjs report                    # what was learned, in words
+node ../../src/run.mjs plan                 # the next video's plan, from what worked
+node ../../src/run.mjs make                 # the next planned video made by the brand's maker and kept (needs the server)
+node ../../src/run.mjs approve <job>        # (or Admin → Autopost → Videos)
+node ../../src/run.mjs publish              # approved videos whose hour has come
+node ../../src/run.mjs collect              # numbers a day and a week after posting, and the scores
+node ../../src/run.mjs report               # what was learned, in words
+node ../../src/run.mjs ready <job> <https-url> <seconds> <title> [caption-file]   # a video made elsewhere
 ```
 
-The video must be at a public `https` address: Instagram and Facebook fetch it from there.
+With `AUTOPOST_API` and `AUTOPOST_KEY` the state (jobs, posts) is kept on the brand's server, where the admin page
+approves; without, in `state/state.json`. A write over a newer state (an approval made meanwhile) is merged, never redone,
+so nothing is posted twice. The video must be at a public `https` address: Instagram and Facebook fetch it from there.
+
+## Every day, by itself (.github/workflows/autopost.yml)
+
+- **06:00 IST, make:** the plan; the song (the brand's own, Admin → Autopost → Songs: its mood suiting the topic,
+  royalty-free first, the least used); the clips (the brand's own first, least used; then free Pixabay and Pexels clips
+  for the topic); the brand's maker; the finish; the video kept on the server, waiting for approval.
+- **13:10 and 19:10 IST, publish:** approved videos whose hour has come are posted, then the numbers are collected.
+  A video not approved within a day of its hour is missed, not posted late.
+
+## The kinds of video (a mix: `noRepeat` never lets the same kind or topic come twice in a row)
+
+| kind | what |
+| --- | --- |
+| `before-after` | 4 raw clips (BEFORE), then the Reel (AFTER) |
+| `app-demo` | the studio filmed at work (sped up), then the Reel it made |
+| `copy-style` | one of the brand's own earlier videos beside Copy a Reel's copy of it on other clips |
+| `tip` | a Reel with three tips on screen |
+| `reel` | the Reel with its hook |
+
+The words come from `brand.json`: `hooks` (by hook style), `kindHooks` (a kind's own), `captions` (by kind), `tips`.
+A song that is not royalty-free (a film song saved from Instagram) is never posted on YouTube: a claim there stops
+the channel earning. A CC BY song's credit line is added to the caption by itself.
+
+## Shubix's maker (brands/shubix/maker/studio.cjs)
+
+The Reel is made by the Shubix studio itself in Chrome (the website built and started beside it, as studio-e2e does):
+the song, the clips, Generate, Export at 1080p; `--record` films the screen, `--ref` copies a Reel (Copy a Reel).
 
 ## How it learns
 
@@ -47,7 +79,8 @@ score toward the usual), and `explore` of the time the least tried one, so a goo
 
 ## Another brand
 
-Copy `brands/shubix` to `brands/<name>`, change `brand.json` (hours, hashtags, link, choices), give it its own
-secrets, and its own maker. Nothing in `src/` changes.
+Copy `brands/shubix` to `brands/<name>`, change `brand.json` (id, hours, hashtags, link, choices, words), give it its
+own secrets and its own maker (`maker`: a command given `[--record=dir] [--ref=video] <song> <out.mp4> <clip>...` whose
+last line is JSON `{ ok, ... }`). Nothing in `src/` changes.
 
 `npm test` runs the tests (Node's own runner, no install).

@@ -1,0 +1,2 @@
+# a brand's state when kept in a file (it can hold the renewed Instagram token)
+brands/*/state/

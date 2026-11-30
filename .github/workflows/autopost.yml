@@ -1,0 +1,119 @@
+# Autopost: Shubix's own daily marketing video (shubix/Marketing/autopost/README.md).
+#  - make (06:00 IST): the day's plan, its song and clips, the Reel made by the Shubix studio itself in Chrome, finished
+#    and kept on the API; it waits in Admin → Autopost → Videos for an approval (brand.json mode "approve").
+#  - publish (13:10 and 19:10 IST, the brand's hours): approved videos whose hour has come are posted; then the numbers of
+#    posts a day and a week old are collected and learned from.
+# Scheduled runs use the default branch's copy of this file. Nothing is posted while brand.json says dryRun: true.
+# Secrets: AUTOPOST_API (https://shubix.in), AUTOPOST_KEY (also on the API server), PIXABAY_API_KEY, PEXELS_API_KEY,
+# and the platforms' (IG_USER_ID, IG_TOKEN, FB_PAGE_ID, FB_PAGE_TOKEN, YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN).
+name: Autopost
+
+on:
+  schedule:
+    - cron: "30 0 * * *"        # make: 06:00 IST
+    - cron: "40 7,13 * * *"     # publish + collect: 13:10 and 19:10 IST
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "make: the next video now. publish: post approved videos whose hour has come (and collect). report: what was learned"
+        type: choice
+        options: [make, publish, report]
+        default: make
+
+concurrency:
+  group: autopost
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  AUTOPOST_API: ${{ secrets.AUTOPOST_API }}
+  AUTOPOST_KEY: ${{ secrets.AUTOPOST_KEY }}
+
+jobs:
+  make:
+    if: (github.event_name == 'schedule' && github.event.schedule == '30 0 * * *') || inputs.what == 'make'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: shubix
+    steps:
+      - name: The secrets are set
+        run: |
+          if [ -z "$AUTOPOST_API" ] || [ -z "$AUTOPOST_KEY" ]; then echo "::warning::AUTOPOST_API and AUTOPOST_KEY are not set: nothing to do"; exit 1; fi
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.20.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: shubix/pnpm-lock.yaml
+      - name: FFmpeg and Playwright (it drives the Chrome already on the runner)
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg fonts-dejavu-core
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright-core@1.56.1
+      - name: Install and build the website
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @shubix/core build
+          pnpm --filter @shubix/web-app build
+      - name: Make the day's video
+        working-directory: shubix/Marketing/autopost/brands/shubix
+        env:
+          BASE: http://localhost:3001
+          CHANNEL: chrome
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          (cd ../../../../FE/web-app && pnpm start > "$RUNNER_TEMP/web.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:3001/create/music && break; sleep 2; done
+          PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright-core" node ../../src/run.mjs make
+      - name: The website's log (its last lines)
+        if: failure()
+        run: tail -n 40 "$RUNNER_TEMP/web.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autopost-make
+          path: ${{ runner.temp }}/autopost-make
+          retention-days: 5
+          if-no-files-found: ignore
+
+  publish:
+    if: (github.event_name == 'schedule' && github.event.schedule != '30 0 * * *') || inputs.what == 'publish' || inputs.what == 'report'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: shubix/Marketing/autopost/brands/shubix
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: shubix/Marketing/autopost
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Post, then collect the numbers
+        if: inputs.what != 'report'
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          if [ -z "$AUTOPOST_API" ] || [ -z "$AUTOPOST_KEY" ]; then echo "::warning::AUTOPOST_API and AUTOPOST_KEY are not set: nothing to do"; exit 0; fi
+          node ../../src/run.mjs publish
+          node ../../src/run.mjs collect
+      - name: What was learned
+        run: |
+          if [ -z "$AUTOPOST_API" ] || [ -z "$AUTOPOST_KEY" ]; then exit 0; fi
+          node ../../src/run.mjs report

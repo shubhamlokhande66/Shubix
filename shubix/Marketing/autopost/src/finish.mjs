@@ -1,0 +1,76 @@
+// The finished video, with FFmpeg: upright 1080x1920 at 30 fps, H.264 and AAC (what Instagram, Facebook and YouTube all
+// take), the hook on screen for the first seconds, and for a "before-after" the raw clips first (BEFORE) then the Reel
+// (AFTER). The words go through text files, so no caption can break the filter.
+import { execFile } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+export const FONT = process.env.AUTOPOST_FONT || "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+const FIT = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,setsar=1";
+
+export const run = (bin, args, timeoutMs = 900000) => new Promise((ok, bad) => execFile(bin, args, { timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 }, (e, out, err) => (e ? bad(new Error(`${bin}: ${String(err || e.message).slice(-600)}`)) : ok(String(out)))));
+export const seconds = async (file) => Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file])).trim()) || 0;
+
+/** a line broken into lines of at most `n` characters (drawtext does not wrap) */
+export function wrap(text, n = 22) {
+  const out = []; let line = "";
+  for (const w of String(text).split(/\s+/).filter(Boolean)) { if ((line + " " + w).trim().length > n && line) { out.push(line); line = w; } else line = (line + " " + w).trim(); }
+  if (line) out.push(line); return out.join("\n");
+}
+// FFmpeg filter values: a path's ':' and '\' and quotes escaped
+const esc = (s) => String(s).replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
+const text = (file, { size = 62, y = "h*0.16", from = 0, until = 2.8, color = "white" } = {}) =>
+  `drawtext=fontfile='${esc(FONT)}':textfile='${esc(file)}':fontsize=${size}:fontcolor=${color}:line_spacing=10:box=1:boxcolor=black@0.55:boxborderw=26:x=(w-text_w)/2:y=${y}:enable='between(t,${from},${until})'`;
+const words = (tmp, name, s) => { const f = path.join(tmp, name); fs.writeFileSync(f, wrap(s)); return f; };
+const AUD = "aresample=44100,aformat=channel_layouts=stereo";
+
+/** the song cut to `len` seconds (from a quarter in when it is long), faded out at the end */
+export async function cutSong(src, out, len) {
+  const dur = await seconds(src), start = dur > len + 20 ? Math.min(30, dur * 0.25) : 0, take = Math.min(len, Math.max(5, dur - start));
+  await run("ffmpeg", ["-y", "-v", "error", "-ss", String(start), "-t", String(take), "-i", src, "-af", `afade=t=out:st=${Math.max(0, take - 1.2)}:d=1.2`, "-c:a", "aac", "-b:a", "192k", out]);
+  return take;
+}
+
+/** the Reel finished, by the kind of video:
+ *  - "before-after": up to 4 raw clips (0.6 s each, BEFORE) then the Reel (AFTER)
+ *  - "app-demo": the studio filmed at work (sped up to ~6 s, on its own blurred copy), then the Reel; the song all along
+ *  - "copy-style": the Reel copied (ref) beside Shubix's copy of it, ORIGINAL / SHUBIX COPY
+ *  - "tip": the Reel with the brand's tips on screen one after another
+ *  - otherwise ("reel"): the Reel with its hook */
+export async function finish({ reel, out, hook, kind, raw = [], tmp, recording = null, marks = {}, song = null, ref = null, tips = [] }) {
+  fs.mkdirSync(tmp, { recursive: true });
+  const hookFile = path.join(tmp, "hook.txt"); fs.writeFileSync(hookFile, wrap(hook));
+  const enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-r", "30", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-movflags", "+faststart"];
+  if (kind === "before-after" && raw.length) {
+    const before = path.join(tmp, "before.txt"), after = path.join(tmp, "after.txt"), clips = raw.slice(0, 4), seg = 0.6, monty = clips.length * seg;
+    fs.writeFileSync(before, "BEFORE\nraw clips"); fs.writeFileSync(after, "AFTER\none tap");
+    const parts = clips.map((_, i) => `[${i + 1}:v]trim=0:${seg},setpts=PTS-STARTPTS,${FIT}[r${i}]`).join(";");
+    const fc = `${parts};${clips.map((_, i) => `[r${i}]`).join("")}concat=n=${clips.length}:v=1:a=0,${text(before, { y: "h*0.42", until: 99, size: 80 })},${text(hookFile, { until: 99 })}[mv];` +
+      `anullsrc=r=44100:cl=stereo,atrim=0:${monty}[sa];[0:v]${FIT},${text(after, { y: "h*0.42", until: 1.2, size: 80, color: "0xE8B04A" })}[rv];[0:a]aresample=44100,aformat=channel_layouts=stereo[ra];` +
+      `[mv][sa][rv][ra]concat=n=2:v=1:a=1[v][a]`;
+    await run("ffmpeg", ["-y", "-v", "error", "-i", reel, ...clips.flatMap((c) => ["-i", c]), "-filter_complex", fc, "-map", "[v]", "-map", "[a]", ...enc, out]);
+  } else if (kind === "app-demo" && recording && song) {
+    // the studio from open to the Reel made, sped to ~6 s; then its play in the editor at real speed (up to 6 s)
+    const a = marks.open ?? 0, m = marks.made ?? a + 10, b = Math.min(marks.played ?? m, m + 6), speed = Math.max(1, (m - a) / 6), demo = (m - a) / speed + (b - m);
+    const steps = words(tmp, "steps.txt", "Song + clips → 1 tap"), result = words(tmp, "result.txt", "The result ↓");
+    const fc = `[1:v]trim=${a}:${m},setpts=(PTS-STARTPTS)/${speed}[f];[1:v]trim=${m}:${b},setpts=PTS-STARTPTS[g];[f][g]concat=n=2:v=1:a=0,fps=30,split[s1][s2];` +
+      `[s1]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=24:2,eq=brightness=-0.25[bg];[s2]scale=1080:-2[fg];` +
+      `[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,${text(hookFile, { until: 99 })},${text(steps, { y: "h*0.78", until: 99, size: 54, color: "0xE8B04A" })}[dv];` +
+      `[0:v]${FIT},${text(result, { until: 1.5 })}[rv];[2:a]${AUD},atrim=0:${demo.toFixed(3)},asetpts=PTS-STARTPTS[da];[0:a]${AUD}[ra];[dv][da][rv][ra]concat=n=2:v=1:a=1[v][a]`;
+    await run("ffmpeg", ["-y", "-v", "error", "-i", reel, "-i", recording, "-i", song, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", ...enc, out]);
+  } else if (kind === "copy-style" && ref) {
+    const L = words(tmp, "orig.txt", "ORIGINAL"), R = words(tmp, "copy.txt", "SHUBIX COPY"), side = "scale=540:960:force_original_aspect_ratio=increase,crop=540:960,fps=30,setsar=1";
+    const len = Math.min(await seconds(reel), await seconds(ref), 40);
+    const fc = `[1:v]${side},trim=0:${len},setpts=PTS-STARTPTS[l];[0:v]${side},trim=0:${len},setpts=PTS-STARTPTS[r];[l][r]hstack=2,pad=1080:1920:0:480:black,` +
+      `${text(hookFile, { y: "h*0.08", until: 99 })},drawtext=fontfile='${esc(FONT)}':textfile='${esc(L)}':fontsize=40:fontcolor=white:x=270-text_w/2:y=420,drawtext=fontfile='${esc(FONT)}':textfile='${esc(R)}':fontsize=40:fontcolor=0xE8B04A:x=810-text_w/2:y=420[v];` +
+      `[0:a]${AUD},atrim=0:${len}[a]`;
+    await run("ffmpeg", ["-y", "-v", "error", "-i", reel, "-i", ref, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", ...enc, out]);
+  } else if (kind === "tip" && tips.length) {
+    const len = await seconds(reel), each = Math.max(2.2, Math.min(4, (len - 2.5) / tips.length));
+    const chain = tips.map((t, i) => text(words(tmp, `tip${i}.txt`, t), { y: "h*0.62", from: (2.5 + i * each).toFixed(2), until: (2.5 + (i + 1) * each - 0.15).toFixed(2), size: 58 })).join(",");
+    await run("ffmpeg", ["-y", "-v", "error", "-i", reel, "-filter_complex", `[0:v]${FIT},${text(hookFile, { until: 2.5 })},${chain}[v]`, "-map", "[v]", "-map", "0:a?", ...enc, out]);
+  } else {
+    await run("ffmpeg", ["-y", "-v", "error", "-i", reel, "-filter_complex", `[0:v]${FIT},${text(hookFile)}[v]`, "-map", "[v]", "-map", "0:a?", ...enc, out]);
+  }
+  return seconds(out);
+}

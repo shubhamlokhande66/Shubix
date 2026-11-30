@@ -9,15 +9,20 @@
 //   node src/run.mjs publish   every approved video whose hour has come; dry run unless brand.json says dryRun false
 //   node src/run.mjs collect   the numbers of posts a day and a week old, and their scores
 //   node src/run.mjs report    what has been learned, in words
+//   node src/run.mjs make      the next planned video made by the brand's maker and kept (needs the brand's server)
+// With AUTOPOST_API and AUTOPOST_KEY the state is the brand's server's (remote.mjs: the admin page approves there);
+// without, it is a file (brand.json stateFile).
 import fs from "node:fs";
 import path from "node:path";
 import { problems, redact } from "./guard.mjs";
 import { makeHttp } from "./http.mjs";
 import { median, nextPlan, report, scoreOf } from "./learn.mjs";
-import { facebook, instagram, youtube } from "./platforms.mjs";
+import { facebook, instagram, refreshInstagramToken, youtube } from "./platforms.mjs";
+import { makeVideo, runMakerCommand } from "./make.mjs";
+import { remote, withRemoteState } from "./remote.mjs";
 
 const DAY = 86400000;
-export const SECRETS = ["IG_USER_ID", "IG_TOKEN", "FB_PAGE_ID", "FB_PAGE_TOKEN", "YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"];
+export const SECRETS = ["AUTOPOST_KEY", "PIXABAY_API_KEY", "PEXELS_API_KEY", "IG_USER_ID", "IG_TOKEN", "FB_PAGE_ID", "FB_PAGE_TOKEN", "YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"];
 
 export function loadState(file, config) {
   const s = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { jobs: [], posts: [] };
@@ -44,8 +49,27 @@ export function platformsOf(config, env, http, wait) {
   return out;
 }
 
+/** the Instagram token to use: the renewed one kept in the state, or IG_TOKEN; renewed when fewer than 20 days are
+ * left (an Instagram long-lived token lasts 60 days; a renewal needs one at least a day old) */
+export async function instagramToken(state, env, http, { now = Date.now(), log = console.log, secrets = [] } = {}) {
+  const kept = state.igToken && state.igToken.until > now ? state.igToken : null, t = kept || (env.IG_TOKEN ? { token: env.IG_TOKEN, until: 0 } : null);
+  if (!t) return null;
+  if (t.until && t.until - now > 20 * DAY) return t.token;
+  try { state.igToken = await refreshInstagramToken(http, t.token); secrets.push(state.igToken.token); log(`instagram: token renewed until ${new Date(state.igToken.until).toISOString().slice(0, 10)}`); return state.igToken.token; }
+  catch (e) { log(`instagram: token not renewed (${e.message})`); return t.token; }
+}
+
 export function plan(state, now = Date.now(), rand = Math.random) {
   const C = state.config, { plan: p, why } = nextPlan(state.posts, C.choices, { explore: C.explore ?? 0.2, rand });
+  // a mix: what noRepeat names (the kind, the topic) is never the same as the last video's; the least used other one
+  const last = state.jobs.filter((j) => j.plan && j.status !== "failed").slice(-1)[0];
+  for (const dim of C.noRepeat || []) {
+    const opts = C.choices[dim] || [];
+    if (last && opts.length > 1 && p[dim] === last.plan[dim]) {
+      const count = (o) => state.jobs.filter((j) => j.plan?.[dim] === o).length;
+      p[dim] = opts.filter((o) => o !== last.plan[dim]).sort((a, b) => count(a) - count(b) || rand() - 0.5)[0]; why[dim] = "not the same as the last video";
+    }
+  }
   const job = { jobId: `${new Date(now).toISOString().slice(0, 10)}-${Math.floor(rand()*1e6).toString(36)}`, plan: p, why, status: "planned", createdAt: now, postAt: nextSlot(p.hour ? { ...C, hours: [+p.hour] } : C, state.jobs, now) };   // the hour learned is the hour posted
   state.jobs.push(job); return job;
 }
@@ -61,9 +85,12 @@ export function approve(state, jobId) { const j = state.jobs.find((x) => x.jobId
 
 export async function publish(state, platforms, { now = Date.now(), log = console.log } = {}) {
   const C = state.config, dry = C.dryRun !== false;
+  // a video not posted within a day of its hour is not posted late (its moment is gone; tomorrow's comes)
+  for (const j of state.jobs.filter((x) => ["planned", "waiting", "approved"].includes(x.status) && x.postAt < now - DAY)) { const was = j.status; j.status = "missed"; log(`${j.jobId}: missed (${was === "planned" ? "not made" : was === "waiting" ? "not approved" : "not posted"} in time)`); }
   for (const j of state.jobs.filter((x) => x.status === "approved" && x.postAt <= now)) {
     let any = false;
     for (const P of platforms) {
+      if (P.name === "youtube" && j.noYoutube) { log(`${j.jobId} youtube: not posted (its song is not royalty-free)`); continue; }
       const post = { ...j, synthetic: !!C.synthetic }, bad = problems(post, P.name, state, now);
       if (bad.length) { log(`${j.jobId} ${P.name}: not posted (${bad.join(", ")})`); continue; }
       if (dry) { log(`${j.jobId} ${P.name}: DRY RUN, would post "${j.title}"`); continue; }
@@ -91,17 +118,40 @@ export async function collect(state, platforms, { now = Date.now(), log = consol
 }
 
 async function main() {
-  const [cmd, ...args] = process.argv.slice(2), dir = process.env.AUTOPOST_DIR || process.cwd();
+  const [cmd, ...args] = process.argv.slice(2), dir = process.env.AUTOPOST_DIR || process.cwd(), env = process.env;
   const config = JSON.parse(fs.readFileSync(path.join(dir, "brand.json"), "utf8")), file = path.join(dir, config.stateFile || "state/state.json");
-  const state = loadState(file, config), secrets = SECRETS.map((k) => process.env[k]).filter(Boolean);
-  const log = (s) => console.log(redact(s, secrets)), http = makeHttp({ secrets }), platforms = platformsOf(config, process.env, http);
-  if (cmd === "plan") { const j = plan(state); log(`planned ${j.jobId} for ${new Date(j.postAt).toISOString()}: ${JSON.stringify(j.plan)}`); }
-  else if (cmd === "ready") log(`ready ${ready(state, args[0], args[1], args[2], args[3], args[4] ? fs.readFileSync(args[4], "utf8") : "").jobId}`);
-  else if (cmd === "approve") log(`approved ${approve(state, args[0]).jobId}`);
-  else if (cmd === "publish") await publish(state, platforms, { log });
-  else if (cmd === "collect") await collect(state, platforms, { log });
-  else if (cmd === "report") { const r = report(state.posts, config.choices); log(r.length ? r.join("\n") : "not enough videos measured yet"); return; }
-  else { console.log("usage: plan | ready <job> <url> <seconds> <title> [caption file] | approve <job> | publish | collect | report"); process.exitCode = 2; return; }
-  saveState(file, state);
+  const secrets = SECRETS.map((k) => env[k]).filter(Boolean);
+  const log = (s) => console.log(redact(s, secrets)), http = makeHttp({ secrets });
+  // the platforms, with the Instagram token renewed when it is due (kept in the state)
+  const platformsFor = async (st) => platformsOf(config, { ...env, IG_TOKEN: (await instagramToken(st, env, http, { log, secrets })) || "" }, http);
+  const api = env.AUTOPOST_API && env.AUTOPOST_KEY ? remote({ base: env.AUTOPOST_API, key: env.AUTOPOST_KEY, brand: config.id || "shubix" }) : null;
+  // the state: the server's (written back once, merged when an approval came meanwhile) or the file's
+  const withState = async (fn) => { if (api) return withRemoteState(api, config, fn); const st = loadState(file, config), r = await fn(st); saveState(file, st); return r; };
+
+  if (cmd === "plan") await withState((st) => { const j = plan(st); log(`planned ${j.jobId} for ${new Date(j.postAt).toISOString()}: ${JSON.stringify(j.plan)}`); });
+  else if (cmd === "ready") await withState((st) => log(`ready ${ready(st, args[0], args[1], args[2], args[3], args[4] ? fs.readFileSync(args[4], "utf8") : "").jobId}`));
+  else if (cmd === "approve") await withState((st) => log(`approved ${approve(st, args[0]).jobId}`));
+  else if (cmd === "publish") await withState(async (st) => publish(st, await platformsFor(st), { log }));
+  else if (cmd === "collect") await withState(async (st) => collect(st, await platformsFor(st), { log }));
+  else if (cmd === "report") await withState((st) => { const r = report(st.posts, config.choices); log(r.length ? r.join("\n") : "not enough videos measured yet"); });
+  else if (cmd === "make") {
+    if (!api) throw new Error("make needs the brand's server: AUTOPOST_API and AUTOPOST_KEY");
+    if (!config.maker) throw new Error("brand.json has no maker");
+    // 1. the job: a planned one not made yet, or a new plan (saved at once, short)
+    const job = await withState((st) => st.jobs.find((j) => j.status === "planned" && !j.videoUrl && j.postAt > Date.now() + 3600000) || plan(st));
+    const now0 = await api.getState(), stockUsed = new Set(now0.state.stockUsed || []);
+    // copy-style copies the brand's newest video already made (never someone else's Reel)
+    const refUrl = (now0.state.jobs || []).filter((j) => j.videoUrl && j.jobId !== job.jobId && j.plan?.kind !== "copy-style").map((j) => j.videoUrl).pop() || null;
+    log(`making ${job.jobId}: ${JSON.stringify(job.plan)}, posted at ${new Date(job.postAt).toISOString()}`);
+    // 2. the video (long: no state held meanwhile)
+    let made;
+    try { made = await makeVideo({ job, config, api, env, tmp: path.join(env.RUNNER_TEMP || dir, "autopost-make", job.jobId), runMaker: runMakerCommand(config.maker, dir, env), log, stockUsed, refUrl }); }
+    catch (e) { await withState((st) => { const j = st.jobs.find((x) => x.jobId === job.jobId); if (j) { j.status = "failed"; j.error = String(e.message).slice(0, 300); } }); throw e; }
+    // 3. told to the state: waiting for approval (or approved, mode "auto")
+    await withState((st) => { const j = ready(st, job.jobId, made.videoUrl, made.seconds, made.title, made.caption);
+      Object.assign(j, { plan: made.plan, hook: made.hook, song: made.song, noYoutube: made.noYoutube, clips: made.clips, madeAt: Date.now() });
+      st.stockUsed = [...new Set([...(st.stockUsed || []), ...made.clips.stock])].slice(-3000); log(`${j.jobId}: ${j.status}`); });
+  }
+  else { console.log("usage: plan | make | ready <job> <url> <seconds> <title> [caption file] | approve <job> | publish | collect | report"); process.exitCode = 2; }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"))) main().catch((e) => { console.error(e.message); process.exitCode = 1; });

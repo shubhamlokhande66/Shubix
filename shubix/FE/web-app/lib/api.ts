@@ -235,6 +235,17 @@ export type SongSite = { id: string; name: string; note: string; url: string; fr
 export type SongSiteInput = { name: string; note: string; url: string; free: boolean; on?: boolean; order?: number };
 export type LibrarySong = { id: string; name: string; artist: string; licence: string; source: string; moods: string[]; bpm: number | null; dur: number; on: boolean; url: string };
 
+/** a marketing song (Admin → Autopost → Songs): only for Shubix's own videos, never offered to people */
+export type AutopostSong = { id: string; name: string; royaltyFree: boolean; source: string; licence: string; credit: string; moods: string[]; bpm: number | null; dur: number; fromVideo: boolean; on: boolean; uses: number; createdAt: string; url: string };
+/** a free song found on Openverse (CC0 / CC BY), not added yet or already */
+export type FreeSong = { id: string; title: string; creator: string; licence: string; credit: string; dur: number; preview: string; source: string; added: boolean };
+/** the brand's own raw clip for the marketing videos */
+export type AutopostClip = { id: string; name: string; topic: string; dur: number; width: number; height: number; on: boolean; uses: number; lastUsed: string | null; createdAt: string; url: string };
+/** a marketing video (shubix/Marketing/autopost): planned, made (waiting), approved, posted, skipped, missed, failed */
+export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string>; title?: string; caption?: string; hook?: string; videoUrl?: string; seconds?: number; error?: string;
+  noYoutube?: boolean; song?: { name: string; royaltyFree: boolean; credit: string }; posts: { platform: string; remoteId?: string; error?: string; at: number; day?: { views?: number; likes?: number }; score?: number }[] };
+export type AutopostSongChange = { on?: boolean; royaltyFree?: boolean; name?: string; moods?: string[] };
+
 export const api = {
   health: () => request<Health>("/api/health"),
   me: () => viaBoot("me", () => request<{ authEnabled: boolean; user: { id: string; email: string; emailVerified?: boolean; iosApp?: boolean; codeWait?: number } | null; pending?: { email: string; codeWait: number } }>("/api/auth/me")),
@@ -364,6 +375,25 @@ export const api = {
   },
   setSong: (id: string, on: boolean) => request<LibrarySong>(`/api/admin/songs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ on }) }),
   deleteSong: (id: string) => request<{ ok: boolean }>(`/api/admin/songs/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  /** Admin → Autopost → Songs: marketing-only songs; a video gives its sound (BE/api server/autopostSongs.ts) */
+  autopostSongs: () => request<{ songs: AutopostSong[] }>("/api/admin/autopost/songs"),
+  addAutopostSong: (file: File, d: { name: string; royaltyFree: string; source: string; moods: string; bpm: string }, onProgress?: (f: number) => void) => {
+    const form = new FormData(); form.append("file", file); for (const [k, v] of Object.entries(d)) form.append(k, v);
+    return upload<AutopostSong>("/api/admin/autopost/songs", form, onProgress);
+  },
+  changeAutopostSong: (id: string, c: AutopostSongChange) => request<AutopostSong>(`/api/admin/autopost/songs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(c) }),
+  deleteAutopostSong: (id: string) => request<{ ok: boolean }>(`/api/admin/autopost/songs/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  freeSongs: (q: string, mood: string) => request<{ songs: FreeSong[] }>(`/api/admin/autopost/free-songs?${new URLSearchParams({ q, mood })}`),
+  addFreeSongs: (b: { ids?: string[]; auto?: number; mood: string; q?: string }) => request<{ added: AutopostSong[]; failed: number }>("/api/admin/autopost/free-songs", { method: "POST", body: JSON.stringify(b) }, 300_000),
+  autopostClips: () => request<{ clips: AutopostClip[] }>("/api/admin/autopost/clips"),
+  addAutopostClips: (files: File[], topic: string, onProgress?: (f: number) => void) => {
+    const form = new FormData(); for (const f of files) form.append("file", f); form.append("topic", topic);
+    return upload<{ added: AutopostClip[]; failed: string[] }>("/api/admin/autopost/clips", form, onProgress);
+  },
+  changeAutopostClip: (id: string, c: { on?: boolean; topic?: string; name?: string }) => request<AutopostClip>(`/api/admin/autopost/clips/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(c) }),
+  deleteAutopostClip: (id: string) => request<{ ok: boolean }>(`/api/admin/autopost/clips/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  autopostJobs: () => request<{ jobs: AutopostJob[] }>("/api/admin/autopost/jobs"),
+  changeAutopostJob: (id: string, c: { action: "approve" | "skip" | "edit"; caption?: string; title?: string }) => request<AutopostJob>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(c) }),
   // Admin → Songs → Song sites: where the studio's Get songs sends people (server/songSites.ts)
   adminSongSites: () => request<{ sites: SongSite[] }>("/api/admin/song-sites"),
   addSongSite: (d: SongSiteInput) => request<SongSite>("/api/admin/song-sites", { method: "POST", body: JSON.stringify(d) }),
