@@ -244,6 +244,11 @@ export type AutopostClip = { id: string; name: string; topic: string; dur: numbe
 /** a marketing video (shubix/Marketing/autopost): planned, made (waiting), approved, posted, skipped, missed, failed */
 export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string>; title?: string; caption?: string; hook?: string; videoUrl?: string; noMusicUrl?: string; say?: string; seconds?: number; error?: string;
   noYoutube?: boolean; song?: { name: string; royaltyFree: boolean; credit: string }; posts: { platform: string; remoteId?: string; error?: string; at: number; day?: { views?: number; likes?: number }; score?: number }[] };
+type TrendLang = { hooks: { screen: string; say: string }[]; captions: string[]; tips: string[][] };
+/** one day's trend report (Admin → Autopost → Trends), researched by the AI each morning */
+export type TrendDay = { day: string; model: string; createdAt: string; sources: { title: string; url: string }[]; report: {
+  summary: string; whyTop: string[]; formats: { name: string; why: string; example: string }[]; hookPatterns: { pattern: string; example: string }[]; textStyle: string;
+  audio: string[]; length: string; bestTimesIST: string[]; topics: string[]; hashtags: string[]; avoid: string[]; ourLessons: string[]; words: Record<"hinglish" | "marathi" | "english", TrendLang> } };
 export type ShowcaseItem = { id: string; handle: string; note: string; dur: number; status: "new" | "approved" | "rejected"; jobId: string | null; createdAt: string; url: string };
 export type AutopostTraffic = { visits: number; signups: number; paying: number; rupees: number };
 export type AutopostSongChange = { on?: boolean; royaltyFree?: boolean; name?: string; moods?: string[] };
@@ -398,6 +403,8 @@ export const api = {
   autopostTraffic: (days = 30) => request<{ days: number; total: AutopostTraffic; sources: (AutopostTraffic & { src: string })[] }>(`/api/admin/autopost/traffic?days=${days}`),
   /** Admin → Autopost → From people: Reels people shared to be featured; approve (queued) or reject */
   showcase: () => request<{ items: ShowcaseItem[] }>("/api/admin/autopost/showcase"),
+  trends: (days = 60) => request<{ days: TrendDay[] }>(`/api/admin/autopost/trends?days=${days}`),
+  researchTrends: () => request<TrendDay>("/api/admin/autopost/trends", { method: "POST", body: JSON.stringify({ force: true }) }, 330_000),
   decideShowcase: (id: string, action: "approve" | "reject") => request<{ ok: boolean; jobId?: string }>(`/api/admin/autopost/showcase/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ action }) }, 300_000),
   autopostJobs: () => request<{ jobs: AutopostJob[] }>("/api/admin/autopost/jobs"),
   changeAutopostJob: (id: string, c: { action: "approve" | "skip" | "edit"; caption?: string; title?: string }) => request<AutopostJob>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(c) }),

@@ -161,3 +161,13 @@ describe("links, languages and two videos a day", async () => {
     assert.equal(wordsFor(config, { lang: "tamil", hook: "q", kind: "reel" }, { rand: still }).hook, "Hi");   // no words for it: english
   });
 });
+
+describe("the day's trends", () => {
+  const config = { words: { hinglish: { hooks: { question: ["Khud edit?"] }, kindHooks: { "app-demo": ["Dekho"] }, captions: { reel: ["Own caption"] }, tips: [["a", "b", "c"]], end: "Free: shubix.in", voice: "hi" } },
+    trendWords: { hinglish: { hooks: [{ screen: "POV: 200 clips, 0 Reels", say: "दो सौ क्लिप्स" }], captions: ["Trend caption"], tips: [["x", "y", "z"]] } } };
+  it("the trend hook says the day's words, the brand's end card and voice kept", () => {
+    const w = wordsFor(config, { kind: "app-demo", hook: "trend", lang: "hinglish" }, { rand: () => 0 });
+    assert.deepEqual([w.hook, w.say, w.caption, w.tips, w.end, w.voice], ["POV: 200 clips, 0 Reels", "दो सौ क्लिप्स", "Trend caption", ["x", "y", "z"], "Free: shubix.in", "hi"]);
+  });
+  it("other hooks keep the brand's own words", () => assert.equal(wordsFor(config, { kind: "reel", hook: "question", lang: "hinglish" }, { rand: () => 0 }).hook, "Khud edit?"));
+});

@@ -16,7 +16,9 @@ export function wordsOf(config, lang) {
 }
 
 export function wordsFor(config, plan, { clips = 8, credit = "", rand = Math.random } = {}) {
-  const v = { topic: plan.topic || "", clips }, W = wordsOf(config, plan.lang);
+  const v = { topic: plan.topic || "", clips }, own = wordsOf(config, plan.lang), T = plan.hook === "trend" ? config.trendWords?.[plan.lang] : null;
+  // the "trend" hook: the day's researched hooks, captions and tips (the brand's end card and voice kept)
+  const W = T ? { ...own, kindHooks: {}, hooks: { trend: T.hooks }, captions: { [plan.kind]: T.captions }, tips: T.tips } : own;
   // a kind with its own hooks (a video about one feature) says them; the others by the hook's style
   const line = parts(pick(W.kindHooks?.[plan.kind], v, rand) || pick(W.hooks?.[plan.hook], v, rand) || "Made with one tap");
   const hook = fill(line.screen, v).slice(0, 90), say = fill(line.say, v).slice(0, 200);

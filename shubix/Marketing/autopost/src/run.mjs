@@ -152,6 +152,9 @@ async function main() {
     if (!api) throw new Error("make needs the brand's server: AUTOPOST_API and AUTOPOST_KEY");
     if (!config.maker) throw new Error("brand.json has no maker");
     let failed = 0;
+    // the day's trends first (what is working today, the day's hooks in each language): without them the brand's own words
+    if (api.trends) try { const t = await api.trends(); config.trendWords = t.report?.words || null; log(`trends ${t.day}: ${String(t.report?.summary || "").slice(0, 300)}`); }
+    catch (e) { log(`no trends today: ${e.message}`); }
     for (let n = 0; n < Math.max(1, Math.min(4, config.videosPerRun || 1)); n++) {
       // 1. the job: a planned one not made yet, or a new plan (saved at once, short)
       const job = await withState((st) => st.jobs.find((j) => j.status === "planned" && !j.videoUrl && j.postAt > Date.now() + 3600000) || plan(st));

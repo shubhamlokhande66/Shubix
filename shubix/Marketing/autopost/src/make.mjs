@@ -47,6 +47,8 @@ export function runMakerCommand(cmd, cwd, env = process.env) {
 export async function makeVideo({ job, config, api, env = process.env, tmp, runMaker, rand = Math.random, log = console.log, stockUsed = new Set(), fetchImpl, refUrl = null }) {
   fs.mkdirSync(tmp, { recursive: true });
   const plan = { ...job.plan };
+  // the "trend" hook says the day's researched words; on a day without them the video says a question (and is learnt so)
+  if (plan.hook === "trend" && !config.trendWords?.[plan.lang]) plan.hook = "question";
   // copy-style copies one of the brand's own earlier videos (never someone else's Reel: it is shown in the post)
   let refFile = null;
   if (plan.kind === "copy-style") {
