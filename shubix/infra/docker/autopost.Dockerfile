@@ -6,7 +6,7 @@ WORKDIR /app
 # FFmpeg and fonts for the finish; Google Chrome, not Playwright's Chromium: the studio reads and exports H.264, which
 # only Chrome has. Playwright's own FFmpeg films the studio for "app-demo".
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core fonts-noto-core fontconfig ca-certificates curl \
+    && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core fonts-noto-core fontconfig ca-certificates curl procps \
     && npm install --prefix /app/pw --no-audit --no-fund playwright-core@1.56.1 \
     && node /app/pw/node_modules/playwright-core/cli.js install --with-deps chrome ffmpeg \
     && rm -rf /var/lib/apt/lists/* /root/.npm
