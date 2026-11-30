@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { env } from "./core/config";
 import { mainDb } from "./core/db";
+import { AppError } from "./core/errors";
 import { getAutopostState } from "./autopostJobs";
 
 /**
@@ -50,4 +52,35 @@ export async function autopostNext(now = Date.now()): Promise<number[]> {
   for (const j of state.jobs) if (["planned", "waiting", "approved"].includes(j.status) && j.postAt > now) at.add(j.postAt);
   for (const p of state.posts) if (p.remoteId) { if (!p.day) at.add(p.at + DAY); if (!p.week) at.add(p.at + 7 * DAY); }
   return [...at].filter((t) => t > now).sort((a, b) => a - b).slice(0, 20);
+}
+
+const REPO = "shubhamlokhande66/Shubix", ACTIONS = `https://github.com/${REPO}/actions/workflows/autopost.yml`;
+export const RunNowIn = z.object({ what: z.enum(["make", "publish"]) });
+/**
+ * Admin → Autopost → Make a video now / Post now: the same run the schedule starts, at once, where Autopost runs.
+ *  - Cloudflare: the Worker is asked (AUTOPOST_WORKER_URL, with AUTOPOST_KEY).
+ *  - GitHub: the Autopost workflow is started (GITHUB_DISPATCH_TOKEN: a token allowed to run Actions on the
+ *    repository). Without the token, the Actions page is given back to start it there ("Run workflow").
+ */
+export async function runAutopostNow(what: "make" | "publish"): Promise<{ started: boolean; on: Runner; open?: string; message: string }> {
+  const { runner } = await getAutopostSettings();
+  const word = what === "make" ? "A video is being made" : "Due videos are being posted";
+  if (runner === "cloudflare") {
+    const url = env("AUTOPOST_WORKER_URL", "").replace(/\/$/, ""), key = env("AUTOPOST_KEY", "");
+    if (!url || !key) throw new AppError("Cloudflare Autopost is not set up on this server (AUTOPOST_WORKER_URL).", { code: "AUTOPOST_NO_WORKER", status: 503 });
+    const r = await fetch(`${url}/run/${what}`, { method: "POST", headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(90_000) }).catch(() => null);
+    if (r?.status === 409) return { started: false, on: runner, message: "Autopost is already running a job: try again when it ends." };
+    if (!r?.ok) throw new AppError("Cloudflare Autopost did not answer: try again in a minute.", { code: "AUTOPOST_WORKER", status: 502 });
+    return { started: true, on: runner, message: `${word} on Cloudflare (a video takes 10-25 minutes).` };
+  }
+  const token = env("GITHUB_DISPATCH_TOKEN", "");
+  if (!token) return { started: false, on: runner, open: ACTIONS, message: "Open Actions → Autopost → Run workflow (a GitHub token on the server would start it from here)." };
+  const ref = env("AUTOPOST_DISPATCH_REF", "main");
+  const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/autopost.yml/dispatches`, {
+    method: "POST", signal: AbortSignal.timeout(30_000),
+    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "content-type": "application/json", "user-agent": "shubix-admin" },
+    body: JSON.stringify({ ref, inputs: { what } }),
+  }).catch(() => null);
+  if (!r || r.status !== 204) return { started: false, on: runner, open: ACTIONS, message: "GitHub did not start it: open Actions → Autopost → Run workflow." };
+  return { started: true, on: runner, open: ACTIONS, message: `${word} on GitHub (it starts in a minute; a video takes 20-30 minutes).` };
 }

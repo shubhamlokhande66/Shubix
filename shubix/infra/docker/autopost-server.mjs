@@ -25,11 +25,15 @@ const step = (cmd) => new Promise((done) => {
   c.on("error", (e) => { keep(`${cmd}: ${e.message}`); done(1); });
 });
 
+/** memory while a job runs (every 10 s): free memory and the biggest processes, so a job killed for memory shows it */
+const memory = () => { try { return execSync("free -m | sed -n 2p; ps -eo rss,comm --sort=-rss | sed -n 2,4p | awk '{printf \"%s %dMB; \", $2, $1/1024}'", { encoding: "utf8" }).replace(/\s+/g, " ").trim(); } catch (e) { return "? " + e.message; } };
 async function start(what) {
   job = { what, startedAt: Date.now() };
+  const watch = setInterval(() => keep(`memory: ${memory()}`), 10_000);
   lines.length = 0; keep(`== ${what}`);
   let code = 0;
   for (const s of STEPS[what]) { code = await step(s); if (code) { keep(`== ${s} failed (${code})`); break; } }
+  clearInterval(watch);
   last = { what, startedAt: job.startedAt, endedAt: Date.now(), ok: code === 0 };
   keep(`== ${what} ${code === 0 ? "done" : "failed"} in ${Math.round((Date.now() - job.startedAt) / 60000)} min`);
   job = null;
@@ -46,3 +50,5 @@ http.createServer((req, res) => {
   if (req.url === "/status") return send(200, { busy: !!job, job, last, log: lines.slice(-120) });
   send(404, { error: "not found" });
 }).listen(Number(process.env.PORT || 8080), () => console.log("autopost container ready"));
+// the container asked to stop (Cloudflare's stop(): every process gets it): said in the log, so a job ended by it is known
+process.on("SIGTERM", () => keep(`server: SIGTERM${job ? ` while ${job.what} runs` : ""}`));
