@@ -119,3 +119,27 @@ describe("the Instagram token", async () => {
     assert.equal(await instagramToken({}, {}, http({}), { now }), null);
   });
 });
+
+describe("links, languages and two videos a day", async () => {
+  const { captionFor, plan } = await import("../src/run.mjs");
+  const C = { link: "Free: https://shubix.in/?src={src}", linkFor: { instagram: "Free: link in bio" } };
+  it("each platform's own link; Instagram's says the bio", () => {
+    const cap = "A Reel.\nFree: https://shubix.in/?src={src}\n\n#x";
+    assert.equal(captionFor(cap, C, "youtube", "2026-11-30-ab"), "A Reel.\nFree: https://shubix.in/?src=ap-yt-2026-11-30-ab\n\n#x");
+    assert.equal(captionFor(cap, C, "instagram", "2026-11-30-ab"), "A Reel.\nFree: link in bio\n\n#x");
+  });
+  it("two videos planned together go to the two hours, not the same one a day apart", () => {
+    const s = { posts: [], jobs: [], config: { choices: { kind: ["a"], hour: ["13", "19"] }, explore: 0, hours: [13, 19], utcOffsetMinutes: 330 } };
+    const now = Date.UTC(2026, 10, 30, 0, 30);   // 06:00 IST
+    const a = plan(s, now, () => 0.9), b = plan(s, now, () => 0.9);
+    assert.notEqual(a.postAt, b.postAt);
+    assert.ok(Math.abs(a.postAt - b.postAt) <= 6 * 3600000);
+    assert.notEqual(a.plan.hour, b.plan.hour);
+  });
+  it("the words in the plan's language: shown in Roman letters, said in its own script", () => {
+    const config = { words: { english: { hooks: { q: ["Hi"] }, voice: "en" }, hinglish: { hooks: { q: [{ screen: "Ye Reel 1 tap mein", say: "ये रील एक टैप में" }] }, captions: { reel: ["रील"] }, end: "Free: shubix.in", voice: "hi" } } };
+    const w = wordsFor(config, { lang: "hinglish", hook: "q", kind: "reel" }, { rand: still });
+    assert.deepEqual([w.hook, w.say, w.voice, w.end, w.caption], ["Ye Reel 1 tap mein", "ये रील एक टैप में", "hi", "Free: shubix.in", "रील"]);
+    assert.equal(wordsFor(config, { lang: "tamil", hook: "q", kind: "reel" }, { rand: still }).hook, "Hi");   // no words for it: english
+  });
+});

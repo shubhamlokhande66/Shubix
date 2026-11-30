@@ -74,3 +74,25 @@ export async function finish({ reel, out, hook, kind, raw = [], tmp, recording =
   }
   return seconds(out);
 }
+
+/** the last touch: the spoken hook over the first seconds (the song quieter under it) and the end card ("Free on
+ * shubix.in") over the last 1.8 s. Either can be missing. */
+export async function polish({ video, out, voice = null, end = "", tmp }) {
+  if (!voice && !end) { fs.copyFileSync(video, out); return seconds(out); }
+  fs.mkdirSync(tmp, { recursive: true });
+  const len = await seconds(video), vlen = voice ? await seconds(voice) : 0, at = 0.25;
+  const endFile = end ? words(tmp, "end.txt", end) : null;
+  const v = endFile ? `[0:v]${text(endFile, { y: "h*0.80", from: Math.max(0, len - 1.8).toFixed(2), until: (len + 1).toFixed(2), size: 66, color: "0xE8B04A" })}[v]` : "[0:v]null[v]";
+  const a = voice
+    ? `[0:a]${AUD},volume=volume='if(between(t,${at},${(at + vlen + 0.2).toFixed(2)}),0.3,1)':eval=frame[s];[1:a]${AUD},adelay=${Math.round(at * 1000)}|${Math.round(at * 1000)},volume=1.6[h];[s][h]amix=inputs=2:duration=first:normalize=0[a]`
+    : `[0:a]${AUD}[a]`;
+  await run("ffmpeg", ["-y", "-v", "error", "-i", video, ...(voice ? ["-i", voice] : []), "-filter_complex", `${v};${a}`, "-map", "[v]", "-map", "[a]",
+    "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-movflags", "+faststart", out]);
+  return seconds(out);
+}
+
+/** the same video with its song silenced (the track kept, so the voice can still be laid over it) */
+export async function muted(video, out) {
+  await run("ffmpeg", ["-y", "-v", "error", "-i", video, "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", "volume=0", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", out]);
+  return out;
+}

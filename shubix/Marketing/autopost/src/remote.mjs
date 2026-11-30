@@ -22,6 +22,9 @@ export function remote({ base, key, brand, fetchImpl = globalThis.fetch }) {
     usedClip: (id) => call(`/api/autopost/clips/${encodeURIComponent(id)}/used`, { method: "POST" }),
     /** a song's or clip's file saved to `to` */
     download: async (path, to) => { const r = await call(path, {}, { json: false, timeoutMs: 300000 }); fs.writeFileSync(to, Buffer.from(await r.arrayBuffer())); return to; },
+    /** the hook spoken by the server's AI voice (an Indian one first), saved to `to` (a WAV) */
+    voice: async (text, lang, to) => { const r = await call("/api/autopost/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang }) }, { json: false, timeoutMs: 120000 });
+      fs.writeFileSync(to, Buffer.from(await r.arrayBuffer())); return to; },
     /** the finished video kept on the server: its public https address */
     uploadVideo: async (jobId, file) => {
       const form = new FormData(); form.append("file", new Blob([fs.readFileSync(file)], { type: "video/mp4" }), `${jobId}.mp4`);

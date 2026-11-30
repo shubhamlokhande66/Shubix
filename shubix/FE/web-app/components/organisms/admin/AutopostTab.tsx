@@ -16,8 +16,8 @@ import { api, errorMessage, type AutopostJob, type AutopostSong } from "@/lib/ap
 const MOODS = ["energetic", "happy", "calm", "romantic", "emotional", "devotional", "cinematic", "festive"];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-type Part = "videos" | "songs" | "clips";
-const PARTS: { id: Part; label: string }[] = [{ id: "videos", label: "Videos" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }];
+type Part = "videos" | "people" | "results" | "songs" | "clips";
+const PARTS: { id: Part; label: string }[] = [{ id: "videos", label: "Videos" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }];
 
 export function AutopostTab() {
   const [part, setPart] = useState<Part>("videos");
@@ -28,6 +28,8 @@ export function AutopostTab() {
         {PARTS.map((p) => <Button key={p.id} size="sm" role="tab" aria-selected={part === p.id} variant={part === p.id ? "primary" : "secondary"} onClick={() => setPart(p.id)}>{p.label}</Button>)}
       </div>
       {part === "videos" && <AutopostVideos />}
+      {part === "results" && <AutopostResults />}
+      {part === "people" && <FromPeople />}
       {part === "songs" && <><FreeSongs /><AutopostSongs /></>}
       {part === "clips" && <AutopostClips />}
     </div>
@@ -85,6 +87,14 @@ function VideoCard({ j, busy, onAct }: { j: AutopostJob; busy: boolean; onAct: (
             {j.status !== "skipped" && <Button size="sm" variant="secondary" disabled={busy} onClick={() => onAct({ action: "skip" })}>Skip</Button>}
           </div>
         )}
+        {j.videoUrl && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" icon="download" href={j.videoUrl}>Download</Button>
+            {j.noMusicUrl && <Button size="sm" variant="secondary" icon="music" href={j.noMusicUrl}>Without the song</Button>}
+            {j.caption && <Button size="sm" variant="secondary" icon="copy" onClick={() => void navigator.clipboard?.writeText(j.caption ?? "")}>Copy caption</Button>}
+          </div>
+        )}
+        {j.noMusicUrl && <span className="text-[12px] text-muted">For a trending sound on Instagram: download it without the song, post it from the Instagram app and add the sound there.</span>}
         {j.posts.length > 0 && (
           <ul className="m-0 grid gap-1 p-0 text-[12.5px]">
             {j.posts.map((p, i) => <li key={i} className="list-none">{p.platform}: {p.remoteId ? `posted${p.day ? ` · ${p.day.views ?? 0} views after a day` : ""}` : `failed (${p.error ?? "?"})`}</li>)}
@@ -92,6 +102,75 @@ function VideoCard({ j, busy, onAct }: { j: AutopostJob; busy: boolean; onAct: (
         )}
       </div>
     </Card>
+  );
+}
+
+// ------------------------------------------------------------------ From people: Reels shared to be featured (with their yes)
+function FromPeople() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["admin", "showcase"], queryFn: api.showcase });
+  const act = useMutation({ meta: { errorShown: true }, mutationFn: ({ id, action }: { id: string; action: "approve" | "reject" }) => api.decideShowcase(id, action),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin", "showcase"] }); void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] }); } });
+  if (list.isError) return <ErrorBanner message={errorMessage(list.error)} onRetry={() => void list.refetch()} />;
+  if (list.isLoading) return <Spinner />;
+  const items = list.data?.items ?? [];
+  return (
+    <div className="grid gap-3">
+      <p className="m-0 text-[12.5px] text-muted">Reels people made with Shubix and shared with their yes (Reel Exported → Get featured). Approved: &quot;Made with Shubix by @name&quot; and the end card are added, and it is posted at the next free hour on Instagram and Facebook. Never on YouTube: its song is theirs, its licence unknown.</p>
+      {!items.length && <EmptyState icon="star" title="Nothing shared yet" hint="When people export a Reel they can send it here to be featured." />}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Shared Reels">
+        {items.map((x) => (
+          <Card key={x.id} className="grid gap-1.5 p-2">
+            <video src={x.url} preload="metadata" controls playsInline className="aspect-[9/16] w-full rounded-lg bg-black object-cover" />
+            <span className="text-[12.5px]">{x.handle ? `@${x.handle}` : "No name given"} · {x.dur} s</span>
+            {x.status === "new" ? (
+              <div className="flex gap-1.5">
+                <Button size="sm" disabled={act.isPending} onClick={() => act.mutate({ id: x.id, action: "approve" })}>Approve</Button>
+                <Button size="sm" variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: x.id, action: "reject" })}>Reject</Button>
+              </div>
+            ) : <Badge tone={x.status === "approved" ? "success" : "neutral"}>{x.status === "approved" ? "Approved: in Videos" : "Rejected"}</Badge>}
+          </Card>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Results: who came from the videos, and what they paid
+const PLATFORM: Record<string, string> = { ig: "Instagram", fb: "Facebook", yt: "YouTube" };
+/** ap-yt-2026-11-30-abc -> "YouTube · 2026-11-30-abc"; ap-ig-bio -> "Instagram · bio link" */
+const srcName = (src: string) => { const [, p, ...rest] = src.split("-"), what = rest.join("-"); return `${PLATFORM[p] ?? p} · ${what === "bio" ? "bio link" : what || "—"}`; };
+
+function AutopostResults() {
+  const [days, setDays] = useState(30);
+  const q = useQuery({ queryKey: ["admin", "autopost-traffic", days], queryFn: () => api.autopostTraffic(days) });
+  if (q.isError) return <ErrorBanner message={errorMessage(q.error)} onRetry={() => void q.refetch()} />;
+  if (q.isLoading || !q.data) return <Spinner />;
+  const t = q.data.total, rupee = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const byPlatform = Object.entries(q.data.sources.reduce<Record<string, typeof t>>((m, r) => { const p = PLATFORM[r.src.split("-")[1]] ?? "Other", x = m[p] ?? { visits: 0, signups: 0, paying: 0, rupees: 0 };
+    m[p] = { visits: x.visits + r.visits, signups: x.signups + r.signups, paying: x.paying + r.paying, rupees: x.rupees + r.rupees }; return m; }, {}));
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap gap-2">{[7, 30, 90].map((d) => <Button key={d} size="sm" variant={days === d ? "primary" : "secondary"} onClick={() => setDays(d)}>{d} days</Button>)}</div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[["Visits", t.visits], ["Sign-ups", t.signups], ["Paying", t.paying], ["Paid", rupee(t.rupees)]].map(([k, v]) => (
+          <Card key={k} className="grid gap-0.5"><span className="text-[12px] text-muted">{k}</span><b className="text-[22px]">{v}</b></Card>
+        ))}
+      </div>
+      <p className="m-0 text-[12.5px] text-muted">Counted from each post&apos;s own link (?src=…): a visit once per browser a day; a sign-up when a new account is made within two days of the visit. Instagram captions cannot hold a link: put https://shubix.in/?src=ap-ig-bio in the profile&apos;s bio.</p>
+      {byPlatform.length > 0 && (
+        <Card className="grid gap-1.5">
+          <Heading as="h3">By platform</Heading>
+          {byPlatform.map(([p, x]) => <div key={p} className="flex flex-wrap justify-between gap-2 text-[13px]"><b>{p}</b><span className="text-muted">{x.visits} visits · {x.signups} sign-ups · {x.paying} paying · {rupee(x.rupees)}</span></div>)}
+        </Card>
+      )}
+      {q.data.sources.length ? (
+        <Card className="grid gap-1.5">
+          <Heading as="h3">By video</Heading>
+          {q.data.sources.map((r) => <div key={r.src} className="flex flex-wrap justify-between gap-2 text-[13px]"><span>{srcName(r.src)}</span><span className="text-muted">{r.visits} visits · {r.signups} sign-ups · {r.paying} paying · {rupee(r.rupees)}</span></div>)}
+        </Card>
+      ) : <EmptyState icon="trend" title="Nobody has come from a video yet" hint="Once videos are posted, the people who open their links show here." />}
+    </div>
   );
 }
 

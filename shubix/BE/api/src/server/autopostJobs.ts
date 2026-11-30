@@ -12,7 +12,7 @@ import { localPath, mediaPath, moveFileAsync, keepLocalCopy } from "./storage/lo
  * version: a write over a newer one (an approval made meanwhile) is refused and the maker reads again. The finished
  * videos are kept here too and served publicly (Instagram and Facebook fetch the video from its address).
  */
-const BRAND = /^[a-z0-9-]{1,30}$/, JOB = /^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]{1,8}$/;
+const BRAND = /^[a-z0-9-]{1,30}$/, JOB = /^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]{1,8}(-nomusic)?$/;   // -nomusic: the copy without the song (Instagram: its trending sound added in the app)
 interface Job { jobId: string; status: string; postAt: number; plan?: Record<string, string>; title?: string; caption?: string; videoUrl?: string; seconds?: number; [k: string]: unknown }
 interface Post { jobId: string; platform: string; remoteId?: string; at: number; error?: string; day?: Record<string, unknown>; score?: number; [k: string]: unknown }
 interface State { jobs: Job[]; posts: Post[] }

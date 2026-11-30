@@ -70,7 +70,11 @@ export function plan(state, now = Date.now(), rand = Math.random) {
       p[dim] = opts.filter((o) => o !== last.plan[dim]).sort((a, b) => count(a) - count(b) || rand() - 0.5)[0]; why[dim] = "not the same as the last video";
     }
   }
-  const job = { jobId: `${new Date(now).toISOString().slice(0, 10)}-${Math.floor(rand()*1e6).toString(36)}`, plan: p, why, status: "planned", createdAt: now, postAt: nextSlot(p.hour ? { ...C, hours: [+p.hour] } : C, state.jobs, now) };   // the hour learned is the hour posted
+  const job = { jobId: `${new Date(now).toISOString().slice(0, 10)}-${Math.floor(rand()*1e6).toString(36)}`, plan: p, why, status: "planned", createdAt: now, postAt: 0 };
+  // the hour learned is the hour posted; when its next slot is a day later than another free hour (two videos a day), that one
+  const learned = nextSlot(p.hour ? { ...C, hours: [+p.hour] } : C, state.jobs, now), any = nextSlot(C, state.jobs, now);
+  job.postAt = learned - any > 12 * 3600000 ? any : learned;
+  if (job.postAt === any && p.hour) { p.hour = String(new Date(any + (C.utcOffsetMinutes ?? 330) * 60000).getUTCHours()); why.hour = "the other free hour"; }
   state.jobs.push(job); return job;
 }
 
@@ -83,6 +87,16 @@ export function ready(state, jobId, videoUrl, seconds, title, caption) {
 
 export function approve(state, jobId) { const j = state.jobs.find((x) => x.jobId === jobId); if (!j || !j.videoUrl) throw new Error(`no ready video ${jobId}`); j.status = "approved"; return j; }
 
+const SHORT = { instagram: "ig", facebook: "fb", youtube: "yt" };
+/** the caption as this platform gets it: its own link line (brand.json linkFor: Instagram captions cannot hold a link),
+ * and {src} -> ap-<platform>-<job>, so a visit says which post it came from */
+export function captionFor(caption, C, platform, jobId) {
+  let c = String(caption || "");
+  const own = C.linkFor?.[platform];
+  if (own && C.link && c.includes(C.link)) c = c.split(C.link).join(own);
+  return c.split("{src}").join(`ap-${SHORT[platform] || platform}-${jobId}`);
+}
+
 export async function publish(state, platforms, { now = Date.now(), log = console.log } = {}) {
   const C = state.config, dry = C.dryRun !== false;
   // a video not posted within a day of its hour is not posted late (its moment is gone; tomorrow's comes)
@@ -91,7 +105,7 @@ export async function publish(state, platforms, { now = Date.now(), log = consol
     let any = false;
     for (const P of platforms) {
       if (P.name === "youtube" && j.noYoutube) { log(`${j.jobId} youtube: not posted (its song is not royalty-free)`); continue; }
-      const post = { ...j, synthetic: !!C.synthetic }, bad = problems(post, P.name, state, now);
+      const post = { ...j, caption: captionFor(j.caption, C, P.name, j.jobId), synthetic: !!C.synthetic }, bad = problems(post, P.name, state, now);
       if (bad.length) { log(`${j.jobId} ${P.name}: not posted (${bad.join(", ")})`); continue; }
       if (dry) { log(`${j.jobId} ${P.name}: DRY RUN, would post "${j.title}"`); continue; }
       try { const r = await P.publish(post); state.posts.push({ jobId: j.jobId, platform: P.name, remoteId: r.remoteId, at: now, plan: j.plan }); any = true; log(`${j.jobId} ${P.name}: posted ${r.remoteId}`); }
@@ -137,20 +151,24 @@ async function main() {
   else if (cmd === "make") {
     if (!api) throw new Error("make needs the brand's server: AUTOPOST_API and AUTOPOST_KEY");
     if (!config.maker) throw new Error("brand.json has no maker");
-    // 1. the job: a planned one not made yet, or a new plan (saved at once, short)
-    const job = await withState((st) => st.jobs.find((j) => j.status === "planned" && !j.videoUrl && j.postAt > Date.now() + 3600000) || plan(st));
-    const now0 = await api.getState(), stockUsed = new Set(now0.state.stockUsed || []);
-    // copy-style copies the brand's newest video already made (never someone else's Reel)
-    const refUrl = (now0.state.jobs || []).filter((j) => j.videoUrl && j.jobId !== job.jobId && j.plan?.kind !== "copy-style").map((j) => j.videoUrl).pop() || null;
-    log(`making ${job.jobId}: ${JSON.stringify(job.plan)}, posted at ${new Date(job.postAt).toISOString()}`);
-    // 2. the video (long: no state held meanwhile)
-    let made;
-    try { made = await makeVideo({ job, config, api, env, tmp: path.join(env.RUNNER_TEMP || dir, "autopost-make", job.jobId), runMaker: runMakerCommand(config.maker, dir, env), log, stockUsed, refUrl }); }
-    catch (e) { await withState((st) => { const j = st.jobs.find((x) => x.jobId === job.jobId); if (j) { j.status = "failed"; j.error = String(e.message).slice(0, 300); } }); throw e; }
-    // 3. told to the state: waiting for approval (or approved, mode "auto")
-    await withState((st) => { const j = ready(st, job.jobId, made.videoUrl, made.seconds, made.title, made.caption);
-      Object.assign(j, { plan: made.plan, hook: made.hook, song: made.song, noYoutube: made.noYoutube, clips: made.clips, madeAt: Date.now() });
-      st.stockUsed = [...new Set([...(st.stockUsed || []), ...made.clips.stock])].slice(-3000); log(`${j.jobId}: ${j.status}`); });
+    let failed = 0;
+    for (let n = 0; n < Math.max(1, Math.min(4, config.videosPerRun || 1)); n++) {
+      // 1. the job: a planned one not made yet, or a new plan (saved at once, short)
+      const job = await withState((st) => st.jobs.find((j) => j.status === "planned" && !j.videoUrl && j.postAt > Date.now() + 3600000) || plan(st));
+      const now0 = await api.getState(), stockUsed = new Set(now0.state.stockUsed || []);
+      // copy-style copies the brand's newest video already made (never someone else's Reel)
+      const refUrl = (now0.state.jobs || []).filter((j) => j.videoUrl && j.jobId !== job.jobId && j.plan?.kind !== "copy-style").map((j) => j.videoUrl).pop() || null;
+      log(`making ${job.jobId}: ${JSON.stringify(job.plan)}, posted at ${new Date(job.postAt).toISOString()}`);
+      // 2. the video (long: no state held meanwhile)
+      let made;
+      try { made = await makeVideo({ job, config, api, env, tmp: path.join(env.RUNNER_TEMP || dir, "autopost-make", job.jobId), runMaker: runMakerCommand(config.maker, dir, env), log, stockUsed, refUrl }); }
+      catch (e) { failed++; log(`${job.jobId}: FAILED ${e.message}`); await withState((st) => { const j = st.jobs.find((x) => x.jobId === job.jobId); if (j) { j.status = "failed"; j.error = String(e.message).slice(0, 300); } }); continue; }
+      // 3. told to the state: waiting for approval (or approved, mode "auto")
+      await withState((st) => { const j = ready(st, job.jobId, made.videoUrl, made.seconds, made.title, made.caption);
+        Object.assign(j, { plan: made.plan, hook: made.hook, say: made.say, noMusicUrl: made.noMusicUrl || undefined, song: made.song, noYoutube: made.noYoutube, clips: made.clips, madeAt: Date.now() });
+        st.stockUsed = [...new Set([...(st.stockUsed || []), ...made.clips.stock])].slice(-3000); log(`${j.jobId}: ${j.status}`); });
+    }
+    if (failed) process.exitCode = 1;
   }
   else { console.log("usage: plan | make | ready <job> <url> <seconds> <title> [caption file] | approve <job> | publish | collect | report"); process.exitCode = 2; }
 }

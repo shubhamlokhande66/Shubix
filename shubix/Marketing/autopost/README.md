@@ -84,3 +84,20 @@ own secrets and its own maker (`maker`: a command given `[--record=dir] [--ref=v
 last line is JSON `{ ok, ... }`). Nothing in `src/` changes.
 
 `npm test` runs the tests (Node's own runner, no install).
+
+## Languages, voice, links, two a day (2026-11-30)
+
+- **Languages**: `brand.json` `words.<lang>` (english, hinglish, marathi) and the learned choice `lang`. A hook is
+  `"text"` or `{ "screen": "Roman letters", "say": "देवनागरी" }`: FFmpeg's drawtext cannot join Devanagari, the voice can.
+- **Voice**: the hook is spoken over the first seconds (the song quieter under it) by the server's AI voice, Sarvam's
+  Indian voices first (`POST /api/autopost/voice`, needs `SARVAM_API_KEY` on the API). No voice: the video still goes.
+- **End card**: `words.<lang>.end` over the last 1.8 s.
+- **Links**: `link` may hold `{src}`, filled at posting with `ap-<ig|fb|yt>-<job>`; `linkFor.instagram` replaces it there
+  (Instagram captions cannot hold links: the bio's link is `?src=ap-ig-bio`). Admin → Autopost → Results counts the
+  visits, sign-ups and payments per post.
+- **Two a day**: `videosPerRun` (and `maxPostsPerDay`); the second video takes the other free hour.
+- **Without the song**: each video also has a `-nomusic` copy (voice and end card kept), downloaded from Admin → Autopost
+  → Videos to post from the Instagram app with a trending sound.
+- **From people**: a Reel exported in the studio can be shared with Shubix with the person's yes ("Get featured").
+  Approved in Admin → Autopost → From people, it gets "Made with Shubix by @name" and is posted on Instagram and
+  Facebook only (never YouTube: the song is theirs).

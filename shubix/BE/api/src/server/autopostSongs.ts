@@ -176,3 +176,18 @@ export function hasAutopostKey(req: Request) {
 export function requireAutopostKey(req: Request) {
   if (!hasAutopostKey(req)) throw new AppError("Not allowed.", { code: "FORBIDDEN", status: 403 });
 }
+
+// ------------------------------------------------------------------ the maker's voice hook
+export const VoiceIn = z.object({ text: z.string().trim().min(1).max(200), lang: z.enum(["hi", "mr", "en"]).default("hi"), voice: z.string().max(40).optional() });
+/** the hook spoken (a WAV): an Indian voice (Sarvam) first, else another AI voice; none: 503 and the video goes without */
+export async function autopostVoice(v: z.infer<typeof VoiceIn>) {
+  const { voiceProvider, synthesizeScript, speech, VoiceUnavailable } = await import("./voice");
+  const all = (await voiceProvider().listVoices()).filter((x) => x.provider !== "local" && x.provider !== "sapi");
+  const pick = all.find((x) => x.id === v.voice) ?? all.find((x) => x.provider === "sarvam") ?? all[0];
+  if (!pick) throw new VoiceUnavailable("No AI voice is set up on the server (SARVAM_API_KEY or another voice key).");
+  const out = path.join(os.tmpdir(), `ap-voice-${crypto.randomUUID()}.wav`);
+  try {
+    const r = await synthesizeScript([{ text: v.text, pauseAfter: null }], pick.id, speech({ emotion: "energetic", energy: "high" }), { hi: "hi-IN", mr: "mr-IN", en: "en-IN" }[v.lang], out);
+    return new Response(fs.readFileSync(out), { headers: { "content-type": "audio/wav", "x-voice": pick.id, "x-seconds": String(r.duration) } });
+  } finally { fs.rmSync(out, { force: true }); }
+}

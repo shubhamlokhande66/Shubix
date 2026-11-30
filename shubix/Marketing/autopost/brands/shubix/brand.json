@@ -13,14 +13,14 @@
     13,
     19
   ],
-  "maxPostsPerDay": 1,
+  "maxPostsPerDay": 2,
   "explore": 0.2,
   "noRepeat": [
     "kind",
     "topic"
   ],
   "synthetic": false,
-  "link": "Make yours free: https://shubix.in",
+  "link": "Free on Shubix: https://shubix.in/?src={src}",
   "hashtags": [
     "#shubix",
     "#reels",
@@ -62,6 +62,11 @@
       "festival",
       "dance",
       "nature"
+    ],
+    "lang": [
+      "hinglish",
+      "marathi",
+      "english"
     ]
   },
   "moodOf": {
@@ -76,79 +81,6 @@
     "dance": "energetic",
     "nature": "cinematic"
   },
-  "hooks": {
-    "result-first": [
-      "Raw clips in. Reel out. 1 tap.",
-      "This Reel took 30 seconds",
-      "Made with one tap on Shubix"
-    ],
-    "question": [
-      "Still editing Reels by hand?",
-      "Can AI edit your {topic} Reel?",
-      "Why spend an hour on one Reel?"
-    ],
-    "number": [
-      "{clips} clips → 1 Reel in 30 sec",
-      "0 editing skills. 1 tap.",
-      "1 song + {clips} clips = this"
-    ],
-    "challenge": [
-      "Edit this faster than AI. Go.",
-      "Beat this edit in 30 seconds",
-      "Your editor vs Shubix"
-    ]
-  },
-  "kindHooks": {
-    "app-demo": [
-      "How Shubix makes a Reel",
-      "Song + clips → 1 tap. Watch.",
-      "This is the whole edit"
-    ],
-    "copy-style": [
-      "Copy any Reel style in 1 tap",
-      "Same cuts. Your clips.",
-      "Like a Reel? Copy its style"
-    ]
-  },
-  "captions": {
-    "before-after": [
-      "Before: {clips} raw {topic} clips. After: one tap on Shubix. The cuts land on the beat by themselves.",
-      "From raw {topic} clips to a Reel, no editing. Shubix did it in one tap."
-    ],
-    "app-demo": [
-      "This is the whole edit: pick a song, add your clips, tap once. Shubix finds the beats and cuts on them.",
-      "No timeline, no keyframes. Shubix edits the Reel for you, here it is from start to end."
-    ],
-    "copy-style": [
-      "Like a Reel? Give it to Shubix: Copy a Reel takes its cuts, moves and look and puts them on your clips.",
-      "Left: a Reel. Right: Shubix copied its style onto other clips, in one tap."
-    ],
-    "tip": [
-      "Save this for your next Reel. Shubix does all of it by itself.",
-      "Reel tips that work, and an app that does them for you."
-    ],
-    "reel": [
-      "A {topic} Reel, edited by Shubix in one tap: cuts on the beat, the best moments first.",
-      "No timeline, no editing. Just your {topic} clips and a song."
-    ]
-  },
-  "tips": [
-    [
-      "Cut on the beat, not between",
-      "Put your best clip first",
-      "Keep it under 15 seconds"
-    ],
-    [
-      "Start with movement",
-      "Change the shot every beat",
-      "End on your strongest clip"
-    ],
-    [
-      "Hook in the first second",
-      "One song, one mood",
-      "Shorter Reels get rewatched"
-    ]
-  ],
   "stock": {
     "orientation": "portrait",
     "clips": 8,
@@ -156,5 +88,258 @@
     "maxSec": 30
   },
   "maker": "node maker/studio.cjs",
-  "stateFile": "state/state.json"
+  "stateFile": "state/state.json",
+  "words": {
+    "english": {
+      "hooks": {
+        "result-first": [
+          "Raw clips in. Reel out. 1 tap.",
+          "This Reel took 30 seconds",
+          "Made with one tap on Shubix"
+        ],
+        "question": [
+          "Still editing Reels by hand?",
+          "Can AI edit your {topic} Reel?",
+          "Why spend an hour on one Reel?"
+        ],
+        "number": [
+          "{clips} clips → 1 Reel in 30 sec",
+          "0 editing skills. 1 tap.",
+          "1 song + {clips} clips = this"
+        ],
+        "challenge": [
+          "Edit this faster than AI. Go.",
+          "Beat this edit in 30 seconds",
+          "Your editor vs Shubix"
+        ]
+      },
+      "kindHooks": {
+        "app-demo": [
+          "How Shubix makes a Reel",
+          "Song + clips → 1 tap. Watch.",
+          "This is the whole edit"
+        ],
+        "copy-style": [
+          "Copy any Reel style in 1 tap",
+          "Same cuts. Your clips.",
+          "Like a Reel? Copy its style"
+        ]
+      },
+      "captions": {
+        "before-after": [
+          "Before: {clips} raw {topic} clips. After: one tap on Shubix. The cuts land on the beat by themselves.",
+          "From raw {topic} clips to a Reel, no editing. Shubix did it in one tap."
+        ],
+        "app-demo": [
+          "This is the whole edit: pick a song, add your clips, tap once. Shubix finds the beats and cuts on them.",
+          "No timeline, no keyframes. Shubix edits the Reel for you, here it is from start to end."
+        ],
+        "copy-style": [
+          "Like a Reel? Give it to Shubix: Copy a Reel takes its cuts, moves and look and puts them on your clips.",
+          "Left: a Reel. Right: Shubix copied its style onto other clips, in one tap."
+        ],
+        "tip": [
+          "Save this for your next Reel. Shubix does all of it by itself.",
+          "Reel tips that work, and an app that does them for you."
+        ],
+        "reel": [
+          "A {topic} Reel, edited by Shubix in one tap: cuts on the beat, the best moments first.",
+          "No timeline, no editing. Just your {topic} clips and a song."
+        ]
+      },
+      "tips": [
+        [
+          "Cut on the beat, not between",
+          "Put your best clip first",
+          "Keep it under 15 seconds"
+        ],
+        [
+          "Start with movement",
+          "Change the shot every beat",
+          "End on your strongest clip"
+        ],
+        [
+          "Hook in the first second",
+          "One song, one mood",
+          "Shorter Reels get rewatched"
+        ]
+      ],
+      "end": "Free on shubix.in",
+      "voice": "en"
+    },
+    "hinglish": {
+      "hooks": {
+        "result-first": [
+          {
+            "screen": "Ye Reel 1 tap mein bani",
+            "say": "ये रील बस एक टैप में बनी।"
+          },
+          {
+            "screen": "Raw clips → Reel. 30 sec.",
+            "say": "कच्ची क्लिप्स से रील, सिर्फ़ तीस सेकंड में।"
+          }
+        ],
+        "question": [
+          {
+            "screen": "Abhi bhi Reel khud edit karte ho?",
+            "say": "अभी भी रील ख़ुद एडिट करते हो?"
+          },
+          {
+            "screen": "{topic} Reel ka edit 1 tap mein?",
+            "say": "रील का पूरा एडिट, एक टैप में?"
+          }
+        ],
+        "number": [
+          {
+            "screen": "{clips} clips → 1 Reel, 30 sec",
+            "say": "{clips} क्लिप्स, एक रील, तीस सेकंड।"
+          },
+          {
+            "screen": "0 editing. 1 tap.",
+            "say": "ज़ीरो एडिटिंग। बस एक टैप।"
+          }
+        ],
+        "challenge": [
+          {
+            "screen": "Isse fast edit karke dikhao",
+            "say": "इससे फ़ास्ट एडिट करके दिखाओ।"
+          },
+          {
+            "screen": "Tumhara editor vs Shubix",
+            "say": "तुम्हारा एडिटर या शुबिक्स?"
+          }
+        ]
+      },
+      "kindHooks": {
+        "app-demo": [
+          {
+            "screen": "Dekho Shubix Reel kaise banata hai",
+            "say": "देखो, शुबिक्स रील कैसे बनाता है।"
+          },
+          {
+            "screen": "Song + clips → 1 tap",
+            "say": "गाना डालो, क्लिप्स डालो, एक टैप।"
+          }
+        ],
+        "copy-style": [
+          {
+            "screen": "Kisi bhi Reel ka style copy karo",
+            "say": "किसी भी रील का स्टाइल, अपनी क्लिप्स पर।"
+          },
+          {
+            "screen": "Same cuts. Tumhari clips.",
+            "say": "वही कट्स, तुम्हारी क्लिप्स।"
+          }
+        ]
+      },
+      "captions": {
+        "before-after": [
+          "पहले: {clips} कच्ची क्लिप्स। बाद में: Shubix पर एक टैप। कट्स बीट पर अपने आप।",
+          "कच्ची क्लिप्स से रील, बिना एडिटिंग। Shubix ने एक टैप में कर दिया।"
+        ],
+        "app-demo": [
+          "यही पूरा एडिट है: गाना चुनो, क्लिप्स डालो, एक टैप। Shubix बीट ढूंढकर उसी पर काटता है।"
+        ],
+        "copy-style": [
+          "कोई रील पसंद आई? Shubix को दो: Copy a Reel उसके कट्स, मूव्स और लुक आपकी क्लिप्स पर लगा देता है।"
+        ],
+        "tip": [
+          "अगली रील के लिए सेव कर लो। Shubix ये सब अपने आप करता है।"
+        ],
+        "reel": [
+          "Shubix से एक टैप में बनी रील: बीट पर कट्स, सबसे अच्छे पल पहले।"
+        ]
+      },
+      "tips": [
+        [
+          "Beat pe cut karo",
+          "Best clip sabse pehle",
+          "15 sec se kam rakho"
+        ],
+        [
+          "Pehle second mein hook",
+          "Har beat pe naya shot",
+          "End sabse strong clip pe"
+        ]
+      ],
+      "end": "Free: shubix.in",
+      "voice": "hi"
+    },
+    "marathi": {
+      "hooks": {
+        "result-first": [
+          {
+            "screen": "Hi Reel ek tap madhe banli",
+            "say": "ही रील फक्त एका टॅपमध्ये बनली."
+          },
+          {
+            "screen": "Raw clips → Reel. 30 sec.",
+            "say": "कच्च्या क्लिप्समधून रील, फक्त तीस सेकंदात."
+          }
+        ],
+        "question": [
+          {
+            "screen": "Ajun Reel swatah edit karta?",
+            "say": "अजून रील स्वतः एडिट करता?"
+          }
+        ],
+        "number": [
+          {
+            "screen": "{clips} clips → 1 Reel",
+            "say": "{clips} क्लिप्स, एक रील, तीस सेकंद."
+          }
+        ],
+        "challenge": [
+          {
+            "screen": "Yapeksha fast edit karun dakhva",
+            "say": "यापेक्षा फास्ट एडिट करून दाखवा."
+          }
+        ]
+      },
+      "kindHooks": {
+        "app-demo": [
+          {
+            "screen": "Bagha Shubix Reel kashi banavto",
+            "say": "बघा, शुबिक्स रील कशी बनवतो."
+          }
+        ],
+        "copy-style": [
+          {
+            "screen": "Kontyahi Reel cha style copy kara",
+            "say": "कोणत्याही रीलचा स्टाइल, तुमच्या क्लिप्सवर."
+          }
+        ]
+      },
+      "captions": {
+        "before-after": [
+          "आधी: {clips} कच्च्या क्लिप्स. नंतर: Shubix वर एक टॅप. कट्स बीटवर आपोआप."
+        ],
+        "app-demo": [
+          "हेच पूर्ण एडिट: गाणं निवडा, क्लिप्स टाका, एक टॅप. Shubix बीट शोधून त्यावरच कट करतो."
+        ],
+        "copy-style": [
+          "एखादी रील आवडली? Shubix ला द्या: Copy a Reel तिचे कट्स, मूव्ह्स आणि लूक तुमच्या क्लिप्सवर लावतो."
+        ],
+        "tip": [
+          "पुढच्या रीलसाठी सेव्ह करा. Shubix हे सगळं आपोआप करतो."
+        ],
+        "reel": [
+          "Shubix ने एका टॅपमध्ये बनवलेली रील: बीटवर कट्स, सर्वात छान क्षण आधी."
+        ]
+      },
+      "tips": [
+        [
+          "Beat var cut kara",
+          "Best clip sarvat aadhi",
+          "15 sec peksha kami"
+        ]
+      ],
+      "end": "Free: shubix.in",
+      "voice": "mr"
+    }
+  },
+  "videosPerRun": 2,
+  "linkFor": {
+    "instagram": "Free on Shubix: link in bio"
+  }
 }

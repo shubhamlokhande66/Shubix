@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
-import { cutSong, finish } from "./finish.mjs";
+import { cutSong, finish, muted, polish } from "./finish.mjs";
 import { downloadTo, stockClips } from "./stock.mjs";
 import { lengthOf, wordsFor } from "./words.mjs";
 
@@ -66,13 +66,21 @@ export async function makeVideo({ job, config, api, env = process.env, tmp, runM
   const reel = path.join(tmp, "reel.mp4"), made = await runMaker(cut, reel, files, { record: plan.kind === "app-demo" ? path.join(tmp, "film") : null, ref: refFile });
   if (!made.ok) throw new Error(`the maker failed: ${made.failure}`);
   const words = wordsFor(config, plan, { clips: files.length, credit: song.credit || "", rand });
-  const tips = config.tips?.length ? config.tips[Math.floor(rand() * config.tips.length)] : [];
+  const shaped = path.join(tmp, "shaped.mp4");
+  await finish({ reel, out: shaped, hook: words.hook, kind: plan.kind, raw: files, tmp, recording: made.recording, marks: made.marks, song: cut, ref: refFile, tips: words.tips });
+  // the hook spoken (an Indian voice in the plan's language): without a voice the video still goes, silent of it
+  let voice = null;
+  if (api.voice && words.say) try { voice = await api.voice(words.say, words.voice, path.join(tmp, "voice.wav")); } catch (e) { log(`no voice: ${e.message}`); }
   const final = path.join(tmp, "final.mp4");
-  const seconds = await finish({ reel, out: final, hook: words.hook, kind: plan.kind, raw: files, tmp, recording: made.recording, marks: made.marks, song: cut, ref: refFile, tips });
+  const seconds = await polish({ video: shaped, out: final, voice, end: words.end, tmp });
   const videoUrl = await api.uploadVideo(job.jobId, final);
+  // the copy without the song (the voice and end card kept): posted by hand on Instagram with a trending sound
+  let noMusicUrl = "";
+  try { const q = path.join(tmp, "quiet.mp4"), nm = path.join(tmp, "nomusic.mp4"); await muted(shaped, q); await polish({ video: q, out: nm, voice, end: words.end, tmp }); noMusicUrl = await api.uploadVideo(`${job.jobId}-nomusic`, nm); }
+  catch (e) { log(`no copy without the song: ${e.message}`); }
   await api.usedSong(song.id).catch(() => {});
   for (const id of used.own) await api.usedClip(id).catch(() => {});
   log(`made ${job.jobId}: ${seconds.toFixed(1)} s, ${videoUrl}`);
-  return { plan, videoUrl, seconds: Math.round(seconds * 10) / 10, title: words.title, caption: words.caption, hook: words.hook,
-    song: { id: song.id, name: song.name, royaltyFree: !!song.royaltyFree, credit: song.credit || "" }, noYoutube: !song.royaltyFree, clips: used, maker: made };
+  return { plan, videoUrl, noMusicUrl, seconds: Math.round(seconds * 10) / 10, title: words.title, caption: words.caption, hook: words.hook,
+    say: voice ? words.say : "", song: { id: song.id, name: song.name, royaltyFree: !!song.royaltyFree, credit: song.credit || "" }, noYoutube: !song.royaltyFree, clips: used, maker: made };
 }

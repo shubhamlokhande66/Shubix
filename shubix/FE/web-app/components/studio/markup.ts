@@ -397,6 +397,14 @@ export const STUDIO_HTML = `
           <div class="feditbar"><button type="button" class="group ${Button.primaryLarge}" id="fedit" data-locked="false">${IC.pen}<span>Edit</span><em class="protag proTag hidden group-data-[locked=true]:inline-flex"><b>PRO</b></em></button><small>Change shots, effects, text, music and more on the timeline</small></div>
           <label class="tog safe" hidden><input type="checkbox" id="safe" checked> Instagram safe zones (preview only)</label>
           <div class="msg" id="xmsg" hidden></div>
+          <div class="mt-2 grid gap-2 rounded-2xl border border-[var(--border)] p-3 text-[13px]" id="featbox" hidden>
+            <b>⭐ Get featured by Shubix</b>
+            <small class="opacity-75">Shubix may post your Reel on its Instagram and Facebook, with your name. Only if we pick it; never without your yes.</small>
+            <input id="feathandle" maxlength="31" autocomplete="off" placeholder="@your_instagram (optional)" class="h-10 rounded-xl border border-[var(--border)] bg-transparent px-3">
+            <label class="flex items-center gap-2"><input type="checkbox" id="featyes"> Yes, Shubix may post this Reel with credit to me</label>
+            <button type="button" class="${Button.secondary}" id="featgo" disabled>Send to Shubix</button>
+            <small id="featmsg" role="status" hidden></small>
+          </div>
           <div class="row hidden!" id="saverow" hidden><button class="${Button.primary}" id="savevid">Share</button><a class="${Button.secondary}" id="dlvid">Download</a></div>
           <div class="postcap [:not(#fdcap)>&]:hidden!" id="postcap" hidden>
             <label class="fname" for="postcapt">Caption for your post</label>
