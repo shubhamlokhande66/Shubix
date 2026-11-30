@@ -19,8 +19,16 @@ export function wrap(text, n = 22) {
 }
 // FFmpeg filter values: a path's ':' and '\' and quotes escaped
 const esc = (s) => String(s).replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
-const text = (file, { size = 62, y = "h*0.16", from = 0, until = 2.8, color = "white" } = {}) =>
-  `drawtext=fontfile='${esc(FONT)}':textfile='${esc(file)}':fontsize=${size}:fontcolor=${color}:line_spacing=10:box=1:boxcolor=black@0.55:boxborderw=26:x=(w-text_w)/2:y=${y}:enable='between(t,${from},${until})'`;
+/** a text block, each line its own drawtext one under the other: some FFmpeg builds draw a line break inside a text as a
+ * box (□) instead of breaking the line */
+const text = (file, { size = 62, y = "h*0.16", from = 0, until = 2.8, color = "white" } = {}) => {
+  const lines = fs.readFileSync(file, "utf8").split(String.fromCharCode(10)).map((l) => l.trim()).filter(Boolean), step = Math.round(size * 1.5);
+  return (lines.length ? lines : [""]).map((l, i) => {
+    const f = lines.length > 1 ? `${file}.${i}` : file;
+    if (lines.length > 1) fs.writeFileSync(f, l);
+    return `drawtext=fontfile='${esc(FONT)}':textfile='${esc(f)}':fontsize=${size}:fontcolor=${color}:box=1:boxcolor=black@0.55:boxborderw=26:x=(w-text_w)/2:y=(${y})+${i * step}:enable='between(t,${from},${until})'`;
+  }).join(",");
+};
 const words = (tmp, name, s) => { const f = path.join(tmp, name); fs.writeFileSync(f, wrap(s)); return f; };
 const AUD = "aresample=44100,aformat=channel_layouts=stereo";
 
@@ -66,7 +74,8 @@ export async function finish({ reel, out, hook, kind, raw = [], tmp, recording =
       `[0:a]${AUD},atrim=0:${len}[a]`;
     await run("ffmpeg", ["-y", "-v", "error", "-i", reel, "-i", ref, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", ...enc, out]);
   } else if (kind === "tip" && tips.length) {
-    const len = await seconds(reel), each = Math.max(2.2, Math.min(4, (len - 2.5) / tips.length));
+    // the tips end before the end card (its last 1.8 s)
+    const len = await seconds(reel), each = Math.max(1.6, Math.min(4, (len - 2.5 - 2) / tips.length));
     const chain = tips.map((t, i) => text(words(tmp, `tip${i}.txt`, t), { y: "h*0.62", from: (2.5 + i * each).toFixed(2), until: (2.5 + (i + 1) * each - 0.15).toFixed(2), size: 58 })).join(",");
     await run("ffmpeg", ["-y", "-v", "error", "-i", reel, "-filter_complex", `[0:v]${FIT},${text(hookFile, { until: 2.5 })},${chain}[v]`, "-map", "[v]", "-map", "0:a?", ...enc, out]);
   } else {
