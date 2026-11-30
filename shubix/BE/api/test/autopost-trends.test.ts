@@ -15,3 +15,11 @@ describe("trend report", () => {
   it("the day is India's", () => expect(istDay(Date.UTC(2026, 10, 30, 19, 0))).toBe("2026-12-01"));
   it("the prompt holds the day and only the facts", () => { const p = prompt("2026-11-30", []); expect(p).toContain("2026-11-30"); expect(p).toContain("Never claim anything else"); });
 });
+
+describe("a long answer", () => {
+  it("is cut, not refused", () => {
+    const long = structuredClone(report) as Record<string, unknown>; long.textStyle = "x".repeat(2000); long.whyTop = ["y".repeat(900)];
+    const r = TrendReport.parse(long);
+    expect([r.textStyle.length, r.whyTop[0].length]).toEqual([1000, 400]);
+  });
+});

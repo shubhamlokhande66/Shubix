@@ -16,29 +16,32 @@ const DAY_MS = 86400_000, IST = 330 * 60000;
 export const istDay = (t = Date.now()) => new Date(t + IST).toISOString().slice(0, 10);
 
 const DEVANAGARI = /[ऀ-ॿ]/;
-const Roman = (max: number) => z.string().trim().min(2).max(max).refine((s) => !DEVANAGARI.test(s), "Roman letters only (shown on screen)");
-const Line = z.object({ screen: Roman(60), say: z.string().trim().min(2).max(180) });
+// an answer a little long is cut, not refused (the AI often writes more than asked); only its shape and script are checked
+const T = (max: number) => z.string().transform((s) => s.trim().slice(0, max));
+const L = <S extends z.ZodTypeAny>(item: S, max: number) => z.array(item).transform((a) => a.slice(0, max));
+const Roman = (max: number) => T(max).refine((s) => s.length >= 2 && !DEVANAGARI.test(s), "Roman letters only (shown on screen)");
+const Line = z.object({ screen: Roman(60), say: T(180) });
 const LangWords = z.object({
-  hooks: z.array(Line).min(3).max(10),
-  captions: z.array(z.string().trim().min(10).max(500)).min(2).max(8),
-  tips: z.array(z.array(Roman(40)).min(3).max(3)).min(1).max(4),
+  hooks: z.array(Line).min(3).transform((a) => a.slice(0, 10)),
+  captions: z.array(T(500)).min(2).transform((a) => a.slice(0, 8)),
+  tips: z.array(z.array(Roman(40)).min(3).transform((a) => a.slice(0, 3))).min(1).transform((a) => a.slice(0, 4)),
 });
 export const TrendReport = z.object({
-  summary: z.string().trim().max(1500),
-  whyTop: z.array(z.string().trim().max(300)).max(10),
-  formats: z.array(z.object({ name: z.string().max(80), why: z.string().max(300), example: z.string().max(300) })).max(10),
-  hookPatterns: z.array(z.object({ pattern: z.string().max(120), example: z.string().max(160) })).max(12),
-  textStyle: z.string().trim().max(600),
-  audio: z.array(z.string().trim().max(160)).max(10),
-  length: z.string().trim().max(120),
-  bestTimesIST: z.array(z.string().trim().max(40)).max(6),
-  topics: z.array(z.string().trim().max(40)).max(12),
-  hashtags: z.array(z.string().trim().max(40)).max(25),
-  avoid: z.array(z.string().trim().max(200)).max(10),
-  ourLessons: z.array(z.string().trim().max(300)).max(8),
+  summary: T(1500),
+  whyTop: L(T(400), 10),
+  formats: L(z.object({ name: T(80), why: T(400), example: T(400) }), 10),
+  hookPatterns: L(z.object({ pattern: T(160), example: T(200) }), 12),
+  textStyle: T(1000),
+  audio: L(T(200), 10),
+  length: T(200),
+  bestTimesIST: L(T(60), 6),
+  topics: L(T(40), 12),
+  hashtags: L(T(40), 25),
+  avoid: L(T(300), 10),
+  ourLessons: L(T(400), 8),
   words: z.object({ hinglish: LangWords, marathi: LangWords, english: LangWords }),
 });
-export type TrendReportT = z.infer<typeof TrendReport>;
+export type TrendReportT = z.output<typeof TrendReport>;
 interface Doc { _id: string; brand: string; day: string; report: TrendReportT; sources: { title: string; url: string }[]; model: string; createdAt: Date }
 const col = async () => (await mainDb()).collection<Doc>("autopost_trends");
 
