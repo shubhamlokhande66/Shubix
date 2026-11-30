@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { chooseOwnClips, chooseSong } from "../src/make.mjs";
+import { pickClips, chooseSong } from "../src/make.mjs";
 import { merge, withRemoteState } from "../src/remote.mjs";
 import { stockClips } from "../src/stock.mjs";
 import { lengthOf, wordsFor } from "../src/words.mjs";
@@ -21,9 +21,27 @@ describe("the day's song and clips", () => {
     assert.equal(chooseSong(songs, { mood: "energetic", youtube: true, rand: still }).id, "c");   // a used royalty-free song beats a fresh one YouTube cannot take
   });
   it("no songs: none", () => assert.equal(chooseSong([], { mood: "x", youtube: true }), null));
-  it("own clips: the topic's and the ones for any topic, least used first", () => {
-    const clips = [{ id: "1", topic: "gym", uses: 2 }, { id: "2", topic: "", uses: 0 }, { id: "3", topic: "food", uses: 0 }, { id: "4", topic: "gym", uses: 0 }];
-    assert.deepEqual(chooseOwnClips(clips, { topic: "gym", count: 2 }).map((c) => c.id), ["2", "4"]);
+  const ids = (p) => p.own.map((c) => c.id);
+  it("clips: 3 tagged with the topic -> only those, least used first", () => {
+    const clips = [{ id: "1", topic: "gym", uses: 2 }, { id: "2", topic: "", uses: 0 }, { id: "3", topic: "Gym", uses: 0 }, { id: "4", topic: "gym", uses: 1 }, { id: "5", topic: "gym", on: false }];
+    const p = pickClips(clips, { topic: "gym", count: 8 });
+    assert.deepEqual([ids(p), p.topic, p.stock], [["3", "4", "1"], "gym", false]);
+  });
+  it("clips: too few tagged and stock can find it -> the tagged and stock, the topic kept", () => {
+    const p = pickClips([{ id: "1", topic: "gym" }, { id: "2", topic: "" }], { topic: "gym", count: 8, stock: true });
+    assert.deepEqual([ids(p), p.topic, p.stock], [["1"], "gym", true]);
+  });
+  it("clips: untagged ones never take a topic they do not show (travel planned over food clips: none)", () => {
+    const p = pickClips([{ id: "1", topic: "" }, { id: "2", topic: "" }, { id: "3", topic: "food" }], { topic: "travel", count: 8 });
+    assert.deepEqual([ids(p).length, p.topic, p.stock], [3, "", false]);
+    assert.equal(pickClips([{ id: "1", topic: "food" }, { id: "2", topic: "food" }], { topic: "travel", count: 8 }).topic, "food");
+  });
+  it("no topic known: no hook, caption or tip names one", () => {
+    const config = { words: { english: { hooks: { q: ["Your {topic} Reel?", "Still editing by hand?"] }, captions: { reel: ["A {topic} Reel", "A Reel"] }, tips: [["{topic} tip"], ["Cut on the beat"]] } } };
+    for (let i = 0; i < 20; i++) {
+      const w = wordsFor(config, { kind: "reel", hook: "q", topic: "", lang: "english" }, { rand: () => (i % 10) / 10 });
+      assert.deepEqual([w.hook, w.caption, w.tips], ["Still editing by hand?", "A Reel", ["Cut on the beat"]]);
+    }
   });
 });
 
