@@ -20,7 +20,9 @@ const say = (s) => console.log(`[maker] ${s}`);
 (async () => {
   if (!song || !outFile || !clips.length) throw new Error('usage: studio.cjs <song> <out.mp4> <clip>...');
   const browser = await chromium.launch({ ...(process.env.CHANNEL ? { channel: process.env.CHANNEL } : {}),
-    args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+    args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
+    // in a container /dev/shm is small (64 MB): Chrome's shared memory goes to /tmp instead, or a big page crashes
+    '--disable-dev-shm-usage'] });
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 1000 }, acceptDownloads: true,
     ...(opt.record ? { recordVideo: { dir: path.resolve(opt.record), size: { width: 1300, height: 1000 } } } : {}) });
   const marks = {}, t0 = Date.now(), mark = (k) => { marks[k] = +((Date.now() - t0) / 1000).toFixed(2); };

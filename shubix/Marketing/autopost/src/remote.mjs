@@ -16,6 +16,8 @@ export function remote({ base, key, brand, fetchImpl = globalThis.fetch }) {
     getState: () => call(`/api/autopost/state?${q}`),
     /** a write over the version read; 409 when it changed meanwhile (an approval) */
     putState: (version, state) => call(`/api/autopost/state?${q}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ version, state }) }),
+    /** Admin → Autopost's settings: { runner, times: ["13:00", ...], due, next } */
+    settings: () => call("/api/autopost/runner"),
     songs: async () => (await call("/api/autopost/songs")).songs,
     clips: async () => (await call("/api/autopost/clips")).clips,
     usedSong: (id) => call(`/api/autopost/songs/${encodeURIComponent(id)}/used`, { method: "POST" }),

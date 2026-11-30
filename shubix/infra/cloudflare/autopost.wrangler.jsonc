@@ -10,8 +10,8 @@
   "compatibility_date": "2026-10-01",
   "observability": { "enabled": true },
   "workers_dev": true,
-  // the same hours as the GitHub workflow had (UTC): make 06:00 IST, publish 13:10 and 19:10 IST
-  "triggers": { "crons": ["30 0 * * *", "40 7,13 * * *"] },
+  // UTC: make at 06:00 IST; every 6 hours the API is asked what is coming, and the clock posts at each video's minute
+  "triggers": { "crons": ["30 0 * * *", "0 0,6,12,18 * * *"] },
   "containers": [
     {
       "class_name": "AutopostBox",
@@ -23,8 +23,8 @@
       "max_instances": 1
     }
   ],
-  "durable_objects": { "bindings": [{ "name": "BOX", "class_name": "AutopostBox" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AutopostBox"] }],
+  "durable_objects": { "bindings": [{ "name": "BOX", "class_name": "AutopostBox" }, { "name": "CLOCK", "class_name": "AutopostClock" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AutopostBox"] }, { "tag": "v2", "new_sqlite_classes": ["AutopostClock"] }],
   "vars": {
     // the site whose studio makes the video: qa's until Autopost is released (then https://shubix.in)
     "BASE": "https://qa.shubix.in"

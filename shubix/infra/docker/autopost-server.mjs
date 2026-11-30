@@ -2,7 +2,10 @@
 // command line as the GitHub workflow did (Marketing/autopost/src/run.mjs), its last lines kept to be read back.
 //   POST /run/make | /run/publish (publish, then collect, then report) | /run/report   GET /status
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import http from "node:http";
+import { execSync } from "node:child_process";
+const shm = () => { try { return execSync("df -h /dev/shm | tail -1", { encoding: "utf8" }).trim(); } catch { return "?"; } };
 
 const DIR = process.env.AUTOPOST_DIR || "/app/autopost/brands/shubix", RUN = "/app/autopost/src/run.mjs";
 const STEPS = { make: ["make"], publish: ["publish", "collect", "report"], report: ["report"] };
@@ -13,7 +16,12 @@ const keep = (s) => { for (const l of String(s).split("\n")) if (l.trim()) { lin
 const step = (cmd) => new Promise((done) => {
   const c = spawn(process.execPath, [RUN, cmd], { cwd: DIR, env: process.env });
   c.stdout.on("data", keep); c.stderr.on("data", keep);
-  c.on("close", (code) => done(code ?? 1));
+  // a job killed from outside (memory) says nothing itself: its signal and the container's memory events tell why
+  c.on("close", (code, signal) => {
+    if (code !== 0) { let oom = ""; try { oom = fs.readFileSync("/sys/fs/cgroup/memory.events", "utf8").replace(/\s+/g, " "); } catch { /* no cgroup v2 */ }
+      keep(`${cmd}: exit ${code ?? "-"} signal ${signal ?? "-"} · memory events: ${oom || "?"} · shm: ${shm()}`); }
+    done(code ?? 1);
+  });
   c.on("error", (e) => { keep(`${cmd}: ${e.message}`); done(1); });
 });
 

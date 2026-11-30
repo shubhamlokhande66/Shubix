@@ -24,6 +24,7 @@ export function AutopostTab() {
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-5">
       <p className="m-0 text-[12.5px] text-muted">Shubix&apos;s own daily video for Instagram, Facebook and YouTube: made every morning from a song and clips below, posted at its hour once you approve it. The songs and clips here are only for these marketing videos: people never see them.</p>
+      <AutopostSettingsCard />
       <div className="flex gap-2" role="tablist">
         {PARTS.map((p) => <Button key={p.id} size="sm" role="tab" aria-selected={part === p.id} variant={part === p.id ? "primary" : "secondary"} onClick={() => setPart(p.id)}>{p.label}</Button>)}
       </div>
@@ -34,6 +35,69 @@ export function AutopostTab() {
       {part === "songs" && <><FreeSongs /><AutopostSongs /></>}
       {part === "clips" && <AutopostClips />}
     </div>
+  );
+}
+
+// ------------------------------------------------------------------ Where it runs, and when it posts
+const RUNNERS = [
+  { id: "github" as const, label: "GitHub", hint: "GitHub Actions: free while the repository is public; it looks every 6 hours, so a video may go out up to 6 hours after its time" },
+  { id: "cloudflare" as const, label: "Cloudflare", hint: "Cloudflare: about ₹300 a month, the repository can be private; each video goes out at its minute" },
+];
+const ampm = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+
+/** Both are scheduled at the same hours; each asks first and only the chosen one makes and posts. The other is the
+ * fallback when one breaks: one click here. The posting times are for the videos made from the next morning on. */
+function AutopostSettingsCard() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["admin", "autopost-settings"], queryFn: api.autopostSettings });
+  const set = useMutation({ meta: { errorShown: true }, mutationFn: api.setAutopostSettings, onSuccess: (d) => { qc.setQueryData(["admin", "autopost-settings"], d); setTimes(null); } });
+  const [times, setTimes] = useState<string[] | null>(null), [add, setAdd] = useState("");
+  const saved = q.data?.times ?? [], shown = times ?? saved, runner = set.isPending && set.variables?.runner ? set.variables.runner : q.data?.runner;
+  const changed = times !== null && times.join() !== saved.join();
+  const addTime = () => { if (!/^([01]\d|2[0-3]):(00|30)$/.test(add) || shown.includes(add) || shown.length >= 4) return; setTimes([...shown, add].sort()); setAdd(""); };
+  return (
+    <Card className="grid gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="grid gap-0.5">
+          <span className="text-[13.5px] font-semibold">Where it runs</span>
+          <span className="text-[12px] text-muted">{RUNNERS.find((r) => r.id === runner)?.hint ?? "…"}.</span>
+        </div>
+        <div className="ml-auto flex gap-2" role="radiogroup" aria-label="Where Autopost runs">
+          {RUNNERS.map((r) => <Button key={r.id} size="sm" role="radio" aria-checked={runner === r.id} variant={runner === r.id ? "primary" : "secondary"} disabled={q.isLoading || set.isPending}
+            onClick={() => { if (runner !== r.id) set.mutate({ runner: r.id }); }}>{r.label}</Button>)}
+        </div>
+      </div>
+      <div className="grid gap-2">
+        <div className="grid gap-0.5">
+          <span className="text-[13.5px] font-semibold">When it posts (India time)</span>
+          <span className="text-[12px] text-muted">One video at each time, up to 4 a day, on the hour or the half hour. Videos made from the next morning on use these times.</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {shown.map((t) => (
+            <span key={t} className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 py-1 pl-3 pr-1 text-[13px]">
+              {ampm(t)}
+              <button type="button" aria-label={`Remove ${ampm(t)}`} disabled={shown.length <= 1 || set.isPending} onClick={() => setTimes(shown.filter((x) => x !== t))}
+                className="grid h-6 w-6 place-items-center rounded-full text-muted hover:bg-surface disabled:opacity-40">×</button>
+            </span>
+          ))}
+          {shown.length < 4 && (
+            <span className="inline-flex items-center gap-1">
+              <input type="time" step={1800} value={add} onChange={(e) => setAdd(e.target.value)} aria-label="A posting time"
+                className="h-8 rounded-lg border border-line bg-surface px-2 text-[13px]" />
+              <Button size="sm" variant="secondary" disabled={!/^([01]\d|2[0-3]):(00|30)$/.test(add) || shown.includes(add)} onClick={addTime}>Add</Button>
+            </span>
+          )}
+          {add && !/^([01]\d|2[0-3]):(00|30)$/.test(add) && <span className="text-[12px] text-muted">On the hour or the half hour (like 6:30 pm).</span>}
+        </div>
+        {changed && (
+          <div className="flex gap-2">
+            <Button size="sm" disabled={set.isPending} onClick={() => set.mutate({ times: shown })}>Save times</Button>
+            <Button size="sm" variant="secondary" disabled={set.isPending} onClick={() => setTimes(null)}>Cancel</Button>
+          </div>
+        )}
+      </div>
+      {(q.isError || set.isError) && <ErrorBanner message={errorMessage(q.error ?? set.error)} />}
+    </Card>
   );
 }
 

@@ -1,14 +1,18 @@
+import { DurableObject } from "cloudflare:workers";
 import { Container, getContainer } from "@cloudflare/containers";
 
 /** Autopost on Cloudflare (Marketing/autopost/README.md): the cron triggers start the day's jobs in ONE container
  * (infra/docker/autopost.Dockerfile), which makes the video in Chrome on the Shubix site, then posts it. The container
  * stays up while its job runs and sleeps a few minutes after (billed only while up).
- *   cron "30 0 * * *"    make     (06:00 IST)
- *   cron "40 7,13 * * *" publish  (13:10 and 19:10 IST: post, collect the numbers, report)
- * By hand: POST /run/make | /run/publish | /run/report and GET /status, with "Authorization: Bearer <AUTOPOST_KEY>". */
+ *   cron "30 0 * * *"   make (06:00 IST)
+ *   cron "0 0,6,12,18 * * *" asks the API what is coming; the clock (AutopostClock) wakes at each posting time and starts
+ *                       publish (post, collect the numbers, report) when something is due
+ * Only when Admin → Autopost says Cloudflare (chosenRunner); else GitHub's workflow runs them.
+ * By hand (always, whatever is chosen): POST /run/make | /run/publish | /run/report and GET /status, with "Authorization: Bearer <AUTOPOST_KEY>". */
 
 interface Env {
   BOX: DurableObjectNamespace<AutopostBox>;
+  CLOCK: DurableObjectNamespace<AutopostClock>;
   AUTOPOST_KEY?: string;
   [key: string]: unknown;
 }
@@ -49,10 +53,55 @@ async function run(env: Env, what: string): Promise<Response> {
   return c.fetch(new Request(`http://box/run/${what}`, { method: "POST" }));
 }
 
+interface Settings { runner?: string; due?: boolean; next?: number[] }
+/** Autopost's settings from the API (Admin → Autopost: where it runs, the posting times; is a publish due, when next).
+ * GitHub's workflow asks the same, so only one of them makes and posts. The API may be asleep: asked for up to ~2 min. */
+async function settings(env: Env): Promise<Settings | null> {
+  const api = typeof env.AUTOPOST_API === "string" ? env.AUTOPOST_API.replace(/\/$/, "") : "", key = env.AUTOPOST_KEY;
+  if (!api || !key) return null;
+  for (let i = 0; i < 6; i++) {
+    try {
+      const r = await fetch(`${api}/api/autopost/runner`, { headers: { "x-autopost-key": key }, signal: AbortSignal.timeout(20_000) });
+      if (r.ok) return (await r.json()) as Settings;
+    } catch { /* asleep: asked again */ }
+    await new Promise((ok) => setTimeout(ok, 5000));
+  }
+  return null;
+}
+
+/** The clock: an alarm at the next moment a publish run has work (a video's posting time, numbers to collect), so a
+ * video goes out at its minute while the API is asked only every 6 hours (the cron) and at those moments. */
+export class AutopostClock extends DurableObject<Env> {
+  /** the alarm set for the first coming moment within the next 6 hours and a bit (the next cron sets later ones) */
+  async plan(next: number[] = []) {
+    const now = Date.now(), soon = next.filter((t) => t > now && t < now + 6.5 * 3_600_000).sort((a, b) => a - b)[0];
+    if (soon) { await this.ctx.storage.setAlarm(soon + 30_000); console.log(`autopost clock: publish at ${new Date(soon).toISOString()}`); }
+    else await this.ctx.storage.deleteAlarm();
+  }
+  override async alarm() { await check(this.env, "alarm"); }
+}
+const clock = (env: Env) => env.CLOCK.get(env.CLOCK.idFromName("autopost"));
+
+/** asks the API: when Cloudflare runs Autopost and a publish is due, the publish run is started; the clock is set for
+ * the next moment either way */
+async function check(env: Env, why: string) {
+  const s = await settings(env);
+  if (s?.runner !== "cloudflare") { console.log(`autopost ${why}: not run here (Admin → Autopost runs it on ${s?.runner ?? "? (the API did not answer)"})`); await clock(env).plan([]); return; }
+  await clock(env).plan(s.next);
+  if (!s.due) { console.log(`autopost ${why}: nothing due`); return; }
+  const r = await run(env, "publish");
+  console.log(`autopost ${why}: publish ${r.status} ${await r.text()}`);
+}
+
 export default {
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    const what = event.cron === MAKE_CRON ? "make" : "publish";
-    ctx.waitUntil(run(env, what).then(async (r) => console.log(`autopost cron ${event.cron}: ${what} ${r.status} ${await r.text()}`)));
+    if (event.cron !== MAKE_CRON) { ctx.waitUntil(check(env, `cron ${event.cron}`)); return; }
+    ctx.waitUntil((async () => {
+      const s = await settings(env);
+      if (s?.runner !== "cloudflare") { console.log(`autopost make: not run here (Admin → Autopost runs it on ${s?.runner ?? "? (the API did not answer)"})`); return; }
+      const r = await run(env, "make");
+      console.log(`autopost make: ${r.status} ${await r.text()}`);
+    })());
   },
   async fetch(req: Request, env: Env): Promise<Response> {
     const key = env.AUTOPOST_KEY;

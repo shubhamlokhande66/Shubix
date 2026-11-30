@@ -30,11 +30,16 @@ export function loadState(file, config) {
 }
 export function saveState(file, s) { const { config, ...keep } = s; fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(keep, null, 1) + "\n"); }
 
-/** the next free posting hour (the brand's hours, its time zone), from now */
+/** a posting time as hours: 19, "19", "19:30" -> 19.5 */
+export const toHour = (t) => { const m = /^(\d{1,2})(?::(\d{2}))?$/.exec(String(t).trim()); return m ? +m[1] + (+(m[2] || 0)) / 60 : NaN; };
+/** hours as the plan's "hour" choice: 19 -> "19" (what older videos learned from), 19.5 -> "19:30" */
+export const hourLabel = (h) => (h % 1 ? `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}` : String(h));
+
+/** the next free posting time (the brand's hours, "19" or "19:30", its time zone), from now */
 export function nextSlot(config, jobs, now = Date.now()) {
   const tz = (config.utcOffsetMinutes ?? 330)*60000, taken = new Set(jobs.filter((j) => j.status !== "failed").map((j) => j.postAt));
-  for (let d = 0; d < 30; d++) for (const h of [...(config.hours || [19])].sort((a, b) => a - b)) {
-    const local = new Date(now + tz); local.setUTCHours(h, 0, 0, 0); const at = local.getTime() - tz + d*DAY;
+  for (let d = 0; d < 30; d++) for (const h of (config.hours || [19]).map(toHour).filter((x) => x >= 0 && x < 24).sort((a, b) => a - b)) {
+    const local = new Date(now + tz); local.setUTCHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); const at = local.getTime() - tz + d*DAY;
     if (at > now + 2*3600000 && !taken.has(at)) return at;
   }
   return now + DAY;
@@ -72,9 +77,9 @@ export function plan(state, now = Date.now(), rand = Math.random) {
   }
   const job = { jobId: `${new Date(now).toISOString().slice(0, 10)}-${Math.floor(rand()*1e6).toString(36)}`, plan: p, why, status: "planned", createdAt: now, postAt: 0 };
   // the hour learned is the hour posted; when its next slot is a day later than another free hour (two videos a day), that one
-  const learned = nextSlot(p.hour ? { ...C, hours: [+p.hour] } : C, state.jobs, now), any = nextSlot(C, state.jobs, now);
+  const learned = nextSlot(p.hour ? { ...C, hours: [p.hour] } : C, state.jobs, now), any = nextSlot(C, state.jobs, now);
   job.postAt = learned - any > 12 * 3600000 ? any : learned;
-  if (job.postAt === any && p.hour) { p.hour = String(new Date(any + (C.utcOffsetMinutes ?? 330) * 60000).getUTCHours()); why.hour = "the other free hour"; }
+  if (job.postAt === any && p.hour) { const l = new Date(any + (C.utcOffsetMinutes ?? 330) * 60000); p.hour = hourLabel(l.getUTCHours() + l.getUTCMinutes() / 60); why.hour = "the other free hour"; }
   state.jobs.push(job); return job;
 }
 
@@ -140,6 +145,11 @@ async function main() {
   const platformsFor = async (st) => platformsOf(config, { ...env, IG_TOKEN: (await instagramToken(st, env, http, { log, secrets })) || "" }, http);
   const api = env.AUTOPOST_API && env.AUTOPOST_KEY ? remote({ base: env.AUTOPOST_API, key: env.AUTOPOST_KEY, brand: config.id || "shubix" }) : null;
   // the state: the server's (written back once, merged when an approval came meanwhile) or the file's
+  // the posting times set in Admin → Autopost ("13:00", "19:30"), over brand.json's hours: plans go to them, and the
+  // hour learned is chosen among them
+  if (api?.settings) try { const t = (await api.settings()).times; if (Array.isArray(t) && t.length) { const hs = t.map(toHour).filter((h) => h >= 0 && h < 24);
+    if (hs.length) { config.hours = hs; config.choices = { ...config.choices, hour: hs.map(hourLabel) }; } } }
+  catch (e) { log(`posting times not read (${e.message}): brand.json's`); }
   const withState = async (fn) => { if (api) return withRemoteState(api, config, fn); const st = loadState(file, config), r = await fn(st); saveState(file, st); return r; };
 
   if (cmd === "plan") await withState((st) => { const j = plan(st); log(`planned ${j.jobId} for ${new Date(j.postAt).toISOString()}: ${JSON.stringify(j.plan)}`); });
