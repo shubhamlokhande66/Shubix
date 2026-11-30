@@ -44,6 +44,8 @@ jobs:
         run: |
           if [ -z "$AUTOPOST_API" ] || [ -z "$AUTOPOST_KEY" ]; then echo "::warning::AUTOPOST_API and AUTOPOST_KEY are not set: nothing to do"; exit 1; fi
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || vars.AUTOPOST_REF || 'qa' }}   # timed runs: the code on qa (main has only this file until the release); a run by hand: its branch
       - uses: pnpm/action-setup@v4
         with:
           version: 10.20.0
@@ -96,6 +98,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: shubix/Marketing/autopost
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || vars.AUTOPOST_REF || 'qa' }}   # timed runs: the code on qa (main has only this file until the release); a run by hand: its branch
       - uses: actions/setup-node@v4
         with:
           node-version: 22
