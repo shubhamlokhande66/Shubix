@@ -59,6 +59,21 @@ export async function changeAutopostJob(brand: string | null | undefined, jobId:
   });
 }
 
+/** Admin → Autopost → Videos → Delete: a video not posted taken away with its files (the one with the song and the one
+ * without). A posted one stays: it is on the platforms, and its numbers are what the learning learns from. */
+export async function deleteAutopostJob(brand: string | null | undefined, jobId: string) {
+  const b = brandOf(brand);
+  for (let i = 0; i < 5; i++) {
+    const { version, state } = await getAutopostState(b), j = state.jobs.find((x) => x.jobId === jobId);
+    if (!j) throw new NotFoundError("Video not found.", { code: "JOB_NOT_FOUND" });
+    if (j.status === "posted" || state.posts.some((p) => p.jobId === jobId && p.remoteId)) throw new ValidationFailed("This video is already posted: it stays, with its numbers.", { code: "JOB_POSTED" });
+    try { await putAutopostState(b, { version, state: { ...state, jobs: state.jobs.filter((x) => x.jobId !== jobId) } as never }); break; }
+    catch (e) { if ((e as AppError).code !== "STATE_CHANGED" || i === 4) throw e; }
+  }
+  if (JOB.test(jobId)) for (const id of [jobId, `${jobId}-nomusic`]) await fs.promises.rm(localPath(videoKey(b, id)), { force: true }).catch(() => {});
+  return { ok: true };
+}
+
 /** Admin → Autopost → Videos: the newest jobs, each with its posts */
 export async function listAutopostJobs(brand?: string | null) {
   const { state } = await getAutopostState(brand);

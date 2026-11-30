@@ -6,7 +6,7 @@ import { Badge, Button, Card, Heading, Input, Spinner, Toggle } from "@/componen
 import { EmptyState, ErrorBanner, Field } from "@/components/molecules";
 import { ProgressBar } from "@/components/molecules/ProgressBar";
 import { confirmAction } from "@/components/molecules/ConfirmDialog";
-import { api, errorMessage, type AutopostJob, type AutopostSong } from "@/lib/api";
+import { api, errorMessage, type AutopostJob, type AutopostSong, type TrendDay } from "@/lib/api";
 
 /** Admin → Autopost: Shubix's own daily marketing video (shubix/Marketing/autopost). Songs: the songs those videos are made
  * with, only for marketing (never in the studio, never shown to people). A video can be given, a Reel saved from
@@ -16,8 +16,8 @@ import { api, errorMessage, type AutopostJob, type AutopostSong } from "@/lib/ap
 const MOODS = ["energetic", "happy", "calm", "romantic", "emotional", "devotional", "cinematic", "festive"];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-type Part = "videos" | "people" | "results" | "songs" | "clips";
-const PARTS: { id: Part; label: string }[] = [{ id: "videos", label: "Videos" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }];
+type Part = "videos" | "trends" | "people" | "results" | "songs" | "clips";
+const PARTS: { id: Part; label: string }[] = [{ id: "videos", label: "Videos" }, { id: "trends", label: "Trends" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }];
 
 export function AutopostTab() {
   const [part, setPart] = useState<Part>("videos");
@@ -28,6 +28,7 @@ export function AutopostTab() {
         {PARTS.map((p) => <Button key={p.id} size="sm" role="tab" aria-selected={part === p.id} variant={part === p.id ? "primary" : "secondary"} onClick={() => setPart(p.id)}>{p.label}</Button>)}
       </div>
       {part === "videos" && <AutopostVideos />}
+      {part === "trends" && <AutopostTrends />}
       {part === "results" && <AutopostResults />}
       {part === "people" && <FromPeople />}
       {part === "songs" && <><FreeSongs /><AutopostSongs /></>}
@@ -48,18 +49,20 @@ function AutopostVideos() {
   const list = useQuery({ queryKey: ["admin", "autopost-jobs"], queryFn: api.autopostJobs, refetchInterval: 60_000 });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] });
   const act = useMutation({ meta: { errorShown: true }, mutationFn: ({ id, c }: { id: string; c: Parameters<typeof api.changeAutopostJob>[1] }) => api.changeAutopostJob(id, c), onSuccess: refresh });
+  const del = useMutation({ meta: { errorShown: true }, mutationFn: api.deleteAutopostJob, onSuccess: refresh });
+  const onDelete = async (j: AutopostJob) => { if (await confirmAction({ title: "Delete this video?", body: "It is taken out of the list and its files are deleted. This cannot be undone.", ok: "Delete", danger: true })) del.mutate(j.jobId); };
   if (list.isError) return <ErrorBanner message={errorMessage(list.error)} onRetry={() => void list.refetch()} />;
   if (list.isLoading) return <Spinner />;
   const jobs = list.data?.jobs ?? [];
   if (!jobs.length) return <EmptyState icon="send" title="No videos yet" hint="The first one is made by the next morning's run (Actions → Autopost). It needs songs and at least 3 clips (Songs, Clips above). Free stock clips are added only when PIXABAY_API_KEY or PEXELS_API_KEY is set." />;
   return (
     <section className="grid gap-3" aria-label="Marketing videos">
-      {jobs.map((j) => <VideoCard key={j.jobId} j={j} busy={act.isPending} onAct={(c) => act.mutate({ id: j.jobId, c })} />)}
+      {jobs.map((j) => <VideoCard key={j.jobId} j={j} busy={act.isPending || del.isPending} onAct={(c) => act.mutate({ id: j.jobId, c })} onDelete={() => void onDelete(j)} />)}
     </section>
   );
 }
 
-function VideoCard({ j, busy, onAct }: { j: AutopostJob; busy: boolean; onAct: (c: { action: "approve" | "skip" | "edit"; caption?: string; title?: string }) => void }) {
+function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean; onAct: (c: { action: "approve" | "skip" | "edit"; caption?: string; title?: string }) => void; onDelete: () => void }) {
   const [caption, setCaption] = useState(j.caption ?? ""), [title, setTitle] = useState(j.title ?? "");
   const st = STATUS[j.status] ?? { text: j.status, tone: "neutral" as const }, open = j.status === "waiting" || j.status === "approved" || j.status === "skipped";
   const changed = caption !== (j.caption ?? "") || title !== (j.title ?? "");
@@ -87,6 +90,7 @@ function VideoCard({ j, busy, onAct }: { j: AutopostJob; busy: boolean; onAct: (
             {j.status !== "skipped" && <Button size="sm" variant="secondary" disabled={busy} onClick={() => onAct({ action: "skip" })}>Skip</Button>}
           </div>
         )}
+        {j.status !== "posted" && !j.posts.some((p) => p.remoteId) && <div><Button size="sm" variant="danger" icon="trash" disabled={busy} onClick={onDelete}>Delete</Button></div>}
         {j.videoUrl && (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" icon="download" href={j.videoUrl}>Download</Button>
@@ -102,6 +106,60 @@ function VideoCard({ j, busy, onAct }: { j: AutopostJob; busy: boolean; onAct: (
         )}
       </div>
     </Card>
+  );
+}
+
+// ------------------------------------------------------------------ Trends: what the AI found each morning, day by day
+function List({ title, items }: { title: string; items: string[] }) {
+  if (!items.length) return null;
+  return <div><b className="text-[13px]">{title}</b><ul className="m-0 mt-1 grid gap-0.5 pl-5 text-[13px]">{items.map((x, i) => <li key={i}>{x}</li>)}</ul></div>;
+}
+function TrendCard({ t, open }: { t: TrendDay; open: boolean }) {
+  const r = t.report, [lang, setLang] = useState<"hinglish" | "marathi" | "english">("hinglish"), w = r.words[lang];
+  return (
+    <details open={open} className="rounded-xl border border-border p-3">
+      <summary className="cursor-pointer text-[14px] font-semibold">{t.day} <span className="font-normal text-muted">· {r.summary.slice(0, 110)}{r.summary.length > 110 ? "…" : ""}</span></summary>
+      <div className="mt-3 grid gap-3">
+        <p className="m-0 text-[13.5px]">{r.summary}</p>
+        <List title="Why videos reach the top" items={r.whyTop} />
+        <List title="Formats working now" items={r.formats.map((f) => `${f.name}: ${f.why}${f.example ? ` (e.g. ${f.example})` : ""}`)} />
+        <List title="Hooks getting views" items={r.hookPatterns.map((h) => `${h.pattern}: "${h.example}"`)} />
+        <List title="Text on screen" items={r.textStyle ? [r.textStyle] : []} />
+        <List title="Audio" items={r.audio} />
+        <List title="Length and hours (IST)" items={[r.length, r.bestTimesIST.join(", ")].filter(Boolean)} />
+        <List title="Topics" items={r.topics.length ? [r.topics.join(", ")] : []} />
+        <List title="Hashtags" items={r.hashtags.length ? [r.hashtags.join(" ")] : []} />
+        <List title="Avoid" items={r.avoid} />
+        <List title="What our own posts say" items={r.ourLessons} />
+        <div className="grid gap-2 rounded-lg bg-surface-2 p-2.5">
+          <div className="flex flex-wrap items-center gap-2"><b className="text-[13px]">Today&apos;s words for Shubix (the &quot;trend&quot; hook)</b>
+            {(["hinglish", "marathi", "english"] as const).map((l) => <Button key={l} size="sm" variant={lang === l ? "primary" : "secondary"} onClick={() => setLang(l)}>{l}</Button>)}</div>
+          <List title="Hooks (on screen · spoken)" items={w.hooks.map((h) => `${h.screen} · ${h.say}`)} />
+          <List title="Captions" items={w.captions} />
+          <List title="Tips" items={w.tips.map((s) => s.join(" / "))} />
+        </div>
+        {!!t.sources.length && <div><b className="text-[13px]">Sources</b><ul className="m-0 mt-1 grid gap-0.5 pl-5 text-[12.5px]">{t.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">{s.title}</a></li>)}</ul></div>}
+        <span className="text-[12px] text-muted">Researched {new Date(t.createdAt).toLocaleString("en-IN")} · {t.model}</span>
+      </div>
+    </details>
+  );
+}
+function AutopostTrends() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["admin", "autopost-trends"], queryFn: () => api.trends(90) });
+  const now = useMutation({ meta: { errorShown: true }, mutationFn: api.researchTrends, onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin", "autopost-trends"] }) });
+  if (q.isError) return <ErrorBanner message={errorMessage(q.error)} onRetry={() => void q.refetch()} />;
+  if (q.isLoading) return <Spinner />;
+  const days = q.data?.days ?? [];
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="m-0 flex-1 text-[12.5px] text-muted">Each morning before the day&apos;s videos are made, the AI searches the web for what short videos in India are doing today and reads how our own posts did. Each day is kept here. Videos with the &quot;trend&quot; hook say that day&apos;s words.</p>
+        <Button size="sm" disabled={now.isPending} onClick={() => now.mutate()}>{now.isPending ? "Researching… (1–4 min)" : "Research now"}</Button>
+      </div>
+      {!days.length && <EmptyState icon="star" title="No trend reports yet" hint="The first comes with tomorrow morning's run, or press Research now." />}
+      {days.map((t, i) => <TrendCard key={t.day} t={t} open={i === 0} />)}
+    </div>
   );
 }
 

@@ -16,10 +16,19 @@ export function chooseSong(songs, { mood, youtube, rand = Math.random }) {
   return pool.map((s) => [score(s) + rand() * 0.4, s]).sort((a, b) => b[0] - a[0])[0][1];
 }
 
-/** the brand's own clips for this topic (one without a topic suits any), least used first */
-export function chooseOwnClips(clips, { topic, count }) {
-  const fits = clips.filter((c) => c.on !== false && (!c.topic || c.topic.toLowerCase() === String(topic).toLowerCase()));
-  return fits.sort((a, b) => (a.uses || 0) - (b.uses || 0) || String(a.lastUsed || "").localeCompare(String(b.lastUsed || ""))).slice(0, count);
+
+/** the clips a video is made from and the topic they really show. The plan's topic is only a wish: said over clips
+ * that show something else it makes a wrong caption and teaches the learning a lie. So: 3 or more clips tagged with it
+ * -> those; else free stock can find it -> its tagged ones and stock; else the least used clips, and the topic is
+ * theirs when they all have the same one, none ("") otherwise (the words then never name one). */
+export function pickClips(clips, { topic, count, stock = false }) {
+  const on = clips.filter((c) => c.on !== false), t = String(topic || "").toLowerCase(), tag = (c) => String(c.topic || "").toLowerCase();
+  const least = (a, b) => (a.uses || 0) - (b.uses || 0) || String(a.lastUsed || "").localeCompare(String(b.lastUsed || ""));
+  const tagged = on.filter((c) => t && tag(c) === t).sort(least);
+  if (tagged.length >= 3) return { own: tagged.slice(0, count), topic: t, stock: false };
+  if (stock && t) return { own: tagged.slice(0, count), topic: t, stock: true };
+  const own = [...on].sort(least).slice(0, count), tags = [...new Set(own.map(tag))];
+  return { own, topic: tags.length === 1 ? tags[0] : "", stock: false };
 }
 
 /** the brand's maker: a command given the song, the file to write and the clips; its last line is JSON ({ ok, ... }) */
@@ -38,13 +47,19 @@ export function runMakerCommand(cmd, cwd, env = process.env) {
 export async function makeVideo({ job, config, api, env = process.env, tmp, runMaker, rand = Math.random, log = console.log, stockUsed = new Set(), fetchImpl, refUrl = null }) {
   fs.mkdirSync(tmp, { recursive: true });
   const plan = { ...job.plan };
+  // the "trend" hook says the day's researched words; on a day without them the video says a question (and is learnt so)
+  if (plan.hook === "trend" && !config.trendWords?.[plan.lang]) plan.hook = "question";
   // copy-style copies one of the brand's own earlier videos (never someone else's Reel: it is shown in the post)
   let refFile = null;
   if (plan.kind === "copy-style") {
     if (refUrl) try { refFile = await downloadTo(refUrl, path.join(tmp, "ref.mp4"), fetchImpl); } catch (e) { log(`no reference: ${e.message}`); }
     if (!refFile) { plan.kind = "reel"; log("copy-style needs an earlier video of the brand's: made as a reel instead"); }
   }
-  const topic = plan.topic || "lifestyle", mood = config.moodOf?.[topic] || "happy", S = config.stock || {}, want = S.clips || 8;
+  const S = config.stock || {}, want = S.clips || 8, canStock = !!(env.PIXABAY_API_KEY || env.PEXELS_API_KEY);
+  const pick = pickClips(await api.clips(), { topic: plan.topic, count: want, stock: canStock });
+  if (pick.topic !== String(plan.topic || "").toLowerCase()) log(`topic: ${pick.topic || "none"} (the clips show that, not "${plan.topic}")`);
+  plan.topic = pick.topic;
+  const topic = pick.topic, mood = config.moodOf?.[topic] || "happy";
   const youtube = (config.platforms || []).includes("youtube");
 
   const song = chooseSong(await api.songs(), { mood, youtube, rand });
@@ -54,9 +69,9 @@ export async function makeVideo({ job, config, api, env = process.env, tmp, runM
   const songSec = await cutSong(songFile, cut, len);
   log(`song: ${song.name} (${song.royaltyFree ? "royalty-free" : "not on YouTube"}), ${songSec.toFixed(1)} s`);
 
-  const own = chooseOwnClips(await api.clips(), { topic, count: want }), files = [], used = { own: [], stock: [] };
+  const own = pick.own, files = [], used = { own: [], stock: [] };
   for (const [i, c] of own.entries()) { files.push(await api.download(c.url, path.join(tmp, `own${i}.mp4`))); used.own.push(c.id); }
-  if (files.length < want) {
+  if (pick.stock && files.length < want) {
     const stock = await stockClips({ query: topic, count: want - files.length, used: stockUsed, minSec: S.minSec ?? 4, maxSec: S.maxSec ?? 30, env, rand, log, fetchImpl });
     for (const [i, c] of stock.entries()) { try { files.push(await downloadTo(c.url, path.join(tmp, `stock${i}.mp4`), fetchImpl)); used.stock.push(c.id); } catch (e) { log(`stock clip skipped: ${e.message}`); } }
   }
