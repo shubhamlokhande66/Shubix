@@ -4,8 +4,8 @@
  *    (the export still reads the original);
  *  - edit copy: for footage a browser cannot play or decode smoothly, whatever the camera (iPhone 4K HDR / Cinematic /
  *    slo-mo, Android 60 fps / 8K / HDR10+, GoPro, drones, mirrorless 10-bit 4:2:2, screen recordings with a varying frame
- *    rate). H.264 8-bit SDR, at most 1080 × 1920, 30 frames a second at an even pace: the preview, the clip reading and
- *    the export all read it, so every Reel plays without lag.
+ *    rate). H.264 8-bit SDR, at most 1080 × 1920, at an even pace of 30 frames a second, or 60 for footage filmed at 50
+ *    and more (EDIT_FPS_HIGH): the preview, the clip reading and the export all read it, so every Reel plays without lag.
  */
 import { isHidden, nap, whenVisible } from "./background";
 import { i420Of, REC709 } from "./videoColor";
@@ -38,6 +38,14 @@ export interface PreviewProxyFacts {
 export const EDIT_MAX_SIDE = 1920;
 export const EDIT_BITRATE = 10_000_000;
 export const EDIT_FPS = 30;
+/** Footage filmed at 50 frames a second and more (an iPhone's 4K 60) keeps 60 in its copy. A 30 fps copy had half its
+ * pictures: at normal speed that is a normal 30 fps Reel, but every slowed shot (slow motion, the velocity and ramp
+ * moves on beats, a shot slowed to fill its place) showed each picture twice or more, and a moving hand went in jerks
+ * (28 iPhone clips, 2026-11-30). The copy costs about the same to play (H.264 at 1080p is decoded by the phone's chip)
+ * and is made a little slower. */
+export const EDIT_FPS_HIGH = 60;
+/** the frame rate of a clip's edit copy, from the frame rate it was filmed at (0: not known) */
+export const editCopyFps = (filmed?: number) => ((filmed ?? 0) >= 47 ? EDIT_FPS_HIGH : EDIT_FPS);
 /** an edit copy may be this long / this big (a 20-minute 4K file still gets one; its bitrate is lowered to fit memory) */
 const EDIT_MAX_DURATION = 20 * 60;
 const EDIT_MAX_FILE_BYTES = 8 * 1024 * 1024 * 1024;
@@ -71,9 +79,10 @@ export function editCopyPlan(facts: PreviewProxyFacts): PreviewProxyPlan | null 
       width <= 0 || height <= 0 || duration <= 0 || duration > EDIT_MAX_DURATION) return null;
   const sc = Math.min(1, EDIT_MAX_SIDE / Math.max(width, height));
   const ev = (value: number) => Math.max(2, Math.round((value * sc) / 2) * 2);
-  const src = (size * 8) / duration, fit = Math.floor((EDIT_MAX_COPY_BYTES * 8) / duration);
-  const bitrate = Math.max(1_500_000, Math.min(EDIT_BITRATE, Math.floor(src * 0.9), fit));
-  return { width: ev(width), height: ev(height), bitrate, reason: "heavy", fps: EDIT_FPS, forExport: true };
+  const src = (size * 8) / duration, fit = Math.floor((EDIT_MAX_COPY_BYTES * 8) / duration), fps = editCopyFps(facts.fps);
+  // (twice the pictures: half again the bits, so each picture is as sharp as in a 30 fps copy)
+  const bitrate = Math.max(1_500_000, Math.min(EDIT_BITRATE * (fps > EDIT_FPS ? 1.5 : 1), Math.floor(src * 0.9), fit));
+  return { width: ev(width), height: ev(height), bitrate, reason: "heavy", fps, forExport: true };
 }
 
 /** Return null for footage that is already light enough for real-time editing. */
@@ -426,7 +435,7 @@ export async function hasPicture(blob: Blob): Promise<boolean> {
 /** An edit copy for a clip the browser's player cannot open at all (it may still decode it with WebCodecs). */
 export async function createEditCopy(file: File, facts: VideoFacts | null, onProgress?: (p: number) => void): Promise<{ blob: Blob; plan: PreviewProxyPlan } | null> {
   if (!facts || !facts.width || !facts.height || !facts.duration) return null;
-  const plan = editCopyPlan({ size: file.size, width: facts.width, height: facts.height, duration: facts.duration });
+  const plan = editCopyPlan({ size: file.size, width: facts.width, height: facts.height, duration: facts.duration, fps: facts.fps });
   return plan ? createPreviewProxy(file, onProgress, plan) : null;
 }
 

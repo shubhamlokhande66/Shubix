@@ -16,6 +16,8 @@ const media = JSON.parse(fs.readFileSync(path.join(MEDIA, 'media.json'), 'utf8')
 fs.mkdirSync(OUT, { recursive: true });
 // ONLY=look: not a Reel, a look at the phone screens of the Create flow (look.cjs)
 if (/^look/i.test(process.env.ONLY || '')) { require('./look.cjs'); return; }
+// ONLY=google: "Continue with Google" on a phone, the API and Google played by the script (google.cjs)
+if (/^google/i.test(process.env.ONLY || '')) { require('./google.cjs'); return; }
 
 // what each run is: the song, which clips, and why it is here
 const PHONE = { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
@@ -29,6 +31,11 @@ const SCENARIOS = [
   ...(media.clips.some((c) => c.short) && media.songs.some((s) => s.name === 'slow_72') ? [
     { id: 'E-1clip-4s-slow-song', song: 'slow_72', clips: [media.clips.find((c) => c.short).index], res: '720p', why: 'one clip of 4 s under a slow song (72 BPM): a slow motion Reel of about 8 s' },
     { id: 'F-1clip-4s-fast-song', song: 'four_floor_124', clips: [media.clips.find((c) => c.short).index], res: '720p', why: 'one clip of 4 s under a fast song (124 BPM): a Reel about as long as the clip, nearly as filmed' },
+  ] : []),
+  // clips filmed at 60 pictures a second on a phone (an iPhone's): smooth in the export at normal speed and in slow motion
+  ...(media.clips.some((c) => c.hfr) ? [
+    { id: 'I-phone-60fps-clips', song: 'four_floor_124', clips: media.clips.filter((c) => c.hfr).map((c) => c.index), phone: true, res: '720p', why: 'a phone screen, six clips filmed at 60 fps (1080 × 1920): each moving picture shown once, none twice' },
+    { id: 'J-phone-60fps-slow', song: 'four_floor_124', clips: media.clips.filter((c) => c.hfr).map((c) => c.index), phone: true, res: '720p', say: 'clip slow kar', why: 'the same, then "clip slow kar": slow motion from 60 fps clips stays smooth (a 30 fps copy shows each picture twice)' },
   ] : []),
   // "clip slow kar" typed to Shubix: real slow motion on every shot, and a longer Reel where the clips allow
   { id: 'H-5clips-slow-asked', song: 'bhangra_dhol_98', clips: [0, 2, 4, 6, 8], res: '720p', say: 'clip slow kar', why: 'five clips, then "clip slow kar" typed to Shubix: every shot at half speed' },
@@ -193,6 +200,20 @@ async function scenario(browser, sc) {
     let gen = -1, same = 0;
     for (let k = 0; k < 60 && same < 4; k++) { const g = await p.evaluate(() => document.querySelector('.brs').__studio.editGen); same = g === gen ? same + 1 : 0; gen = g; await p.waitForTimeout(500); }
     await settle();
+    // clips filmed at 60 fps (run I, J): what copy the studio made of each, and which shots it blends (Smooth slow-mo)
+    if (sc.clips && sc.clips.some((i) => (media.clips[i] || {}).hfr)) {
+      const copies = await p.evaluate(async () => { const S = document.querySelector('.brs').__studio, out = [];
+        for (const s of (S.sources || []).slice(0, 3)) {
+          const f = s.edFile; let fps = null;
+          if (f) { const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(f);
+            try { await new Promise((r, j) => { v.onloadeddata = r; v.onerror = j; setTimeout(j, 8000); }); let n = 0, t0 = null, t1 = null;
+              await new Promise((r) => { const cb = (_, m) => { n++; if (t0 === null) t0 = m.mediaTime; t1 = m.mediaTime; if (n < 40 && !v.ended) v.requestVideoFrameCallback(cb); else r(); }; v.requestVideoFrameCallback(cb); v.playbackRate = 0.25; v.play().catch(r); setTimeout(r, 12000); });
+              fps = t1 > t0 ? +((n - 1) / (t1 - t0)).toFixed(1) : null; } catch (e) { fps = 'unread'; } v.pause(); }
+          out.push({ name: s.name, filmedFps: s.facts && s.facts.fps, copy: f ? { mb: +(f.size / 1e6).toFixed(1), w: s.edW, h: s.edH, how: s.edHow, fps } : null });
+        }
+        return { copies: out, blended: S.edit.filter((e) => e.cs && e.cs.smooth > 0).length, shots: S.edit.length }; }).catch((e) => ({ err: String(e) }));
+      step('edit copies', copies);
+    }
     // words typed to Shubix once the Reel is made (run H: "clip slow kar"): what it answers and what changed
     if (sc.say) {
       const said = await p.evaluate(async (t) => { const S = document.querySelector('.brs').__studio, sp = () => S.edit.map((s) => +((s.sp && s.sp.pos ? s.sp.pos(s.end - s.start) : s.end - s.start) * (s.scaleR || 1) / (s.end - s.start)).toFixed(2));

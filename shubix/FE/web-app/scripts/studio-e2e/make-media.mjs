@@ -33,6 +33,15 @@ for (const [file, secs, h] of [['short4.webm', 4, 15], ['take10.webm', 10, 195]]
     '-c:v', 'libvpx', '-b:v', '1500k', '-deadline', 'realtime', '-cpu-used', '8', '-g', '15', '-an', path.join(out, file)], { stdio: 'inherit' });
   if (r2.status !== 0) { console.error('ffmpeg failed for ' + file); process.exit(1); }
   clips.push({ file, index: clips.length, hue: h, rgb: [r, g, b], dur: secs, short: true }); }
+// six clips as a phone films them (run I, J): 1080 × 1920 at 60 pictures a second, H.264 MP4, a box moving at an even
+// 400 px a second (a hand moving): Shubix makes an edit copy of each (more than 31 fps), and the exported Reel shows
+// whether the movement stays smooth (no picture shown twice) at normal speed and in slow motion
+for (let i = 0; i < 6; i++) { const h = 30 + i * 60, [r, g, b] = rgb(h), hex = '0x' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join(''), file = `phone60_${i}.mp4`, secs = 5 + (i % 3);
+  const r2 = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${hex}:s=1080x1920:r=60:d=${secs}`, '-f', 'lavfi', '-i', `color=c=white:s=200x320:r=60:d=${secs}`,
+    '-filter_complex', `[0][1]overlay=x='mod(t*400+${i * 97},880)':y=${500 + 120 * (i % 4)},noise=alls=8:allf=t`,
+    '-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-b:v', '20M', '-g', '60', '-movflags', '+faststart', '-an', path.join(out, file)], { stdio: 'inherit' });
+  if (r2.status !== 0) { console.error('ffmpeg failed for ' + file); process.exit(1); }
+  clips.push({ file, index: clips.length, hue: h, rgb: [r, g, b], dur: secs, short: true, hfr: true }); }
 const songs = [];
 for (const [set, name] of [['set2', 'four_floor_124'], ['set3', 'bhangra_dhol_98'], ['set3', 'bollywood_dembow_96'], ['set1', 'slow_72']]) {
   const wav = path.join(beats, set, name + '.wav'), truth = JSON.parse(fs.readFileSync(path.join(beats, set, 'truth.json'), 'utf8'))[name];

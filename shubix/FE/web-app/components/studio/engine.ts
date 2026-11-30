@@ -1587,7 +1587,7 @@ async function makeEditCopy(src, dd, facts, plan, playable){
   }
   if(src.removed) return false;
   if(r && r.blob && r.blob.size){
-    setEditCopy(src, r.blob, r.plan.width, r.plan.height, facts && facts.decodes ? 'decoder' : 'player');
+    setEditCopy(src, r.blob, r.plan.width, r.plan.height, facts && facts.decodes ? 'decoder' : 'player'); src.edFps = r.plan.fps || 30;
   } else {
     // 2. Shubix converts it (what this browser cannot decode)
     if(src.file.size > SERVER_CONVERT_MAX_BYTES){ src.proxyStatus = 'Could not convert here'; src.edFail = 'big'; updateClipHoverInfo(src); titleDone('copy'); return false; }
@@ -1614,7 +1614,7 @@ async function makeEditCopy(src, dd, facts, plan, playable){
     rlog('compress', 'Smooth copy ready: ' + src.name + ' · ' + mb2(was) + ' MB → ' + mb2(now) + ' MB' + (was ? ' (' + Math.round((1 - now/was)*100) + '% smaller)' : ''), { beforeMb: mb2(was), afterMb: mb2(now), w: src.edW, h: src.edH, how: src.edHow || (r ? 'this device' : 'server') }, 'info', performance.now() - copyT0); }
   previewBatchCompressed++;
   previewBatchShow(src, 'Smooth copy ready (' + previewBatchCompressed + '/' + previewBatchDetected + '). Reading your videos…', 1);
-  try{ await keptPut('p:', src.file, { v: 2, edit: true, audio: !!src.edAudio, blob: src.edFile, width: src.edW, height: src.edH, mime: src.edFile.type || '' }); }catch(e){}
+  try{ await keptPut('p:', src.file, { v: 2, edit: true, audio: !!src.edAudio, blob: src.edFile, width: src.edW, height: src.edH, mime: src.edFile.type || '', fps: r && r.plan && r.plan.fps || 30 }); }catch(e){}
   return true;
 }
 // what the person sees when a heavy clip could not get its copy (it is kept, but may lag)
@@ -1637,9 +1637,10 @@ async function compressHighResolutionPreview(src, dd){
   // Reuse the copy made for this original file when a saved draft is reopened.
   const cached = await keptGet('p:', src.file);
   // (a copy kept without its picture, made before previewProxy.ts checked for one, is not used: it is made again)
-  const pictured = cached && cached.blob instanceof Blob && (heavy ? cached.v === 2 && cached.edit : cached.v === 1 && cached.blob.size < src.file.size) && await hasPicture(cached.blob);
+  // (a copy kept at 30 fps of footage filmed at 60, made before 2026-11-30, is made again at 60: its slowed shots went in jerks)
+  const pictured = cached && cached.blob instanceof Blob && (heavy ? cached.v === 2 && cached.edit && (cached.fps || 30) >= (plan.fps || 30) : cached.v === 1 && cached.blob.size < src.file.size) && await hasPicture(cached.blob);
   if(pictured){
-    if(cached.edit){ src.edFile = cached.blob; src.edW = cached.width || 0; src.edH = cached.height || 0; src.edAudio = !!cached.audio; }
+    if(cached.edit){ src.edFile = cached.blob; src.edW = cached.width || 0; src.edH = cached.height || 0; src.edAudio = !!cached.audio; src.edFps = cached.fps || 30; }
     else src.lightFile = cached.blob;
     src.url = URL.createObjectURL(cached.blob);
     src.previewProxy = true; src.proxySize = cached.blob.size;
@@ -8985,9 +8986,10 @@ function autoTools(){
     else if(au.clip === 'voices' && speechShare(s, e.in, e.in + need) > 0.4) csAutoSet(e, { vol: 0.9 });
     // a slowed shot (0.5x, a ramp's slow part) glides with Smooth slow-mo, as an editor turns it on in CapCut: 30 fps footage at
     // half speed shows every picture twice and steps. Not for footage of 50 fps or more played from its own file (its real
-    // pictures fill the slow part); a heavy clip played from its 30 fps edit copy is 30 fps.
-    const fps = s.facts && s.facts.fps || 0;
-    if(!(fps >= 50 && !s.edFile) && slowPart(e)) csAutoSet(e, { smooth: 1 });
+    // pictures fill the slow part); a heavy clip is played from its edit copy, 60 fps for footage filmed at 60 (since
+    // 2026-11-30), else 30. (Blending 60 fps pictures mixed each one half with the one before: a ghost on every frame.)
+    const fps = s.edFile ? (s.edFps || 30) : (s.facts && s.facts.fps || 0);
+    if(!(fps >= 50) && slowPart(e)) csAutoSet(e, { smooth: 1 });
   });
   // the AI director's own look for a shot (mirror, black and white, a framed photo, a fade...), like a person's clip tools
   // fitted to the shot's picture first (lookFit.ts): a mask round the subject, a key only on a green screen, gentle curves
