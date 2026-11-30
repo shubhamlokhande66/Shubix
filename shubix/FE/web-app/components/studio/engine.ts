@@ -35,7 +35,7 @@ import { DEFAULT_TEMPLATES, liveTemplates, edgeAt } from '@shubix/core/lib/studi
 import { songAnalysis } from '@shubix/core/engine/studio/song';
 import { soundMap, describeCut, sectionsOf, repace } from './soundmap';
 import { shapeInside, SHAPE_REACH } from './refread';
-import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, REF_KINDS } from '@shubix/video-engine';
+import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS } from '@shubix/video-engine';
 import { onsetCurve, alignInSong, refineAlign } from './songAlign';
 import { Button, Chip } from "./ui";
 import { createPreviewProxy, previewProxyPlan, probeVideo, editCopyPlan, convertOnServer, SERVER_CONVERT_MAX_BYTES, hasPicture } from '../../lib/previewProxy';
@@ -8346,7 +8346,7 @@ function copyLookPoints(R){
   if(ok.length < 3) return null;
   const n = Math.min(16, ok.length); return Array.from({ length: n }, (_, i) => ok[Math.floor(i*ok.length/n)]);
 }
-async function renderedLook(pts){
+async function renderedLook(pts, each){
   if(!edit.length) return null;
   const sv = showSafe, h = hookText, res = []; showSafe = false; hookText = '';
   try{
@@ -8356,7 +8356,7 @@ async function renderedLook(pts){
       await prepare(segAt(t), t); drawFrame(t); res.push(lookOfImage(out, out.width, out.height));
     }
   } finally { showSafe = sv; hookText = h; }
-  return avgLook(res);
+  return each ? res : avgLook(res);
 }
 async function copyLook(){
   const R = refProfile; if(!R || !R.look || copyLookBusy || look !== 'copy') return;
@@ -8369,16 +8369,11 @@ async function copyLook(){
   copyLookBusy = true;
   try{
     for(let pass=0; pass<4; pass++){
-      const O = await renderedLook(pts); if(!O) break;
-      const k = pass === 0 ? 1 : 0.85;
-      G.con = cl(G.con * Math.pow(T.std/Math.max(0.02, O.std), k), 0.7, 2.0);
-      if(!mono) G.sat = cl(G.sat * Math.pow(T.sat/Math.max(0.02, O.sat), k), 0.35, 3);
-      G.bri = cl(G.bri * Math.pow(T.mean/Math.max(0.03, O.mean), k), 0.6, 1.4);
-      if(!mono) G.warm = cl(G.warm + k*(T.warm - O.warm)/0.11, -1.6, 1.6);
-      G.vig = cl(G.vig + k*(T.vig - O.vig)*1.4, 0, 0.9);
-      G.lift = cl(G.lift + k*(T.p5 - O.p5), 0, 0.15);
-      G.grain = cl(G.grain + k*(T.grain - O.grain)*3, 0, 0.15);
-      if(pass === 0 && !mono) G.teal = cl((T.split - O.split - 0.1)/0.3, 0, 0.8);   // only a clear split beyond what the clips have
+      // each of the reference's moments against the copy at that moment (lookStep: the median of what they agree on);
+      // an older reading without its moments: the averages, as one pair
+      const k = pass === 0 ? 1 : 0.85, Os = pts ? await renderedLook(pts, true) : null, O = Os ? null : await renderedLook(null);
+      if(Os ? Os.length < 2 : !O) break;
+      Object.assign(G, lookStep(Os ? pts.map(p => p.look) : [T], Os || [O], G, k, pass === 0));
       GRADES.copy = { ...G };
     }
     copyLookKey = key;
