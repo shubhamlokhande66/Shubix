@@ -95,6 +95,27 @@ for sc in report['scenarios']:
             k0 = k
     res['frames'] = {'count': int(len(F)), 'fps': fps, 'toldApart': round(float(known.mean()), 3), 'dark': int((v < 0.08).sum())}
 
+    # ---- clips filmed at 60 fps (run I, J): in each shot, how many pictures are shown twice (the box does not move from
+    # one frame to the next). Read finer than the rest (216 px wide): at half speed the box moves 1.2 px a frame here
+    if any(g.get('hfr') for g in given):
+        W2, H2 = 216, 384
+        raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', path, '-vf', f'fps={fps},scale={W2}:{H2}', '-pix_fmt', 'gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
+        G = np.frombuffer(raw, dtype=np.uint8)[:len(raw) // (W2 * H2) * W2 * H2].reshape(-1, H2, W2).astype(np.float32)
+        wg = np.clip(G - np.median(G, axis=(1, 2), keepdims=True) - 45, 0, None)
+        xs = (wg.sum(axis=1) * np.arange(W2)).sum(axis=1) / np.maximum(wg.sum(axis=(1, 2)), 1e-6)
+        shots, twice_all, n_all = [], 0, 0
+        for e in edit:
+            a, b = int(np.ceil((e['start'] - edit[0]['start']) * fps)) + 2, int((e['end'] - edit[0]['start']) * fps) - 2
+            if b - a < 6: continue
+            d = np.diff(xs[a:b]); d = d[(d > -1) & (d < 12)]                      # (the box starts again at the left: left out)
+            if len(d) < 5: continue
+            rate = e['need'] / max(1e-6, e['end'] - e['start']); twice = int((np.abs(d) < 0.25).sum())
+            shots.append({'speed': round(rate, 2), 'frames': int(len(d)), 'shownTwice': twice}); twice_all += twice; n_all += len(d)
+        slow = [s for s in shots if s['speed'] < 0.9]
+        res['phone60'] = {'shots': len(shots), 'shownTwiceShare': round(twice_all / max(1, n_all), 3),
+                          'normalShotsTwice': round(sum(s['shownTwice'] for s in shots if s['speed'] >= 0.9) / max(1, sum(s['frames'] for s in shots if s['speed'] >= 0.9)), 3),
+                          'slowShots': len(slow), 'slowShotsTwice': round(sum(s['shownTwice'] for s in slow) / max(1, sum(s['frames'] for s in slow)), 3), 'each': shots}
+
     # ---- one short clip (run E, F): how fast its video really plays in the file. Its white box crosses the clip at
     # 100 px a second of the clip (540 px wide): its step from frame to frame says the speed (1 = as filmed, 0.5 = half)
     if any(g.get('short') for g in given):
@@ -219,5 +240,6 @@ for r in out['scenarios']:
     if r.get('voice'): print('  talk:', json.dumps(r.get('talk'))); print('  voice:', json.dumps(r['voice']))
     if r.get('slowMotion'): print('  one short clip:', json.dumps(r['slowMotion']))
     if r.get('oneTake'): print('  one take:', json.dumps(r['oneTake']))
+    if r.get('phone60'): print('  60 fps clips:', json.dumps({k: v for k, v in r['phone60'].items() if k != 'each'}), '·', json.dumps(r['phone60']['each']))
     print('  clips:', json.dumps(r['clips']), '· dark part:', json.dumps(r.get('darkPart')))
     print('  sound:', json.dumps(r.get('sound')))

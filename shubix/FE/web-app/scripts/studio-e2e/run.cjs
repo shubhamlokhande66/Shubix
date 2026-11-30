@@ -30,6 +30,11 @@ const SCENARIOS = [
     { id: 'E-1clip-4s-slow-song', song: 'slow_72', clips: [media.clips.find((c) => c.short).index], res: '720p', why: 'one clip of 4 s under a slow song (72 BPM): a slow motion Reel of about 8 s' },
     { id: 'F-1clip-4s-fast-song', song: 'four_floor_124', clips: [media.clips.find((c) => c.short).index], res: '720p', why: 'one clip of 4 s under a fast song (124 BPM): a Reel about as long as the clip, nearly as filmed' },
   ] : []),
+  // clips filmed at 60 pictures a second on a phone (an iPhone's): smooth in the export at normal speed and in slow motion
+  ...(media.clips.some((c) => c.hfr) ? [
+    { id: 'I-phone-60fps-clips', song: 'four_floor_124', clips: media.clips.filter((c) => c.hfr).map((c) => c.index), phone: true, res: '720p', why: 'a phone screen, six clips filmed at 60 fps (1080 × 1920): each moving picture shown once, none twice' },
+    { id: 'J-phone-60fps-slow', song: 'four_floor_124', clips: media.clips.filter((c) => c.hfr).map((c) => c.index), phone: true, res: '720p', say: 'clip slow kar', why: 'the same, then "clip slow kar": slow motion from 60 fps clips stays smooth (a 30 fps copy shows each picture twice)' },
+  ] : []),
   // "clip slow kar" typed to Shubix: real slow motion on every shot, and a longer Reel where the clips allow
   { id: 'H-5clips-slow-asked', song: 'bhangra_dhol_98', clips: [0, 2, 4, 6, 8], res: '720p', say: 'clip slow kar', why: 'five clips, then "clip slow kar" typed to Shubix: every shot at half speed' },
   // one clip of 10 s is one take: as filmed up to the song's moment, in slow motion from there, the Reel longer than the clip
