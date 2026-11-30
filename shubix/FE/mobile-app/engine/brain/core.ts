@@ -1171,9 +1171,10 @@ function autoTools(){
     else if(ES.au.clip === 'voices' && EH.speechShare(s, e.in, e.in + need) > 0.4) EH.csAutoSet(e, { vol: 0.9 });
     // a slowed shot (0.5x, a ramp's slow part) glides with Smooth slow-mo, as an editor turns it on in CapCut: 30 fps footage at
     // half speed shows every picture twice and steps. Not for footage of 50 fps or more played from its own file (its real
-    // pictures fill the slow part); a heavy clip played from its 30 fps edit copy is 30 fps. (The export blends it: SmoothCopy.kt)
-    const fps = s.facts && s.facts.fps || 0;
-    if(!(fps >= 50 && !s.edFile) && slowPart(e)) EH.csAutoSet(e, { smooth: 1 });
+    // pictures fill the slow part); a heavy clip is played from its edit copy, 60 fps for footage filmed at 60 on the website
+    // (since 2026-11-30), else 30. (The export blends it: SmoothCopy.kt; the app's copies are 30 fps)
+    const fps = s.edFile ? (s.edFps || 30) : (s.facts && s.facts.fps || 0);
+    if(!(fps >= 50) && slowPart(e)) EH.csAutoSet(e, { smooth: 1 });
   });
   // the AI director's own look for a shot (mirror, black and white, a framed photo, a fade...), like a person's clip tools
   // fitted to the shot's picture first (lookFit.ts): a mask round the subject, a key only on a green screen, gentle curves
