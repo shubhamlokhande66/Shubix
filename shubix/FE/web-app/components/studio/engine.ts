@@ -1614,7 +1614,7 @@ async function makeEditCopy(src, dd, facts, plan, playable){
     rlog('compress', 'Smooth copy ready: ' + src.name + ' · ' + mb2(was) + ' MB → ' + mb2(now) + ' MB' + (was ? ' (' + Math.round((1 - now/was)*100) + '% smaller)' : ''), { beforeMb: mb2(was), afterMb: mb2(now), w: src.edW, h: src.edH, how: src.edHow || (r ? 'this device' : 'server') }, 'info', performance.now() - copyT0); }
   previewBatchCompressed++;
   previewBatchShow(src, 'Smooth copy ready (' + previewBatchCompressed + '/' + previewBatchDetected + '). Reading your videos…', 1);
-  try{ await keptPut('p:', src.file, { v: 2, edit: true, audio: !!src.edAudio, blob: src.edFile, width: src.edW, height: src.edH, mime: src.edFile.type || '' }); }catch(e){}
+  try{ await keptPut('p:', src.file, { v: 2, edit: true, audio: !!src.edAudio, blob: src.edFile, width: src.edW, height: src.edH, mime: src.edFile.type || '', fps: r && r.plan && r.plan.fps || 30 }); }catch(e){}
   return true;
 }
 // what the person sees when a heavy clip could not get its copy (it is kept, but may lag)
@@ -1637,7 +1637,8 @@ async function compressHighResolutionPreview(src, dd){
   // Reuse the copy made for this original file when a saved draft is reopened.
   const cached = await keptGet('p:', src.file);
   // (a copy kept without its picture, made before previewProxy.ts checked for one, is not used: it is made again)
-  const pictured = cached && cached.blob instanceof Blob && (heavy ? cached.v === 2 && cached.edit : cached.v === 1 && cached.blob.size < src.file.size) && await hasPicture(cached.blob);
+  // (a copy kept at 30 fps of footage filmed at 60, made before 2026-11-30, is made again at 60: its slowed shots went in jerks)
+  const pictured = cached && cached.blob instanceof Blob && (heavy ? cached.v === 2 && cached.edit && (cached.fps || 30) >= (plan.fps || 30) : cached.v === 1 && cached.blob.size < src.file.size) && await hasPicture(cached.blob);
   if(pictured){
     if(cached.edit){ src.edFile = cached.blob; src.edW = cached.width || 0; src.edH = cached.height || 0; src.edAudio = !!cached.audio; }
     else src.lightFile = cached.blob;
