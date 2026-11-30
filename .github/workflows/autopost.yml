@@ -41,6 +41,7 @@ jobs:
         working-directory: shubix
     steps:
       - name: The secrets are set
+        working-directory: .   # before the checkout: the shubix folder is not there yet
         run: |
           if [ -z "$AUTOPOST_API" ] || [ -z "$AUTOPOST_KEY" ]; then echo "::warning::AUTOPOST_API and AUTOPOST_KEY are not set: nothing to do"; exit 1; fi
       - uses: actions/checkout@v4
