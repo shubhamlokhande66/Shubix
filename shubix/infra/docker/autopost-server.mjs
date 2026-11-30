@@ -46,3 +46,5 @@ http.createServer((req, res) => {
   if (req.url === "/status") return send(200, { busy: !!job, job, last, log: lines.slice(-120) });
   send(404, { error: "not found" });
 }).listen(Number(process.env.PORT || 8080), () => console.log("autopost container ready"));
+// the container asked to stop (Cloudflare's stop(): every process gets it): said in the log, so a job ended by it is known
+process.on("SIGTERM", () => keep(`server: SIGTERM${job ? ` while ${job.what} runs` : ""}`));

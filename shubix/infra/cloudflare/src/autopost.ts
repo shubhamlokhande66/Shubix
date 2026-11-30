@@ -30,13 +30,20 @@ export class AutopostBox extends Container<Env> {
     this.envVars = Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => typeof e[1] === "string"));
   }
   /** The idle timer ran out: while a job runs (the server says busy) the container is kept up, up to MAX_JOB_MS. */
+  // (the library's stop() sends SIGTERM to every process in the container: a job stopped by it dies mid-video, as the
+  // first Cloudflare tests did ~1 min in. So it is stopped only when the server says it is idle, or after MAX_JOB_MS.)
+  private upSince = 0;
   override async onActivityExpired() {
     if (!this.ctx.container?.running) return;
     const s = await this.status();
-    if (s?.busy && Date.now() - (s.job?.startedAt ?? 0) < MAX_JOB_MS) { this.renewActivityTimeout(); return; }
-    if (s?.busy) console.warn(`autopost: ${s.job?.what} still running after ${MAX_JOB_MS / 60_000} min: stopped`);
+    if (!this.upSince) this.upSince = Date.now();
+    const long = Date.now() - (s?.job?.startedAt ?? this.upSince) >= MAX_JOB_MS;
+    if ((s === null || s.busy) && !long) { console.log(`autopost box: ${s === null ? "server not answering" : `${s.job?.what} running`}: kept up`); this.renewActivityTimeout(); return; }
+    console.log(`autopost box: ${long ? `up ${MAX_JOB_MS / 60_000} min: stopped` : "idle: stopped"}`);
+    this.upSince = 0;
     await this.stop();
   }
+  override onStop() { console.log("autopost box: container stopped"); this.upSince = 0; }
   private async status(): Promise<{ busy: boolean; job?: { what: string; startedAt: number } } | null> {
     try {
       const r = await this.ctx.container!.getTcpPort(this.defaultPort).fetch("http://box/status", { signal: AbortSignal.timeout(5000) });
