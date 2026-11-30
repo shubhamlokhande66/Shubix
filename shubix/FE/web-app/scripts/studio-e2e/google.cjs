@@ -107,6 +107,7 @@ async function run(browser, id, how) {
         log(`after the failed try: TAB ${pages.indexOf(t)} shows ${short(t.url())}, says: ${(await t.locator('[role=alert]').first().innerText({ timeout: 3000 }).catch(() => '(no error shown)')).slice(0, 120)}`);
         await shot(t, '2-failed');
         await tapGoogle(t);   // the person tries again where the error is shown
+        for (const p of pages) p.__picked = false;   // (the same tab may reach Google again)
         await pickAccount();
       }
     }
