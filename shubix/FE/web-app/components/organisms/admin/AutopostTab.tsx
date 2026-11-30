@@ -49,18 +49,20 @@ function AutopostVideos() {
   const list = useQuery({ queryKey: ["admin", "autopost-jobs"], queryFn: api.autopostJobs, refetchInterval: 60_000 });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] });
   const act = useMutation({ meta: { errorShown: true }, mutationFn: ({ id, c }: { id: string; c: Parameters<typeof api.changeAutopostJob>[1] }) => api.changeAutopostJob(id, c), onSuccess: refresh });
+  const del = useMutation({ meta: { errorShown: true }, mutationFn: api.deleteAutopostJob, onSuccess: refresh });
+  const onDelete = async (j: AutopostJob) => { if (await confirmAction({ title: "Delete this video?", body: "It is taken out of the list and its files are deleted. This cannot be undone.", ok: "Delete", danger: true })) del.mutate(j.jobId); };
   if (list.isError) return <ErrorBanner message={errorMessage(list.error)} onRetry={() => void list.refetch()} />;
   if (list.isLoading) return <Spinner />;
   const jobs = list.data?.jobs ?? [];
   if (!jobs.length) return <EmptyState icon="send" title="No videos yet" hint="The first one is made by the next morning's run (Actions → Autopost). It needs songs and at least 3 clips (Songs, Clips above). Free stock clips are added only when PIXABAY_API_KEY or PEXELS_API_KEY is set." />;
   return (
     <section className="grid gap-3" aria-label="Marketing videos">
-      {jobs.map((j) => <VideoCard key={j.jobId} j={j} busy={act.isPending} onAct={(c) => act.mutate({ id: j.jobId, c })} />)}
+      {jobs.map((j) => <VideoCard key={j.jobId} j={j} busy={act.isPending || del.isPending} onAct={(c) => act.mutate({ id: j.jobId, c })} onDelete={() => void onDelete(j)} />)}
     </section>
   );
 }
 
-function VideoCard({ j, busy, onAct }: { j: AutopostJob; busy: boolean; onAct: (c: { action: "approve" | "skip" | "edit"; caption?: string; title?: string }) => void }) {
+function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean; onAct: (c: { action: "approve" | "skip" | "edit"; caption?: string; title?: string }) => void; onDelete: () => void }) {
   const [caption, setCaption] = useState(j.caption ?? ""), [title, setTitle] = useState(j.title ?? "");
   const st = STATUS[j.status] ?? { text: j.status, tone: "neutral" as const }, open = j.status === "waiting" || j.status === "approved" || j.status === "skipped";
   const changed = caption !== (j.caption ?? "") || title !== (j.title ?? "");
@@ -88,6 +90,7 @@ function VideoCard({ j, busy, onAct }: { j: AutopostJob; busy: boolean; onAct: (
             {j.status !== "skipped" && <Button size="sm" variant="secondary" disabled={busy} onClick={() => onAct({ action: "skip" })}>Skip</Button>}
           </div>
         )}
+        {j.status !== "posted" && !j.posts.some((p) => p.remoteId) && <div><Button size="sm" variant="danger" icon="trash" disabled={busy} onClick={onDelete}>Delete</Button></div>}
         {j.videoUrl && (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" icon="download" href={j.videoUrl}>Download</Button>
