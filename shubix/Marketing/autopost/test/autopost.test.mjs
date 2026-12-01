@@ -98,6 +98,17 @@ describe("the platforms' own APIs", () => {
     assert.equal(f.calls[1].init.headers.file_url, "https://cdn/v.mp4");
     assert.equal(new URLSearchParams(f.calls[2].init.body).get("video_state"), "PUBLISHED");
   });
+  it("Facebook with only a system user's token: asks the Page for its token once, then posts with that", async () => {
+    const f = fakeFetch([[/fields=access_token/, { access_token: "PAGETOKEN2", id: "P" }], [/rupload/, { success: true }], [/video_reels/, (u, i) => new URLSearchParams(i.body).get("upload_phase") === "start" ? { video_id: "V8" } : { success: true }], [/video_insights/, { data: [] }]]);
+    const fb = facebook({ http: makeHttp({ fetchImpl: f, wait: nowait }), pageId: "P", userToken: "EAASYSTEMUSER" });
+    assert.deepEqual(await fb.publish({ videoUrl: "https://cdn/v.mp4", caption: "c", title: "t" }), { remoteId: "V8" });
+    await fb.stats("V8");
+    assert.equal(f.calls.filter((c) => /fields=access_token/.test(c.url)).length, 1);
+    assert.match(f.calls[0].url, /access_token=EAASYSTEMUSER/);
+    assert.equal(new URLSearchParams(f.calls[1].init.body).get("access_token"), "PAGETOKEN2");
+    assert.equal(f.calls[2].init.headers.Authorization, "OAuth PAGETOKEN2");
+    assert.match(f.calls[4].url, /access_token=PAGETOKEN2/);
+  });
   it("YouTube: a fresh token, a resumable upload, the bytes to the address it gives", async () => {
     const f = fakeFetch([[/oauth2/, { access_token: "AT", expires_in: 3600 }], [/uploadType=resumable/, { headers: { location: "https://upload.example/session1" }, body: "" }], [/session1/, { id: "YT5" }]]);
     const yt = youtube({ http: makeHttp({ fetchImpl: f, wait: nowait }), clientId: "C", clientSecret: "S", refreshToken: "R", fetchVideo: async () => Buffer.from("video") });
