@@ -302,8 +302,10 @@ function applyDirectorStyle(){
 // The effect budget (Shared/video-engine budget.ts, agreed with ChatGPT 2026-11-20), as the website's engine.ts aiBudget:
 // Shubix AI's plan kept within it (a normal shot: a transition or one thing inside it; a hero shot three; 30% plain; no
 // loud tools on a calm Reel's quiet parts), what the creator asked for in their own words kept. The AI's flags stay on.
+// 2026-12-01, the creator: Shubix AI decides, the code does not cut its plan back. The budget is now advice in Shubix
+// AI's guide (direct.ts TASTE), never applied to its answer: every transition, effect, key and move it chose stays.
 function aiBudget(){
-  ES.lastBudget = null;
+  ES.lastBudget = null; return;
   if(!ES.plan.length || (EH.copyExact() && !ES.wish && !ES.chatN)) return;
   let music = []; try{ music = EH.cutMusic(); }catch(e){ music = []; }
   const words = [ES.wish, ...(ES.chatMsgs || []).filter(m => m.who === 'me').map(m => m.text)].join(' ');

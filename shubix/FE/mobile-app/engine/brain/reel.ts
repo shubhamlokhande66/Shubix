@@ -204,15 +204,17 @@ function makeEditNow(){
       if(only != null && si !== only) return;   // (a repair: a moment of this one clip)
       let need = s.sp.pos(len), scaleR = 1;
       // a clip shorter than the shot is not slowed down to fill it while another clip holds the shot at its own speed
-      if(need > src.dur-TAIL && EH.longEnough(need, si)) return;
+      const aiClip = !!(dir && dir.src === si);   // Shubix AI chose this clip for the shot: no rule passes it by
+      if(need > src.dur-TAIL && !aiClip && EH.longEnough(need, si)) return;
       if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
-      if(!allowNeighbour && ES.sources.length>1 && [res[i-1],res[i+1]].some(x=>x && x.src===si)) return;
+      if(!allowNeighbour && !aiClip && ES.sources.length>1 && [res[i-1],res[i+1]].some(x=>x && x.src===si)) return;
       const stepT = Math.max(0.1, Math.min(0.5, src.dur/120));
       const tryAt = (a) => {
+        const aiAt = aiClip && Math.abs(a-dir.in) < 0.26;   // its exact moment
         let ov = 0; used[si].forEach(([u0,u1])=>{ ov += Math.max(0, Math.min(u1,a+need)-Math.max(u0,a)); });
-        if(!allowOverlap && ov > 0.001) return;          // a moment of footage is used only once
-        if(!allowOverlap && held.some(h=>h.i!==i && h.si===si && !res[h.i] && Math.min(h.b,a+need)-Math.max(h.a,a) > 0.001)) return;
-        if(!anyScene && crossesScene(src, a, a+need)) return;   // a shot never runs across a cut inside the clip
+        if(!allowOverlap && !aiAt && ov > 0.001) return;          // a moment of footage is used only once (not over Shubix AI's own choice)
+        if(!allowOverlap && !aiAt && held.some(h=>h.i!==i && h.si===si && !res[h.i] && Math.min(h.b,a+need)-Math.max(h.a,a) > 0.001)) return;
+        if(!anyScene && !aiAt && crossesScene(src, a, a+need)) return;   // a shot never runs across a cut inside the clip
         const w = EH.scoreWindow(i, src, a, need, gmax, near);
         // A black part of a clip (it opens on black, a cut to black) is not footage to show: such a moment is not
         // taken while any other can be, footage shown twice included (a second of black looks broken; a moment seen
