@@ -127,7 +127,8 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   const plan = { ...job.plan }, S = config.stories || {};
   const lang = plan.lang === "marathi" ? "marathi" : plan.lang === "english" ? "english" : plan.lang === "hinglish" ? "hinglish" : "hindi";
   if (plan.kind === "series" && !plan.series && S.series) plan.series = S.series;   // else the server: the series not finished yet
-  const { script, score, part, series } = await api.story({ kind: plan.kind, lang, series: plan.series, topic: plan.storyTopic });
+  const { script, score, part, series } = await api.story({ kind: plan.kind, lang, series: plan.series, topic: plan.storyTopic,
+    idea: plan.idea, seconds: plan.seconds ? Math.max(20, Math.min(300, plan.seconds)) : undefined, note: plan.note, before: job.remakes?.slice(-1)[0]?.title });
   if (part) plan.part = part; if (series) plan.series = series;
   log(`story: "${script.title}" (${plan.kind}${part ? ` part ${part}` : ""}), scored ${score}/10`);
 
@@ -175,6 +176,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   if (song) await api.usedSong(song.id).catch(() => {});
   const credit = [credits.size ? `Pictures: ${[...credits].slice(0, 4).join("; ")} (Wikimedia Commons)` : "", song?.credit || ""].filter(Boolean).join("\n");
   log(`made ${job.jobId}: ${secs.toFixed(1)} s, ${videoUrl}`);
+  delete plan.note;
   return { plan, videoUrl, noMusicUrl: "", seconds: Math.round(secs * 10) / 10, title: script.title, caption: [script.caption, credit].filter(Boolean).join("\n"),
     hashtags: script.hashtags || [], hook: script.hook.screen, say: script.hook.say,
     song: song ? { id: song.id, name: song.name, royaltyFree: !!song.royaltyFree, credit: song.credit || "" } : null, noYoutube: !!song && !song.royaltyFree,

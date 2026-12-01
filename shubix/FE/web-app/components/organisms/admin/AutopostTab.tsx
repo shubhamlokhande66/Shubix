@@ -6,7 +6,7 @@ import { Badge, Button, Card, Heading, Input, Spinner, Toggle } from "@/componen
 import { EmptyState, ErrorBanner, Field } from "@/components/molecules";
 import { ProgressBar } from "@/components/molecules/ProgressBar";
 import { confirmAction } from "@/components/molecules/ConfirmDialog";
-import { api, errorMessage, type AutopostJob, type AutopostSong, type TrendDay } from "@/lib/api";
+import { api, errorMessage, type AutopostJob, type AutopostPlanItem, type AutopostSong, type TrendDay } from "@/lib/api";
 
 /** Admin → Autopost: Shubix's own daily marketing video (shubix/Marketing/autopost). Songs: the songs those videos are made
  * with, only for marketing (never in the studio, never shown to people). A video can be given, a Reel saved from
@@ -16,8 +16,8 @@ import { api, errorMessage, type AutopostJob, type AutopostSong, type TrendDay }
 const MOODS = ["energetic", "happy", "calm", "romantic", "emotional", "devotional", "cinematic", "festive"];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-type Part = "videos" | "trends" | "people" | "results" | "songs" | "clips";
-const PARTS: { id: Part; label: string }[] = [{ id: "videos", label: "Videos" }, { id: "trends", label: "Trends" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }];
+type Part = "plan" | "videos" | "trends" | "people" | "results" | "songs" | "clips";
+const PARTS: { id: Part; label: string }[] = [{ id: "plan", label: "Month plan" }, { id: "videos", label: "Videos" }, { id: "trends", label: "Trends" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }];
 
 export function AutopostTab() {
   const [part, setPart] = useState<Part>("videos");
@@ -28,6 +28,7 @@ export function AutopostTab() {
       <div className="flex gap-2" role="tablist">
         {PARTS.map((p) => <Button key={p.id} size="sm" role="tab" aria-selected={part === p.id} variant={part === p.id ? "primary" : "secondary"} onClick={() => setPart(p.id)}>{p.label}</Button>)}
       </div>
+      {part === "plan" && <AutopostMonthPlan />}
       {part === "videos" && <AutopostVideos />}
       {part === "trends" && <AutopostTrends />}
       {part === "results" && <AutopostResults />}
@@ -153,7 +154,7 @@ function RunStatusLine() {
 // ------------------------------------------------------------------ Videos: waiting for approval, and what was posted
 const STATUS: Record<string, { text: string; tone: "success" | "neutral" | "brand" | "warning" | "danger" }> = {
   planned: { text: "Being made", tone: "neutral" }, waiting: { text: "Waiting for you", tone: "warning" }, approved: { text: "Approved", tone: "brand" },
-  posted: { text: "Posted", tone: "success" }, skipped: { text: "Skipped", tone: "neutral" }, missed: { text: "Missed", tone: "neutral" }, failed: { text: "Failed", tone: "danger" },
+  remake: { text: "Being made again", tone: "neutral" }, posted: { text: "Posted", tone: "success" }, skipped: { text: "Skipped", tone: "neutral" }, missed: { text: "Missed", tone: "neutral" }, failed: { text: "Failed", tone: "danger" },
 };
 const when = (ms: number) => new Date(ms).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -175,8 +176,8 @@ function AutopostVideos() {
   );
 }
 
-function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean; onAct: (c: { action: "approve" | "skip" | "edit"; caption?: string; title?: string }) => void; onDelete: () => void }) {
-  const [caption, setCaption] = useState(j.caption ?? ""), [title, setTitle] = useState(j.title ?? "");
+function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean; onAct: (c: { action: "approve" | "skip" | "edit" | "postnow" | "remake"; caption?: string; title?: string; comment?: string }) => void; onDelete: () => void }) {
+  const [caption, setCaption] = useState(j.caption ?? ""), [title, setTitle] = useState(j.title ?? ""), [comment, setComment] = useState("");
   const st = STATUS[j.status] ?? { text: j.status, tone: "neutral" as const }, open = j.status === "waiting" || j.status === "approved" || j.status === "skipped";
   const changed = caption !== (j.caption ?? "") || title !== (j.title ?? "");
   return (
@@ -187,7 +188,8 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
           <Badge tone={st.tone}>{st.text}</Badge>
           <span className="text-[12.5px] text-muted">Posts {when(j.postAt)}{j.seconds ? ` · ${j.seconds} s` : ""}</span>
         </div>
-        {j.plan && <div className="flex flex-wrap gap-1.5">{Object.entries(j.plan).map(([k, v]) => <Badge key={k}>{k}: {v}</Badge>)}</div>}
+        {j.plan && <div className="flex flex-wrap gap-1.5">{Object.entries(j.plan).filter(([k]) => !["idea", "planHook", "note", "fromPlan"].includes(k)).map(([k, v]) => <Badge key={k}>{k}: {String(v)}</Badge>)}{j.plan.fromPlan ? <Badge tone="brand">month plan</Badge> : null}</div>}
+        {j.plan?.idea && <span className="text-[12.5px] text-muted">Plan: {String(j.plan.idea)}</span>}
         {j.song && <span className="text-[12.5px] text-muted">Song: {j.song.name}{j.noYoutube ? " · not royalty-free: Instagram and Facebook only" : ""}</span>}
         {j.error && <ErrorBanner message={j.error} />}
         {j.videoUrl && (
@@ -200,9 +202,19 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
           <div className="flex flex-wrap gap-2">
             {changed && <Button size="sm" variant="secondary" disabled={busy || !title.trim()} onClick={() => onAct({ action: "edit", caption, title: title.trim() })}>Save the words</Button>}
             {j.status !== "approved" && <Button size="sm" icon="check" disabled={busy || changed} onClick={() => onAct({ action: "approve" })}>Approve</Button>}
-            {j.status !== "skipped" && <Button size="sm" variant="secondary" disabled={busy} onClick={() => onAct({ action: "skip" })}>Skip</Button>}
+            {j.videoUrl && <Button size="sm" icon="send" disabled={busy || changed} onClick={async () => { if (await confirmAction({ title: "Post this video now?", body: "It goes to Instagram, Facebook and YouTube now (when Live posting is on), not at its time.", ok: "Post now" })) onAct({ action: "postnow" }); }}>Post now</Button>}
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => onAct({ action: "skip" })}>Skip: make a new one</Button>
           </div>
         )}
+        {open && j.videoUrl && (
+          <div className="grid gap-1.5">
+            <Field label="What should change? A new video is made from it (and Shubix remembers it for every next video)">
+              <textarea className="min-h-[64px] w-full rounded-xl border border-border bg-surface p-2 text-[13px]" value={comment} maxLength={1000} placeholder="e.g. The hook is boring, start with the twist. Voice too fast. Use Marathi." onChange={(e) => setComment(e.target.value)} />
+            </Field>
+            <div><Button size="sm" variant="secondary" disabled={busy || comment.trim().length < 3} onClick={() => { onAct({ action: "remake", comment: comment.trim() }); setComment(""); }}>Make it again with this change</Button></div>
+          </div>
+        )}
+        {j.status === "remake" && j.remakeNote && <span className="text-[12.5px] text-muted">Being made again: {j.remakeNote}</span>}
         {j.status !== "posted" && !j.posts.some((p) => p.remoteId) && <div><Button size="sm" variant="danger" icon="trash" disabled={busy} onClick={onDelete}>Delete</Button></div>}
         {j.videoUrl && (
           <div className="flex flex-wrap gap-2">
@@ -218,6 +230,104 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
           </ul>
         )}
       </div>
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ Month plan: the AI plans a month, the owner approves it
+const KIND_LABEL: Record<string, string> = { reel: "App Reel", "before-after": "Before/after", "app-demo": "App demo", "copy-style": "Copy a Reel", tip: "Tips", "why-shubix": "Why Shubix", story: "Story", series: "Series", comedy: "Comedy cartoon" };
+const monthName = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+const istMonth = (add = 0) => { const d = new Date(Date.now() + 330 * 60_000); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + add); return d.toISOString().slice(0, 7); };
+const lengthText = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}` : `${s} s`);
+
+/** The month's plan: made by the AI 15 days before the month (or here), changed day by day in words, approved once; then
+ * each video is made the day before it is posted and posts at its time (Videos: Post now, Skip, or ask for a change). */
+function AutopostMonthPlan() {
+  const qc = useQueryClient(), [month, setMonth] = useState(istMonth(0)), [ask, setAsk] = useState("");
+  const key = ["admin", "autopost-plan", month], q = useQuery({ queryKey: key, queryFn: () => api.autopostPlan(month) });
+  const done = () => void qc.invalidateQueries({ queryKey: key });
+  const make = useMutation({ meta: { errorShown: true }, mutationFn: () => api.makeAutopostPlan({ month, ask: ask.trim() || undefined }), onSuccess: () => { setAsk(""); done(); } });
+  const approve = useMutation({ meta: { errorShown: true }, mutationFn: () => api.approveAutopostPlan(month), onSuccess: done });
+  const plan = q.data?.plan, days = plan ? [...new Set(plan.items.map((i) => i.day))] : [];
+  const onApprove = async () => {
+    if (await confirmAction({ title: `Approve the plan for ${monthName(month)}?`, body: "From now on each video is made the day before its day and posted at its time (when Live posting is on). You can still change any day, and skip or remake any video.", ok: "Approve" })) approve.mutate();
+  };
+  return (
+    <section className="grid gap-3" aria-label="Month plan">
+      <div className="flex flex-wrap items-center gap-2">
+        {[0, 1].map((n) => { const m = istMonth(n); return <Button key={m} size="sm" variant={month === m ? "primary" : "secondary"} onClick={() => setMonth(m)}>{monthName(m)}</Button>; })}
+        {plan && <Badge tone={plan.status === "approved" ? "success" : "warning"}>{plan.status === "approved" ? "Approved: being followed" : "Draft: waiting for your approval"}</Badge>}
+      </div>
+      {q.isError && <ErrorBanner message={errorMessage(q.error)} onRetry={() => void q.refetch()} />}
+      {q.isLoading ? <Spinner /> : (
+        <Card className="grid gap-3">
+          {plan ? <p className="m-0 whitespace-pre-line text-[13px]">{plan.summary}</p>
+            : <span className="text-[13px] text-muted">No plan for {monthName(month)} yet. It is made by itself 15 days before the month starts, or now:</span>}
+          {plan?.status !== "approved" && (
+            <div className="grid gap-2">
+              <Field label={plan ? "Make the whole plan again (optional: say what you want)" : "Anything the plan should have? (optional)"}>
+                <Input value={ask} maxLength={600} placeholder="e.g. More comedy, Mahabharat every day, a Diwali special" onChange={(e) => setAsk(e.target.value)} />
+              </Field>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant={plan ? "secondary" : "primary"} disabled={make.isPending} onClick={() => make.mutate()}>
+                  {make.isPending ? "The AI is planning the month… (1-5 min)" : plan ? "Make the plan again" : `Make the plan for ${monthName(month)}`}
+                </Button>
+                {plan && <Button size="sm" icon="check" disabled={approve.isPending || make.isPending} onClick={() => void onApprove()}>Approve the plan</Button>}
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+      {plan && days.map((d) => (
+        <Card key={d} className="grid gap-2">
+          <span className="text-[13.5px] font-semibold">{new Date(`${d}T12:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}</span>
+          {plan.items.filter((i) => i.day === d).map((i) => <PlanItemRow key={i.id} month={month} it={i} onDone={done} />)}
+        </Card>
+      ))}
+      <Lessons />
+    </section>
+  );
+}
+
+function PlanItemRow({ month, it, onDone }: { month: string; it: AutopostPlanItem; onDone: () => void }) {
+  const [ask, setAsk] = useState(""), [open, setOpen] = useState(false);
+  const change = useMutation({ meta: { errorShown: true }, mutationFn: () => api.changeAutopostPlanItem({ month, id: it.id, ask: ask.trim() }), onSuccess: () => { setAsk(""); setOpen(false); onDone(); } });
+  return (
+    <div className="grid gap-1.5 border-t border-border pt-2 first:border-t-0 first:pt-0">
+      <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
+        <Badge tone="brand">{ampm(it.time)}</Badge><Badge>{KIND_LABEL[it.kind] ?? it.kind}</Badge><Badge>{it.lang}</Badge><Badge>{lengthText(it.seconds)}</Badge>
+        {it.edited && <Badge tone="warning">changed</Badge>}
+      </div>
+      <span className="text-[13px]">{it.idea}</span>
+      {it.hook && <span className="text-[12.5px] text-muted">Hook: {it.hook}</span>}
+      {it.why && <span className="text-[12px] text-muted">Why: {it.why}</span>}
+      {open ? (
+        <div className="flex flex-wrap gap-2">
+          <Input value={ask} maxLength={600} placeholder="What should this day be? e.g. a comedy about exams, in Marathi" onChange={(e) => setAsk(e.target.value)} />
+          <Button size="sm" disabled={change.isPending || ask.trim().length < 3} onClick={() => change.mutate()}>{change.isPending ? "Changing…" : "Change"}</Button>
+          <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
+        </div>
+      ) : <div><Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Change this day</Button></div>}
+    </div>
+  );
+}
+
+/** What Autopost learnt from the owner's comments: every next plan, script and caption is told them */
+function Lessons() {
+  const qc = useQueryClient(), q = useQuery({ queryKey: ["admin", "autopost-lessons"], queryFn: api.autopostLessons });
+  const del = useMutation({ meta: { errorShown: true }, mutationFn: api.deleteAutopostLesson, onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin", "autopost-lessons"] }) });
+  const l = q.data?.lessons ?? [];
+  if (!l.length) return null;
+  return (
+    <Card className="grid gap-2">
+      <span className="text-[13.5px] font-semibold">What Shubix learnt from your comments</span>
+      <span className="text-[12px] text-muted">Every next plan, script and caption follows these. Remove one that no longer applies.</span>
+      {l.map((x) => (
+        <div key={x.id} className="flex items-start justify-between gap-2 text-[13px]">
+          <span>{x.text}</span>
+          <Button size="sm" variant="secondary" disabled={del.isPending} onClick={() => del.mutate(x.id)}>Remove</Button>
+        </div>
+      ))}
     </Card>
   );
 }

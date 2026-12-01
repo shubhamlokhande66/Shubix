@@ -41,7 +41,7 @@ export const StoryScript = z.object({
   title: Roman(95),
   hook: z.object({ screen: Roman(60), say: T(240) }),
   characters: z.array(z.object({ id: z.enum(["a", "b"]), name: T(40), look: T(300), voice: z.enum(["male", "female"]) })).max(2),
-  scenes: z.array(Scene).min(4).max(12),
+  scenes: z.array(Scene).min(4).max(45),
   ending: z.object({ screen: Roman(70), say: T(240) }),
   caption: T(900),
   hashtags: z.array(T(40)).transform((a) => a.map((h) => (h.startsWith("#") ? h : `#${h}`).replace(/\s+/g, "")).filter((h) => h.length > 2).slice(0, 12)),
@@ -60,6 +60,12 @@ export const StoryIn = z.object({
   lang: z.enum(["hinglish", "hindi", "marathi", "english"]).default("hindi"),
   series: z.string().max(40).optional(),
   topic: z.string().max(120).optional(),
+  /** the month plan's idea for this video, its length, and the owner's comment when it is made again */
+  idea: z.string().max(400).optional(),
+  seconds: z.number().int().min(20).max(300).optional(),
+  note: z.string().max(1000).optional(),
+  /** the earlier version's title (a remake: not the same video again) */
+  before: z.string().max(200).optional(),
 });
 
 const LANG: Record<string, string> = {
@@ -70,7 +76,7 @@ const LANG: Record<string, string> = {
 };
 const SHUBIX = "Shubix (shubix.in) is a free Indian app and website that makes Reels and Story videos by itself, with Indian voices. Never claim anything else about it.";
 
-function writePrompt(v: z.infer<typeof StoryIn>, extra: { episode?: { part: number; total: number; title: string; events: string; before?: string; after?: string }; recent: string[] }) {
+function writePrompt(v: z.infer<typeof StoryIn>, extra: { episode?: { part: number; total: number; title: string; events: string; before?: string; after?: string }; recent: string[]; lessons: string }) {
   const ep = extra.episode, s = v.series ? SERIES[v.series] : null;
   const what = v.kind === "series" && ep && s
     ? `Part ${ep.part} of ${ep.total} of a series on ${s.about}.
@@ -80,12 +86,15 @@ Be faithful to the source: names, relations and events exactly as it tells them;
     : v.kind === "comedy"
       ? `A short funny 2D cartoon skit between two characters (a and b) in an everyday Indian situation${v.topic ? ` about ${v.topic}` : " (family, office, college, a shop, relatives, a wedding, cricket, exams, traffic, a WhatsApp group...)"}: relatable, clean (no insults to any group, no politics, no religion jokes), a quick build-up and a punchline that lands, ideally a second twist at the very end. Each scene is one moment of the skit; speakers a and b talk (narrator only for one short line if needed).`
       : `A complete short story${v.topic ? ` about ${v.topic}` : " (pick ONE: a moral story, a true story from Indian history, a lesser-known tale from Indian mythology, an inspiring real-life story, a story with a shocking twist)"}. True stories must be true (real names, places, what really happened); say "it is said" where only tradition tells it.`;
-  return `You are India's best short-video storyteller. Write the script of ONE 45-60 second vertical video (Instagram Reel, YouTube Short).
+  const secs = v.seconds ?? (v.kind === "comedy" ? 45 : 55), words = Math.round(secs * 2.4), scenes = Math.max(5, Math.min(40, Math.round(secs / 6.5)));
+  return `You are India's best short-video storyteller. Write the script of ONE ${secs} second vertical video (Instagram Reel, YouTube Short).
 
 ${what}
-
+${v.idea ? `The plan for this video: ${v.idea}
+` : ""}${v.note ? `IMPORTANT, the owner saw the earlier version${v.before ? ` ("${v.before}")` : ""} and asks: ${v.note}. Make it exactly so.
+` : ""}
 Language: ${LANG[v.lang]}
-Spoken words in all: 110-150 (about 50 seconds), in 6-10 scenes; each scene 1-2 short sentences.
+Spoken words in all: about ${words} (${secs} seconds), in about ${scenes} scenes; each scene 1-2 short sentences.${secs > 90 ? " A longer video must still hold every second: a new turn or reveal at least every 20 seconds." : ""}
 
 What makes people watch to the end (follow it):
 - hook.say: the first sentence, said in the first 2 seconds: a shock, a question or a stake (never "once upon a time", never a greeting). hook.screen: the same idea in at most 7 words, Roman letters.
@@ -106,7 +115,7 @@ hashtags: 6-10, relevant, India.
 
 ${SHUBIX}
 Never reuse or lightly reword these earlier titles of ours: ${JSON.stringify(extra.recent).slice(0, 2500)}
-Answer only with the JSON asked for. Your own words; never copy anyone's lines, lyrics or scripts.`;
+${extra.lessons}Answer only with the JSON asked for. Your own words; never copy anyone's lines, lyrics or scripts.`;
 }
 
 function reviewPrompt(v: z.infer<typeof StoryIn>, script: StoryScriptT) {
@@ -154,7 +163,8 @@ export async function storyScript(v: z.infer<typeof StoryIn>) {
     const e = eps[part - 1];
     episode = { part, total: eps.length, title: e.title, events: e.events, before: eps[part - 2]?.title, after: eps[part]?.title };
   }
-  const prompt = writePrompt(v, { episode, recent });
+  const { lessonsText } = await import("./autopostPlan");
+  const prompt = writePrompt(v, { episode, recent, lessons: await lessonsText(brand) });
   let best: { script: StoryScriptT; score: number; review: z.output<typeof Review> } | null = null, text = prompt, model = "";
   for (let round = 0; round < 3; round++) {
     const w = await askAiJson(text, StoryScript, "story_script", 180_000); model = w.model;

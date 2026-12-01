@@ -244,8 +244,11 @@ export type AutopostClip = { id: string; name: string; topic: string; dur: numbe
 /** a marketing video (shubix/Marketing/autopost): planned, made (waiting), approved, posted, skipped, missed, failed */
 export interface AutopostRunStatus { known: boolean; busy: boolean; what?: string; startedAt?: number; stage?: string; expectMin?: number; last?: { what: string; startedAt: number; endedAt: number; ok: boolean } }
 export interface AutopostSettings { runner: "github" | "cloudflare"; times: string[]; live: boolean; updatedAt: number | null }
-export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string>; title?: string; caption?: string; hook?: string; videoUrl?: string; noMusicUrl?: string; say?: string; seconds?: number; error?: string;
+export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string | number | boolean>; remakeNote?: string; remakes?: { title?: string; comment?: string; at: number }[]; title?: string; caption?: string; hook?: string; videoUrl?: string; noMusicUrl?: string; say?: string; seconds?: number; error?: string;
   noYoutube?: boolean; song?: { name: string; royaltyFree: boolean; credit: string }; posts: { platform: string; remoteId?: string; error?: string; at: number; day?: { views?: number; likes?: number }; score?: number }[] };
+/** Admin → Autopost → Month plan: the AI's plan for a month (a draft until approved) */
+export type AutopostPlanItem = { id: string; day: string; time: string; kind: string; lang: string; idea: string; hook: string; topic: string; seconds: number; why: string; change?: string; edited?: boolean };
+export type AutopostPlan = { month: string; status: "draft" | "approved"; summary: string; items: AutopostPlanItem[]; createdAt: number; approvedAt: number | null };
 type TrendLang = { hooks: { screen: string; say: string }[]; captions: string[]; tips: string[][] };
 /** one day's trend report (Admin → Autopost → Trends), researched by the AI each morning */
 export type TrendDay = { day: string; model: string; createdAt: string; sources: { title: string; url: string }[]; report: {
@@ -418,7 +421,13 @@ export const api = {
   runAutopostNow: (what: "make" | "publish") => request<{ started: boolean; on: AutopostSettings["runner"]; open?: string; message: string }>("/api/admin/autopost/run", { method: "POST", body: JSON.stringify({ what }) }, 120_000),
   setAutopostSettings: (v: { runner?: AutopostSettings["runner"]; times?: string[]; live?: boolean }) => request<AutopostSettings>("/api/admin/autopost/runner", { method: "PUT", body: JSON.stringify(v) }),
   deleteAutopostJob: (id: string) => request<{ ok: boolean }>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  changeAutopostJob: (id: string, c: { action: "approve" | "skip" | "edit"; caption?: string; title?: string }) => request<AutopostJob>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(c) }),
+  autopostPlan: (month: string) => request<{ plan: AutopostPlan | null }>(`/api/admin/autopost/plan?month=${encodeURIComponent(month)}`),
+  makeAutopostPlan: (v: { month: string; ask?: string }) => request<{ plan: AutopostPlan }>("/api/admin/autopost/plan", { method: "POST", body: JSON.stringify(v) }, 660_000),
+  changeAutopostPlanItem: (v: { month: string; id: string; ask?: string }) => request<AutopostPlanItem>("/api/admin/autopost/plan/item", { method: "POST", body: JSON.stringify(v) }, 180_000),
+  approveAutopostPlan: (month: string) => request<{ plan: AutopostPlan }>("/api/admin/autopost/plan/approve", { method: "POST", body: JSON.stringify({ month }) }),
+  autopostLessons: () => request<{ lessons: { id: string; text: string; at: number; jobId?: string }[] }>("/api/admin/autopost/lessons"),
+  deleteAutopostLesson: (id: string) => request<{ ok: boolean }>("/api/admin/autopost/lessons", { method: "DELETE", body: JSON.stringify({ id }) }),
+  changeAutopostJob: (id: string, c: { action: "approve" | "skip" | "edit" | "postnow" | "remake"; caption?: string; title?: string; comment?: string }) => request<AutopostJob & { run?: { started: boolean; message: string } | null }>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(c) }),
   // Admin → Songs → Song sites: where the studio's Get songs sends people (server/songSites.ts)
   adminSongSites: () => request<{ sites: SongSite[] }>("/api/admin/song-sites"),
   addSongSite: (d: SongSiteInput) => request<SongSite>("/api/admin/song-sites", { method: "POST", body: JSON.stringify(d) }),

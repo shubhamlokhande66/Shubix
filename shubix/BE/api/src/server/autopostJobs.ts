@@ -50,11 +50,28 @@ async function changeJob(brand: string | null | undefined, jobId: string, fn: (j
   throw new AppError("Busy: try again.", { code: "STATE_BUSY", status: 409 });
 }
 
-export const JobChange = z.object({ action: z.enum(["approve", "skip", "edit"]), caption: z.string().max(2200).optional(), title: z.string().trim().min(1).max(100).optional() });
+export const JobChange = z.object({ action: z.enum(["approve", "skip", "edit", "postnow", "remake"]), caption: z.string().max(2200).optional(), title: z.string().trim().min(1).max(100).optional(),
+  /** remake: what the owner wants changed (it is also kept as a lesson for every later video) */
+  comment: z.string().trim().max(1000).optional() });
 export async function changeAutopostJob(brand: string | null | undefined, jobId: string, c: z.infer<typeof JobChange>) {
+  if (c.action === "remake" && c.comment) { const { addLesson } = await import("./autopostPlan"); await addLesson(brandOf(brand), c.comment, jobId); }
   return changeJob(brand, jobId, (j) => {
     if (c.action === "approve") { if (!j.videoUrl) throw new ValidationFailed("This video is not made yet.", { code: "JOB_NOT_READY" }); if (j.status !== "waiting" && j.status !== "skipped") throw new ValidationFailed(`This video is ${j.status}.`, { code: "JOB_STATE" }); j.status = "approved"; j.approvedAt = Date.now(); }
-    else if (c.action === "skip") { if (j.status === "posted") throw new ValidationFailed("This video is already posted.", { code: "JOB_STATE" }); j.status = "skipped"; }
+    // Skip: this video is not posted and a new, different one is made for its time (the next make run, started at once)
+    else if (c.action === "skip" || c.action === "remake") {
+      if (j.status === "posted") throw new ValidationFailed("This video is already posted.", { code: "JOB_STATE" });
+      if (c.action === "remake" && !c.comment) throw new ValidationFailed("Write what should change.", { code: "JOB_COMMENT" });
+      const was = { title: j.title, videoUrl: j.videoUrl, at: Date.now(), comment: c.comment || "" };
+      j.remakes = [...((j.remakes as unknown[]) || []), was].slice(-5);
+      j.remakeNote = c.action === "remake" ? c.comment : "The owner skipped this video: make a clearly different one for the same plan.";
+      j.status = "remake"; delete j.error;
+    }
+    // Post now: approved with its time now; the publish run started at once posts it
+    else if (c.action === "postnow") {
+      if (!j.videoUrl) throw new ValidationFailed("This video is not made yet.", { code: "JOB_NOT_READY" });
+      if (j.status === "posted") throw new ValidationFailed("This video is already posted.", { code: "JOB_STATE" });
+      j.status = "approved"; j.postAt = Date.now() - 1000;
+    }
     else { if (j.status === "posted") throw new ValidationFailed("This video is already posted.", { code: "JOB_STATE" }); if (c.caption !== undefined) j.caption = c.caption; if (c.title) j.title = c.title; }
   });
 }

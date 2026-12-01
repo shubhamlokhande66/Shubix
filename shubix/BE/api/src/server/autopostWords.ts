@@ -27,7 +27,9 @@ export type VideoWordsT = z.output<typeof VideoWords>;
 
 export const WordsIn = z.object({
   brand: z.string().optional(),
-  plan: z.object({ kind: z.string().max(40), lang: z.string().max(20), hook: z.string().max(40).optional(), topic: z.string().max(60).optional(), length: z.string().max(20).optional() }),
+  plan: z.object({ kind: z.string().max(40), lang: z.string().max(20), hook: z.string().max(40).optional(), topic: z.string().max(60).optional(), length: z.string().max(20).optional(),
+    /** the month plan's idea and hook, and the owner's comment when the video is made again */
+    idea: z.string().max(400).optional(), planHook: z.string().max(120).optional(), note: z.string().max(1000).optional() }),
   seconds: z.number().min(0).max(600).optional(),
   clips: z.number().int().min(0).max(100).optional(),
   song: z.string().max(200).optional(),
@@ -57,7 +59,7 @@ const FACTS = `Shubix (shubix.in) is a free Indian app and website that makes Re
 - works in the browser and in the Android app; export without a watermark
 Never claim anything else (no user numbers, no awards, no "No.1", no prices beyond "free").`;
 
-export function wordsPrompt(v: z.infer<typeof WordsIn>, recent: { title?: string; caption?: string }[], trends: TrendReportT | null) {
+export function wordsPrompt(v: z.infer<typeof WordsIn>, recent: { title?: string; caption?: string }[], trends: TrendReportT | null, lessons = "") {
   const p = v.plan, kind = KINDS[p.kind] ?? p.kind, lang = LANGS[p.lang] ?? LANGS.english;
   const t = trends ? { hookPatterns: trends.hookPatterns.slice(0, 8), whyTop: trends.whyTop.slice(0, 4), textStyle: trends.textStyle.slice(0, 400), hashtags: trends.hashtags.slice(0, 20), avoid: trends.avoid.slice(0, 5) } : null;
   return `You write the words for ONE short vertical video (Instagram Reel, Facebook Reel, YouTube Short) for Shubix.
@@ -77,7 +79,10 @@ Write:
 Every video must feel new, with its own angle (a pain, a POV, a surprise, a use: a wedding, a trip, a birthday, a creator's day, a small business...): never reuse or lightly reword these earlier titles or captions of ours:
 ${JSON.stringify(recent).slice(0, 4000)}
 
-${t ? `What works today (researched this morning): ${JSON.stringify(t).slice(0, 3500)}\n\n` : ""}Only these facts about Shubix may be said:
+${t ? `What works today (researched this morning): ${JSON.stringify(t).slice(0, 3500)}\n\n` : ""}${p.idea ? `The plan for this video: ${p.idea}${p.planHook ? ` (hook idea: ${p.planHook})` : ""}
+` : ""}${p.note ? `IMPORTANT, the owner saw the earlier version and asks: ${p.note}. Make it exactly so.
+` : ""}${lessons}
+Only these facts about Shubix may be said:
 ${FACTS}
 
 Answer only with the JSON asked for. Write your own words; never copy anyone's lines or lyrics.`;
@@ -122,7 +127,8 @@ export async function videoWords(v: z.infer<typeof WordsIn>) {
   const recent = state.jobs.filter((j) => j.title || j.caption).slice(-15).map((j) => ({ title: j.title, caption: String(j.caption ?? "").split("\n\n")[0].slice(0, 200) }));
   let trends: TrendReportT | null = null;
   try { trends = (await (await mainDb()).collection<{ _id: string; report: TrendReportT }>("autopost_trends").findOne({ _id: `${brand}:${istDay()}` }))?.report ?? null; } catch { /* without today's trends */ }
-  const text = wordsPrompt(v, recent, trends), seen = new Set(recent.map((r) => norm(r.title)));
+  const { lessonsText } = await import("./autopostPlan");
+  const text = wordsPrompt(v, recent, trends, await lessonsText(brand).catch(() => "")), seen = new Set(recent.map((r) => norm(r.title)));
   let out = await askOpenAIJson(text);
   if (seen.has(norm(out.words.title))) out = await askOpenAIJson(`${text}\n\nYour title "${out.words.title}" was already used: write a different one.`);
   return out;

@@ -19,6 +19,10 @@ export function remote({ base, key, brand, fetchImpl = globalThis.fetch }) {
     /** Admin → Autopost's settings: { runner, times: ["13:00", ...], due, next } */
     settings: () => call("/api/autopost/runner"),
     songs: async () => (await call("/api/autopost/songs")).songs,
+    /** the approved month plan's videos of a day (India, "2026-12-02"): [{ id, day, time, postAt, kind, lang, idea, hook, topic, seconds }] */
+    planDay: async (day) => (await call(`/api/autopost/plan?${q}&day=${encodeURIComponent(day)}`)).items || [],
+    /** next month's plan drafted when it is 15 days away or less (the owner approves it in Admin) */
+    ensurePlan: () => call(`/api/autopost/plan/ensure?${q}`, { method: "POST" }, { timeoutMs: 660000 }),
     clips: async () => (await call("/api/autopost/clips")).clips,
     usedSong: (id) => call(`/api/autopost/songs/${encodeURIComponent(id)}/used`, { method: "POST" }),
     usedClip: (id) => call(`/api/autopost/clips/${encodeURIComponent(id)}/used`, { method: "POST" }),
