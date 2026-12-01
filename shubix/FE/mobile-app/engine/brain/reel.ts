@@ -2,7 +2,7 @@
 // the website's studio: its state is the object ES, and what is the app's own comes through EH.
 // The golden test (scripts/engine-golden.mjs) says it still makes the same Reel.
 // @ts-nocheck
-import { endWell, TAIL, crossesScene, suitFx, rampSpeed, leadSpeed, keyframesFor, windowStats, blackPart, goodSecs, useOf } from './pure';
+import { endWell, TAIL, crossesScene, suitFx, rampSpeed, leadSpeed, keyframesFor, windowStats, blackPart, goodSecs, useOf, seqFoot } from './pure';
 import { repace } from '../components/studio/soundmap';
 import { inferAutonomousMood, createAutonomousReelPlan, validateAutonomousReelPlan, createDirectorPlan, evaluateKeyframes, reviewAutonomousEdit, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, SHORT_REEL } from '@mobile/video-engine';
 import { TR_DUR } from '@mobile/core/lib/shaders';
@@ -120,13 +120,14 @@ function makeEditNow(){
       ES.plan[i-1] = { ...ES.plan[i-1], end: ES.plan[i].end, sp: ES.slowAll ? EH.SPEED.slow : EH.SPEED.normal }; ES.plan.splice(i, 1); seq.splice(i, 1);
     } }
     else EH.seqKeepCuts(seq);
-    // a shot no slower than 0.4x can fill (a 2.5 s clip under a 9 s shot stood still for 3 s, its camera move still
-    // drifting over the stopped picture): its cut moves, its time goes to the clips beside it that have footage to
-    // spare, on a beat where one is near
-    // too little footage in all for the song even at 0.4x: every clip a little slower still (down to 0.25x), evenly
-    const footAll = seq.reduce((a, si) => a + Math.max(0.05, ES.sources[si].dur - TAIL), 0), reelLen = ES.plan[ES.plan.length-1].end - ES.plan[0].start;
-    ES.seqFloor = Math.min(0.4, Math.max(0.25, footAll/reelLen*0.98));
-    const cap = i => Math.max(0.3, (ES.sources[seq[i]].dur - TAIL)/ES.seqFloor), len = i => ES.plan[i].end - ES.plan[i].start;
+    // a shot no longer than its clip fills at its own speed (a 2.5 s clip under a 9 s shot stood still for 3 s; slowed
+    // to fill it, it stepped): its cut moves, its time goes to the clips beside it that have footage to spare, on a beat
+    // where one is near. The code never slows clips to fill the song: the Reel is as long as the clips (the app's
+    // footage(): no more than this footage In my order). Only footage short of the Reel (a length set by hand) is still
+    // filled the old way (slower, down to 0.25x).
+    const footAll = [...new Set(seq)].reduce((a, si) => a + seqFoot(ES.sources[si]).foot, 0), reelLen = ES.plan[ES.plan.length-1].end - ES.plan[0].start;
+    ES.seqFloor = footAll >= reelLen*0.97 ? 0.95 : Math.min(0.4, Math.max(0.25, footAll/reelLen*0.98));
+    const cap = i => Math.max(0.3, seqFoot(ES.sources[seq[i]]).foot/ES.seqFloor), len = i => ES.plan[i].end - ES.plan[i].start;
     if(ES.plan.some((_, i) => len(i) > cap(i) + 0.02)){
       // each shot at most what its clip fills; the time over goes to the shots with room, in proportion to it
       const L = ES.plan.map((_, i) => Math.min(len(i), cap(i)));
@@ -202,6 +203,8 @@ function makeEditNow(){
     ES.sources.forEach((src,si)=>{
       if(only != null && si !== only) return;   // (a repair: a moment of this one clip)
       let need = s.sp.pos(len), scaleR = 1;
+      // a clip shorter than the shot is not slowed down to fill it while another clip holds the shot at its own speed
+      if(need > src.dur-TAIL && EH.longEnough(need, si)) return;
       if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
       if(!allowNeighbour && ES.sources.length>1 && [res[i-1],res[i+1]].some(x=>x && x.src===si)) return;
       const stepT = Math.max(0.1, Math.min(0.5, src.dur/120));

@@ -168,6 +168,10 @@ export function suitFx(e){
   else if((e.mot||0) > 0.75 && e.efx!=='hook'){ e.efx = 'punch-soft'; e.why = 'busy shot: softer zoom'; }
   else if(len > 2.2 && (e.efx==='punch' || e.efx==='tilt')){ e.efx = 'pan'; e.why = 'long shot: slow move instead'; }
 }
+// The footage of a clip that In my order walks through at its own speed: from its first picture to its last (not a black
+// start or end, not what clipUse.ts leaves out), less TAIL. What a clip is given of the song is never more than this: the
+// code never slows a clip down to fill time (slow motion is only where the beat style or Shubix AI chose it for a shot).
+export function seqFoot(src){ const [lead, black] = blackEnds(src), part = useOf(src), from = Math.max(lead, part.from), trail = Math.max(black, src.dur - part.to); return { from, foot: Math.max(0.05, src.dur - TAIL - trail - from) }; }
 export function goodSecs(src){
   const S = src.samples || [], med = src.shMed || 1, usable = Math.max(0, (src.dur || 0) - TAIL);
   if(!S.length) return usable;

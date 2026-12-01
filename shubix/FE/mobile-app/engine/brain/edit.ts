@@ -2,7 +2,7 @@
 // one object (ES) and what is the app's own behind hooks (EH).
 // @ts-nocheck
 import { coverMove, tiltMove, styleKindOrder, styleFxShots, REF_FX, REF_TRX, refTrOf } from '@mobile/video-engine';
-import { endWell, crossesScene, fmt, TAIL, windowStats, srcPosF, srcPos, aiBonus, moveWords, rampSpeed, velocitySpeed, curveSpeed, blackEnds, useOf } from './pure';
+import { endWell, crossesScene, fmt, TAIL, windowStats, srcPosF, srcPos, aiBonus, moveWords, rampSpeed, velocitySpeed, curveSpeed, blackEnds, useOf, seqFoot } from './pure';
 import { ONE_TAKE, frameTone, pictureOf, pictureWords, EDIT_REVIEW_LIMITS } from '@mobile/video-engine';
 import { storyRoles, storyBonus, teaserCut, teaserWorth, teaserFree, flowBonus, toneOf, reactionBonus, shotWords, wasteShare } from '@mobile/video-engine';
 import { TR_DUR } from '@mobile/core/lib/shaders';
@@ -817,19 +817,23 @@ function ukKeep(){ return ES.edit.filter(e => (e.uk && e.uk.length) || e.cs).map
 function ukRestore(kept){ for(const k of kept){ const e = ES.edit.find(x => Math.abs(x.start - k.s) < 0.02 && Math.abs(x.end - k.e) < 0.02);
   if(e && k.uk && k.uk.length) e.uk = k.uk;
   if(k.cs){ const m = (k.s + k.e)/2, c = e || ES.edit.find(x => x.start <= m && x.end > m); if(c && !c.cs) c.cs = k.cs; } } }
+// a clip other than si that holds a shot of this much footage at its own speed (mix: it is taken instead of slowing one)
+const longEnough = (need, si) => ES.sources.some((o, k) => k !== si && !o.removed && o.dur - TAIL >= need);
 function seqSlots(n){
-  const S = ES.sources, avg = S.reduce((a,s)=>a+s.dur,0)/S.length, w = S.map(s=>Math.min(2*avg, Math.max(0.5*avg, s.dur))), tot = w.reduce((a,b)=>a+b,0);
+  // each clip's share of the Reel's time is its own footage (as filmed: a 0.8 s clip a little, an 8 s clip a lot)
+  const S = ES.sources, w = S.map(s => seqFoot(s).foot), tot = w.reduce((a,b)=>a+b,0);
   const sum = c => c.reduce((a,b)=>a+b,0);
   // how many shots each clip's footage fills: a short clip given more shows the same moment twice
   const shot = ES.plan.length ? ES.plan.reduce((a,s)=>a+s.end-s.start,0)/ES.plan.length : 1, room = S.map(s => Math.max(1, Math.floor((s.dur - TAIL)/Math.max(0.2, shot))));
   // Shots enough for every clip: each clip gets its share of the Reel's TIME, as an editor lays clips out (its share
   // of the NUMBER of shots gave the first clip 7 s of a calm intro and a later one 0.6 s where the song cuts fast).
   // The clips' shots stay one after another, so this is where each clip ends among the song's cuts: the ends that
-  // leave every clip nearest its share (a clip's footage at 0.4x is the most it fills), a drop's cut kept as an end
-  // unless that leaves a clip far from its share (an editor does not miss the drop).
+  // leave every clip nearest its share (its own footage at its own speed is the most it fills: a short clip given more
+  // time was played at 0.4x, every picture held two or three frames, 2026-12-01), a drop's cut kept as an end unless
+  // that leaves a clip far from its share (an editor does not miss the drop).
   if(S.length > 1 && n >= S.length && ES.plan.length === n){
     const pre = [0]; ES.plan.forEach(s => pre.push(pre[pre.length-1] + s.end - s.start));
-    const T = pre[n], K = S.length, want = w.map(x => T*x/tot), capT = S.map(s => Math.max(0.3, (s.dur - TAIL)/0.4));
+    const T = pre[n], K = S.length, want = w.map(x => T*x/tot), capT = w.map(x => Math.max(0.3, x));
     const cost = (j, a, b) => { const t = pre[b] - pre[a], d = t - want[j], over = Math.max(0, t - capT[j]), more = Math.max(0, b - a - room[j]);
       return d*d/want[j] + over*over*4 + more*0.2 - (b < n && ES.plan[b].type === 'drop' ? 1.5 : 0); };
     const best = Array.from({ length: K + 1 }, () => new Array(n + 1).fill(Infinity)), from = Array.from({ length: K + 1 }, () => new Array(n + 1).fill(0));
@@ -917,11 +921,11 @@ function seqPick(seq, res, gmax){
   for(const si of [...new Set(seq)]){
     // a clip that opens or ends on black (a fade in, the lens covered) is walked from its first picture to its last: the
     // black is not footage, so as for a shorter clip its shots play a little slower rather than show it
-    const src = ES.sources[si], ids = seq.map((x, i) => x === si ? i : -1).filter(i => i >= 0), [lead, black] = blackEnds(src), part = useOf(src), from = Math.max(lead, part.from), trail = Math.max(black, src.dur - part.to), foot = Math.max(0.05, src.dur - TAIL - trail - from), end = from + foot;
+    const src = ES.sources[si], ids = seq.map((x, i) => x === si ? i : -1).filter(i => i >= 0), { from, foot } = seqFoot(src), end = from + foot;
     const need = ids.map(i => ES.plan[i].sp.pos(lenOf(i))), sum = a => a.reduce((x, y) => x + y, 0);
     const fastNeed = sum(need.filter((x, k) => fast[ids[k]])), spare = foot - sum(need);
-    // a clip too short for its shots plays a little slower over them (down to 0.4x), instead of standing still on its
-    // last picture until the cut ("it stops when the clip ends") or showing a moment of it twice
+    // a clip a little short for its shots (the cuts land on beats, not on its last picture) plays a hair slower over
+    // them (seqFloor: 0.95 when the clips fill the Reel), instead of standing still on its last picture until the cut
     const fit = spare < 0 ? Math.max(ES.seqFloor, foot/sum(need)*0.98) : 1;
     const scale = ids.map(i => spare < 0 ? fit : fast[i] && fastNeed > 0 ? Math.min(EH.SEQ_MAX, 1 + spare*0.6/fastNeed) : 1);
     const use = need.map((x, k) => x*scale[k]);
@@ -1011,7 +1015,9 @@ function repick(i, avoidCurrent, onlySrc){
   let best=null, bs=-Infinity;
   ES.sources.forEach((src,si)=>{
     if(onlySrc != null ? si !== onlySrc : ES.sources.length>1 && [ES.edit[i-1],ES.edit[i+1]].some(x=>x && x.src===si)) return;
-    let need = e.sp.pos(len), scaleR = 1; if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
+    let need = e.sp.pos(len), scaleR = 1;
+    if(need > src.dur-TAIL && onlySrc == null && longEnough(need, si)) return;   // (another clip holds it at its own speed)
+    if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
     for(let a=0; a<=src.dur-need-TAIL+1e-6; a+=Math.max(0.1, Math.min(0.5, src.dur/120))){
       if(avoidCurrent && si===e.src && Math.abs(a-e.in) < Math.max(0.3, need*0.5)) continue;
       if(used[si].some(([u0,u1])=>Math.min(u1,a+need)-Math.max(u0,a) > 0.001)) continue;
@@ -1419,5 +1425,5 @@ function remakeOk(){ if(!ES.restoring) ES.keepSaved = false; }
 function editOf(){
   return ES.kind === 'talk' ? [] : ES.edit.map(e => ({ start: e.start, end: e.end, type: e.type, fx: e.fx, tr: e.tr, efx: e.efx, sp: EH.speedKey(e.sp), src: e.src, in: e.in, scaleR: e.scaleR, cx: e.cx, cy: e.cy, face: e.face, fs: e.fs, uk: e.uk && e.uk.length ? e.uk : undefined, acc: e.acc && e.acc.length ? e.acc : undefined, ak: e.ak && e.ak.length ? e.ak : undefined, cs: e.cs ? JSON.parse(JSON.stringify(e.cs)) : undefined, flick: e.flick || undefined, trd: e.trd ?? undefined, trRev: e.trRev || undefined, black: e.black || undefined }));
 }
-  return { naturalFootage, frameStats, flickPick, withMarks, drumness, snap, adaptPlan, beatEdit, paceWell, noFlashCuts, adaptPlan0, buildPlan, partBeats, bestPart, snapToBeat, songParts, applyParts, partAt, gridOf, withPartCuts, partsOfSong, colorHist, saliency, subjectMotion, trackFaces, previewBatchClose, speechParts, rng, kf, uAt, accentAt, reelIdNow, aiTags, aiAt, aiTimes, planLine, recipeNow, tastePlan, finishTransitions, directorCandidates, mixStore, cutMusic, refitDirector, getSoundMap, cleanMoments, refContext, wholeSections, paceFromSong, camPath, camAt, clipFlaw, scoreWindow, flowNear, storyRole, teaserOpen, ukKeep, ukRestore, seqSlots, seqKeepCuts, shotLines, seqPick, kfSummary, speedFor, assignPlayers, repick, kxSet, histSnap, histBase, segAt, strongHit, beatPulse, drawWord, speakingVoice, markKeyWords, emphAt, ovTiming, kxAt, csMat, csFwd, csCam, stabPath, stabAt, upSharp, captionOf, noSongTip, exportDims, cutKind, describeRef, copyPlanTimed, copyPlan, copyStyle, copyShots, copyMatch, fingerprintOf, voPcm, sfxSynth, sfxEvents, pitchShift, voiceFx, csAutoSet, csAutoClear, speechShare, storyVoice, remakeOk, editOf };
+  return { naturalFootage, frameStats, flickPick, withMarks, drumness, snap, adaptPlan, beatEdit, paceWell, noFlashCuts, adaptPlan0, buildPlan, partBeats, bestPart, snapToBeat, songParts, applyParts, partAt, gridOf, withPartCuts, partsOfSong, colorHist, saliency, subjectMotion, trackFaces, previewBatchClose, speechParts, rng, kf, uAt, accentAt, reelIdNow, aiTags, aiAt, aiTimes, planLine, recipeNow, tastePlan, finishTransitions, directorCandidates, mixStore, cutMusic, refitDirector, getSoundMap, cleanMoments, refContext, wholeSections, paceFromSong, camPath, camAt, clipFlaw, scoreWindow, flowNear, storyRole, teaserOpen, ukKeep, ukRestore, longEnough, seqSlots, seqKeepCuts, shotLines, seqPick, kfSummary, speedFor, assignPlayers, repick, kxSet, histSnap, histBase, segAt, strongHit, beatPulse, drawWord, speakingVoice, markKeyWords, emphAt, ovTiming, kxAt, csMat, csFwd, csCam, stabPath, stabAt, upSharp, captionOf, noSongTip, exportDims, cutKind, describeRef, copyPlanTimed, copyPlan, copyStyle, copyShots, copyMatch, fingerprintOf, voPcm, sfxSynth, sfxEvents, pitchShift, voiceFx, csAutoSet, csAutoClear, speechShare, storyVoice, remakeOk, editOf };
 }

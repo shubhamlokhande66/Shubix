@@ -400,6 +400,7 @@ function changed(i, refit){
   if(refit){ const need = e.sp.pos(e.end-e.start)*e.scaleR, src = ES.sources[e.src];
     const clash = ES.edit.some((x,k)=>k!==i && x.src===e.src && Math.min(x.in+x.sp.pos(x.end-x.start)*x.scaleR, e.in+need)-Math.max(x.in,e.in) > 0.001);
     if(e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) EH.repick(i, false); }
+  if(ES.kind !== 'talk') smoothShot(e, Math.max(30, EH.xq.fps || 30));   // a speed changed: the shot glides if it now has too few pictures
   EH.renderEDL(true); showShot(i);
 }
 function shotOp(op, arg){
@@ -1153,10 +1154,24 @@ function dirLookFit(e, look){
   const need = e.sp.pos(e.end - e.start)*e.scaleR, st = s.samples && s.samples.length ? windowStats(s, e.in, e.in + need) : null;
   return fitLook(look, pictureOf(ES.aiOn && s.ai ? s.ai.frames : null, s.faces, e.in, e.in + need, st ? st.b : undefined, EH.out.height/EH.out.width)).look;
 }
-const slowPart = e => { const len = e.end - e.start; for(let k = 0; k < 20; k++){ const r = EH.rateAt(e, (k + 0.5)/20*len); if(r > 0 && r < 0.985) return true; } return false; };
+/* a slowed shot glides (Smooth slow-mo, as an editor turns it on in CapCut) whenever its clip has fewer real pictures than
+ * the Reel shows: 30 fps footage at half speed showed every picture twice, 60 fps at a quarter four times, and the shot
+ * stepped (24 iPhone clips, 43% of the Reel's frames repeated, 2026-12-01). Not a choice of the AI tools: every Reel, AI
+ * tools on or off. A shot whose clip fills it (60 fps at half speed under a 30 fps Reel) is left as it is: blending real
+ * pictures only ghosts them. A freeze (speed 0) stays a freeze. Smooth set by hand (on or off) is the person's.
+ * (The export blends it: SmoothCopy.kt; the app's copies are 30 fps) */
+const clipFps = s => s.edFile ? (s.edFps || 30) : (s.facts && s.facts.fps || 30);
+function blendNeeded(e, fps, outFps){ const len = e.end - e.start;
+  for(let k = 0; k < 24; k++){ const r = EH.rateAt(e, (k + 0.5)/24*len); if(r > 0 && r*fps < outFps*0.9) return true; } return false; }
+function smoothShot(e, outFps){ const s = ES.sources[e.src]; if(!s) return;
+  if(e.cs && e.cs.auto && e.cs.auto.includes('smooth')){ delete e.cs.smooth; e.cs.auto = e.cs.auto.filter(k => k !== 'smooth'); if(!e.cs.auto.length) delete e.cs.auto; if(!Object.keys(e.cs).length) e.cs = undefined; }
+  if(!e.black && !(e.cs && e.cs.rev) && blendNeeded(e, clipFps(s), outFps)) EH.csAutoSet(e, { smooth: 1 }); }
+// every shot again (the Reel made, a speed changed, the export's frame rate chosen)
+function smoothSlowShots(){ const outFps = Math.max(30, EH.xq.fps || 30); ES.edit.forEach(e => smoothShot(e, outFps)); }
 function autoTools(){
   if(ES.kind === 'talk' || !ES.edit.length) return;
   ES.edit.forEach(EH.csAutoClear);
+  smoothSlowShots();
   if(!ES.au.ai){ if(ES.au.clip === 'all') ES.edit.forEach(e => EH.csAutoSet(e, { vol: 0.7 })); ES.clipMixKey = ''; return; }
   const W = EH.out.width, H = EH.out.height;
   ES.edit.forEach((e) => {
@@ -1169,12 +1184,6 @@ function autoTools(){
     // the clips' own sound, as chosen (a shot's own volume set by hand always stays)
     if(ES.au.clip === 'all') EH.csAutoSet(e, { vol: 0.7 });
     else if(ES.au.clip === 'voices' && EH.speechShare(s, e.in, e.in + need) > 0.4) EH.csAutoSet(e, { vol: 0.9 });
-    // a slowed shot (0.5x, a ramp's slow part) glides with Smooth slow-mo, as an editor turns it on in CapCut: 30 fps footage at
-    // half speed shows every picture twice and steps. Not for footage of 50 fps or more played from its own file (its real
-    // pictures fill the slow part); a heavy clip is played from its edit copy, 60 fps for footage filmed at 60 on the website
-    // (since 2026-11-30), else 30. (The export blends it: SmoothCopy.kt; the app's copies are 30 fps)
-    const fps = s.edFile ? (s.edFps || 30) : (s.facts && s.facts.fps || 0);
-    if(!(fps >= 50) && slowPart(e)) EH.csAutoSet(e, { smooth: 1 });
   });
   // the AI director's own look for a shot (mirror, black and white, a framed photo, a fade...), like a person's clip tools
   // fitted to the shot's picture first (lookFit.ts): a mask round the subject, a key only on a green screen, gentle curves
@@ -1242,5 +1251,5 @@ async function forgetSong(fp, quiet){
   if(!used) await idb('files', 'readwrite', s => s.delete('f:' + fp));
   if(!quiet) EH.listRecent();
 }
-  return { smoothLive, addMark, delMark, clearMarks, stopPart, checkBeatsWithAi, scanGet, scanPut, keptSweep, editCopyFailNote, styleEdit, aiDone, dirArrived, applyChatVisualIntent, chatDone, chatFail, chatLocal, slowWish, applyDirectorStyle, dirRequest, directorMaybe, paceMaybe, account, makeEdit, showShot, changed, shotOp, shotReorder, shotCs, shotSet, shotSlip, shotTrim, shotRoll, shotRipple, histTick, histRebase, histGo, snapRestore, remixNow, lazyPlayer, layerAdd, subjectPop, photoBoxes, brandFinish, finishSet, finishOn, layoutLayer, lySelect, lyDelete, lySet, drawHook, facePosOnScreen, faceYOnScreen, clearTexts, drawCaptions, drawText, aiApply, drawOverlays, kfNow, kfTarget, kfLocal, kfAtHead, kfSeek, kfSet, segRegion, maskNow, maskSoon, shiftCaptions, csGeom, layerOf, shotReverse, lensOf, shapeAt, exportSound, autoExport, cutFramesOf, zoomBetween, frameCuts, renderedLook, copyLook, ttsMake, clearTts, ensureMix, sfxAdd, applyVo, autoTools, speechScan, autoSound, cleanVo, placeTemplateTexts, nextUntitled, idb, putFile, restoreEdit, forgetSong };
+  return { smoothLive, smoothSlowShots, addMark, delMark, clearMarks, stopPart, checkBeatsWithAi, scanGet, scanPut, keptSweep, editCopyFailNote, styleEdit, aiDone, dirArrived, applyChatVisualIntent, chatDone, chatFail, chatLocal, slowWish, applyDirectorStyle, dirRequest, directorMaybe, paceMaybe, account, makeEdit, showShot, changed, shotOp, shotReorder, shotCs, shotSet, shotSlip, shotTrim, shotRoll, shotRipple, histTick, histRebase, histGo, snapRestore, remixNow, lazyPlayer, layerAdd, subjectPop, photoBoxes, brandFinish, finishSet, finishOn, layoutLayer, lySelect, lyDelete, lySet, drawHook, facePosOnScreen, faceYOnScreen, clearTexts, drawCaptions, drawText, aiApply, drawOverlays, kfNow, kfTarget, kfLocal, kfAtHead, kfSeek, kfSet, segRegion, maskNow, maskSoon, shiftCaptions, csGeom, layerOf, shotReverse, lensOf, shapeAt, exportSound, autoExport, cutFramesOf, zoomBetween, frameCuts, renderedLook, copyLook, ttsMake, clearTts, ensureMix, sfxAdd, applyVo, autoTools, speechScan, autoSound, cleanVo, placeTemplateTexts, nextUntitled, idb, putFile, restoreEdit, forgetSong };
 }
