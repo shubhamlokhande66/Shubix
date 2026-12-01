@@ -17,10 +17,10 @@
       "class_name": "AutopostBox",
       "image": "../docker/autopost.Dockerfile",
       "image_build_context": "../..",
-      // standard-3 = 2 vCPU, 8 GiB (was standard-4, 4 vCPU 12 GiB): the box uses 1.2-3.1 GiB, and memory is ~90% of
-      // the bill (charged on what is given, per second while up). Fewer CPUs make a run longer: a make took 31 min on
-      // standard-4; MAX_JOB_MS (src/autopost.ts) stops a run at 100 min
-      "instance_type": "standard-3",
+      // 4 vCPU, 6 GiB, 8 GB (custom; was standard-4 = 4 vCPU, 12 GiB, 20 GB): Chrome exports without a GPU, so the CPU
+      // stays (CPU is billed on use, the more the shorter the run), but memory and disk are billed on what is given,
+      // per second while up, and the box uses 1.2-3.1 GiB and 1.7 GB (memory was ~90% of its bill)
+      "instance_type": { "vcpu": 4, "memory_mib": 6144, "disk_mb": 8000 },
       "max_instances": 1
     }
   ],
