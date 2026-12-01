@@ -20,6 +20,7 @@ only the platforms' official APIs, over `fetch` (Node 20+).
 | Name | What |
 | --- | --- |
 | `IG_USER_ID`, `IG_TOKEN` | the Instagram professional account's id and a token. New Meta apps get only "API setup with Unified login": a system user's token (`EAA…`, never ends; `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`), used on graph.facebook.com. An older "Instagram login" token (`IG…`, graph.instagram.com) is renewed by itself before its 60 days end and kept in the state |
+| (server) `OPENAI_API_KEY` | each video's title, hook, caption, hashtags and on-screen points are written by the AI for that video (POST /api/autopost/words, it reads our last titles so none repeats); without it, brand.json's words |
 | `FB_PAGE_ID`, `FB_PAGE_TOKEN` | the Page and a Page token with `pages_manage_posts`, `pages_read_engagement`, `read_insights`. With a system user's `IG_TOKEN` (EAA…) and the Page assigned to that user, `FB_PAGE_TOKEN` can stay empty: the Page's token is asked for with it |
 | `AUTOPOST_API`, `AUTOPOST_KEY` | the brand's server (https://shubix.in) and the maker's key (the same value on the API server) |
 | `PIXABAY_API_KEY`, `PEXELS_API_KEY` | free stock clips (pixabay.com/api/docs, pexels.com/api) |

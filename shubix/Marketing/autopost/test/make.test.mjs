@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { pickClips, chooseSong } from "../src/make.mjs";
+import { aiWords, pickClips, chooseSong } from "../src/make.mjs";
+import { nextPlan } from "../src/learn.mjs";
 import { merge, withRemoteState } from "../src/remote.mjs";
 import { stockClips } from "../src/stock.mjs";
 import { lengthOf, wordsFor } from "../src/words.mjs";
 import { wrap } from "../src/finish.mjs";
-import { publish } from "../src/run.mjs";
+import { publish, ready } from "../src/run.mjs";
 
 const still = () => 0;
 
@@ -18,14 +19,26 @@ describe("the day's song and clips", () => {
   ];
   it("its mood first, royalty-free first when YouTube is posted to, the least used, never one turned off", () => {
     assert.equal(chooseSong(songs, { mood: "energetic", youtube: false, rand: still }).id, "b");
-    assert.equal(chooseSong(songs, { mood: "energetic", youtube: true, rand: still }).id, "c");   // a used royalty-free song beats a fresh one YouTube cannot take
+    assert.equal(chooseSong(songs, { mood: "energetic", youtube: true, rand: still }).id, "a");   // royalty-free first; then the fresh one beats one used 4 times, whatever its mood
+    assert.equal(chooseSong(songs.filter((s) => s.id !== "a"), { mood: "energetic", youtube: true, rand: still }).id, "c");   // a used royalty-free song beats a fresh one YouTube cannot take
+  });
+  it("songs take turns: never one of the last videos' songs while others are left", () => {
+    const many = ["s1", "s2", "s3"].map((id) => ({ id, moods: ["happy"], royaltyFree: true, uses: 0 }));
+    assert.equal(chooseSong(many, { mood: "happy", youtube: true, recent: ["s1", "s2"], rand: still }).id, "s3");
+    assert.ok(["s1", "s2", "s3"].includes(chooseSong(many, { mood: "happy", youtube: true, recent: ["s1", "s2", "s3"], rand: still }).id));
+  });
+  it("clips: 7 untagged -> a share of them (4-7), not always all, the least used among them", () => {
+    const seven = Array.from({ length: 7 }, (_, i) => ({ id: String(i), topic: "", uses: i < 2 ? 0 : 9 }));
+    const sizes = new Set();
+    for (let k = 0; k < 40; k++) { const p = pickClips(seven, { topic: "", count: 8 }); sizes.add(p.own.length); assert.ok(p.own.length >= 4 && p.own.length <= 7); }
+    assert.ok(sizes.size > 1 || !sizes.has(7), [...sizes].join());
   });
   it("no songs: none", () => assert.equal(chooseSong([], { mood: "x", youtube: true }), null));
   const ids = (p) => p.own.map((c) => c.id);
   it("clips: 3 tagged with the topic -> only those, least used first", () => {
     const clips = [{ id: "1", topic: "gym", uses: 2 }, { id: "2", topic: "", uses: 0 }, { id: "3", topic: "Gym", uses: 0 }, { id: "4", topic: "gym", uses: 1 }, { id: "5", topic: "gym", on: false }];
     const p = pickClips(clips, { topic: "gym", count: 8 });
-    assert.deepEqual([ids(p), p.topic, p.stock], [["3", "4", "1"], "gym", false]);
+    assert.deepEqual([ids(p).sort(), p.topic, p.stock], [["1", "3", "4"], "gym", false]);
   });
   it("clips: too few tagged and stock can find it -> the tagged and stock, the topic kept", () => {
     const p = pickClips([{ id: "1", topic: "gym" }, { id: "2", topic: "" }], { topic: "gym", count: 8, stock: true });
@@ -193,5 +206,33 @@ describe("posting times from Admin", () => {
     const now = Date.UTC(2026, 10, 30, 0, 0);   // 05:30 IST
     const at = slot2({ hours: ["18:30"], utcOffsetMinutes: 330 }, [], now);
     assert.equal(new Date(at).toISOString(), "2026-11-30T13:00:00.000Z");   // 18:30 IST
+  });
+});
+
+describe("every video its own words, mix and hashtags", () => {
+  const plan = { kind: "why-shubix", lang: "hinglish", hook: "question", topic: "", length: "13-20s" };
+  it("the AI's words are used, shaped for the video (Hinglish voice, its points as the tips)", async () => {
+    let asked = null;
+    const api = { words: async (b) => { asked = b; return { words: { title: "Reel edit mein ghante? Ab nahi #shorts", hook: { screen: "Reel abhi bhi haath se?", say: "रील अभी भी हाथ से?" }, caption: "Ek tap, beat pe cuts.", hashtags: ["#reels", "#hinglish"], points: ["Beat khud", "Free", "No watermark"] } }; } };
+    const w = await aiWords(api, plan, { seconds: 14, clips: 5, song: "Hola", credit: "Song: X (CC BY)" });
+    assert.equal(asked.plan.kind, "why-shubix");
+    assert.deepEqual([w.title, w.hook, w.voice, w.tips.length, w.hashtags], ["Reel edit mein ghante? Ab nahi #shorts", "Reel abhi bhi haath se?", "hi", 3, ["#reels", "#hinglish"]]);
+    assert.equal(w.caption, "Ek tap, beat pe cuts.\nSong: X (CC BY)");
+  });
+  it("no AI (refused, or no server): null, so brand.json's words are used; its why-shubix shows reasons", async () => {
+    assert.equal(await aiWords({ words: async () => { throw new Error("503"); } }, plan, {}), null);
+    assert.equal(await aiWords({}, plan, {}), null);
+    const config = { words: { hinglish: { hooks: { question: ["Q?"] }, captions: { "why-shubix": ["C"] }, tips: [["t1", "t2", "t3"]], reasons: [["r1", "r2", "r3"]] } } };
+    assert.deepEqual(wordsFor(config, plan, { rand: still }).tips, ["r1", "r2", "r3"]);
+  });
+  it("before any video is measured, every option can be planned (not always the first one)", () => {
+    const choices = { hook: ["result-first", "question", "number", "challenge"] }, seen = new Set();
+    for (let i = 0; i < 60; i++) seen.add(nextPlan([], choices, { explore: 0 }).plan.hook);
+    assert.ok(seen.size >= 3, [...seen].join());
+  });
+  it("the video's own hashtags come first, then the brand's, each once", () => {
+    const st = { config: { mode: "approve", hashtags: ["#shubix", "#reels"], link: "" }, jobs: [{ jobId: "j", plan: {} }] };
+    const j = ready(st, "j", "https://v", 10, "T", "Cap", ["#Reels", "#weddingreels", "bad tag"]);
+    assert.equal(j.caption, "Cap\n\n#Reels #weddingreels #shubix");
   });
 });

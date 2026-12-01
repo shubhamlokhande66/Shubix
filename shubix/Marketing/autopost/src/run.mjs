@@ -86,9 +86,10 @@ export function plan(state, now = Date.now(), rand = Math.random) {
   state.jobs.push(job); return job;
 }
 
-export function ready(state, jobId, videoUrl, seconds, title, caption) {
+export function ready(state, jobId, videoUrl, seconds, title, caption, more = []) {
   const j = state.jobs.find((x) => x.jobId === jobId); if (!j) throw new Error(`no plan ${jobId}`);
-  const C = state.config, tags = (C.hashtags || []).join(" "), link = C.link ? `\n${C.link}` : "";
+  // this video's own hashtags (the AI's) first, then the brand's; each once, at most 12
+  const C = state.config, seen = new Set(), tags = [...more, ...(C.hashtags || [])].filter((t) => { const k = String(t).toLowerCase(); return /^#\S+$/.test(t) && !seen.has(k) && seen.add(k); }).slice(0, 12).join(" "), link = C.link ? `\n${C.link}` : "";
   Object.assign(j, { videoUrl, seconds: +seconds, title: String(title).slice(0, 100), caption: `${caption || title}${link}\n\n${tags}`.trim(), status: C.mode === "auto" ? "approved" : "waiting" });
   return j;
 }
@@ -177,10 +178,10 @@ async function main() {
       log(`making ${job.jobId}: ${JSON.stringify(job.plan)}, posted at ${new Date(job.postAt).toISOString()}`);
       // 2. the video (long: no state held meanwhile)
       let made;
-      try { made = await makeVideo({ job, config, api, env, tmp: path.join(env.RUNNER_TEMP || dir, "autopost-make", job.jobId), runMaker: runMakerCommand(config.maker, dir, env), log, stockUsed, refUrl }); }
+      try { made = await makeVideo({ job, config, api, env, tmp: path.join(env.RUNNER_TEMP || dir, "autopost-make", job.jobId), runMaker: runMakerCommand(config.maker, dir, env), log, stockUsed, refUrl, recentSongs: (now0.state.jobs || []).filter((j) => j.song?.id).slice(-3).map((j) => j.song.id) }); }
       catch (e) { failed++; log(`${job.jobId}: FAILED ${e.message}`); await withState((st) => { const j = st.jobs.find((x) => x.jobId === job.jobId); if (j) { j.status = "failed"; j.error = String(e.message).slice(0, 300); } }); continue; }
       // 3. told to the state: waiting for approval (or approved, mode "auto")
-      await withState((st) => { const j = ready(st, job.jobId, made.videoUrl, made.seconds, made.title, made.caption);
+      await withState((st) => { const j = ready(st, job.jobId, made.videoUrl, made.seconds, made.title, made.caption, made.hashtags);
         Object.assign(j, { plan: made.plan, hook: made.hook, say: made.say, noMusicUrl: made.noMusicUrl || undefined, song: made.song, noYoutube: made.noYoutube, clips: made.clips, madeAt: Date.now() });
         st.stockUsed = [...new Set([...(st.stockUsed || []), ...made.clips.stock])].slice(-3000); log(`${j.jobId}: ${j.status}`); });
     }

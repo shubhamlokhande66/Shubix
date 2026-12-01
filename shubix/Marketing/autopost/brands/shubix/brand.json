@@ -17,7 +17,10 @@
   "explore": 0.2,
   "noRepeat": [
     "kind",
-    "topic"
+    "topic",
+    "hook",
+    "lang",
+    "length"
   ],
   "synthetic": false,
   "link": "Free on Shubix: https://shubix.in/?src={src}",
@@ -34,7 +37,8 @@
       "app-demo",
       "copy-style",
       "tip",
-      "reel"
+      "reel",
+      "why-shubix"
     ],
     "hook": [
       "result-first",
@@ -124,6 +128,11 @@
           "Copy any Reel style in 1 tap",
           "Same cuts. Your clips.",
           "Like a Reel? Copy its style"
+        ],
+        "why-shubix": [
+          "Why edit Reels by hand?",
+          "Stop dragging clips on a timeline",
+          "Your Reel, cut on the beat, by itself"
         ]
       },
       "captions": {
@@ -146,6 +155,10 @@
         "reel": [
           "A {topic} Reel, edited by Shubix in one tap: cuts on the beat, the best moments first.",
           "No timeline, no editing. Just your {topic} clips and a song."
+        ],
+        "why-shubix": [
+          "Editing a Reel by hand means finding every beat yourself. Shubix finds them and cuts there, in one tap. Free, no watermark.",
+          "No timeline, no keyframes, no watermark. Add clips and a song, Shubix makes the Reel."
         ]
       },
       "tips": [
@@ -166,7 +179,19 @@
         ]
       ],
       "end": "Free on shubix.in",
-      "voice": "en"
+      "voice": "en",
+      "reasons": [
+        [
+          "Finds the beats by itself",
+          "Copy any Reel's style",
+          "Free, no watermark"
+        ],
+        [
+          "One tap, no timeline",
+          "Best moments picked for you",
+          "Hindi and Marathi voices"
+        ]
+      ]
     },
     "hinglish": {
       "hooks": {
@@ -231,24 +256,37 @@
             "screen": "Same cuts. Tumhari clips.",
             "say": "वही कट्स, तुम्हारी क्लिप्स।"
           }
+        ],
+        "why-shubix": [
+          {
+            "screen": "Reel abhi bhi haath se edit?",
+            "say": "रील अभी भी हाथ से एडिट करते हो?"
+          },
+          {
+            "screen": "Timeline pe ghante mat lagao",
+            "say": "टाइमलाइन पर घंटे मत लगाओ।"
+          }
         ]
       },
       "captions": {
         "before-after": [
-          "पहले: {clips} कच्ची क्लिप्स। बाद में: Shubix पर एक टैप। कट्स बीट पर अपने आप।",
-          "कच्ची क्लिप्स से रील, बिना एडिटिंग। Shubix ने एक टैप में कर दिया।"
+          "Pehle: {clips} raw clips. Baad mein: Shubix pe ek tap. Cuts beat pe apne aap.",
+          "Raw clips se Reel, bina editing ke. Shubix ne ek tap mein kar diya."
         ],
         "app-demo": [
-          "यही पूरा एडिट है: गाना चुनो, क्लिप्स डालो, एक टैप। Shubix बीट ढूंढकर उसी पर काटता है।"
+          "Yahi poora edit hai: song chuno, clips daalo, ek tap. Shubix beat dhoondh ke usi pe cut karta hai."
         ],
         "copy-style": [
-          "कोई रील पसंद आई? Shubix को दो: Copy a Reel उसके कट्स, मूव्स और लुक आपकी क्लिप्स पर लगा देता है।"
+          "Koi Reel pasand aayi? Shubix ko do: Copy a Reel uske cuts, moves aur look tumhari clips pe laga deta hai."
         ],
         "tip": [
-          "अगली रील के लिए सेव कर लो। Shubix ये सब अपने आप करता है।"
+          "Agli Reel ke liye save kar lo. Shubix ye sab apne aap karta hai."
         ],
         "reel": [
-          "Shubix से एक टैप में बनी रील: बीट पर कट्स, सबसे अच्छे पल पहले।"
+          "Shubix se ek tap mein bani Reel: beat pe cuts, best moments pehle."
+        ],
+        "why-shubix": [
+          "Har beat khud dhoondhna, har clip khud kaatna? Shubix ye sab ek tap mein karta hai. Free, bina watermark."
         ]
       },
       "tips": [
@@ -264,7 +302,19 @@
         ]
       ],
       "end": "Free: shubix.in",
-      "voice": "hi"
+      "voice": "hi",
+      "reasons": [
+        [
+          "Beat khud dhoondhta hai",
+          "Kisi bhi Reel ka style copy",
+          "Free, koi watermark nahi"
+        ],
+        [
+          "Ek tap, koi timeline nahi",
+          "Best moments khud chunta hai",
+          "Hindi, Marathi voice"
+        ]
+      ]
     },
     "marathi": {
       "hooks": {
@@ -309,6 +359,12 @@
             "screen": "Kontyahi Reel cha style copy kara",
             "say": "कोणत्याही रीलचा स्टाइल, तुमच्या क्लिप्सवर."
           }
+        ],
+        "why-shubix": [
+          {
+            "screen": "Ajun Reel hatane edit karta?",
+            "say": "अजून रील हाताने एडिट करता?"
+          }
         ]
       },
       "captions": {
@@ -326,6 +382,9 @@
         ],
         "reel": [
           "Shubix ने एका टॅपमध्ये बनवलेली रील: बीटवर कट्स, सर्वात छान क्षण आधी."
+        ],
+        "why-shubix": [
+          "प्रत्येक बीट स्वतः शोधायचा, प्रत्येक क्लिप स्वतः कापायची? Shubix हे सगळं एका टॅपमध्ये करतो. फ्री, वॉटरमार्क नाही."
         ]
       },
       "tips": [
@@ -336,7 +395,14 @@
         ]
       ],
       "end": "Free: shubix.in",
-      "voice": "mr"
+      "voice": "mr",
+      "reasons": [
+        [
+          "Beat aapoaap shodhto",
+          "Kontyahi Reel cha style",
+          "Free, watermark nahi"
+        ]
+      ]
     }
   },
   "videosPerRun": 2,

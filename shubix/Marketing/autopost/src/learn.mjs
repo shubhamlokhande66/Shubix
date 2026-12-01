@@ -28,7 +28,8 @@ export function nextPlan(posts, choices, { explore = 0.2, rand = Math.random } =
   for (const [dim, opts] of Object.entries(choices)) {
     const rows = opts.map((o) => ({ o, ...t[dim][o] }));
     if (rand() < explore) { const least = Math.min(...rows.map((r) => r.n)), few = rows.filter((r) => r.n === least); plan[dim] = few[Math.floor(rand()*few.length)].o; why[dim] = "trying it (least tried)"; }
-    else { rows.sort((a, b) => b.mean - a.mean || a.n - b.n); plan[dim] = rows[0].o; why[dim] = rows[0].n ? `best so far (${rows[0].n} videos)` : "no data yet"; }
+    // equal ones (all of them before any video is measured) in a random order: else the first option won every time
+    else { for (const r of rows) r.r = rand(); rows.sort((a, b) => b.mean - a.mean || a.n - b.n || a.r - b.r); plan[dim] = rows[0].o; why[dim] = rows[0].n ? `best so far (${rows[0].n} videos)` : "no data yet"; }
   }
   return { plan, why };
 }

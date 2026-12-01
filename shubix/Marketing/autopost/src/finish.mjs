@@ -52,7 +52,7 @@ export async function cutSong(src, out, len) {
  *  - "before-after": up to 4 raw clips (0.6 s each, BEFORE) then the Reel (AFTER)
  *  - "app-demo": the studio filmed at work (sped up to ~6 s, on its own blurred copy), then the Reel; the song all along
  *  - "copy-style": the Reel copied (ref) beside Shubix's copy of it, ORIGINAL / SHUBIX COPY
- *  - "tip": the Reel with the brand's tips on screen one after another
+ *  - "tip": the Reel with the brand's tips on screen one after another ("why-shubix": its reasons, the same way)
  *  - otherwise ("reel"): the Reel with its hook */
 export async function finish({ reel, out, hook, kind, raw = [], tmp, recording = null, marks = {}, song = null, ref = null, tips = [] }) {
   fs.mkdirSync(tmp, { recursive: true });
@@ -83,7 +83,8 @@ export async function finish({ reel, out, hook, kind, raw = [], tmp, recording =
       `${text(hookFile, { ...HOOK, y: "h*0.08" })},drawtext=fontfile='${esc(FONT)}':textfile='${esc(L)}':fontsize=40:fontcolor=white:x=270-text_w/2:y=420,drawtext=fontfile='${esc(FONT)}':textfile='${esc(R)}':fontsize=40:fontcolor=0xE8B04A:x=810-text_w/2:y=420[v];` +
       `[0:a]${AUD},atrim=0:${len}[a]`;
     await run("ffmpeg", ["-y", "-v", "error", "-i", reel, "-i", ref, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", ...enc, out]);
-  } else if (kind === "tip" && tips.length) {
+  } else if ((kind === "tip" || kind === "why-shubix") && tips.length) {
+    // "why-shubix": its reasons shown like tips
     // the tips end before the end card (its last 1.8 s)
     const len = await seconds(reel), each = Math.max(1.6, Math.min(4, (len - 2.5 - 2) / tips.length));
     const chain = tips.map((t, i) => text(words(tmp, `tip${i}.txt`, t), { y: "h*0.60", from: (2.5 + i * each).toFixed(2), until: (2.5 + (i + 1) * each - 0.15).toFixed(2), size: 70 })).join(",");
