@@ -242,6 +242,7 @@ export type FreeSong = { id: string; title: string; creator: string; licence: st
 /** the brand's own raw clip for the marketing videos */
 export type AutopostClip = { id: string; name: string; topic: string; dur: number; width: number; height: number; on: boolean; uses: number; lastUsed: string | null; createdAt: string; url: string };
 /** a marketing video (shubix/Marketing/autopost): planned, made (waiting), approved, posted, skipped, missed, failed */
+export interface AutopostRunStatus { known: boolean; busy: boolean; what?: string; startedAt?: number; stage?: string; expectMin?: number; last?: { what: string; startedAt: number; endedAt: number; ok: boolean } }
 export interface AutopostSettings { runner: "github" | "cloudflare"; times: string[]; updatedAt: number | null }
 export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string>; title?: string; caption?: string; hook?: string; videoUrl?: string; noMusicUrl?: string; say?: string; seconds?: number; error?: string;
   noYoutube?: boolean; song?: { name: string; royaltyFree: boolean; credit: string }; posts: { platform: string; remoteId?: string; error?: string; at: number; day?: { views?: number; likes?: number }; score?: number }[] };
@@ -412,6 +413,8 @@ export const api = {
    * and the posting times (India time, "13:00") */
   autopostSettings: () => request<AutopostSettings>("/api/admin/autopost/runner"),
   /** Admin → Autopost → Make a video now / Post now: the scheduled run started at once, where Autopost runs */
+  /** Admin → Autopost → Run now: what is running on Cloudflare now, its stage, and how the last run ended */
+  autopostRunStatus: () => request<AutopostRunStatus>("/api/admin/autopost/run"),
   runAutopostNow: (what: "make" | "publish") => request<{ started: boolean; on: AutopostSettings["runner"]; open?: string; message: string }>("/api/admin/autopost/run", { method: "POST", body: JSON.stringify({ what }) }, 120_000),
   setAutopostSettings: (v: { runner?: AutopostSettings["runner"]; times?: string[] }) => request<AutopostSettings>("/api/admin/autopost/runner", { method: "PUT", body: JSON.stringify(v) }),
   deleteAutopostJob: (id: string) => request<{ ok: boolean }>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),

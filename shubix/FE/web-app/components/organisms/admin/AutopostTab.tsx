@@ -52,7 +52,7 @@ function AutopostSettingsCard() {
   const q = useQuery({ queryKey: ["admin", "autopost-settings"], queryFn: api.autopostSettings });
   const set = useMutation({ meta: { errorShown: true }, mutationFn: api.setAutopostSettings, onSuccess: (d) => { qc.setQueryData(["admin", "autopost-settings"], d); setTimes(null); } });
   const [times, setTimes] = useState<string[] | null>(null), [add, setAdd] = useState("");
-  const now = useMutation({ meta: { errorShown: true }, mutationFn: api.runAutopostNow, onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] }) });
+  const now = useMutation({ meta: { errorShown: true }, mutationFn: api.runAutopostNow, onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] }); void qc.invalidateQueries({ queryKey: ["admin", "autopost-run"] }); } });
   const saved = q.data?.times ?? [], shown = times ?? saved, runner = set.isPending && set.variables?.runner ? set.variables.runner : q.data?.runner;
   const changed = times !== null && times.join() !== saved.join();
   const addTime = () => { if (!/^([01]\d|2[0-3]):(00|30)$/.test(add) || shown.includes(add) || shown.length >= 4) return; setTimes([...shown, add].sort()); setAdd(""); };
@@ -109,10 +109,38 @@ function AutopostSettingsCard() {
           {now.data && <span className="text-[12.5px] text-muted">{now.data.message}</span>}
           {now.data?.open && <a href={now.data.open} target="_blank" rel="noreferrer" className="text-[12.5px] font-semibold text-brand underline">Open Actions ↗</a>}
         </div>
+        <RunStatusLine />
       </div>
       {(q.isError || set.isError || now.isError) && <ErrorBanner message={errorMessage(q.error ?? set.error ?? now.error)} />}
     </Card>
   );
+}
+
+const hm = (ms: number) => new Date(ms).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+const WHAT: Record<string, string> = { make: "Making a video", publish: "Posting the due videos", report: "Writing the report" };
+
+/** what Autopost is doing now on Cloudflare: started when, at which stage, ready about when; and how the last run
+ * ended. Asked every 20 seconds while a job runs, every 2 minutes otherwise. */
+function RunStatusLine() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["admin", "autopost-run"], queryFn: api.autopostRunStatus, refetchInterval: (x) => (x.state.data?.busy ? 20_000 : 120_000) });
+  const s = q.data, [wasBusy, setWasBusy] = useState(false);
+  // a job just ended: the Videos list shows its video
+  if (s && wasBusy !== s.busy) { setWasBusy(s.busy); if (!s.busy) void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] }); }
+  if (!s?.known) return null;
+  if (s.busy && s.startedAt) {
+    const mins = Math.max(0, Math.round((Date.now() - s.startedAt) / 60000)), expect = s.expectMin ?? 30, pct = Math.min(95, Math.round((mins / expect) * 100));
+    return (
+      <div className="grid gap-1.5 rounded-lg border border-line bg-surface-2 p-3" role="status">
+        <span className="text-[13px] font-semibold">{WHAT[s.what ?? ""] ?? "Running"} — started {hm(s.startedAt)} ({mins} min ago)</span>
+        <ProgressBar value={pct} label="How far the run is" size="sm" />
+        <span className="text-[12.5px] text-muted">Now: {s.stage}. {mins < expect ? `Ready about ${hm(s.startedAt + expect * 60000)} (it takes about ${expect} min).` : "Taking longer than usual: it is still working."}
+          {s.what === "make" ? " The video then waits in Videos below for your approval; it is posted only after you approve it, at its time." : ""}</span>
+      </div>
+    );
+  }
+  if (s.last) return <span className="text-[12.5px] text-muted">Nothing running now. Last run: {WHAT[s.last.what]?.toLowerCase() ?? s.last.what}, {s.last.ok ? "done" : "did not finish"} at {hm(s.last.endedAt)} ({Math.round((s.last.endedAt - s.last.startedAt) / 60000)} min).</span>;
+  return <span className="text-[12.5px] text-muted">Nothing running now.</span>;
 }
 
 // ------------------------------------------------------------------ Videos: waiting for approval, and what was posted

@@ -84,3 +84,38 @@ export async function runAutopostNow(what: "make" | "publish"): Promise<{ starte
   if (!r || r.status !== 204) return { started: false, on: runner, open: ACTIONS, message: "GitHub did not start it: open Actions → Autopost → Run workflow." };
   return { started: true, on: runner, open: ACTIONS, message: `${word} on GitHub (it starts in a minute; a video takes 20-30 minutes).` };
 }
+
+/** where a running job has got to, in words, from the box's own log (its last line that says a stage). No file names,
+ * no errors: only the stage. Later stages are looked for first. */
+const STAGES: [RegExp, string][] = [
+  [/: (waiting|approved)$/, "Done: the video waits for you in Videos"],
+  [/ (instagram|facebook|youtube): (posted|DRY RUN|not posted|FAILED)/, "Posting"],
+  [/^made /, "Saving the video"],
+  [/^words( by AI)?:/, "Adding the hook, voice and end card"],
+  [/^clips:/, "The studio is cutting the Reel (the longest part)"],
+  [/^song:/, "Getting the clips"],
+  [/^making /, "Choosing the song"],
+  [/^(trends |no trends today)/, "Planning the video"],
+  [/^== (make|publish|report)$/, "Starting"],
+];
+const stageOf = (log: string[]) => {
+  const plain = log.map((l) => l.replace(/^\d\d:\d\d:\d\d /, ""));
+  for (const [re, words] of STAGES) if (plain.some((l) => re.test(l))) return words;
+  return "Starting";
+};
+export interface RunStatus { known: boolean; busy: boolean; what?: string; startedAt?: number; stage?: string; expectMin?: number; last?: { what: string; startedAt: number; endedAt: number; ok: boolean } }
+/** Admin → Autopost → Run now: is a job running on Cloudflare, since when, at which stage, about how long it takes,
+ * and how the last one ended. GitHub runs are seen on the Actions page (known: false). */
+export async function autopostRunStatus(): Promise<RunStatus> {
+  const { runner } = await getAutopostSettings();
+  const url = env("AUTOPOST_WORKER_URL", "").replace(/\/$/, ""), key = env("AUTOPOST_KEY", "");
+  if (runner !== "cloudflare" || !url || !key) return { known: false, busy: false };
+  const r = await fetch(`${url}/status`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+  if (!r?.ok) return { known: false, busy: false };
+  const s = await r.json().catch(() => null) as { busy?: boolean; job?: { what: string; startedAt: number } | null; last?: RunStatus["last"] | null; log?: string[] } | null;
+  if (!s) return { known: false, busy: false };
+  const last = s.last ?? undefined;
+  const what = s.job?.what, took = last && last.ok && last.what === what ? Math.round((last.endedAt - last.startedAt) / 60000) : 0;
+  return { known: true, busy: !!s.busy, what, startedAt: s.job?.startedAt, stage: s.busy ? stageOf(s.log ?? []) : undefined,
+    expectMin: what ? took || (what === "make" ? 30 : 5) : undefined, last };
+}
