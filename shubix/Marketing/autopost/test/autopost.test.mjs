@@ -62,6 +62,23 @@ describe("the day's flow", () => {
     approve(s, j.jobId); await publish(s, [P], { now: j.postAt + 1, log: () => {} }); await publish(s, [P], { now: j.postAt + 2, log: () => {} });
     assert.equal(s.posts.length, 1); assert.equal(j.status, "posted");
   });
+  it("a platform that failed is tried again (up to 3 times in the day), one that posted never again", async () => {
+    const s = state({ dryRun: false }), j = plan(s, 0, () => 0.9); ready(s, j.jobId, "https://cdn/v.mp4", 14, "T"); approve(s, j.jobId);
+    let fb = 0, ig = 0; const FB = { name: "facebook", publish: async () => { fb++; return { remoteId: "F" }; } };
+    const IG = { name: "instagram", publish: async () => { ig++; if (ig < 2) throw new Error("wait is not a function"); return { remoteId: "I" }; } };
+    await publish(s, [IG, FB], { now: j.postAt + 1, log: () => {} });
+    assert.equal(j.status, "posted"); assert.equal(fb, 1); assert.equal(ig, 1);
+    await publish(s, [IG, FB], { now: j.postAt + 2, log: () => {} });
+    assert.equal(fb, 1); assert.equal(ig, 2); assert.equal(s.posts.filter((p) => p.remoteId).length, 2);
+    await publish(s, [IG, FB], { now: j.postAt + 3, log: () => {} });
+    assert.equal(fb, 1); assert.equal(ig, 2);
+    const BAD = { name: "instagram", publish: async () => { throw new Error("x"); } }, s2 = state({ dryRun: false }), k = plan(s2, 0, () => 0.9);
+    ready(s2, k.jobId, "https://cdn/v.mp4", 14, "T"); approve(s2, k.jobId);
+    for (let i = 1; i <= 5; i++) await publish(s2, [BAD], { now: k.postAt + i, log: () => {} });
+    assert.equal(s2.posts.length, 3); assert.equal(k.status, "failed");
+    await publish(s2, [{ name: "instagram", publish: async () => ({ remoteId: "x" }) }], { now: k.postAt + 86400001, log: () => {} });
+    assert.equal(s2.posts.length, 3);   // a day late: never
+  });
   it("a dry run posts nothing", async () => {
     const s = state({ mode: "auto" }), j = plan(s, 0, () => 0.9); ready(s, j.jobId, "https://cdn/v.mp4", 14, "T");
     let called = 0; await publish(s, [{ name: "instagram", publish: async () => { called++; return { remoteId: "x" }; } }], { now: j.postAt + 1, log: () => {} });

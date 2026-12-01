@@ -110,9 +110,16 @@ export async function publish(state, platforms, { now = Date.now(), log = consol
   const C = state.config, dry = C.dryRun !== false;
   // a video not posted within a day of its hour is not posted late (its moment is gone; tomorrow's comes)
   for (const j of state.jobs.filter((x) => ["planned", "waiting", "approved"].includes(x.status) && x.postAt < now - DAY)) { const was = j.status; j.status = "missed"; log(`${j.jobId}: missed (${was === "planned" ? "not made" : was === "waiting" ? "not approved" : "not posted"} in time)`); }
-  for (const j of state.jobs.filter((x) => x.status === "approved" && x.postAt <= now)) {
-    let any = false;
+  // a platform that failed (a broken token, a bug) is tried again by the next runs within the day, up to 3 times; the
+  // ones that posted are never posted again (guard.mjs: "already posted")
+  const tries = (j, name) => (state.posts || []).filter((p) => p.jobId === j.jobId && p.platform === name && p.error).length;
+  const done = (j, name) => (state.posts || []).some((p) => p.jobId === j.jobId && p.platform === name && p.remoteId);
+  const retry = (j) => ["posted", "failed"].includes(j.status) && j.postAt > now - DAY && j.postAt <= now;
+  for (const j of state.jobs.filter((x) => (x.status === "approved" && x.postAt <= now) || retry(x))) {
+    const again = j.status !== "approved";
+    let any = again && j.status === "posted";
     for (const P of platforms) {
+      if (again && (done(j, P.name) || !tries(j, P.name) || tries(j, P.name) >= 3)) continue;
       if (P.name === "youtube" && j.noYoutube) { log(`${j.jobId} youtube: not posted (its song is not royalty-free)`); continue; }
       const post = { ...j, caption: captionFor(j.caption, C, P.name, j.jobId), synthetic: !!C.synthetic }, bad = problems(post, P.name, state, now);
       if (bad.length) { log(`${j.jobId} ${P.name}: not posted (${bad.join(", ")})`); continue; }
