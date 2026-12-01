@@ -688,7 +688,9 @@ async function subjectPop(auto = false){
   try{
     let best = null;
     for(const i of shots){
-      const e = ES.edit[i], src = ES.sources[e.src], c0 = EH.csOf(e, 0); if(!src || c0.rot || c0.fh || c0.fv || e.flick || e.black || crossesScene(src, srcPos(e, 0) - 0.05, srcPos(e, 0) + 0.6)) continue;   // a turned or mirrored picture, or a scene change at the shot's start: its cut-out would not line up
+      if(ES.editGen !== gen) break;   // the Reel was made again meanwhile: its shots are not these
+      const e = ES.edit[i]; if(!e) continue;
+      const src = ES.sources[e.src], c0 = EH.csOf(e, 0); if(!src || c0.rot || c0.fh || c0.fv || e.flick || e.black || crossesScene(src, srcPos(e, 0) - 0.05, srcPos(e, 0) + 0.6)) continue;   // a turned or mirrored picture, or a scene change at the shot's start: its cut-out would not line up
       let r = null; try{ r = await EH.popMask(src.path, srcPos(e, 0)); }catch(err){ continue; }
       if(!r || ES.editGen !== gen) continue;
       const f = popScore(r.mask, r.rgba);

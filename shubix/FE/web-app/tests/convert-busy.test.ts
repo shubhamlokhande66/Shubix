@@ -35,7 +35,7 @@ describe("converting on Shubix", () => {
     busy = 2;
     const p = convertOnServer(file());
     await vi.advanceTimersByTimeAsync(120_000);
-    await expect(p).resolves.toBeInstanceOf(Blob);
+    expect(await p).toMatchObject({ size: 3, type: "video/mp4" });
     expect(sent).toBe(3);
   });
   it("many clips: at most 2 are sent at once, all are converted", async () => {

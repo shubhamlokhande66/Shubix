@@ -1484,6 +1484,9 @@ function makeCard(f){
  * fingerprint): opening a draft again, or adding the same clip again, uses it at once. SCAN_V: raise it when the reading
  * changes so old results are read again. They go with their clip's file (lib/drafts.ts deleteDraft; keptSweep for leftovers). */
 const SCAN_V = 3;
+// the saved edit copies' version: 3 since 2026-12-01, when Android stopped refusing the copy's bitrate (until then the copy
+// was recorded live from the player and missed pictures: a Reel froze 4-5 frames and jumped); older ones are made again
+const EDIT_COPY_V = 3, LIGHT_COPY_V = 2;   // light (preview-only) copies come from the same maker: 2 since then too
 async function keptGet(pre, f){ if(typeof indexedDB === 'undefined' || !f) return null; try{ return await idb('files', 'readonly', s => s.get(pre + fileFp(f))) || null; }catch(e){ return null; } }
 function keptPut(pre, f, val){ if(typeof indexedDB === 'undefined' || !f) return Promise.resolve(); return idb('files', 'readwrite', s => s.put(val, pre + fileFp(f))).catch(e => { console.info('clip reading not kept:', e && e.message); }); }
 async function scanGet(src){
@@ -1619,7 +1622,7 @@ async function makeEditCopy(src, dd, facts, plan, playable){
     rlog('compress', 'Smooth copy ready: ' + src.name + ' · ' + mb2(was) + ' MB → ' + mb2(now) + ' MB' + (was ? ' (' + Math.round((1 - now/was)*100) + '% smaller)' : ''), { beforeMb: mb2(was), afterMb: mb2(now), w: src.edW, h: src.edH, how: src.edHow || (r ? 'this device' : 'server') }, 'info', performance.now() - copyT0); }
   previewBatchCompressed++;
   previewBatchShow(src, 'Smooth copy ready (' + previewBatchCompressed + '/' + previewBatchDetected + '). Reading your videos…', 1);
-  try{ await keptPut('p:', src.file, { v: 2, edit: true, audio: !!src.edAudio, blob: src.edFile, width: src.edW, height: src.edH, mime: src.edFile.type || '', fps: r && r.plan && r.plan.fps || 30 }); }catch(e){}
+  try{ await keptPut('p:', src.file, { v: EDIT_COPY_V, edit: true, audio: !!src.edAudio, blob: src.edFile, width: src.edW, height: src.edH, mime: src.edFile.type || '', fps: r && r.plan && r.plan.fps || 30 }); }catch(e){}
   return true;
 }
 // what the person sees when a heavy clip could not get its copy (it is kept, but may lag)
@@ -1643,7 +1646,8 @@ async function compressHighResolutionPreview(src, dd){
   const cached = await keptGet('p:', src.file);
   // (a copy kept without its picture, made before previewProxy.ts checked for one, is not used: it is made again)
   // (a copy kept at 30 fps of footage filmed at 60, made before 2026-11-30, is made again at 60: its slowed shots went in jerks)
-  const pictured = cached && cached.blob instanceof Blob && (heavy ? cached.v === 2 && cached.edit && (cached.fps || 30) >= (plan.fps || 30) : cached.v === 1 && cached.blob.size < src.file.size) && await hasPicture(cached.blob);
+  // (a copy kept before 2026-12-01 (v 2) may have been recorded live from the player on Android, missing pictures: made again)
+  const pictured = cached && cached.blob instanceof Blob && (heavy ? cached.v === EDIT_COPY_V && cached.edit && (cached.fps || 30) >= (plan.fps || 30) : cached.v === LIGHT_COPY_V && !cached.edit && cached.blob.size < src.file.size) && await hasPicture(cached.blob);
   if(pictured){
     if(cached.edit){ src.edFile = cached.blob; src.edW = cached.width || 0; src.edH = cached.height || 0; src.edAudio = !!cached.audio; src.edFps = cached.fps || 30; }
     else src.lightFile = cached.blob;
@@ -1692,7 +1696,7 @@ async function lightCopy(src, dd, plan){
     if(result && result.blob && result.blob.size<src.file.size){
       const oldUrl=src.url; src.url=URL.createObjectURL(result.blob); swapSrc(src); src.lightFile=result.blob; src.previewProxy=true; src.proxySize=result.blob.size; src.proxyW=result.plan.width; src.proxyH=result.plan.height; src.proxyMime=result.blob.type; src.proxyStatus='Success'; src.proxyReason='Downscaled preview generated successfully.';
       // Persist the compressed preview separately; export always keeps using the original File.
-      await keptPut('p:', src.file, { v: 1, blob: result.blob, width: result.plan.width, height: result.plan.height, mime: result.blob.type || '' });
+      await keptPut('p:', src.file, { v: LIGHT_COPY_V, blob: result.blob, width: result.plan.width, height: result.plan.height, mime: result.blob.type || '' });
       try{URL.revokeObjectURL(oldUrl);}catch(e){}
       updateClipHoverInfo(src);
       previewBatchCompressed++;
@@ -1714,7 +1718,7 @@ async function rescueClip(src, dd){
   if(src.edFile || src.rescueTried) return false;
   src.rescueTried = true;
   const cached = await keptGet('p:', src.file).catch(() => null);
-  if(cached && cached.v === 2 && cached.edit && cached.blob instanceof Blob && await hasPicture(cached.blob)){ setEditCopy(src, cached.blob, cached.width || 0, cached.height || 0, cached.audio ? 'server' : 'player'); return true; }
+  if(cached && cached.v === EDIT_COPY_V && cached.edit && cached.blob instanceof Blob && await hasPicture(cached.blob)){ setEditCopy(src, cached.blob, cached.width || 0, cached.height || 0, cached.audio ? 'server' : 'player'); return true; }
   const probe = await probeVideo(src.file).catch(() => null);
   const facts = probe ? { size: src.file.size, width: probe.width, height: probe.height, duration: probe.duration, fps: probe.fps, hdr: probe.hdr, tenBit: probe.tenBit, chroma422: probe.chroma422, vfr: probe.vfr, decodes: probe.decodes } : null;
   src.facts = facts;
@@ -5739,7 +5743,8 @@ async function subjectPop(auto = false){
   try{
     let best = null; const tried = []; root.__lastPop = { auto, tried };   // what was looked at (the studio's tests read it)
     for(const i of shots){
-      const e = edit[i], c0 = csOf(e, 0); if(c0.rot || c0.fh || c0.fv || e.flick || e.black || crossesScene(sources[e.src], srcPos(e, 0) - 0.05, srcPos(e, 0) + 0.6)) continue;   // a turned or mirrored picture, or a scene change at the shot's start: its cut-out would not line up
+      if(editGen !== gen) break;   // the Reel was made again meanwhile: its shots are not these
+      const e = edit[i]; if(!e) continue; const c0 = csOf(e, 0); if(c0.rot || c0.fh || c0.fv || e.flick || e.black || crossesScene(sources[e.src], srcPos(e, 0) - 0.05, srcPos(e, 0) + 0.6)) continue;   // a turned or mirrored picture, or a scene change at the shot's start: its cut-out would not line up
       let px; try{ [px] = await popFrames(e, [POP_SIDE]); }catch(err){ tried.push({ shot: i, error: String(err && err.message || err) }); continue; }
       if(!px || editGen !== gen){ tried.push({ shot: i, none: !px, newEdit: editGen !== gen }); continue; }
       const mask = await subjectMask(new Uint8ClampedArray(px)), f = popScore(mask, px); tried.push({ shot: i, score: f.score, cover: f.cover });
