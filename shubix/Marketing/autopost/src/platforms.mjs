@@ -47,16 +47,26 @@ export async function refreshInstagramToken(http, token) {
   return { token: r.access_token, until: Date.now() + (r.expires_in || 5184000) * 1000 };
 }
 
-export function facebook({ http, pageId, token }) {
+/** `token` is the Page's own token; or, with none, `userToken` (a system user's, EAA…, the Page assigned to it) asks
+ * the Page for one once: GET /<page>?fields=access_token. A system user's Page token never ends either */
+export function facebook({ http, pageId, token, userToken }) {
+  const pageToken = async () => {
+    if (token) return token;
+    const r = await http("facebook", `${G}/${pageId}?fields=access_token&access_token=${encodeURIComponent(userToken)}`);
+    if (!r.access_token) throw new Error("facebook: no Page token came back (is the Page assigned to the system user?)");
+    return (token = r.access_token);
+  };
   return {
     name: "facebook",
     async publish(post) {
+      const token = await pageToken();
       const s = await http("facebook", `${G}/${pageId}/video_reels`, { method: "POST", body: form({ upload_phase: "start", access_token: token }) });
       await http("facebook", `https://rupload.facebook.com/video-upload/${V}/${s.video_id}`, { method: "POST", headers: { Authorization: `OAuth ${token}`, file_url: post.videoUrl } });
       await http("facebook", `${G}/${pageId}/video_reels`, { method: "POST", body: form({ video_id: s.video_id, upload_phase: "finish", video_state: "PUBLISHED", description: post.caption, title: post.title, access_token: token }) }, { tries: 1 });
       return { remoteId: s.video_id };
     },
     async stats(remoteId) {
+      const token = await pageToken();
       const r = await http("facebook", `${G}/${remoteId}/video_insights?metric=blue_reels_play_count,post_impressions_unique,post_video_avg_time_watched,post_video_social_actions&access_token=${encodeURIComponent(token)}`);
       const v = (n) => r.data?.find((d) => d.name === n)?.values?.[0]?.value;
       const social = v("post_video_social_actions") || {};

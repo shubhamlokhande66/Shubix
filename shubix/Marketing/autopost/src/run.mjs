@@ -48,7 +48,9 @@ export function nextSlot(config, jobs, now = Date.now()) {
 export function platformsOf(config, env, http, wait) {
   const on = new Set(config.platforms || []), out = [];
   if (on.has("instagram") && env.IG_USER_ID && env.IG_TOKEN) out.push(instagram({ http, userId: env.IG_USER_ID, token: env.IG_TOKEN, wait }));
-  if (on.has("facebook") && env.FB_PAGE_ID && env.FB_PAGE_TOKEN) out.push(facebook({ http, pageId: env.FB_PAGE_ID, token: env.FB_PAGE_TOKEN }));
+  // no FB_PAGE_TOKEN: the system user's token (IG_TOKEN, EAA…) gets the Page's token itself
+  const fbUser = !env.FB_PAGE_TOKEN && env.IG_TOKEN && !igLoginToken(env.IG_TOKEN) ? env.IG_TOKEN : "";
+  if (on.has("facebook") && env.FB_PAGE_ID && (env.FB_PAGE_TOKEN || fbUser)) out.push(facebook({ http, pageId: env.FB_PAGE_ID, token: env.FB_PAGE_TOKEN, userToken: fbUser }));
   if (on.has("youtube") && env.YT_CLIENT_ID && env.YT_REFRESH_TOKEN) out.push(youtube({ http, clientId: env.YT_CLIENT_ID, clientSecret: env.YT_CLIENT_SECRET, refreshToken: env.YT_REFRESH_TOKEN,
     fetchVideo: async (u) => Buffer.from(await (await fetch(u)).arrayBuffer()) }));
   return out;
