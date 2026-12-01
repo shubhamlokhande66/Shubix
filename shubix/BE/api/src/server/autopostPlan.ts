@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { z } from "zod";
 import { mainDb } from "./core/db";
 import { NotFoundError, ValidationFailed } from "./core/errors";
-import { getAutopostState } from "./autopostJobs";
+import { getAutopostState, putAutopostState } from "./autopostJobs";
 import { getAutopostSettings } from "./autopostRunner";
 import { SERIES, nextPart } from "./autopostStory";
 import { askAiJson } from "./autopostWords";
@@ -173,6 +173,26 @@ export async function approvePlan(brand: string, month: string) {
   const r = await (await plans()).findOneAndUpdate({ _id: `${brand}:${month}` }, { $set: { status: "approved", approvedAt: new Date() } }, { returnDocument: "after" });
   if (!r) throw new NotFoundError("No plan for this month yet.", { code: "PLAN_NONE" });
   return view(r);
+}
+
+/** Admin → Month plan → Make it now to see: one day's video made at once (draft or approved plan) and kept in Videos
+ * waiting for approval (never posted by itself). Its id is the one the box gives that day's video (run.mjs
+ * addPlanned), so when the plan is approved later this video is that day's video and is not made again. */
+export async function previewItem(brand: string, month: string, id: string) {
+  const d = await (await plans()).findOne({ _id: `${brand}:${month}` }), it = d?.items.find((x) => x.id === id);
+  if (!it) throw new NotFoundError("Not in the plan.", { code: "PLAN_ITEM" });
+  const postAt = atIst(it.day, it.time);
+  if (postAt <= Date.now()) throw new ValidationFailed("This day's time has passed.", { code: "PLAN_PAST" });
+  const jobId = `${it.day}-${String(it.id).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8)}`;
+  for (let i = 0; i < 5; i++) {
+    const { version, state } = await getAutopostState(brand), have = state.jobs.find((j) => j.jobId === jobId);
+    if (have && have.status !== "failed") throw new ValidationFailed(have.videoUrl ? "This day's video is made: see Videos." : "This day's video is being made.", { code: "PLAN_MADE" });
+    const job = { jobId, status: "remake", createdAt: Date.now(), postAt, why: { plan: it.why || "the month plan" }, remakeNote: "A preview of the month plan's day",
+      plan: { kind: it.kind, lang: it.lang, topic: "", idea: it.idea, planHook: it.hook, seconds: it.seconds, hour: it.time, fromPlan: true, preview: true, hook: "result-first" } };
+    try { await putAutopostState(brand, { version, state: { ...state, jobs: [...state.jobs.filter((j) => j.jobId !== jobId), job] } as never }); return { jobId }; }
+    catch (e) { if ((e as { code?: string }).code !== "STATE_CHANGED") throw e; }
+  }
+  throw new ValidationFailed("Busy: try again.", { code: "STATE_BUSY" });
 }
 
 /** For the box: the approved plan's videos of one day (India); [] when that month has no approved plan */
