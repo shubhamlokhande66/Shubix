@@ -363,7 +363,7 @@ export async function createPreviewProxy(
             input, output,
             video: {
               width: plan.width, height: plan.height, fit: "contain",
-              codec: vcodec, quality: new mb.Quality(plan.bitrate), keyFrameInterval: KEY_EVERY,
+              codec: vcodec, quality: new mb.Quality({ bitrate: Math.round(plan.bitrate) }), keyFrameInterval: KEY_EVERY,
               ...(plan.fps ? { frameRate: plan.fps } : {}),
             },
             audio: acodec ? { codec: acodec } : { discard: true },
