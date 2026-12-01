@@ -12,7 +12,7 @@ import { PlanGate } from "../../components/templates/PlanGate";
 import type { ProjectClip } from "@mobile/validations";
 import { engine, engineOn, keepAwake, onClipRead, shotsOf, type SongAnalysis } from "../../lib/engine";
 import { errorMessage } from "@mobile/api-client";
-import { adviceLine, boxFit, boxWords, mediaKindOf, pickTakes, shortReelFor, SHORT_REEL, oneTakeLength, type ClipAdvice, type MediaPick, type ShortReel } from "@mobile/video-engine";
+import { adviceLine, boxFit, boxWords, mediaKindOf, pickTakes, shortReelFor, SHORT_REEL, type ClipAdvice, type MediaPick, type ShortReel } from "@mobile/video-engine";
 import { forgetKeptFiles, keepPickedAssets, keepPickedFile, removeProject, saveProject, takeNewReelSeed } from "../../lib/projects";
 import { askNotify, notifyAway } from "../../lib/notify";
 import { pickSong, recentSongs, songLength, type Song } from "../../lib/songs";
@@ -240,8 +240,8 @@ function CreateFlowScreen() {
       tasks.note(words("Your song is {s} and your clips have {c} of good video: Shubix picks the best moments for it.", { s: fmt(full), c: fmt(secs) }));
       longOk.current = key;
     }
-    // one clip is one take, part of it in slow motion (the engine's seqPick): the Reel it fills is longer than the clip
-    const reach = take ? Math.max(secs, oneTakeLength(take)) : secs;
+    // the Reel is as long as the clips, one clip too (2026-12-01): the code never slows them down to fill the song
+    const reach = secs;
     const target = reach < full * 0.95 ? reach : 0;   // 0: the whole song
     if (target !== length) { lengthChosen.current = true; if (now.current.music) await lengthTo(target); else { setLength(target); lengthLater.current = target || -1; } await new Promise((ok) => setTimeout(ok, 0)); }
     return "go";

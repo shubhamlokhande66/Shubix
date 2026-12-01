@@ -12,7 +12,7 @@
 import { createTasks } from './tasks';
 import { safeMessage } from '@shubix/utils';
 import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, activity } from './dub';
-import { createDirectorPlan, createAutonomousReelPlan, validateAutonomousReelPlan, assessAutonomousRenderQuality, inferAutonomousMood, evaluateKeyframes, reviewAutonomousEdit, describeEditReview, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, shortReelFor, SHORT_REEL, oneTakeLength, ONE_TAKE, clearOfFaces, textBoxEstimate } from '@shubix/video-engine';
+import { createDirectorPlan, createAutonomousReelPlan, validateAutonomousReelPlan, assessAutonomousRenderQuality, inferAutonomousMood, evaluateKeyframes, reviewAutonomousEdit, describeEditReview, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, shortReelFor, SHORT_REEL, ONE_TAKE, clearOfFaces, textBoxEstimate } from '@shubix/video-engine';
 import { frameTone, toneOf, matchTones } from '@shubix/video-engine';
 import { budgetEffects, budgetLiftFrom, describeBudget, shotWords, momentsFound, bestMoment, bestMomentWords } from '@shubix/video-engine';
 import { compareMoments, applyCompared, keepOneComparison } from '@shubix/video-engine';
@@ -2213,6 +2213,12 @@ function blackEnds(src){
   }
   return (src._be = [lead, trail]);
 }
+// The footage of a clip that In my order walks through at its own speed: from its first picture to its last (not a black
+// start or end, not what clipUse.ts leaves out), less TAIL. What a clip is given of the song is never more than this: the
+// code never slows a clip down to fill time (slow motion is only where the beat style or Shubix AI chose it for a shot).
+// a clip other than si that holds a shot of this much footage at its own speed (mix: it is taken instead of slowing one)
+const longEnough = (need, si) => sources.some((o, k) => k !== si && !o.removed && o.dur - TAIL >= need);
+function seqFoot(src){ const [lead, black] = blackEnds(src), part = useOf(src), from = Math.max(lead, part.from), trail = Math.max(black, src.dur - part.to); return { from, foot: Math.max(0.05, src.dur - TAIL - trail - from) }; }
 function windowStats(src, a, b){
   const X = statsIndex(src);
   let i0 = lowerB(X.T, a), i1 = upperB(X.T, b), n = i1 - i0, m, br, cx, sh, dk;
@@ -3454,8 +3460,10 @@ function applyDirectorStyle(){
 // and a calm Reel has no loud tools on its quiet parts. What the creator asked for in their own words is kept.
 // The AI's flags stay on (trByDir / fxByDir): nothing of the rules' own is added back where the budget took one away.
 let lastBudget = null, budgetTold = '';
+// 2026-12-01, the creator: Shubix AI decides, the code does not cut its plan back. The budget is now advice in Shubix
+// AI's guide (direct.ts TASTE), never applied to its answer: every transition, effect, key and move it chose stays.
 function aiBudget(){
-  lastBudget = null;
+  lastBudget = null; return;
   if(!plan.length || (copyExact() && !wish && !chatN)) return;
   let music = []; try{ music = cutMusic(); }catch(e){ music = []; }
   const words = [wish, ...chatMsgs.filter(m => m.who === 'me').map(m => m.text)].join(' ');
@@ -4146,12 +4154,14 @@ function footCheckSoon(){ if(kind === 'talk') return;   // in Create and in the 
 const songLen = () => song && song.buf ? song.buf.duration : 0;
 const goodExact = () => sources.reduce((t, s) => t + goodSecs(s), 0);
 // several clips: a little is left over, so there is something to choose and no moment is needed twice
-const goodHave = () => { const g = goodExact(); return Math.floor(sources.length > 1 && !seqOn && g >= 10 ? g*0.85 : g); };   // whole seconds, said the same way everywhere
+// In my order: never more than the clips' own footage as the Reel walks it (seqFoot), so the Reel is never longer than
+// the clips and no clip is slowed down to fill it (good footage counted past a clip's black end gave a 71 s Reel from
+// clips that showed less, and 46 s of it in slow motion, 2026-12-01)
+const goodHave = () => { const g = goodExact(); return Math.floor(sources.length > 1 && !seqOn && g >= 10 ? g*0.85 : seqOn && sources.length > 1 ? Math.min(g, sources.reduce((t, s) => t + seqFoot(s).foot, 0)) : g); };   // whole seconds, said the same way everywhere
 // the Reel of very little video, by the song (null: enough video for the usual way, or too little for any Reel)
 const shortReel = () => { const g = goodExact(); return g < SHORT_REEL.enough && songLen() ? shortReelFor(g, (song.r && song.r.period) || 0, songLen()) : null; };
-// one clip is one take, part of it in slow motion (seqPick): the Reel it fills is longer than the clip
-const oneTake = () => sources.length === 1 && mode !== 'copy' && kind !== 'talk';
-const reach = have => slowAll ? Math.max(have, Math.floor(goodExact()/SPEED.slow.at())) : oneTake() ? Math.max(have, oneTakeLength(goodExact())) : have;   // (slow motion asked for: twice the video)
+// one clip is one take (seqPick), as long as the clip: slow only where the beat style or Shubix AI chose it
+const reach = have => slowAll ? Math.max(have, Math.floor(goodExact()/SPEED.slow.at())) : have;   // (slow motion asked for: twice the video)
 const shortNote = sr => 'Your Reel: ' + fmtS(sr.len) + (sr.speed < 0.9 ? ', your video in slow motion to suit the song.' : ', as long as your good video.');
 function lenLock(){
   const on = fitOn() && kind !== 'talk';
@@ -4169,7 +4179,6 @@ function footCheck(){
     $('fitnote').hidden = false;
     $('fitnote').textContent = sr ? shortNote(sr) : have < 5 ? 'Add more clips: your clips have ' + fmtS(have) + ' of good video.'
       : slowAll && have <= full * 1.1 ? 'Your Reel: ' + fmtS(Math.min(reach(have), full)) + ', your clips in slow motion, as you asked.'
-      : oneTake() && have <= full * 1.1 ? 'Your Reel: ' + fmtS(Math.min(reach(have), full)) + ', your clip as filmed, then in slow motion with the song.'
       : have < full * 0.95 ? 'Your Reel: ' + fmtS(have) + ', as long as your good video (the best part of the song).'
       : have > full * 1.1 ? 'Your clips have ' + fmtS(have) + ' of good video, longer than your song (' + fmtS(full) + '): Shubix picks the best moments for it.'
       : 'Your Reel: the whole song (' + fmtS(full) + ').';
@@ -4252,7 +4261,6 @@ function flowNear(i, res, gmax){
 // where the slow part is, this decides which footage plays in it (2026-11-19).
 const slowMo = (sp, len) => !!sp && len > 0 && sp.pos(len) < 0.8*len;
 // any part of the shot slower than its footage (a velocity's slow part, a shot stretched over the beat): its frames repeat
-const slowPart = e => { const len = e.end - e.start; for(let k = 0; k < 20; k++){ const r = rateAt(e, (k + 0.5)/20*len); if(r > 0 && r < 0.985) return true; } return false; };
 const slowFit = m => 1 - Math.abs(m - 0.4)*1.6 - (m < 0.1 ? 0.5 : 0);
 function scoreWindow(i, src, a, need, gmax, near){
   const s = plan[i], st = windowStats(src, a, a+need), m = st.m/gmax;
@@ -4299,18 +4307,20 @@ let remakeAfterExport = false;
  * after another, as they were added: each gets a share of the shots by its length, and its moments go in time order) ---- */
 let seqOn = true; root.classList.add('seqon');   // In my order by default, as on the phone
 function seqSlots(n){
-  const S = sources, avg = S.reduce((a,s)=>a+s.dur,0)/S.length, w = S.map(s=>Math.min(2*avg, Math.max(0.5*avg, s.dur))), tot = w.reduce((a,b)=>a+b,0);
+  // each clip's share of the Reel's time is its own footage (as filmed: a 0.8 s clip a little, an 8 s clip a lot)
+  const S = sources, w = S.map(s => seqFoot(s).foot), tot = w.reduce((a,b)=>a+b,0);
   const sum = c => c.reduce((a,b)=>a+b,0);
   // how many shots each clip's footage fills: a short clip given more shows the same moment twice
   const shot = plan.length ? plan.reduce((a,s)=>a+s.end-s.start,0)/plan.length : 1, room = S.map(s => Math.max(1, Math.floor((s.dur - TAIL)/Math.max(0.2, shot))));
   // Shots enough for every clip: each clip gets its share of the Reel's TIME, as an editor lays clips out (its share
   // of the NUMBER of shots gave the first clip 7 s of a calm intro and a later one 0.6 s where the song cuts fast).
   // The clips' shots stay one after another, so this is where each clip ends among the song's cuts: the ends that
-  // leave every clip nearest its share (a clip's footage at 0.4x is the most it fills), a drop's cut kept as an end
-  // unless that leaves a clip far from its share (an editor does not miss the drop).
+  // leave every clip nearest its share (its own footage at its own speed is the most it fills: a short clip given more
+  // time was played at 0.4x, every picture held two or three frames, 2026-12-01), a drop's cut kept as an end unless
+  // that leaves a clip far from its share (an editor does not miss the drop).
   if(S.length > 1 && n >= S.length && plan.length === n){
     const pre = [0]; plan.forEach(s => pre.push(pre[pre.length-1] + s.end - s.start));
-    const T = pre[n], K = S.length, want = w.map(x => T*x/tot), capT = S.map(s => Math.max(0.3, (s.dur - TAIL)/0.4));
+    const T = pre[n], K = S.length, want = w.map(x => T*x/tot), capT = w.map(x => Math.max(0.3, x));
     const cost = (j, a, b) => { const t = pre[b] - pre[a], d = t - want[j], over = Math.max(0, t - capT[j]), more = Math.max(0, b - a - room[j]);
       return d*d/want[j] + over*over*4 + more*0.2 - (b < n && plan[b].type === 'drop' ? 1.5 : 0); };
     const best = Array.from({ length: K + 1 }, () => new Array(n + 1).fill(Infinity)), from = Array.from({ length: K + 1 }, () => new Array(n + 1).fill(0));
@@ -4411,19 +4421,22 @@ function seqPick(seq, res, gmax){
   for(const si of [...new Set(seq)]){
     // a clip that opens or ends on black (a fade in, the lens covered) is walked from its first picture to its last: the
     // black is not footage, so as for a shorter clip its shots play a little slower rather than show it
-    const src = sources[si], ids = seq.map((x, i) => x === si ? i : -1).filter(i => i >= 0), [lead, black] = blackEnds(src), part = useOf(src), from = Math.max(lead, part.from), trail = Math.max(black, src.dur - part.to), foot = Math.max(0.05, src.dur - TAIL - trail - from), end = from + foot;
+    const src = sources[si], ids = seq.map((x, i) => x === si ? i : -1).filter(i => i >= 0), { from, foot } = seqFoot(src), end = from + foot;
     const need = ids.map(i => plan[i].sp.pos(lenOf(i))), sum = a => a.reduce((x, y) => x + y, 0);
     const fastNeed = sum(need.filter((x, k) => fast[ids[k]])), spare = foot - sum(need);
-    // a clip too short for its shots plays a little slower over them (down to 0.4x), instead of standing still on its
-    // last picture until the cut ("it stops when the clip ends") or showing a moment of it twice
+    // a clip a little short for its shots (the cuts land on beats, not on its last picture) plays a hair slower over
+    // them (seqFloor: 0.95 when the clips fill the Reel), instead of standing still on its last picture until the cut
     const fit = spare < 0 ? Math.max(seqFloor, foot/sum(need)*0.98) : 1;
     const scale = ids.map(i => spare < 0 ? fit : fast[i] && fastNeed > 0 ? Math.min(SEQ_MAX, 1 + spare*0.6/fastNeed) : 1);
     const use = need.map((x, k) => x*scale[k]);
     let cur = from;
-    // (far too little video for the take, a 4 s clip under an 8 s Reel: the walk below, slower all through)
-    const want = ids.map(i => lenOf(i)*(i >= slowAt || slowAll ? ONE_TAKE.slow : 1)), all = sum(want);
-    if(slowAt > 0 && all*0.8 <= foot){
-      // the take: every shot runs straight on from the one before; a clip a little short for it plays a little slower all through
+    // one clip is one take: every shot runs straight on from the one before, each at the speed the beat style or Shubix
+    // AI chose for it (need), never a slow motion of the code's own (it slowed the clip from the song's drop and made the
+    // Reel longer than the clip, 2026-12-01). Slow motion asked for in words (slowAll) is the only other slow.
+    // (too little video for the take: the walk below)
+    const want = ids.map((i, k) => slowAll ? lenOf(i)*ONE_TAKE.slow : need[k]), all = sum(want);
+    if(slowAt > 0 && (slowAll ? all*0.8 <= foot : all <= foot/0.95)){
+      // a clip a little short for it (the cuts land on beats) plays a hair slower all through
       const f = all > foot ? foot/all*0.98 : 1;
       const run = want.map(x => x*f), total = sum(run), stepT = Math.max(0.05, Math.min(0.5, src.dur/120));
       let bestA = from, bs = -Infinity;
@@ -4432,7 +4445,7 @@ function seqPick(seq, res, gmax){
         if(sc > bs){ bs = sc; bestA = a; }
       }
       ids.forEach((i, k) => { const w = scoreWindow(i, src, bestA, run[k], gmax), st = w.st;
-        res[i] = { src: si, in: bestA, scaleR: run[k]/Math.max(1e-6, need[k]), cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov: 0, aiNote: w.ai ? w.ai.note : '', byDir: false, take: i >= slowAt ? 'slow' : 'filmed' };
+        res[i] = { src: si, in: bestA, scaleR: run[k]/Math.max(1e-6, need[k]), cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov: 0, aiNote: w.ai ? w.ai.note : '', byDir: false, take: slowAll ? 'slow' : 'filmed' };
         bestA += run[k]; });
       continue;
     }
@@ -4610,13 +4623,14 @@ function makeEditNow(){
       plan[i-1] = { ...plan[i-1], end: plan[i].end, sp: slowAll ? SPEED.slow : SPEED.normal }; plan.splice(i, 1); seq.splice(i, 1);
     } }
     else seqKeepCuts(seq);
-    // a shot no slower than 0.4x can fill (a 2.5 s clip under a 9 s shot stood still for 3 s, its camera move still
-    // drifting over the stopped picture): its cut moves, its time goes to the clips beside it that have footage to
-    // spare, on a beat where one is near
-    // too little footage in all for the song even at 0.4x: every clip a little slower still (down to 0.25x), evenly
-    const footAll = seq.reduce((a, si) => a + Math.max(0.05, sources[si].dur - TAIL), 0), reelLen = plan[plan.length-1].end - plan[0].start;
-    seqFloor = Math.min(0.4, Math.max(0.25, footAll/reelLen*0.98));
-    const cap = i => Math.max(0.3, (sources[seq[i]].dur - TAIL)/seqFloor), len = i => plan[i].end - plan[i].start;
+    // a shot no longer than its clip fills at its own speed (a 2.5 s clip under a 9 s shot stood still for 3 s; slowed
+    // to fill it, it stepped): its cut moves, its time goes to the clips beside it that have footage to spare, on a beat
+    // where one is near. The code never slows clips to fill the song: the Reel is as long as the clips (Make the Reel as
+    // long as my clips: goodHave counts no more than this footage). Only a length the person set by hand (the box
+    // unticked), longer than all their clips, is still filled the old way (slower, down to 0.25x), and told (footCheck).
+    const footAll = [...new Set(seq)].reduce((a, si) => a + seqFoot(sources[si]).foot, 0), reelLen = plan[plan.length-1].end - plan[0].start;
+    seqFloor = footAll >= reelLen*0.97 || fitOn() ? 0.95 : Math.min(0.4, Math.max(0.25, footAll/reelLen*0.98));
+    const cap = i => Math.max(0.3, seqFoot(sources[seq[i]]).foot/seqFloor), len = i => plan[i].end - plan[i].start;
     if(plan.some((_, i) => len(i) > cap(i) + 0.02)){
       // each shot at most what its clip fills; the time over goes to the shots with room, in proportion to it
       const L = plan.map((_, i) => Math.min(len(i), cap(i)));
@@ -4692,20 +4706,25 @@ function makeEditNow(){
     sources.forEach((src,si)=>{
       if(only != null && si !== only) return;   // (a repair: a moment of this one clip)
       let need = s.sp.pos(len), scaleR = 1;
+      // a clip shorter than the shot is not slowed down to fill it while another clip holds the shot at its own speed
+      const aiClip = !!(dir && dir.src === si);   // Shubix AI chose this clip for the shot: no rule passes it by
+      if(need > src.dur-TAIL && !aiClip && longEnough(need, si)) return;
       if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
-      if(!allowNeighbour && sources.length>1 && [res[i-1],res[i+1]].some(x=>x && x.src===si)) return;
+      if(!allowNeighbour && !aiClip && sources.length>1 && [res[i-1],res[i+1]].some(x=>x && x.src===si)) return;
       const stepT = Math.max(0.1, Math.min(0.5, src.dur/120));
       const tryAt = (a) => {
+        const aiAt = aiClip && Math.abs(a-dir.in) < 0.26;   // its exact moment
         let ov = 0; used[si].forEach(([u0,u1])=>{ ov += Math.max(0, Math.min(u1,a+need)-Math.max(u0,a)); });
-        if(!allowOverlap && ov > 0.001) return;          // a moment of footage is used only once
-        if(!allowOverlap && held.some(h=>h.i!==i && h.si===si && !res[h.i] && Math.min(h.b,a+need)-Math.max(h.a,a) > 0.001)) return;
-        if(!anyScene && crossesScene(src, a, a+need)) return;   // a shot never runs across a cut inside the clip
+        if(!allowOverlap && !aiAt && ov > 0.001) return;          // a moment of footage is used only once (not over Shubix AI's own choice)
+        if(!allowOverlap && !aiAt && held.some(h=>h.i!==i && h.si===si && !res[h.i] && Math.min(h.b,a+need)-Math.max(h.a,a) > 0.001)) return;
+        if(!anyScene && !aiAt && crossesScene(src, a, a+need)) return;   // a shot never runs across a cut inside the clip
         const w = scoreWindow(i, src, a, need, gmax, near);
         // A black part of a clip (it opens on black, a cut to black) is not footage to show: such a moment is not
         // taken while any other can be, footage shown twice included (a second of black looks broken; a moment seen
         // again does not). Not for a dark clip (night, a stage: four fifths of it or more under the limit): that is
         // the clip as filmed, and its moments are weighed as before. The last pass takes what there is.
-        if(!anyScene && !seen && blackPart(src) && (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds) return;
+        // (Shubix AI's own moment stays: it is told which moments are dark, and a dark opening can be its choice)
+        if(!anyScene && !seen && !aiAt && blackPart(src) && (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds) return;
         // (a repair: only a moment that can be seen; for a clip brought into the Reel, a sharp one too)
         if(seen && (w.st.b < EDIT_REVIEW_LIMITS.dark || (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds || (seen === 2 && w.st.sh/(src.shMed||1) < EDIT_REVIEW_LIMITS.soft))) return;
         let sc = w.sc - 5*ov/need + rng()*0.15;
@@ -4831,6 +4850,11 @@ function makeEditNow(){
   });
   if(!natural) motionMatch();
   landTransitions(edit);
+  // the rule (2026-12-01): the code that lays the shots on the song never slows a clip down by itself; slow motion is
+  // only the beat style's or Shubix AI's (a shot's speed), or asked for in words, or one clip's take. A shot it slowed
+  // anyway (a length set by hand longer than the clips, or a new way in) is told, so it is seen and never comes back quietly.
+  { const slowed = edit.filter(e => (e.scaleR || 1) < 0.94 && e.take !== 'slow' && !slowAll);
+    if(slowed.length) rlog('edit', 'The code slowed ' + slowed.length + ' shot' + (slowed.length > 1 ? 's' : '') + ' to fill the song', { shots: slowed.map(e => ({ at: +e.start.toFixed(2), clip: e.src + 1, speed: +(e.scaleR || 1).toFixed(2) })).slice(0, 12), fit: fitOn() }, 'warn'); }
   ukRestore(keptUk);
   setCanvas(); edit.forEach(e=>camAt(e, 0)); renderEDL();
   autoTools(); speechScan();
@@ -4913,7 +4937,9 @@ function repick(i, avoidCurrent, onlySrc){
   let best=null, bs=-Infinity;
   sources.forEach((src,si)=>{
     if(onlySrc != null ? si !== onlySrc : sources.length>1 && [edit[i-1],edit[i+1]].some(x=>x && x.src===si)) return;
-    let need = e.sp.pos(len), scaleR = 1; if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
+    let need = e.sp.pos(len), scaleR = 1;
+    if(need > src.dur-TAIL && onlySrc == null && longEnough(need, si)) return;   // (another clip holds it at its own speed)
+    if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
     for(let a=0; a<=src.dur-need-TAIL+1e-6; a+=Math.max(0.1, Math.min(0.5, src.dur/120))){
       if(avoidCurrent && si===e.src && Math.abs(a-e.in) < Math.max(0.3, need*0.5)) continue;
       if(used[si].some(([u0,u1])=>Math.min(u1,a+need)-Math.max(u0,a) > 0.001)) continue;
@@ -4937,6 +4963,7 @@ function changed(i, refit){
   if(refit){ const need = e.sp.pos(e.end-e.start)*e.scaleR, src = sources[e.src];
     const clash = edit.some((x,k)=>k!==i && x.src===e.src && Math.min(x.in+x.sp.pos(x.end-x.start)*x.scaleR, e.in+need)-Math.max(x.in,e.in) > 0.001);
     if(e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) repick(i, false); }
+  if(kind !== 'talk') smoothShot(e, Math.max(30, xq.fps || 30));   // a speed changed: the shot glides if it now has too few pictures
   renderEDL(true); showShot(i);
 }
 /* ---- shot tools (as in every editor): split, duplicate, delete, replace. The song's timing stays: a shot's time goes to
@@ -7871,6 +7898,7 @@ async function runExport(toCloud){
   if(recording || exportBusy) return;
   if(root.classList.contains('aineed') && !$('aiaskgo').dataset.change){ $('aiaskgo').click(); return; }   // no Reel without its Shubix AI (the creator closed the question)
   exportBusy = true; $('saverow').hidden = true; lastVideo = null;
+  if(kind !== 'talk') smoothSlowShots();   // the export's frame rate is chosen now: a 60 fps Reel needs more slowed shots blended
   const expT0 = performance.now();
   try{ const L = shotsForLog(); rlog('export', 'Export started · ' + L.shots + ' shots · ' + L.onBeat + '/' + L.cuts + ' cuts on the beat', { ...L, ...creatorChanges(), clips: sources.length, toCloud: !!toCloud, mem: navigator.deviceMemory || null, ua: navigator.userAgent.slice(0, 200) }); }catch(e){}
   tasks.start('export', 'export', 'Exporting your Reel', 'Getting ready');   // in view at once, whatever comes next
@@ -8989,10 +9017,24 @@ function csAutoSet(e, patch){
   if(auto.length) e.cs.auto = auto; if(!Object.keys(e.cs).length) e.cs = undefined;
 }
 function csAutoClear(e){ if(!e.cs || !e.cs.auto) return; for(const k of e.cs.auto) delete e.cs[k]; delete e.cs.auto; if(!Object.keys(e.cs).length) e.cs = undefined; }
+/* a slowed shot glides (Smooth slow-mo, as an editor turns it on in CapCut) whenever its clip has fewer real pictures than
+ * the Reel shows: 30 fps footage at half speed showed every picture twice, 60 fps at a quarter four times, and the shot
+ * stepped (24 iPhone clips, 43% of the Reel's frames repeated, 2026-12-01). Not a choice of the AI tools: every Reel, AI
+ * tools on or off. A shot whose clip fills it (60 fps at half speed under a 30 fps Reel) is left as it is: blending real
+ * pictures only ghosts them. A freeze (speed 0) stays a freeze. Smooth set by hand (on or off) is the person's. */
+const clipFps = s => s.edFile ? (s.edFps || 30) : (s.facts && s.facts.fps || 30);
+function blendNeeded(e, fps, outFps){ const len = e.end - e.start;
+  for(let k = 0; k < 24; k++){ const r = rateAt(e, (k + 0.5)/24*len); if(r > 0 && r*fps < outFps*0.9) return true; } return false; }
+function smoothShot(e, outFps){ const s = sources[e.src]; if(!s) return;
+  if(e.cs && e.cs.auto && e.cs.auto.includes('smooth')){ delete e.cs.smooth; e.cs.auto = e.cs.auto.filter(k => k !== 'smooth'); if(!e.cs.auto.length) delete e.cs.auto; if(!Object.keys(e.cs).length) e.cs = undefined; }
+  if(!e.black && !(e.cs && e.cs.rev) && blendNeeded(e, clipFps(s), outFps)) csAutoSet(e, { smooth: 1 }); }
+// every shot again (the Reel made, a speed changed, the export's frame rate chosen)
+function smoothSlowShots(){ const outFps = Math.max(30, xq.fps || 30); edit.forEach(e => smoothShot(e, outFps)); }
 function speechShare(s, a, b){ const S = s.speech; if(!S) return 0; const i0 = Math.max(0, Math.floor(a/S.hop)), i1 = Math.min(S.p.length, Math.ceil(b/S.hop)); let n = 0; for(let i=i0;i<i1;i++) if(S.p[i] > 0.5) n++; return i1 > i0 ? n/(i1 - i0) : 0; }
 function autoTools(){
   if(kind === 'talk' || !edit.length) return;
   edit.forEach(csAutoClear);
+  smoothSlowShots();
   if(!au.ai){ if(au.clip === 'all') edit.forEach(e => csAutoSet(e, { vol: 0.7 })); clipMixKey = ''; return; }
   const W = out.width, H = out.height;
   edit.forEach((e) => {
@@ -9005,12 +9047,6 @@ function autoTools(){
     // the clips' own sound, as chosen (a shot's own volume set by hand always stays)
     if(au.clip === 'all') csAutoSet(e, { vol: 0.7 });
     else if(au.clip === 'voices' && speechShare(s, e.in, e.in + need) > 0.4) csAutoSet(e, { vol: 0.9 });
-    // a slowed shot (0.5x, a ramp's slow part) glides with Smooth slow-mo, as an editor turns it on in CapCut: 30 fps footage at
-    // half speed shows every picture twice and steps. Not for footage of 50 fps or more played from its own file (its real
-    // pictures fill the slow part); a heavy clip is played from its edit copy, 60 fps for footage filmed at 60 (since
-    // 2026-11-30), else 30. (Blending 60 fps pictures mixed each one half with the one before: a ghost on every frame.)
-    const fps = s.edFile ? (s.edFps || 30) : (s.facts && s.facts.fps || 0);
-    if(!(fps >= 50) && slowPart(e)) csAutoSet(e, { smooth: 1 });
   });
   // the AI director's own look for a shot (mirror, black and white, a framed photo, a fade...), like a person's clip tools
   // fitted to the shot's picture first (lookFit.ts): a mask round the subject, a key only on a green screen, gentle curves
