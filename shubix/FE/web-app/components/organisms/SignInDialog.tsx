@@ -6,7 +6,7 @@ import { IconButton } from "@/components/atoms";
 import { AuthForm } from "@/components/organisms/AuthForm";
 import { CodeForm } from "@/components/organisms/CodeForm";
 import { noteSignedIn } from "@/lib/boot";
-import { openGoogle, watchSignIn } from "@/lib/googlePopup";
+import { appKeepsOwnCookies, googleUrl, openGoogle, watchSignIn } from "@/lib/googlePopup";
 import { SIGN_IN } from "@/lib/returnTo";
 import { useText } from "@/hooks/useApi";
 
@@ -57,7 +57,12 @@ export function SignInDialog() {
     return watchSignIn(() => doneRef.current(), step === "google");
   }, [open, step]);
   // a browser that opens no window: said (leaving the page would lose the Reel)
-  const google = () => setStep(openGoogle() ? "google" : "blocked");
+  const google = () => {
+    // an iPhone's home-screen app: a window it opens is Safari, signed in apart from the app, so the app never heard of it
+    // (it waited for ever). Google there in the app's own window, then back to this page, which loads again
+    if (appKeepsOwnCookies()) { window.location.assign(googleUrl(window.location.pathname + window.location.search)); return; }
+    setStep(openGoogle() ? "google" : "blocked");
+  };
   if (!open) return null;
   return (
     <div data-popup className="fixed inset-0 z-[1000] grid place-items-end bg-black/60 backdrop-blur-[2px] sm:place-items-center sm:p-4">
