@@ -39,7 +39,7 @@ import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookSte
 import { onsetCurve, alignInSong, refineAlign } from './songAlign';
 import { Button, Chip } from "./ui";
 import { createPreviewProxy, previewProxyPlan, probeVideo, editCopyPlan, convertOnServer, SERVER_CONVERT_MAX_BYTES, hasPicture } from '../../lib/previewProxy';
-import { isHidden, whenVisible, isReclaimed, titleProgress, titleDone, askToNotify, notifyDone, holdAwake, breathe, stayAlive } from '../../lib/background';
+import { isHidden, whenVisible, isReclaimed, titleProgress, titleDone, askToNotify, notifyDone, holdAwake, breathe, breatheSoon, stayAlive } from '../../lib/background';
 // was the page in the background at any time since `mark` (work that failed then is tried again when the page is back)
 let readyToldGen = '', bgSeq = 0; if(typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if(isHidden()) bgSeq++; });
 // the file the decoders read: an iPhone 4K HDR 60 fps clip's edit copy (H.264, 1080p, 30 fps) when it has one
@@ -1036,13 +1036,16 @@ async function scanMotion(src, onProgress, faces){
   };
   // a frame every 1/30 s for short clips, sparser for long ones (at most every 0.2 s): about what playing the clip at 2-12x
   // speed on a 60 Hz screen used to sample, which the thresholds below were tuned on
-  const step = Math.max(1/10, Math.min(12, Math.max(2, src.dur/6))/60);   // 10 looks a second at most (every frame of a short clip was read: 30 clips took minutes)
+  // and a budget for very long footage (a vlogger's hour, 100 clips of 3 hours): at most 1500 looks in one clip (over 5 min) and about
+  // 12000 in all the clips together (over 40 min: 3 hours read at a look every 0.9 s, not 5 a second: hours on a phone, and the
+  // pictures kept while reading ran out of memory). Shots are still chosen from all of it, from fewer looks.
+  const step = Math.max(1/10, Math.min(12, Math.max(2, src.dur/6))/60, src.dur/1500, footageGuess(src)/12000);   // 10 looks a second at most (every frame of a short clip was read: 30 clips took minutes)
   const ts = [];
   for(let t=0; t<src.dur-0.02; t+=step) ts.push(+t.toFixed(4));
   try{
     let k = 0;
     let fi = 0; const half = step/2;
-    for await (const img of rd.frames(ts)){ const t = ts[k++]; if(img) grab(img, t); if(k % 8 === 0){ onProgress(t/src.dur); await breathe(); }
+    for await (const img of rd.frames(ts)){ const t = ts[k++]; if(img) grab(img, t); if(k % 8 === 0) onProgress(t/src.dur); { const b = breatheSoon(); if(b) await b; }
       // the faces' times this frame stands for (within half a step: at most 0.1 s off)
       if(faces && img) while(fi < faces.ts.length && faces.ts[fi] <= t + half){ if(faces.ts[fi] >= t - half && !(await faces.each(img, faces.ts[fi]))){ faces = null; break; } fi++; }
     }
@@ -1155,7 +1158,7 @@ async function findScenes(rd, src, S, H, LM){
     const ts = [], halve = (lo, hi, it) => { if(it >= 4 || hi - lo <= 1/60) return; const mid = (lo+hi)/2; ts.push(mid); halve(lo, mid, it+1); halve(mid, hi, it+1); };
     for(let i=1;i<n;i++) if(isCut[i]) halve(S[i-1].t, S[i].t, 0);
     ts.sort((x, y) => x - y);
-    try{ let k = 0; for await (const v of rd.frames(ts)){ const t = ts[k++]; if(v) ahead.set(t, histOf(v)); if(k % 8 === 0) await breathe(); } }catch(e){ /* asked one by one */ }
+    try{ let k = 0; for await (const v of rd.frames(ts)){ const t = ts[k++]; if(v) ahead.set(t, histOf(v)); { const b = breatheSoon(); if(b) await b; } } }catch(e){ /* asked one by one */ }
   }
   const grabH = async (t) => { if(ahead.has(t)) return ahead.get(t); let v; try{ v = await rd.at(t); }catch(e){ return null; } return v ? histOf(v) : null; };
   for(let i=1;i<n;i++) if(isCut[i]){
@@ -1321,6 +1324,8 @@ function queueClips(jobs){
   jobs.forEach(job => { job.seqNo = commitSeq++; readWait.push(job); });
   pumpReads();
 }
+// all the clips' footage (seconds), the clips not read yet guessed as long as this one
+const footageGuess = src => sources.reduce((t, s) => t + (s === src ? 0 : s.dur || 0), 0) + (src.dur || 0) * (1 + readWait.length + Math.max(0, reading - 1));
 const READ_AT_ONCE = IOS || /Android/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') ? 2 : 3;
 let readWait = [], reading = 0, readIdle = null, commitSeq = 0, commitNext = 0;
 const commitWait = new Map();
@@ -7232,7 +7237,7 @@ const PAUSE_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="
 function setPlayLabel(on){ $('play').innerHTML = (on ? PAUSE_SVG : PLAY_SVG) + '<span>' + (on ? 'Pause' : 'Preview') + '</span>'; }
 // every start or stop gets a new number: a start that is still loading (the mix, the clips) gives up when the number
 // moved on, so two quick taps never leave two songs playing (and Pause always stops the one that plays)
-function stopAll(){ playGen++; starting = false; stopPart(); stopLayers(); playing=false; if(src){ const s=src; src=null; try{s.stop();}catch(e){} } clearInterval(timer); cancelAnimationFrame(rafId); edit.forEach(e=>e.el.pause()); setPlayLabel(false); }
+function stopAll(){ pwEnd(); playGen++; starting = false; stopPart(); stopLayers(); playing=false; if(src){ const s=src; src=null; try{s.stop();}catch(e){} } clearInterval(timer); cancelAnimationFrame(rafId); edit.forEach(e=>e.el.pause()); setPlayLabel(false); }
 let rafId=0;
 let liveShot = -1, liveDrawn = 0;
 const PHONE = IOS || (typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches);
@@ -7241,6 +7246,26 @@ const LP = { at: 0, n: 0, ms: 0, sent: false };
 function livePerf(t0, ms, e){ if(LP.sent) return; if(!LP.at || t0 - LP.last > 1000){ LP.at = t0; LP.n = 0; LP.ms = 0; } LP.last = t0; LP.n++; LP.ms += ms; if(t0 - LP.at < 8000) return;
   LP.sent = true; const v = e && e.el, s = (t0 - LP.at)/1000;
   try{ window.__shubixReport && window.__shubixReport('perf', 'Preview on iPhone: ' + (LP.n/s).toFixed(1) + ' pictures a second, ' + (LP.ms/LP.n).toFixed(1) + ' ms each, video ' + (v ? v.videoWidth + 'x' + v.videoHeight : '?') + ', canvas ' + out.width + 'x' + out.height); }catch(err){} }
+/* ---- how the preview really plays, on every phone and computer (Admin -> Logs, step "preview"; Errors when it is bad) ----
+ * Pictures drawn a second, screen frames that came late (over 50 ms: a hitch), the longest wait, the video players that
+ * hold a decoder, the pictures the browser's video decoders dropped, and the page's memory (Chrome). Measured from Play to
+ * stop, nothing is drawn or loaded for it. A test reads the last one as __studio.previewStats. */
+let PW = null, previewStats = null;
+const loadedPlayers = () => sources.reduce((n, s) => n + (s.els || []).filter(v => v.getAttribute('src')).length, 0);
+const droppedNow = () => sources.reduce((n, s) => n + (s.els || []).reduce((m, v) => { try{ return m + (v.getAttribute('src') && v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().droppedVideoFrames : 0); }catch(e){ return m; } }, 0), 0);
+const heapMB = () => { try{ const m = performance.memory; return m ? Math.round(m.usedJSHeapSize / 1e6) : null; }catch(e){ return null; } };
+function pwStart(){ const t = performance.now(); PW = { t0: t, last: t, frames: 0, drawn: 0, late: 0, longest: 0, players: loadedPlayers(), dropped0: droppedNow(), heapMax: heapMB() || 0 }; }
+function pwTick(t, drew){ if(!PW) return; const gap = t - PW.last; PW.last = t; PW.frames++; if(drew) PW.drawn++;
+  if(gap > 50) PW.late++; if(gap > PW.longest) PW.longest = gap;
+  if(!(PW.frames % 30)){ PW.players = Math.max(PW.players, loadedPlayers()); const h = heapMB(); if(h && h > PW.heapMax) PW.heapMax = h; } }
+function pwEnd(){
+  const w = PW; PW = null; if(!w || recording) return;
+  const sec = (performance.now() - w.t0) / 1000; if(sec < 2 || !w.frames) return;
+  previewStats = { seconds: +sec.toFixed(1), picturesPerSecond: +(w.drawn / sec).toFixed(1), screenFps: +(w.frames / sec).toFixed(1), lateFrames: w.late, longestMs: Math.round(w.longest),
+    videoDropped: Math.max(0, droppedNow() - w.dropped0), players: w.players, clips: sources.length, shots: edit.length, heapMB: w.heapMax || null, phone: PHONE, lowMemory: LOW_MEMORY_DEVICE };
+  rlog('preview', 'Preview: ' + previewStats.picturesPerSecond + ' pictures/s, ' + w.late + ' late frames, longest ' + previewStats.longestMs + ' ms, ' + w.players + ' players loaded, ' + previewStats.videoDropped + ' video frames dropped', previewStats, previewStats.picturesPerSecond < 20 || previewStats.longestMs > 400 ? 'warn' : 'info');
+  if(previewStats.picturesPerSecond < 18 || previewStats.longestMs > 700){ try{ window.__shubixReport && window.__shubixReport('perf', 'Preview not smooth: ' + previewStats.picturesPerSecond + ' pictures a second, longest wait ' + previewStats.longestMs + ' ms, ' + sources.length + ' clips, ' + w.players + ' players, ' + (previewStats.heapMB || '?') + ' MB'); }catch(e){} }
+}
 async function startPlayback(from, destNode){
   if(!destNode && root.classList.contains('aineed')) return;   // waiting for Shubix AI: nothing to play yet
   // a place on the song before 0 or past its end (a timeline tap, or a place kept from the song before a new one) made
@@ -7282,10 +7307,10 @@ async function startPlayback(from, destNode){
   g.gain.setValueAtTime(normGain, Math.max(now+0.03, endAt-0.25)); g.gain.linearRampToValueAtTime(0.0001, endAt);
   s.connect(g); g.connect(lim);
   if(destNode){ lim.connect(destNode); } lim.connect(c.destination);
-  s.start(0, from); src = s; startedAt = c.currentTime; startOff = from; playing = true;
+  s.start(0, from); src = s; startedAt = c.currentTime; startOff = from; playing = true; if(!destNode) pwStart();
   if(rawRate(edit[curIdx], Math.max(0, from - edit[curIdx].start)) <= PLAY_MAX) edit[curIdx].el.play().catch(()=>{});
   setPlayLabel(true);
-  s.onended = () => { if(src===s){ src=null; playing=false; pos=0; edit.forEach(e=>e.el.pause()); setPlayLabel(false); onEnd && onEnd();
+  s.onended = () => { if(src===s){ pwEnd(); src=null; playing=false; pos=0; edit.forEach(e=>e.el.pause()); setPlayLabel(false); onEnd && onEnd();
     // back at the start: the picture, the progress bar and the playhead too (the time already says 0:00)
     if(!recording){ try{ if(edit.length){ prepare(0, 0).then(() => { if(!playing){ drawFrame(0); drawTimeline(); } }); } drawTimeline(); }catch(e){} } } };
   const loop = () => {
@@ -7343,7 +7368,8 @@ async function startPlayback(from, destNode){
     if(!PHONE || recording || i !== liveShot || t0 - liveDrawn >= 30){
       liveShot = i; liveDrawn = t0; drawFrame(t);
       if(IOS) livePerf(t0, performance.now() - t0, edit[i]);
-    }
+      pwTick(t0, true);
+    } else pwTick(t0, false);
   };
   // one picture that fails (a video not ready, the graphics busy right after the Reel was made) must not stop the preview:
   // the loop stopped for good, the song went on and the picture and time stood at 0:00 (2026-11-12). The next picture is
@@ -9523,7 +9549,7 @@ async function pickRecent(fp){
 listRecent();
 
 const aiPrice = () => ({ on: !!aiOn && !aiLocked, cost: aiCostOf('reel'), balance: aiBal(), low: !!aiOn && !aiLocked && (IN_APP || planNow !== 'free') && !!aiCostOf('reel') && aiBal() !== null && aiBal() < aiCostOf('reel') && lowAsked !== reelIdNow() });
-root.__studio = { aiPrice, askShort, askLow: () => aiGate(true), get songR(){ return song && song.r; }, get now(){ return playing ? Math.max(0, curTime()) : (pos || 0); }, get playing(){ return playing; }, get dur(){ return buf ? buf.duration : 0; }, get songName(){ return song && song.name ? song.name.replace(/\.[^.]+$/, '') : ''; }, get title(){ return reelTitle; }, get hook(){ return hookText; }, get capsOn(){ return capsOn; }, segAt, drawTimeline, state: () => stateOf(), get pos(){ return pos; }, get playing(){ return playing; }, kfSet, kfTarget: () => kfTarget(), kfSeek, uAt, emph: emphAt, get capLines(){ return capLines; }, get editGen(){ return editGen; }, get vo(){ return vo; }, get base(){ return { buf: baseBuf, norm: baseNorm }; }, get overlays(){ return overlays; }, setOverlays: setOverlaysFromNative, get bg(){ return { mode: bgMode, mask: !!bgMask, err: bgErr }; }, get faceHow(){ return sources.map(s => s.faceHow); }, seek: t => { pos = t; const i = segAt(t); return prepare(i, t).then(()=>drawFrame(t)); }, get talk(){ return talk; }, get audio(){ return buf; }, get kind(){ return kind; }, get section(){ return { start: secStart, len: buf ? buf.duration : 0, auto: sec.auto, whole: song ? song.buf.duration : 0, words: capWords }; }, get wakeLockHeld(){ return !!wakeLock; }, get layers(){ return layers; }, subjectPop, finishSet, brandSave, get brandLayers(){ return layers.filter(L => L.brand || L.finish).map(L => ({ kind: (lmedia[L.m] || {}).kind, role: L.role, finish: L.finish, t0: L.t0, t1: L.t1 })); }, loseGL: () => GL && GL.gl.getExtension('WEBGL_lose_context'), renderedLook, get capLines(){ return capLines; }, faceYOnScreen, get edit(){ return edit; }, setEdit: list => restoreEdit(list), get plan(){ return plan; }, sources, gl: !!GL, get beats(){ return beats; }, get beatAccents(){ return beatAccents; }, get drumHits(){ return drumHits; }, get parts(){ return songPartsRel; }, get mode(){ return mode; }, get recipe(){ return recipeNow().name; }, planNow: () => adaptPlan().map(x => +x.start.toFixed(2)), get beatInfo(){ return beatInfo; }, get ref(){ return refProfile; }, fingerprint: () => refProfile ? fingerprintOf(refProfile) : null, copyMatch, get grade(){ return GRADES[look]; },
+root.__studio = { get previewStats(){ return previewStats; }, aiPrice, askShort, askLow: () => aiGate(true), get songR(){ return song && song.r; }, get now(){ return playing ? Math.max(0, curTime()) : (pos || 0); }, get playing(){ return playing; }, get dur(){ return buf ? buf.duration : 0; }, get songName(){ return song && song.name ? song.name.replace(/\.[^.]+$/, '') : ''; }, get title(){ return reelTitle; }, get hook(){ return hookText; }, get capsOn(){ return capsOn; }, segAt, drawTimeline, state: () => stateOf(), get pos(){ return pos; }, get playing(){ return playing; }, kfSet, kfTarget: () => kfTarget(), kfSeek, uAt, emph: emphAt, get capLines(){ return capLines; }, get editGen(){ return editGen; }, get vo(){ return vo; }, get base(){ return { buf: baseBuf, norm: baseNorm }; }, get overlays(){ return overlays; }, setOverlays: setOverlaysFromNative, get bg(){ return { mode: bgMode, mask: !!bgMask, err: bgErr }; }, get faceHow(){ return sources.map(s => s.faceHow); }, seek: t => { pos = t; const i = segAt(t); return prepare(i, t).then(()=>drawFrame(t)); }, get talk(){ return talk; }, get audio(){ return buf; }, get kind(){ return kind; }, get section(){ return { start: secStart, len: buf ? buf.duration : 0, auto: sec.auto, whole: song ? song.buf.duration : 0, words: capWords }; }, get wakeLockHeld(){ return !!wakeLock; }, get layers(){ return layers; }, subjectPop, finishSet, brandSave, get brandLayers(){ return layers.filter(L => L.brand || L.finish).map(L => ({ kind: (lmedia[L.m] || {}).kind, role: L.role, finish: L.finish, t0: L.t0, t1: L.t1 })); }, loseGL: () => GL && GL.gl.getExtension('WEBGL_lose_context'), renderedLook, get capLines(){ return capLines; }, faceYOnScreen, get edit(){ return edit; }, setEdit: list => restoreEdit(list), get plan(){ return plan; }, sources, gl: !!GL, get beats(){ return beats; }, get beatAccents(){ return beatAccents; }, get drumHits(){ return drumHits; }, get parts(){ return songPartsRel; }, get mode(){ return mode; }, get recipe(){ return recipeNow().name; }, planNow: () => adaptPlan().map(x => +x.start.toFixed(2)), get beatInfo(){ return beatInfo; }, get ref(){ return refProfile; }, fingerprint: () => refProfile ? fingerprintOf(refProfile) : null, copyMatch, get grade(){ return GRADES[look]; },
   snap: histSnap, unsnap: snapRestore, upsell, changeGate, keepOldReel, askNotDone, aiRetry,
   // Make Reel waits for Shubix's plan and nothing is running (flow.ts): its next step is tried again, then it is said (Retry / Close)
   aiKick: () => { if(sources.some(s => !s.ai && !s.aiFailed && !s.removed)) aiRun(); else if(buf && sources.length && !recording){ paceMaybe(); directorMaybe(); } }, aiStalled: () => { dirFailedKey = dirKey(); aiDown(); }, cancelled: () => ({ song: songCancelled, clips: clipsStopped }), guard: on => tasks.setGuard(on ? flowGuard : null), projId: () => proj ? proj.id : '', saveNow, shotOp, shotMove: shotReorder, shotRoll, ovSelect: i => { ovSel = overlays[i] ? i : -1; renderOvList(); redraw(); }, ovRefresh: () => { renderOvList(); redraw(); }, get ovSel(){ return ovSel; }, shotCs, shotSet, shotSlip, shotTrim, shotRipple, shotReverse, addMark, clearMarks, setTlZoom, sfxAdd, sfxEvents, ensureMix, setLook: k => { const b = $('look').querySelector('[data-l="' + k + '"]'); if(b) b.click(); return look; }, get marks(){ return userMarks; }, autoExport, extractAudio, autoSound, storyRun, setPart: t => { remakeOk(); sec.start = Math.max(0, +t || 0); sec.auto = false; return useSection(); }, saveLast: () => lastVideo && saveFile(lastVideo, lastName || 'reel.mp4'),
