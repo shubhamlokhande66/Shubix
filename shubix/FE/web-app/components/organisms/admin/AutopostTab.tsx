@@ -56,8 +56,15 @@ function AutopostSettingsCard() {
   const saved = q.data?.times ?? [], shown = times ?? saved, runner = set.isPending && set.variables?.runner ? set.variables.runner : q.data?.runner;
   const changed = times !== null && times.join() !== saved.join();
   const addTime = () => { if (!/^([01]\d|2[0-3]):(00|30)$/.test(add) || shown.includes(add) || shown.length >= 4) return; setTimes([...shown, add].sort()); setAdd(""); };
+  const live = set.isPending && typeof set.variables?.live === "boolean" ? set.variables.live : !!q.data?.live;
+  const setLive = async (on: boolean) => {
+    if (on && !(await confirmAction({ title: "Turn live posting on?", body: "From the next posting time, every approved video is posted to Instagram, Facebook and YouTube by itself, with the title and caption Shubix AI wrote.", ok: "Turn on" }))) return;
+    set.mutate({ live: on });
+  };
   return (
     <Card className="grid gap-4">
+      <Toggle label="Live posting" on={live} disabled={q.isLoading || set.isPending} onChange={(on) => void setLive(on)}
+        hint={live ? "On: the videos are posted to Instagram, Facebook and YouTube at the times below." : "Off: the videos are made, nothing is posted (a dry run: the log says what it would post)."} />
       <div className="flex flex-wrap items-center gap-3">
         <div className="grid gap-0.5">
           <span className="text-[13.5px] font-semibold">Where it runs</span>
