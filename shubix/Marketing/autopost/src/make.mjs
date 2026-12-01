@@ -57,7 +57,7 @@ export function runMakerCommand(cmd, cwd, env = process.env) {
 export async function aiWords(api, plan, { seconds, clips, song, credit = "", log = () => {} }) {
   if (!api.words) return null;
   try {
-    const { words: w } = await api.words({ plan: { kind: plan.kind, lang: plan.lang, hook: plan.hook, topic: plan.topic || "", length: plan.length }, seconds, clips, song });
+    const { words: w } = await api.words({ plan: { kind: plan.kind, lang: plan.lang, hook: plan.hook, topic: plan.topic || "", length: plan.length, idea: plan.idea, planHook: plan.planHook, note: plan.note }, seconds, clips, song });
     if (!w?.title || !w?.hook?.screen) return null;
     const voice = plan.lang === "hinglish" ? "hi" : plan.lang === "marathi" ? "mr" : "en", end = plan.lang === "english" ? "Free on shubix.in" : "Free: shubix.in";
     log(`words by AI: "${w.title}"`);
@@ -69,7 +69,12 @@ export async function aiWords(api, plan, { seconds, clips, song, credit = "", lo
 /** the video for a planned job, made and kept: what the state needs to be told ({ videoUrl, seconds, title, caption, ... }) */
 export async function makeVideo({ job, config, api, env = process.env, tmp, runMaker, rand = Math.random, log = console.log, stockUsed = new Set(), fetchImpl, refUrl = null, recentSongs = [] }) {
   fs.mkdirSync(tmp, { recursive: true });
-  const plan = { ...job.plan };
+  // a story, a series part or a comedy cartoon: written by the server's AI, voiced, pictured and put together (story.mjs)
+  if (["story", "series", "comedy"].includes(job.plan?.kind) && api.story) {
+    const [{ makeStory }, { renderCartoon }] = await Promise.all([import("./story.mjs"), import("./cartoon.mjs")]);
+    return makeStory({ job: { ...job, plan: { ...job.plan, note: job.remakeNote || undefined } }, config, api, tmp, log, rand, recentSongs, renderCartoon });
+  }
+  const plan = { ...job.plan, note: job.remakeNote || undefined };
   // the "trend" hook says the day's researched words; on a day without them the video says a question (and is learnt so)
   if (plan.hook === "trend" && !config.trendWords?.[plan.lang]) plan.hook = "question";
   // copy-style copies one of the brand's own earlier videos (never someone else's Reel: it is shown in the post)
@@ -88,7 +93,7 @@ export async function makeVideo({ job, config, api, env = process.env, tmp, runM
   const song = chooseSong(await api.songs(), { mood, youtube, recent: recentSongs, rand });
   if (!song) throw new Error("no songs: add some in Admin → Autopost → Songs");
   const songFile = await api.download(song.url, path.join(tmp, "song.src"));
-  const len = lengthOf(plan.length, rand), cut = path.join(tmp, "song.m4a");
+  const len = lengthOf(plan.seconds || plan.length, rand), cut = path.join(tmp, "song.m4a");
   const songSec = await cutSong(songFile, cut, len);
   log(`song: ${song.name} (${song.royaltyFree ? "royalty-free" : "not on YouTube"}), ${songSec.toFixed(1)} s`);
 
@@ -120,6 +125,7 @@ export async function makeVideo({ job, config, api, env = process.env, tmp, runM
   await api.usedSong(song.id).catch(() => {});
   for (const id of used.own) await api.usedClip(id).catch(() => {});
   log(`made ${job.jobId}: ${seconds.toFixed(1)} s, ${videoUrl}`);
+  delete plan.note;
   return { plan, videoUrl, noMusicUrl, seconds: Math.round(seconds * 10) / 10, title: words.title, caption: words.caption, hashtags: words.hashtags || [], hook: words.hook,
     say: voice ? words.say : "", song: { id: song.id, name: song.name, royaltyFree: !!song.royaltyFree, credit: song.credit || "" }, noYoutube: !song.royaltyFree, clips: used, maker: made };
 }

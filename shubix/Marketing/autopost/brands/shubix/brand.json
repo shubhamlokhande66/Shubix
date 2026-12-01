@@ -38,7 +38,10 @@
       "copy-style",
       "tip",
       "reel",
-      "why-shubix"
+      "why-shubix",
+      "story",
+      "series",
+      "comedy"
     ],
     "hook": [
       "result-first",
@@ -50,7 +53,8 @@
     "length": [
       "8-12s",
       "13-20s",
-      "21-35s"
+      "21-35s",
+      "36-60s"
     ],
     "hour": [
       "13",
@@ -73,6 +77,12 @@
       "marathi",
       "english"
     ]
+  },
+  "stories": {
+    "narrator": "male",
+    "seriesStyle": "classical",
+    "storyStyle": "cinematic",
+    "devotional": true
   },
   "moodOf": {
     "travel": "happy",

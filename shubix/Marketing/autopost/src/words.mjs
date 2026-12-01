@@ -30,6 +30,7 @@ export function wordsFor(config, plan, { clips = 8, credit = "", rand = Math.ran
 
 /** "13-20s" -> a length inside it, in seconds */
 export function lengthOf(range, rand = Math.random) {
+  if (typeof range === "number" && range > 0) return Math.round(range);   // the month plan's own length
   const m = /^(\d+)-(\d+)s$/.exec(String(range || "")); if (!m) return 15;
   const a = +m[1], b = +m[2]; return Math.round(a + rand() * (b - a));
 }

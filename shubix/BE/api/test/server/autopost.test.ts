@@ -57,17 +57,28 @@ describe("the jobs' state", () => {
     await expect(J.putAutopostState(null, { version: 5, state: { jobs: [], posts: [] } })).rejects.toMatchObject({ status: 409 });
     expect((await J.getAutopostState()).state.jobs).toHaveLength(1);
   });
-  it("approve (only a made video), skip, new words; a posted one is never changed", async () => {
+  it("approve (only a made video), skip (a new one is made), new words; a posted one is never changed", async () => {
     await J.putAutopostState(null, { version: 0, state: { jobs: [job(), job({ jobId: "2026-11-30-new", status: "planned", videoUrl: undefined }), job({ jobId: "2026-11-29-old", status: "posted" })], posts: [] } });
     expect((await J.changeAutopostJob(null, "2026-11-30-abc", { action: "edit", caption: "new words", title: "New" })).caption).toBe("new words");
     expect((await J.changeAutopostJob(null, "2026-11-30-abc", { action: "approve" })).status).toBe("approved");
     await expect(J.changeAutopostJob(null, "2026-11-30-new", { action: "approve" })).rejects.toThrow(/not made/);
     await expect(J.changeAutopostJob(null, "2026-11-29-old", { action: "skip" })).rejects.toThrow(/already posted/);
-    expect((await J.changeAutopostJob(null, "2026-11-30-abc", { action: "skip" })).status).toBe("skipped");
+    expect((await J.changeAutopostJob(null, "2026-11-30-abc", { action: "skip" })).status).toBe("remake");
     const { version, state } = await J.getAutopostState();
     expect(version).toBe(4);
-    expect(state.jobs[0]).toMatchObject({ status: "skipped", title: "New", caption: "new words" });
+    expect(state.jobs[0]).toMatchObject({ status: "remake", title: "New", caption: "new words", remakeNote: expect.stringMatching(/skipped/) });
     expect((await J.listAutopostJobs())[0].jobId).toBe("2026-11-29-old");   // newest first
+  });
+  it("post now, and a remake from a comment (kept as a lesson)", async () => {
+    const { version } = await J.getAutopostState();
+    await J.putAutopostState(null, { version, state: { jobs: [job({ jobId: "2026-12-02-now" }), job({ jobId: "2026-12-02-cmt" })], posts: [] } });
+    const now = await J.changeAutopostJob(null, "2026-12-02-now", { action: "postnow" });
+    expect(now.status).toBe("approved"); expect(now.postAt).toBeLessThanOrEqual(Date.now());
+    await expect(J.changeAutopostJob(null, "2026-12-02-cmt", { action: "remake" })).rejects.toThrow(/what should change/);
+    const re = await J.changeAutopostJob(null, "2026-12-02-cmt", { action: "remake", comment: "Start with the twist" });
+    expect(re).toMatchObject({ status: "remake", remakeNote: "Start with the twist" });
+    const { lessons } = await import("../../src/server/autopostPlan");
+    expect((await lessons("shubix")).map((l) => l.text)).toContain("Start with the twist");
   });
   it("delete: a video not posted goes; a posted one stays", async () => {
     const { version } = await J.getAutopostState();

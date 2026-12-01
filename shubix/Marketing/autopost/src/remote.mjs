@@ -19,18 +19,27 @@ export function remote({ base, key, brand, fetchImpl = globalThis.fetch }) {
     /** Admin → Autopost's settings: { runner, times: ["13:00", ...], due, next } */
     settings: () => call("/api/autopost/runner"),
     songs: async () => (await call("/api/autopost/songs")).songs,
+    /** the approved month plan's videos of a day (India, "2026-12-02"): [{ id, day, time, postAt, kind, lang, idea, hook, topic, seconds }] */
+    planDay: async (day) => (await call(`/api/autopost/plan?${q}&day=${encodeURIComponent(day)}`)).items || [],
+    /** next month's plan drafted when it is 15 days away or less (the owner approves it in Admin) */
+    ensurePlan: () => call(`/api/autopost/plan/ensure?${q}`, { method: "POST" }, { timeoutMs: 660000 }),
     clips: async () => (await call("/api/autopost/clips")).clips,
     usedSong: (id) => call(`/api/autopost/songs/${encodeURIComponent(id)}/used`, { method: "POST" }),
     usedClip: (id) => call(`/api/autopost/clips/${encodeURIComponent(id)}/used`, { method: "POST" }),
     /** a song's or clip's file saved to `to` */
     download: async (path, to) => { const r = await call(path, {}, { json: false, timeoutMs: 300000 }); fs.writeFileSync(to, Buffer.from(await r.arrayBuffer())); return to; },
     /** the hook spoken by the server's AI voice (an Indian one first), saved to `to` (a WAV) */
-    voice: async (text, lang, to) => { const r = await call("/api/autopost/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang }) }, { json: false, timeoutMs: 120000 });
+    voice: async (text, lang, to, { gender, mood } = {}) => { const r = await call("/api/autopost/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang, gender, mood }) }, { json: false, timeoutMs: 120000 });
       fs.writeFileSync(to, Buffer.from(await r.arrayBuffer())); return to; },
     /** today's trend report (researched by the server's AI once a day, kept day by day): { day, report: { words, ... } } */
     trends: () => call("/api/autopost/trends", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brand }) }, { timeoutMs: 330000 }),
     /** one video's own words by the server's AI (it reads our earlier titles itself): { words: { title, hook, caption, hashtags, points } } */
     words: (info) => call("/api/autopost/words", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brand, ...info }) }, { timeoutMs: 260000 }),
+    /** one story, series part or comedy skit written and judged by the server's AI: { script, score, part, series } */
+    story: (info) => call("/api/autopost/story", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brand, ...info }) }, { timeoutMs: 900000 }),
+    /** one scene's picture saved to `to` (JPEG 1080x1920; a cut-out: PNG on green); { credit, source } */
+    picture: async (info, to) => { const r = await call("/api/autopost/picture", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(info) }, { json: false, timeoutMs: 200000 });
+      fs.writeFileSync(to, Buffer.from(await r.arrayBuffer())); return { file: to, source: r.headers.get("x-source") || "", credit: decodeURIComponent(r.headers.get("x-credit") || "") }; },
     /** the finished video kept on the server: its public https address */
     uploadVideo: async (jobId, file) => {
       const form = new FormData(); form.append("file", new Blob([fs.readFileSync(file)], { type: "video/mp4" }), `${jobId}.mp4`);

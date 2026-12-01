@@ -195,16 +195,33 @@ export function requireAutopostKey(req: Request) {
 }
 
 // ------------------------------------------------------------------ the maker's voice hook
-export const VoiceIn = z.object({ text: z.string().trim().min(1).max(200), lang: z.enum(["hi", "mr", "en"]).default("hi"), voice: z.string().max(40).optional() });
+export const VoiceIn = z.object({ text: z.string().trim().min(1).max(600), lang: z.enum(["hi", "mr", "en"]).default("hi"), voice: z.string().max(40).optional(),
+  gender: z.enum(["male", "female"]).optional(), mood: z.enum(["calm", "tense", "sad", "happy", "funny", "epic"]).optional() });
+const MOOD_SPEECH = { calm: ["calm", "low"], tense: ["serious", "medium"], sad: ["calm", "low"], happy: ["friendly", "medium"], funny: ["energetic", "high"], epic: ["energetic", "high"] } as const;
 /** the hook spoken (a WAV): an Indian voice (Sarvam) first, else another AI voice; none: 503 and the video goes without */
+/** Autopost's own spending, counted per India day and stopped at a cap (the owner's budget: at most about Rs 50 a day in
+ * all): Sarvam voice by characters (AUTOPOST_MAX_VOICE_CHARS, 15000 a day: about Rs 25-45), Cloudflare pictures by count
+ * (AUTOPOST_MAX_PICTURES, 150 a day: about Rs 15). Over it the call is refused and the video waits for the next day. */
+export async function spend(what: "voiceChars" | "pictures", n: number) {
+  const cap = what === "voiceChars" ? Number(env("AUTOPOST_MAX_VOICE_CHARS", "15000")) : Number(env("AUTOPOST_MAX_PICTURES", "150"));
+  const day = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  const col = (await mainDb()).collection<{ _id: string; voiceChars?: number; pictures?: number }>("autopost_spend");
+  const r = await col.findOneAndUpdate({ _id: day, $or: [{ [what]: { $exists: false } }, { [what]: { $lte: cap - n } }] }, { $inc: { [what]: n } }, { upsert: false, returnDocument: "after" }).catch(() => null);
+  if (r) return;
+  const have = await col.findOne({ _id: day });
+  if (!have) { await col.updateOne({ _id: day }, { $inc: { [what]: n } }, { upsert: true }); return; }
+  throw new AppError(`Autopost's daily budget for ${what === "voiceChars" ? "voice" : "pictures"} is used up (${cap}): it goes on tomorrow.`, { code: "AUTOPOST_BUDGET", status: 429 });
+}
 export async function autopostVoice(v: z.infer<typeof VoiceIn>) {
   const { voiceProvider, synthesizeScript, speech, VoiceUnavailable } = await import("./voice");
   const all = (await voiceProvider().listVoices()).filter((x) => x.provider !== "local" && x.provider !== "sapi");
-  const pick = all.find((x) => x.id === v.voice) ?? all.find((x) => x.provider === "sarvam") ?? all[0];
+  const sarvam = all.filter((x) => x.provider === "sarvam"), same = (x: { gender: string }) => !v.gender || x.gender.toLowerCase() === v.gender;
+  const pick = all.find((x) => x.id === v.voice) ?? sarvam.find(same) ?? sarvam[0] ?? all.find(same) ?? all[0];
   if (!pick) throw new VoiceUnavailable("No AI voice is set up on the server (SARVAM_API_KEY or another voice key).");
+  await spend("voiceChars", v.text.length);
   const out = path.join(os.tmpdir(), `ap-voice-${crypto.randomUUID()}.wav`);
   try {
-    const r = await synthesizeScript([{ text: v.text, pauseAfter: null }], pick.id, speech({ emotion: "energetic", energy: "high" }), { hi: "hi-IN", mr: "mr-IN", en: "en-IN" }[v.lang], out);
+    const r = await synthesizeScript([{ text: v.text, pauseAfter: null }], pick.id, speech(v.mood ? { emotion: MOOD_SPEECH[v.mood][0], energy: MOOD_SPEECH[v.mood][1] } : { emotion: "energetic", energy: "high" }), { hi: "hi-IN", mr: "mr-IN", en: "en-IN" }[v.lang], out);
     return new Response(fs.readFileSync(out), { headers: { "content-type": "audio/wav", "x-voice": pick.id, "x-seconds": String(r.duration) } });
   } finally { fs.rmSync(out, { force: true }); }
 }

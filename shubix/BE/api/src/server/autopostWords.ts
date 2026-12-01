@@ -27,7 +27,9 @@ export type VideoWordsT = z.output<typeof VideoWords>;
 
 export const WordsIn = z.object({
   brand: z.string().optional(),
-  plan: z.object({ kind: z.string().max(40), lang: z.string().max(20), hook: z.string().max(40).optional(), topic: z.string().max(60).optional(), length: z.string().max(20).optional() }),
+  plan: z.object({ kind: z.string().max(40), lang: z.string().max(20), hook: z.string().max(40).optional(), topic: z.string().max(60).optional(), length: z.string().max(20).optional(),
+    /** the month plan's idea and hook, and the owner's comment when the video is made again */
+    idea: z.string().max(400).optional(), planHook: z.string().max(120).optional(), note: z.string().max(1000).optional() }),
   seconds: z.number().min(0).max(600).optional(),
   clips: z.number().int().min(0).max(100).optional(),
   song: z.string().max(200).optional(),
@@ -57,7 +59,7 @@ const FACTS = `Shubix (shubix.in) is a free Indian app and website that makes Re
 - works in the browser and in the Android app; export without a watermark
 Never claim anything else (no user numbers, no awards, no "No.1", no prices beyond "free").`;
 
-export function wordsPrompt(v: z.infer<typeof WordsIn>, recent: { title?: string; caption?: string }[], trends: TrendReportT | null) {
+export function wordsPrompt(v: z.infer<typeof WordsIn>, recent: { title?: string; caption?: string }[], trends: TrendReportT | null, lessons = "") {
   const p = v.plan, kind = KINDS[p.kind] ?? p.kind, lang = LANGS[p.lang] ?? LANGS.english;
   const t = trends ? { hookPatterns: trends.hookPatterns.slice(0, 8), whyTop: trends.whyTop.slice(0, 4), textStyle: trends.textStyle.slice(0, 400), hashtags: trends.hashtags.slice(0, 20), avoid: trends.avoid.slice(0, 5) } : null;
   return `You write the words for ONE short vertical video (Instagram Reel, Facebook Reel, YouTube Short) for Shubix.
@@ -77,22 +79,32 @@ Write:
 Every video must feel new, with its own angle (a pain, a POV, a surprise, a use: a wedding, a trip, a birthday, a creator's day, a small business...): never reuse or lightly reword these earlier titles or captions of ours:
 ${JSON.stringify(recent).slice(0, 4000)}
 
-${t ? `What works today (researched this morning): ${JSON.stringify(t).slice(0, 3500)}\n\n` : ""}Only these facts about Shubix may be said:
+${t ? `What works today (researched this morning): ${JSON.stringify(t).slice(0, 3500)}\n\n` : ""}${p.idea ? `The plan for this video: ${p.idea}${p.planHook ? ` (hook idea: ${p.planHook})` : ""}
+` : ""}${p.note ? `IMPORTANT, the owner saw the earlier version and asks: ${p.note}. Make it exactly so.
+` : ""}${lessons}
+Only these facts about Shubix may be said:
 ${FACTS}
 
 Answer only with the JSON asked for. Write your own words; never copy anyone's lines or lyrics.`;
 }
 
 async function askOpenAIJson(text: string) {
+  const r = await askAiJson(text, VideoWords, "video_words");
+  return { words: r.data, model: r.model };
+}
+
+/** one JSON answer from the server's text AI, checked against the schema (strict JSON first, plain asked when refused) */
+export async function askAiJson<S extends z.ZodTypeAny>(text: string, schema: S, name: string, timeoutMs = 120_000): Promise<{ data: z.output<S>; model: string }> {
+  const VideoWords = schema;
   const key = settings.openaiApiKey || env("OPENAI_API_KEY", "");
   if (!key) throw new AppError("Video words need OPENAI_API_KEY on the server.", { code: "WORDS_NO_AI", status: 503 });
   const model = env("AUTOPOST_WORDS_MODEL", "") || settings.openaiTextModel || "gpt-5";
   const base = (settings.openaiBaseUrl || "https://api.openai.com/v1").replace(/\/+$/, "");
   const ask = (strict: boolean) => fetch(`${base}/responses`, {
-    method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(120_000),
+    method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify({ model, store: false,
       input: strict ? text : `${text}\n\nReply with one JSON object only, with exactly these fields: ${JSON.stringify(jsonSchema(VideoWords))}`,
-      ...(strict ? { text: { format: { type: "json_schema", name: "video_words", schema: closedSchema(jsonSchema(VideoWords), true), strict: true } } } : {}) }),
+      ...(strict ? { text: { format: { type: "json_schema", name, schema: closedSchema(jsonSchema(VideoWords), true), strict: true } } } : {}) }),
   }).catch((e) => { throw new AppError(`The words AI could not be reached (${(e as Error).name}).`, { code: "WORDS_AI_DOWN", status: 502 }); });
   let r = await ask(true);
   if (r.status === 400) r = await ask(false);
@@ -102,8 +114,8 @@ async function askOpenAIJson(text: string) {
   let parsed: unknown;
   try { parsed = JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)); } catch { throw new AppError("The words AI answered in a wrong shape.", { code: "WORDS_BAD_ANSWER", status: 502 }); }
   const ok = VideoWords.safeParse(parsed);
-  if (!ok.success) throw new AppError(`The words AI's answer failed its checks: ${ok.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`, { code: "WORDS_BAD_ANSWER", status: 502 });
-  return { words: ok.data, model };
+  if (!ok.success) throw new AppError(`The words AI's answer failed its checks: ${ok.error.issues.slice(0, 3).map((i: z.ZodIssue) => `${i.path.join(".")}: ${i.message}`).join("; ")}`, { code: "WORDS_BAD_ANSWER", status: 502 });
+  return { data: ok.data as z.output<S>, model };
 }
 
 const norm = (s?: string) => String(s ?? "").toLowerCase().replace(/#\w+/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -115,7 +127,8 @@ export async function videoWords(v: z.infer<typeof WordsIn>) {
   const recent = state.jobs.filter((j) => j.title || j.caption).slice(-15).map((j) => ({ title: j.title, caption: String(j.caption ?? "").split("\n\n")[0].slice(0, 200) }));
   let trends: TrendReportT | null = null;
   try { trends = (await (await mainDb()).collection<{ _id: string; report: TrendReportT }>("autopost_trends").findOne({ _id: `${brand}:${istDay()}` }))?.report ?? null; } catch { /* without today's trends */ }
-  const text = wordsPrompt(v, recent, trends), seen = new Set(recent.map((r) => norm(r.title)));
+  const { lessonsText } = await import("./autopostPlan");
+  const text = wordsPrompt(v, recent, trends, await lessonsText(brand).catch(() => "")), seen = new Set(recent.map((r) => norm(r.title)));
   let out = await askOpenAIJson(text);
   if (seen.has(norm(out.words.title))) out = await askOpenAIJson(`${text}\n\nYour title "${out.words.title}" was already used: write a different one.`);
   return out;
