@@ -351,7 +351,9 @@ export async function createPreviewProxy(
         const enc = { width: plan?.width || 0, height: plan?.height || 0, bitrate: plan?.bitrate || 0 };
         const vcodec = !plan ? null : await mb.canEncodeVideo("avc", enc) ? "avc" as const
           : plan.forExport && await mb.canEncodeVideo("vp9", enc) ? "vp9" as const : null;
-        if (plan && vcodec && await track.canDecode()) {
+        // (a test makes the copy by playing the clip, as on a phone whose WebCodecs cannot decode it: __shubixCopyBy = "player")
+        const byPlayer = typeof window !== "undefined" && (window as unknown as { __shubixCopyBy?: string }).__shubixCopyBy === "player";
+        if (plan && vcodec && !byPlayer && await track.canDecode()) {
           const mp4 = vcodec === "avc";
           const acodec = mp4 ? (await mb.canEncodeAudio("aac") ? "aac" as const : await mb.canEncodeAudio("opus") ? "opus" as const : null)
             : await mb.canEncodeAudio("opus") ? "opus" as const : null;
