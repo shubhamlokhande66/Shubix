@@ -451,7 +451,27 @@ async function readError(r: Response | Blob, status: number): Promise<ConvertErr
 /** The last resort, for what this browser cannot decode at all (camera ProRes / 4:2:2, old codecs): Shubix converts it
  * (signed in, at most 95 MB). The file is sent (the first 50%), converted as a job whose progress is asked every 2 s
  * (to 95%), then the result is fetched. */
+/** Shubix converts at most 2 videos at once (the server answers CONVERT_BUSY past that): a Reel with many such clips
+ * sends 2 at a time, and one that finds the server busy (other people's videos) waits and is sent again, for up to about
+ * 10 minutes, instead of being left out as unreadable. */
+const SERVER_AT_ONCE = 2;
+let serverRunning = 0;
+const serverQueue: (() => void)[] = [];
 export async function convertOnServer(file: File, onProgress?: (p: number) => void, signal?: AbortSignal): Promise<Blob> {
+  while (serverRunning >= SERVER_AT_ONCE) await new Promise<void>((r) => serverQueue.push(r));
+  serverRunning++;
+  try {
+    for (let k = 0; ; k++) {
+      try { return await convertOnce(file, onProgress, signal); }
+      catch (e) {
+        if ((e as ConvertError).code !== "CONVERT_BUSY" || k >= 24 || signal?.aborted) throw e;
+        onProgress?.(0);
+        await nap(15_000 + Math.random() * 15_000);
+      }
+    }
+  } finally { serverRunning--; serverQueue.shift()?.(); }
+}
+async function convertOnce(file: File, onProgress?: (p: number) => void, signal?: AbortSignal): Promise<Blob> {
   if (file.size > SERVER_CONVERT_MAX_BYTES) throw convertError("too big", "CONVERT_TOO_BIG");
   // what this browser's player takes: H.264 MP4 (nearly all), else VP9 WebM
   const h264 = typeof document !== "undefined" && !!document.createElement("video").canPlayType('video/mp4; codecs="avc1.640028"');
