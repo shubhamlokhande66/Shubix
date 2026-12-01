@@ -151,7 +151,9 @@ async function main() {
   // the state: the server's (written back once, merged when an approval came meanwhile) or the file's
   // the posting times set in Admin → Autopost ("13:00", "19:30"), over brand.json's hours: plans go to them, and the
   // hour learned is chosen among them
-  if (api?.settings) try { const t = (await api.settings()).times; if (Array.isArray(t) && t.length) { const hs = t.map(toHour).filter((h) => h >= 0 && h < 24);
+  // Admin → Autopost → Live posting decides whether anything is posted (off: a dry run); not read: brand.json's (dry)
+  if (api?.settings) try { const S = await api.settings(); if (typeof S.live === "boolean") { config.dryRun = !S.live; log(`live posting: ${S.live ? "on" : "off (dry run)"}`); }
+    const t = S.times; if (Array.isArray(t) && t.length) { const hs = t.map(toHour).filter((h) => h >= 0 && h < 24);
     if (hs.length) { config.hours = hs; config.choices = { ...config.choices, hour: hs.map(hourLabel) }; } } }
   catch (e) { log(`posting times not read (${e.message}): brand.json's`); }
   const withState = async (fn) => { if (api) return withRemoteState(api, config, fn); const st = loadState(file, config), r = await fn(st); saveState(file, st); return r; };

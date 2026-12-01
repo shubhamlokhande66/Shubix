@@ -15,23 +15,26 @@ import { getAutopostState } from "./autopostJobs";
 export const RUNNERS = ["github", "cloudflare"] as const;
 export type Runner = (typeof RUNNERS)[number];
 const TIME = /^([01]\d|2[0-3]):(00|30)$/, DEFAULT_TIMES = ["13:00", "19:00"], DAY = 86_400_000;
-interface Doc { _id: string; runner?: Runner; times?: string[]; updatedAt: Date }
+/** live: Admin → Autopost → Live posting. Off (the default): the videos are made, nothing is posted (a dry run) */
+interface Doc { _id: string; runner?: Runner; times?: string[]; live?: boolean; updatedAt: Date }
 const col = async () => (await mainDb()).collection<Doc>("autopost_settings");
 
-export async function getAutopostSettings(): Promise<{ runner: Runner; times: string[]; updatedAt: number | null }> {
+export async function getAutopostSettings(): Promise<{ runner: Runner; times: string[]; live: boolean; updatedAt: number | null }> {
   const d = await (await col()).findOne({ _id: "settings" });
   const times = (d?.times ?? []).filter((t) => TIME.test(t));
-  return { runner: d?.runner && RUNNERS.includes(d.runner) ? d.runner : "github", times: times.length ? times : DEFAULT_TIMES, updatedAt: d?.updatedAt ? d.updatedAt.getTime() : null };
+  return { runner: d?.runner && RUNNERS.includes(d.runner) ? d.runner : "github", times: times.length ? times : DEFAULT_TIMES, live: d?.live === true, updatedAt: d?.updatedAt ? d.updatedAt.getTime() : null };
 }
 
 export const SettingsIn = z.object({
   runner: z.enum(RUNNERS).optional(),
   times: z.array(z.string().regex(TIME, "A time on the hour or the half hour, like 13:00 or 19:30.")).min(1).max(4).optional(),
+  live: z.boolean().optional(),
 });
 export async function setAutopostSettings(v: z.infer<typeof SettingsIn>) {
   const set: Partial<Doc> = { updatedAt: new Date() };
   if (v.runner) set.runner = v.runner;
   if (v.times) set.times = [...new Set(v.times)].sort();
+  if (typeof v.live === "boolean") set.live = v.live;
   await (await col()).updateOne({ _id: "settings" }, { $set: set }, { upsert: true });
   return getAutopostSettings();
 }
