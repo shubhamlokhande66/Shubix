@@ -1,13 +1,19 @@
 // The three platforms, from their official APIs only (read 2026-11-30):
-//  - Instagram Reels (Instagram API with Instagram Login, graph.instagram.com): container (media_type=REELS, video_url)
-//    -> status_code FINISHED -> media_publish; its long-lived token lasts 60 days and is renewed (refreshInstagramToken)
+//  - Instagram Reels: container (media_type=REELS, video_url) -> status_code FINISHED -> media_publish. With a system
+//    user's token (Unified login, graph.facebook.com, never ends) or an Instagram-login one (graph.instagram.com, 60 days,
+//    renewed by refreshInstagramToken)
 //  - Facebook Page Reels: video_reels start -> rupload with file_url -> finish (video_state=PUBLISHED)
 //  - YouTube: OAuth refresh -> resumable videos.insert (snippet, status) -> PUT the bytes
 // The video is read from its public https address (Instagram and Facebook fetch it themselves).
-const V = "v27.0", G = `https://graph.facebook.com/${V}`, IG = `https://graph.instagram.com/${V}`;
+const V = "v27.0", G = `https://graph.facebook.com/${V}`, IGH = `https://graph.instagram.com/${V}`;
 const form = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)]));
 
+/** an "Instagram login" token (IG…, graph.instagram.com, 60 days, renewed); any other is a Facebook one (EAA…: a
+ * system user's from "API setup with Unified login", which never ends), read through graph.facebook.com. Meta gives
+ * new apps only Unified login (2026-12-01): the same /media, /media_publish and /insights, on the other host. */
+export const igLoginToken = (token) => /^IG/.test(token || "");
 export function instagram({ http, userId, token, wait }) {
+  const IG = igLoginToken(token) ? IGH : G;
   return {
     name: "instagram",
     async publish(post) {

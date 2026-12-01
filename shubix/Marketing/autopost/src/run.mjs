@@ -17,7 +17,7 @@ import path from "node:path";
 import { problems, redact } from "./guard.mjs";
 import { makeHttp } from "./http.mjs";
 import { median, nextPlan, report, scoreOf } from "./learn.mjs";
-import { facebook, instagram, refreshInstagramToken, youtube } from "./platforms.mjs";
+import { facebook, igLoginToken, instagram, refreshInstagramToken, youtube } from "./platforms.mjs";
 import { makeVideo, runMakerCommand } from "./make.mjs";
 import { remote, withRemoteState } from "./remote.mjs";
 
@@ -59,6 +59,7 @@ export function platformsOf(config, env, http, wait) {
 export async function instagramToken(state, env, http, { now = Date.now(), log = console.log, secrets = [] } = {}) {
   const kept = state.igToken && state.igToken.until > now ? state.igToken : null, t = kept || (env.IG_TOKEN ? { token: env.IG_TOKEN, until: 0 } : null);
   if (!t) return null;
+  if (!igLoginToken(t.token)) return t.token;   // a system user's token (Unified login): it never ends, nothing to renew
   if (t.until && t.until - now > 20 * DAY) return t.token;
   try { state.igToken = await refreshInstagramToken(http, t.token); secrets.push(state.igToken.token); log(`instagram: token renewed until ${new Date(state.igToken.until).toISOString().slice(0, 10)}`); return state.igToken.token; }
   catch (e) { log(`instagram: token not renewed (${e.message})`); return t.token; }

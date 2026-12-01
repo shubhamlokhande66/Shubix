@@ -124,17 +124,29 @@ describe("the Instagram token", async () => {
   const http = (answer) => { const calls = []; const f = async (_p, url) => { calls.push(url); if (answer instanceof Error) throw answer; return answer; }; f.calls = calls; return f; };
   const DAY = 86400000, now = Date.now();
   it("renewed when due and kept in the state (hidden from logs); a fresh one is used as it is", async () => {
-    const st = {}, h = http({ access_token: "NEWTOKEN123", expires_in: 5184000 }), secrets = [];
-    assert.equal(await instagramToken(st, { IG_TOKEN: "OLDTOKEN123" }, h, { now, log: () => {}, secrets }), "NEWTOKEN123");
+    const st = {}, h = http({ access_token: "IGNEWTOKEN123", expires_in: 5184000 }), secrets = [];
+    assert.equal(await instagramToken(st, { IG_TOKEN: "IGOLDTOKEN123" }, h, { now, log: () => {}, secrets }), "IGNEWTOKEN123");
     assert.match(h.calls[0], /^https:\/\/graph\.instagram\.com\/refresh_access_token\?grant_type=ig_refresh_token/);
-    assert.ok(st.igToken.until > now + 59 * DAY); assert.deepEqual(secrets, ["NEWTOKEN123"]);
+    assert.ok(st.igToken.until > now + 59 * DAY); assert.deepEqual(secrets, ["IGNEWTOKEN123"]);
     const h2 = http({ access_token: "X" });
-    assert.equal(await instagramToken(st, { IG_TOKEN: "OLDTOKEN123" }, h2, { now, log: () => {} }), "NEWTOKEN123");
+    assert.equal(await instagramToken(st, { IG_TOKEN: "IGOLDTOKEN123" }, h2, { now, log: () => {} }), "IGNEWTOKEN123");
     assert.equal(h2.calls.length, 0);
   });
   it("a renewal refused: the token there is still used; none at all: none", async () => {
-    assert.equal(await instagramToken({}, { IG_TOKEN: "OLDTOKEN123" }, http(new Error("refused")), { now, log: () => {} }), "OLDTOKEN123");
+    assert.equal(await instagramToken({}, { IG_TOKEN: "IGOLDTOKEN123" }, http(new Error("refused")), { now, log: () => {} }), "IGOLDTOKEN123");
     assert.equal(await instagramToken({}, {}, http({}), { now }), null);
+  });
+  it("a system user's token (Unified login, EAA…): never renewed, and Instagram is asked on graph.facebook.com", async () => {
+    const h = http({ access_token: "X" });
+    assert.equal(await instagramToken({}, { IG_TOKEN: "EAASYSTEMUSER" }, h, { now, log: () => {} }), "EAASYSTEMUSER");
+    assert.equal(h.calls.length, 0);
+    const { instagram } = await import("../src/platforms.mjs");
+    const urls = [], call = async (_p, url) => { urls.push(url); return url.includes("status_code") ? { status_code: "FINISHED" } : { id: "1" }; };
+    await instagram({ http: call, userId: "17841", token: "EAASYSTEMUSER", wait: async () => {} }).publish({ videoUrl: "https://x/v.mp4", caption: "c" });
+    assert.ok(urls.length === 3 && urls.every((u) => u.startsWith("https://graph.facebook.com/")), urls.join(" "));
+    urls.length = 0;
+    await instagram({ http: call, userId: "17841", token: "IGAATOKEN", wait: async () => {} }).publish({ videoUrl: "https://x/v.mp4", caption: "c" });
+    assert.ok(urls.every((u) => u.startsWith("https://graph.instagram.com/")), urls.join(" "));
   });
 });
 
