@@ -5743,7 +5743,8 @@ async function subjectPop(auto = false){
   try{
     let best = null; const tried = []; root.__lastPop = { auto, tried };   // what was looked at (the studio's tests read it)
     for(const i of shots){
-      const e = edit[i], c0 = csOf(e, 0); if(c0.rot || c0.fh || c0.fv || e.flick || e.black || crossesScene(sources[e.src], srcPos(e, 0) - 0.05, srcPos(e, 0) + 0.6)) continue;   // a turned or mirrored picture, or a scene change at the shot's start: its cut-out would not line up
+      if(editGen !== gen) break;   // the Reel was made again meanwhile: its shots are not these
+      const e = edit[i]; if(!e) continue; const c0 = csOf(e, 0); if(c0.rot || c0.fh || c0.fv || e.flick || e.black || crossesScene(sources[e.src], srcPos(e, 0) - 0.05, srcPos(e, 0) + 0.6)) continue;   // a turned or mirrored picture, or a scene change at the shot's start: its cut-out would not line up
       let px; try{ [px] = await popFrames(e, [POP_SIDE]); }catch(err){ tried.push({ shot: i, error: String(err && err.message || err) }); continue; }
       if(!px || editGen !== gen){ tried.push({ shot: i, none: !px, newEdit: editGen !== gen }); continue; }
       const mask = await subjectMask(new Uint8ClampedArray(px)), f = popScore(mask, px); tried.push({ shot: i, score: f.score, cover: f.cover });
