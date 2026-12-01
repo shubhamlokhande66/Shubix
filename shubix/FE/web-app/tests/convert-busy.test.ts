@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.useFakeTimers(); busy = 0; inFlight = 0; most = 0; sent = 0;
   vi.stubGlobal("XMLHttpRequest", FakeXhr);
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    if (url.endsWith("/file")) { inFlight--; return new Response(new Blob(["mp4"], { type: "video/mp4" })); }
+    if (url.endsWith("/file")) { inFlight--; return new Response("mp4", { headers: { "content-type": "video/mp4" } }); }
     return new Response(JSON.stringify({ status: "done", progress: 1 }), { headers: { "content-type": "application/json" } });
   }));
 });
