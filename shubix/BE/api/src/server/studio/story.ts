@@ -19,7 +19,7 @@ export const ART_STYLES: ArtStyle[] = [
   { id: "watercolor", name: "Storybook", prompt: "soft storybook watercolour illustration, gentle colours, paper texture, warm and calm", commons: "" },
   { id: "comic", name: "Comic book", prompt: "classic Indian comic book illustration, clean ink lines, flat bright colours, expressive faces", commons: "" },
 ];
-const styleOf = (id: string) => ART_STYLES.find((s) => s.id === id) ?? ART_STYLES[0];
+export const styleOf = (id: string) => ART_STYLES.find((s) => s.id === id) ?? ART_STYLES[0];
 export const MAX_SCENES = 12;
 
 export const freeAi = () => Boolean(cfg.cloudflareAccountId && cfg.cloudflareApiToken);
@@ -99,7 +99,7 @@ async function providerJson<T>(r: Response): Promise<T> {
 }
 const FREE_LICENCE = /public domain|^pd|cc0|^cc[ -]by(-sa)?\b/i;
 /** A free-licence painting or photo on Wikimedia Commons; the one mentioning most of the scene's words wins. */
-async function commons(scene: Scene, kind: "painting" | "photo", skip: Set<string>): Promise<Picture | null> {
+export async function commons(scene: Scene, kind: "painting" | "photo", skip: Set<string>): Promise<Picture | null> {
   const k = scene.keywords.filter((w) => !/^(classical|painting|photo|picture|image|art)$/i.test(w)).slice(0, 4);
   if (!k.length) return null;
   // the main subject (a name, the crow…) first: a picture of it beats one of the scene's other words
@@ -124,7 +124,7 @@ async function commons(scene: Scene, kind: "painting" | "photo", skip: Set<strin
   if (!best) return null;
   return { data: await bytes(best.url, { headers: { "User-Agent": agent() } }, 45_000, MAX_IMAGE_BYTES, "image/"), source: "commons", credit: best.credit, ref: best.title };
 }
-function promptFor(scene: Scene, style: ArtStyle, characters: { name: string; look: string }[]) {
+export function promptFor(scene: Scene, style: ArtStyle, characters: { name: string; look: string }[]) {
   const looks = characters.filter((c) => c.look && scene.visual.toLowerCase().includes(c.name.toLowerCase())).map((c) => `${c.name}: ${c.look}`);
   return [`${style.prompt}.`, scene.visual, looks.length ? `Characters: ${looks.join("; ")}.` : "", "Vertical 9:16 composition, subject in the centre. No text, no letters, no watermark."].filter(Boolean).join(" ").slice(0, 2000);
 }

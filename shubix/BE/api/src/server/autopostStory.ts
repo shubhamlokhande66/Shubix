@@ -1,0 +1,202 @@
+import { z } from "zod";
+import { mainDb } from "./core/db";
+import { AppError } from "./core/errors";
+import { getAutopostState } from "./autopostJobs";
+import { askAiJson } from "./autopostWords";
+
+/**
+ * Autopost's stories (Marketing/autopost: kinds "story", "series", "comedy"): a 45-60 s vertical video told by a voice
+ * over pictures (a story, a part of a series like the Mahabharata) or a short 2D cartoon skit with two voices. The AI
+ * writes the script, then judges it as a strict editor (hook, conflict, emotion, twist, ending; 0-10 each) and writes
+ * it again when it is weak, so only a script with real pull is made. A series follows ONE outline written once and kept
+ * (autopost_series): part N is always the same moment of the story, in the story's own order, so the parts never
+ * contradict each other; the next part is the one after the last part that was posted (a skipped part is made again).
+ * Every video ends by bringing people to Shubix (made with Shubix, follow for the next part).
+ */
+
+const DEVANAGARI = /[ऀ-ॿ]/;
+const T = (max: number) => z.string().transform((s) => s.trim().slice(0, max));
+const Roman = (max: number) => T(max).refine((s) => s.length >= 2 && !DEVANAGARI.test(s), "Roman letters only");
+
+export const STORY_KINDS = ["story", "series", "comedy"] as const;
+export const SERIES: Record<string, { name: string; about: string; parts: number; style: string }> = {
+  mahabharat: { name: "Mahabharat", parts: 60, style: "painting",
+    about: "the Mahabharata as told in Vyasa's epic (its 18 parvas, in their order): from Shantanu and Bhishma's vow to the Pandavas' last journey; faithful to the epic, the well-known version Indians grew up with; no invented events" },
+  ramayan: { name: "Ramayan", parts: 40, style: "painting",
+    about: "the Ramayana as told in Valmiki's epic (its 7 kandas, in their order): from Rama's birth to his return to Ayodhya; faithful to the epic; no invented events" },
+  chanakya: { name: "Chanakya", parts: 20, style: "painting",
+    about: "the life of Chanakya (Kautilya) and how he made Chandragupta Maurya king, as history and the well-known traditions tell it; say 'it is said' where only tradition tells it" },
+  shivaji: { name: "Chhatrapati Shivaji Maharaj", parts: 30, style: "painting",
+    about: "the life of Chhatrapati Shivaji Maharaj, as history tells it (dates and places as historians give them), told with respect" },
+};
+
+const Scene = z.object({
+  say: T(400),
+  speaker: z.enum(["narrator", "a", "b"]),
+  visual: T(500),
+  search: T(80),
+  mood: z.enum(["calm", "tense", "sad", "happy", "funny", "epic"]),
+});
+export const StoryScript = z.object({
+  title: Roman(95),
+  hook: z.object({ screen: Roman(60), say: T(240) }),
+  characters: z.array(z.object({ id: z.enum(["a", "b"]), name: T(40), look: T(300), voice: z.enum(["male", "female"]) })).max(2),
+  scenes: z.array(Scene).min(4).max(12),
+  ending: z.object({ screen: Roman(70), say: T(240) }),
+  caption: T(900),
+  hashtags: z.array(T(40)).transform((a) => a.map((h) => (h.startsWith("#") ? h : `#${h}`).replace(/\s+/g, "")).filter((h) => h.length > 2).slice(0, 12)),
+});
+export type StoryScriptT = z.output<typeof StoryScript>;
+
+const Review = z.object({
+  hook: z.number().min(0).max(10), conflict: z.number().min(0).max(10), emotion: z.number().min(0).max(10),
+  twist: z.number().min(0).max(10), ending: z.number().min(0).max(10), accurate: z.boolean(), fixes: z.array(T(300)).max(8),
+});
+const Outline = z.object({ episodes: z.array(z.object({ title: T(80), events: T(600) })).min(5).max(80) });
+
+export const StoryIn = z.object({
+  brand: z.string().max(40).optional(),
+  kind: z.enum(STORY_KINDS),
+  lang: z.enum(["hinglish", "hindi", "marathi", "english"]).default("hindi"),
+  series: z.string().max(40).optional(),
+  topic: z.string().max(120).optional(),
+});
+
+const LANG: Record<string, string> = {
+  hindi: "Hindi. Everything spoken (say) in Devanagari Hindi, simple and gripping, the way a great storyteller speaks.",
+  hinglish: "Hinglish: spoken lines (say) in Devanagari Hindi with the everyday English words young Indians use.",
+  marathi: "Marathi. Everything spoken (say) in Devanagari Marathi, simple and gripping.",
+  english: "English (Indian audience, simple words).",
+};
+const SHUBIX = "Shubix (shubix.in) is a free Indian app and website that makes Reels and Story videos by itself, with Indian voices. Never claim anything else about it.";
+
+function writePrompt(v: z.infer<typeof StoryIn>, extra: { episode?: { part: number; total: number; title: string; events: string; before?: string; after?: string }; recent: string[] }) {
+  const ep = extra.episode, s = v.series ? SERIES[v.series] : null;
+  const what = v.kind === "series" && ep && s
+    ? `Part ${ep.part} of ${ep.total} of a series on ${s.about}.
+This part tells ONLY these events (the outline, kept for every part): "${ep.title}": ${ep.events}
+${ep.before ? `The part before ended with: ${ep.before}.` : "This is the first part: in one line, say what the series is."} ${ep.after ? `The next part is: ${ep.after} (tease it in the ending, do not tell it).` : "This is the last part: close the series."}
+Be faithful to the source: names, relations and events exactly as it tells them; no invented events.`
+    : v.kind === "comedy"
+      ? `A short funny 2D cartoon skit between two characters (a and b) in an everyday Indian situation${v.topic ? ` about ${v.topic}` : " (family, office, college, a shop, relatives, a wedding, cricket, exams, traffic, a WhatsApp group...)"}: relatable, clean (no insults to any group, no politics, no religion jokes), a quick build-up and a punchline that lands, ideally a second twist at the very end. Each scene is one moment of the skit; speakers a and b talk (narrator only for one short line if needed).`
+      : `A complete short story${v.topic ? ` about ${v.topic}` : " (pick ONE: a moral story, a true story from Indian history, a lesser-known tale from Indian mythology, an inspiring real-life story, a story with a shocking twist)"}. True stories must be true (real names, places, what really happened); say "it is said" where only tradition tells it.`;
+  return `You are India's best short-video storyteller. Write the script of ONE 45-60 second vertical video (Instagram Reel, YouTube Short).
+
+${what}
+
+Language: ${LANG[v.lang]}
+Spoken words in all: 110-150 (about 50 seconds), in 6-10 scenes; each scene 1-2 short sentences.
+
+What makes people watch to the end (follow it):
+- hook.say: the first sentence, said in the first 2 seconds: a shock, a question or a stake (never "once upon a time", never a greeting). hook.screen: the same idea in at most 7 words, Roman letters.
+- conflict and stakes early; every scene raises the tension or the curiosity; no slow parts, no explaining.
+- emotion: one moment that hits (fear, anger, love, sacrifice, laughter).
+- a twist or a reveal near the end; ${v.kind === "series" ? "end on a cliffhanger" : "an ending that makes them want to share"}.
+- ending.say: one short line: ${v.kind === "series" ? `"Part ${(ep?.part ?? 1) + 1} kal" style: follow Shubix so you do not miss it` : "follow Shubix for more such stories"}; ending.screen: Roman letters, like "Made with Shubix · Follow for Part ${(ep?.part ?? 1) + 1}"${v.kind === "series" ? "" : ' or "Made with Shubix · Follow for more"'}.
+
+For each scene:
+- say: the spoken words (speaker: narrator${v.kind === "comedy" ? ", a or b" : ""}).
+- visual: what the picture shows, in English, for a picture maker: who (by look, not only by name), what they do, where, the light and the feeling; one clear moment, vertical 9:16, no text in it.
+- search: 2-4 English words to find a classic painting of this moment (like "Bhishma vow painting"), or "" when none would exist.
+- mood.
+characters: ${v.kind === "comedy" ? "a and b: name, look (cartoon look kept the same in every picture: age, face, hair, clothes, colours) and voice" : "[] (an empty list)"}.
+title: YouTube title, 40-90 characters, curiosity, Roman letters, ends with #shorts${v.kind === "series" && ep ? `, starts with "${s?.name} Part ${ep.part}:"` : ""}.
+caption: 2-4 short lines: what the video is about (no spoilers), a question to make them comment, and that it was made with ${SHUBIX.split(" (")[0]} (free on shubix.in). No hashtags and no links in it.
+hashtags: 6-10, relevant, India.
+
+${SHUBIX}
+Never reuse or lightly reword these earlier titles of ours: ${JSON.stringify(extra.recent).slice(0, 2500)}
+Answer only with the JSON asked for. Your own words; never copy anyone's lines, lyrics or scripts.`;
+}
+
+function reviewPrompt(v: z.infer<typeof StoryIn>, script: StoryScriptT) {
+  return `You are a strict editor of viral Indian short videos. Score this ${v.kind} script 0-10 on each: hook (the first 2 seconds stop the scroll), conflict (stakes, tension that rises), emotion (a moment that hits), twist (a surprise or reveal; for a series part, the cliffhanger), ending (makes people follow, share or comment). 7 is average; 9-10 only for the best videos on YouTube Shorts. accurate: false if any name, relation, event or fact is wrong or invented${v.kind === "comedy" ? " or if any joke insults a group" : ""}. fixes: the concrete changes that would make it a 9 (say exactly what to change).
+
+The script: ${JSON.stringify(script).slice(0, 9000)}
+
+Answer only with the JSON asked for.`;
+}
+
+const db = async () => (await mainDb()).collection<{ _id: string; episodes: { title: string; events: string }[]; at: Date }>("autopost_series");
+
+/** the series' outline, written once (the AI asked for the source's own order) and kept: every part is told from it */
+export async function seriesOutline(id: string) {
+  const s = SERIES[id];
+  if (!s) throw new AppError("No such series.", { code: "SERIES_UNKNOWN", status: 400 });
+  const col = await db(), have = await col.findOne({ _id: id });
+  if (have?.episodes.length) return have.episodes;
+  const { data } = await askAiJson(`Split ${s.about} into exactly ${s.parts} parts, in the source's own order, each part one gripping episode for a 50-second video (title, and its events in 2-4 sentences with the real names). Together the parts tell the whole story with no gaps and no repeats; nothing invented. Titles in English. Answer only with the JSON asked for.`, Outline, "series_outline", 300_000);
+  await col.updateOne({ _id: id }, { $set: { episodes: data.episodes, at: new Date() } }, { upsert: true });
+  return data.episodes;
+}
+
+/** the part to make next: the one after the last part of this series that was posted (a made but skipped part comes again) */
+export async function nextPart(brand: string, series: string): Promise<number> {
+  const { state } = await getAutopostState(brand);
+  const posted = state.jobs.filter((j) => j.status === "posted" && (j.plan as { series?: string } | undefined)?.series === series).map((j) => Number((j.plan as { part?: number }).part) || 0);
+  return (posted.length ? Math.max(...posted) : 0) + 1;
+}
+
+const total = (r: z.output<typeof Review>) => (r.hook + r.conflict + r.emotion + r.twist + r.ending) / 5;
+
+/** one story's script: written, judged, written again when weak (at most twice), the best kept */
+export async function storyScript(v: z.infer<typeof StoryIn>) {
+  const brand = (v.brand || "shubix").toLowerCase();
+  const { state } = await getAutopostState(brand);
+  const recent = state.jobs.filter((j) => j.title).slice(-25).map((j) => String(j.title));
+  let episode: Parameters<typeof writePrompt>[1]["episode"], part: number | undefined;
+  if (v.kind === "series") {
+    // the series on now: the one asked for, else the first one not finished yet (one at a time: people follow it part by part)
+    if (!v.series) for (const id of Object.keys(SERIES)) if (await nextPart(brand, id) <= SERIES[id].parts) { v = { ...v, series: id }; break; }
+    if (!v.series || !SERIES[v.series]) throw new AppError("A series video needs a known series.", { code: "SERIES_UNKNOWN", status: 400 });
+    const eps = await seriesOutline(v.series);
+    part = Math.min(await nextPart(brand, v.series), eps.length);
+    const e = eps[part - 1];
+    episode = { part, total: eps.length, title: e.title, events: e.events, before: eps[part - 2]?.title, after: eps[part]?.title };
+  }
+  const prompt = writePrompt(v, { episode, recent });
+  let best: { script: StoryScriptT; score: number; review: z.output<typeof Review> } | null = null, text = prompt, model = "";
+  for (let round = 0; round < 3; round++) {
+    const w = await askAiJson(text, StoryScript, "story_script", 180_000); model = w.model;
+    const { data: review } = await askAiJson(reviewPrompt(v, w.data), Review, "story_review");
+    const score = review.accurate ? total(review) : total(review) - 3;
+    if (!best || score > best.score) best = { script: w.data, score, review };
+    if (review.accurate && score >= 8) break;
+    text = `${prompt}\n\nYour last script scored ${score.toFixed(1)}/10${review.accurate ? "" : " and had a WRONG fact"}. Write it again, much stronger. The editor said: ${review.fixes.join(" | ")}\nThe last script: ${JSON.stringify(w.data).slice(0, 6000)}`;
+  }
+  return { script: best!.script, score: +best!.score.toFixed(1), review: best!.review, part, series: v.series, model };
+}
+
+export const PictureIn = z.object({
+  visual: z.string().trim().min(3).max(600),
+  search: z.string().trim().max(80).default(""),
+  style: z.enum(["classical", "cinematic", "comic", "anime", "watercolor"]),
+  characters: z.array(z.object({ name: z.string().max(40), look: z.string().max(300) })).max(2).default([]),
+  /** a cartoon character alone on a flat green background (the maker cuts it out and animates it) */
+  cutout: z.boolean().default(false),
+  skip: z.array(z.string().max(300)).max(40).default([]),
+});
+
+/** one scene's picture, 1080x1920 JPEG (a cut-out: 1024x1024 PNG on green): a classic painting from Wikimedia Commons
+ * when the style is a painting and one fits (free, public domain), else drawn by Cloudflare's AI (flux, a few paise),
+ * counted in the daily budget */
+export async function storyPicture(v: z.infer<typeof PictureIn>) {
+  const { commons, flux, freeAi, promptFor, styleOf } = await import("./studio/story");
+  const sharp = (await import("sharp")).default;
+  const style = styleOf(v.style), scene = { text: "", visual: v.visual, keywords: v.search.split(/\s+/).filter(Boolean) };
+  let pic: { data: Buffer; credit: string; ref: string; source: string } | null = null;
+  if (!v.cutout && style.commons && scene.keywords.length) { try { pic = await commons(scene, style.commons as "painting" | "photo", new Set(v.skip)); } catch { /* drawn below */ } }
+  if (!pic) {
+    if (!freeAi()) throw new AppError("AI pictures need CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN on the server.", { code: "STORY_NO_AI", status: 503 });
+    const { spend } = await import("./autopostSongs");
+    await spend("pictures", 1);
+    const p = v.cutout
+      ? `${style.prompt}. ${v.visual}. ONE character only, full body, standing, facing the viewer, centred, whole body inside the frame with space around it, on a plain flat pure green (#00ff00) background, no shadow, no ground, no other objects. No text.`
+      : promptFor(scene, style, v.characters);
+    pic = await flux(p);
+  }
+  const img = sharp(pic.data, { limitInputPixels: 40_000_000 }).rotate();
+  const out = v.cutout ? await img.resize(1024, 1024, { fit: "contain", background: "#00ff00" }).png().toBuffer()
+    : await img.resize(1080, 1920, { fit: "cover", position: sharp.strategy.attention }).jpeg({ quality: 86 }).toBuffer();
+  return new Response(new Uint8Array(out), { headers: { "content-type": v.cutout ? "image/png" : "image/jpeg", "x-source": pic.source, "x-credit": encodeURIComponent(pic.credit || ""), "x-ref": encodeURIComponent(pic.ref || "") } });
+}

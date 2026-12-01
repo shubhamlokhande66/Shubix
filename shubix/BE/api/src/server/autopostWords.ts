@@ -84,15 +84,22 @@ Answer only with the JSON asked for. Write your own words; never copy anyone's l
 }
 
 async function askOpenAIJson(text: string) {
+  const r = await askAiJson(text, VideoWords, "video_words");
+  return { words: r.data, model: r.model };
+}
+
+/** one JSON answer from the server's text AI, checked against the schema (strict JSON first, plain asked when refused) */
+export async function askAiJson<S extends z.ZodTypeAny>(text: string, schema: S, name: string, timeoutMs = 120_000): Promise<{ data: z.output<S>; model: string }> {
+  const VideoWords = schema;
   const key = settings.openaiApiKey || env("OPENAI_API_KEY", "");
   if (!key) throw new AppError("Video words need OPENAI_API_KEY on the server.", { code: "WORDS_NO_AI", status: 503 });
   const model = env("AUTOPOST_WORDS_MODEL", "") || settings.openaiTextModel || "gpt-5";
   const base = (settings.openaiBaseUrl || "https://api.openai.com/v1").replace(/\/+$/, "");
   const ask = (strict: boolean) => fetch(`${base}/responses`, {
-    method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(120_000),
+    method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify({ model, store: false,
       input: strict ? text : `${text}\n\nReply with one JSON object only, with exactly these fields: ${JSON.stringify(jsonSchema(VideoWords))}`,
-      ...(strict ? { text: { format: { type: "json_schema", name: "video_words", schema: closedSchema(jsonSchema(VideoWords), true), strict: true } } } : {}) }),
+      ...(strict ? { text: { format: { type: "json_schema", name, schema: closedSchema(jsonSchema(VideoWords), true), strict: true } } } : {}) }),
   }).catch((e) => { throw new AppError(`The words AI could not be reached (${(e as Error).name}).`, { code: "WORDS_AI_DOWN", status: 502 }); });
   let r = await ask(true);
   if (r.status === 400) r = await ask(false);
@@ -102,8 +109,8 @@ async function askOpenAIJson(text: string) {
   let parsed: unknown;
   try { parsed = JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)); } catch { throw new AppError("The words AI answered in a wrong shape.", { code: "WORDS_BAD_ANSWER", status: 502 }); }
   const ok = VideoWords.safeParse(parsed);
-  if (!ok.success) throw new AppError(`The words AI's answer failed its checks: ${ok.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`, { code: "WORDS_BAD_ANSWER", status: 502 });
-  return { words: ok.data, model };
+  if (!ok.success) throw new AppError(`The words AI's answer failed its checks: ${ok.error.issues.slice(0, 3).map((i: z.ZodIssue) => `${i.path.join(".")}: ${i.message}`).join("; ")}`, { code: "WORDS_BAD_ANSWER", status: 502 });
+  return { data: ok.data as z.output<S>, model };
 }
 
 const norm = (s?: string) => String(s ?? "").toLowerCase().replace(/#\w+/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
