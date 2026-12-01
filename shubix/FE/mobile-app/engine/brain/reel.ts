@@ -2,7 +2,7 @@
 // the website's studio: its state is the object ES, and what is the app's own comes through EH.
 // The golden test (scripts/engine-golden.mjs) says it still makes the same Reel.
 // @ts-nocheck
-import { endWell, TAIL, crossesScene, suitFx, rampSpeed, leadSpeed, keyframesFor, windowStats, blackPart, goodSecs, useOf, seqFoot } from './pure';
+import { endWell, TAIL, crossesScene, suitFx, rampSpeed, leadSpeed, keyframesFor, windowStats, blackPart, goodSecs, useOf, seqFoot, seqBeatCuts } from './pure';
 import { repace } from '../components/studio/soundmap';
 import { inferAutonomousMood, createAutonomousReelPlan, validateAutonomousReelPlan, createDirectorPlan, evaluateKeyframes, reviewAutonomousEdit, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, SHORT_REEL } from '@mobile/video-engine';
 import { TR_DUR } from '@mobile/core/lib/shaders';
@@ -136,13 +136,9 @@ function makeEditNow(){
         if(D <= 0.01 || R <= 0.01) break;
         L.forEach((l, i) => { L[i] = l + Math.min(room[i], D*room[i]/R); });
       }
-      // the cuts again from these lengths, each on a beat when one is near and the shots around it still fit
-      let t = ES.plan[0].start;
-      for(let i = 0; i < ES.plan.length - 1; i++){
-        let c = t + L[i]; const b = ES.beats.reduce((x, y) => Math.abs(y - c) < Math.abs(x - c) ? y : x, Infinity);
-        if(Math.abs(b - c) < 0.3 && b - t <= cap(i) + 1e-6 && b - t >= 0.4) c = b;
-        ES.plan[i] = { ...ES.plan[i], start: t, end: c }; t = c;
-      }
+      // the cuts again from these lengths, each on a beat its clip reaches (seqBeatCuts)
+      const cuts = seqBeatCuts(ES.plan[0].start, L, cap, ES.beats); let t = ES.plan[0].start;
+      for(let i = 0; i < ES.plan.length - 1; i++){ ES.plan[i] = { ...ES.plan[i], start: t, end: cuts[i] }; t = cuts[i]; }
       ES.plan[ES.plan.length-1] = { ...ES.plan[ES.plan.length-1], start: t };
     }
   }

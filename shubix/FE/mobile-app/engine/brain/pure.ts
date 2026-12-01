@@ -345,3 +345,24 @@ export function limitStereo(L, R, sr){
   }
   return [A, B];
 }
+
+// In my order's cuts from its shots' lengths: each cut one frame before the beat nearest to where it falls (counted from
+// the Reel's start, so a cut moved does not push the ones after it), among the beats its clip reaches at its own speed.
+// A clip that runs out before the next beat is cut on the beat before it (a few of its last frames left out), not
+// between two beats (2026-12-01: 5 of 26 cuts 95-613 ms off the beat). A clip shorter than one beat ends with its footage.
+export function seqBeatCuts(start, L, cap, beats){
+  const lead = 1/30, gaps = beats.slice(1).map((b, k) => b - beats[k]).filter(g => g > 0.2).sort((a, b) => a - b), per = gaps.length ? gaps[gaps.length >> 1] : 0.5;
+  const cuts = []; let t = start, want = start;
+  for(let i = 0; i < L.length - 1; i++){
+    want += L[i];
+    let c = Math.min(want, t + cap(i)), best = null;
+    for(const b0 of beats){
+      const b = b0 - lead;
+      if(b - t < 0.35 || b - t > cap(i) + 1e-6 || Math.abs(b - want) > Math.max(0.3, per*1.05)) continue;
+      if(best == null || Math.abs(b - want) < Math.abs(best - want)) best = b;
+    }
+    if(best != null) c = best;
+    c = Math.max(c, t + 0.05); cuts.push(c); t = c;
+  }
+  return cuts;
+}
