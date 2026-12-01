@@ -23,7 +23,7 @@ const MAX_JOB_MS = 100 * 60_000;
 
 export class AutopostBox extends Container<Env> {
   defaultPort = 8080;
-  // stopped 30 s after its last job (a 4 vCPU / 12 GiB box is billed while up; a running job keeps it up, see below)
+  // stopped 30 s after its last job (a 2 vCPU / 8 GiB box is billed while up; a running job keeps it up, see below)
   sleepAfter = "30s";
   constructor(ctx: ConstructorParameters<typeof Container<Env>>[0], env: Env) {
     super(ctx, env);
