@@ -1,0 +1,122 @@
+import { z } from "zod";
+import { env, settings } from "./core/config";
+import { mainDb } from "./core/db";
+import { AppError } from "./core/errors";
+import { closedSchema, jsonSchema } from "./ai/types";
+import { getAutopostState } from "./autopostJobs";
+import { istDay, type TrendReportT } from "./autopostTrends";
+
+/**
+ * One video's own words, written by the AI for that video (the maker asks before it puts the hook on the video): the
+ * YouTube title, the hook on screen and spoken, the caption and its hashtags. It is told what the video really is (its
+ * kind, length, what the clips show, the song), today's trend report, and the brand's last titles and captions, so no
+ * two videos say the same thing. Hinglish is Hindi in Roman letters everywhere it is read; only the spoken line is in
+ * Devanagari (for the voice). When the AI cannot answer, the maker uses brand.json's words as before.
+ */
+const DEVANAGARI = /[ऀ-ॿ]/;
+const T = (max: number) => z.string().transform((s) => s.trim().slice(0, max));
+const Roman = (max: number) => T(max).refine((s) => s.length >= 2 && !DEVANAGARI.test(s), "Roman letters only");
+export const VideoWords = z.object({
+  title: Roman(95),
+  hook: z.object({ screen: Roman(60), say: T(200) }),
+  caption: T(900),
+  points: z.array(Roman(44)).transform((a) => a.filter((s) => s.length >= 2).slice(0, 4)),
+  hashtags: z.array(T(40)).transform((a) => a.map((h) => (h.startsWith("#") ? h : `#${h}`).replace(/\s+/g, "")).filter((h) => h.length > 2).slice(0, 12)),
+});
+export type VideoWordsT = z.output<typeof VideoWords>;
+
+export const WordsIn = z.object({
+  brand: z.string().optional(),
+  plan: z.object({ kind: z.string().max(40), lang: z.string().max(20), hook: z.string().max(40).optional(), topic: z.string().max(60).optional(), length: z.string().max(20).optional() }),
+  seconds: z.number().min(0).max(600).optional(),
+  clips: z.number().int().min(0).max(100).optional(),
+  song: z.string().max(200).optional(),
+});
+
+const KINDS: Record<string, string> = {
+  "before-after": "a before/after: the raw clips first, then the finished Reel Shubix made from them in one tap",
+  "app-demo": "a screen recording of the Shubix app making the Reel (clips + song, one tap)",
+  "copy-style": "Copy a Reel: an earlier Reel's style (cuts, moves, look) put on other clips",
+  tip: "Reel editing tips shown on screen over a Reel Shubix made",
+  "why-shubix": "why Shubix instead of editing by hand in a usual editing app: its reasons shown on screen one after another over a Reel Shubix made",
+  reel: "a finished Reel Shubix made in one tap from raw clips and a song",
+};
+const POINTS: Record<string, string> = {
+  tip: "3 short Reel editing tips that are true and useful (the video shows them one after another)",
+  "why-shubix": "3 short reasons to use Shubix instead of editing by hand (beats found by itself, Copy a Reel, free, no watermark, Indian voices...): only true facts below; never name another app or brand",
+};
+const LANGS: Record<string, string> = {
+  hinglish: "Hinglish: Hindi words written in ROMAN letters (like 'Ye Reel 1 tap mein bani'), natural, the way young Indians text. The title, screen line and caption are Roman letters only, never Devanagari. The spoken line (say) is the same idea in Devanagari Hindi.",
+  marathi: "Marathi. The title and screen line in Roman letters (like 'Hi Reel ek tap madhe banli'); the caption in Marathi (Devanagari); the spoken line in Devanagari Marathi.",
+  english: "English (Indian audience, simple words). The spoken line in English too.",
+};
+const FACTS = `Shubix (shubix.in) is a free Indian app and website that makes Reels / Shorts:
+- add your clips and a song, one tap: it picks the best moments and cuts them on the song's beat, by itself
+- Copy a Reel: give it a Reel you like, it puts that Reel's cuts, moves and look on your own clips
+- Vlog and Talking videos, and Story videos; Hindi, Marathi and other Indian-language voices
+- works in the browser and in the Android app; export without a watermark
+Never claim anything else (no user numbers, no awards, no "No.1", no prices beyond "free").`;
+
+export function wordsPrompt(v: z.infer<typeof WordsIn>, recent: { title?: string; caption?: string }[], trends: TrendReportT | null) {
+  const p = v.plan, kind = KINDS[p.kind] ?? p.kind, lang = LANGS[p.lang] ?? LANGS.english;
+  const t = trends ? { hookPatterns: trends.hookPatterns.slice(0, 8), whyTop: trends.whyTop.slice(0, 4), textStyle: trends.textStyle.slice(0, 400), hashtags: trends.hashtags.slice(0, 20), avoid: trends.avoid.slice(0, 5) } : null;
+  return `You write the words for ONE short vertical video (Instagram Reel, Facebook Reel, YouTube Short) for Shubix.
+
+The video: ${kind}. ${v.seconds ? `${Math.round(v.seconds)} seconds long. ` : ""}${v.clips ? `Made from ${v.clips} clips. ` : ""}${p.topic ? `The clips show: ${p.topic}. ` : "The clips are everyday Indian moments (food, a function, people); do not name a topic they may not show. "}${v.song ? `Song: ${v.song}. ` : ""}Hook style wanted: ${p.hook || "any"}.
+
+Language: ${lang}
+
+Write:
+- title: the YouTube Shorts title, 40-90 characters, curiosity or a clear benefit, ends with #shorts. Roman letters only.
+- hook.screen: the line shown in the first 2 seconds, at most 7 words, Roman letters only, makes people stop scrolling.
+- hook.say: the same idea spoken by the voice (one short sentence).
+- caption: 2-4 short lines: a relatable first line, why Shubix helps, a soft call to try it (free). No hashtags and no links in it (they are added after).
+- hashtags: 6-10, relevant to this video and India (mix broad and niche), each starting with #.
+- points: ${POINTS[p.kind] ?? "an empty list (this video shows none)"}. Roman letters only, at most 6 words each.
+
+Every video must feel new, with its own angle (a pain, a POV, a surprise, a use: a wedding, a trip, a birthday, a creator's day, a small business...): never reuse or lightly reword these earlier titles or captions of ours:
+${JSON.stringify(recent).slice(0, 4000)}
+
+${t ? `What works today (researched this morning): ${JSON.stringify(t).slice(0, 3500)}\n\n` : ""}Only these facts about Shubix may be said:
+${FACTS}
+
+Answer only with the JSON asked for. Write your own words; never copy anyone's lines or lyrics.`;
+}
+
+async function askOpenAIJson(text: string) {
+  const key = settings.openaiApiKey || env("OPENAI_API_KEY", "");
+  if (!key) throw new AppError("Video words need OPENAI_API_KEY on the server.", { code: "WORDS_NO_AI", status: 503 });
+  const model = env("AUTOPOST_WORDS_MODEL", "") || settings.openaiTextModel || "gpt-5";
+  const base = (settings.openaiBaseUrl || "https://api.openai.com/v1").replace(/\/+$/, "");
+  const ask = (strict: boolean) => fetch(`${base}/responses`, {
+    method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(120_000),
+    body: JSON.stringify({ model, store: false,
+      input: strict ? text : `${text}\n\nReply with one JSON object only, with exactly these fields: ${JSON.stringify(jsonSchema(VideoWords))}`,
+      ...(strict ? { text: { format: { type: "json_schema", name: "video_words", schema: closedSchema(jsonSchema(VideoWords), true), strict: true } } } : {}) }),
+  }).catch((e) => { throw new AppError(`The words AI could not be reached (${(e as Error).name}).`, { code: "WORDS_AI_DOWN", status: 502 }); });
+  let r = await ask(true);
+  if (r.status === 400) r = await ask(false);
+  if (!r.ok) throw new AppError(`The words AI refused (${r.status}).`, { code: "WORDS_AI_REFUSED", status: 502 });
+  const resp = await r.json() as { output?: { content?: { type: string; text?: string }[] }[] };
+  const said = (resp.output ?? []).flatMap((o) => o.content ?? []).filter((c) => c.type === "output_text").map((c) => c.text ?? "").join("");
+  let parsed: unknown;
+  try { parsed = JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)); } catch { throw new AppError("The words AI answered in a wrong shape.", { code: "WORDS_BAD_ANSWER", status: 502 }); }
+  const ok = VideoWords.safeParse(parsed);
+  if (!ok.success) throw new AppError(`The words AI's answer failed its checks: ${ok.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`, { code: "WORDS_BAD_ANSWER", status: 502 });
+  return { words: ok.data, model };
+}
+
+const norm = (s?: string) => String(s ?? "").toLowerCase().replace(/#\w+/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** the words for one video; asked again once when the title came back the same as an earlier one */
+export async function videoWords(v: z.infer<typeof WordsIn>) {
+  const brand = (v.brand || "shubix").toLowerCase();
+  const { state } = await getAutopostState(brand);
+  const recent = state.jobs.filter((j) => j.title || j.caption).slice(-15).map((j) => ({ title: j.title, caption: String(j.caption ?? "").split("\n\n")[0].slice(0, 200) }));
+  let trends: TrendReportT | null = null;
+  try { trends = (await (await mainDb()).collection<{ _id: string; report: TrendReportT }>("autopost_trends").findOne({ _id: `${brand}:${istDay()}` }))?.report ?? null; } catch { /* without today's trends */ }
+  const text = wordsPrompt(v, recent, trends), seen = new Set(recent.map((r) => norm(r.title)));
+  let out = await askOpenAIJson(text);
+  if (seen.has(norm(out.words.title))) out = await askOpenAIJson(`${text}\n\nYour title "${out.words.title}" was already used: write a different one.`);
+  return out;
+}

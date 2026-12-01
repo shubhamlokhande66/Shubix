@@ -29,6 +29,8 @@ export function remote({ base, key, brand, fetchImpl = globalThis.fetch }) {
       fs.writeFileSync(to, Buffer.from(await r.arrayBuffer())); return to; },
     /** today's trend report (researched by the server's AI once a day, kept day by day): { day, report: { words, ... } } */
     trends: () => call("/api/autopost/trends", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brand }) }, { timeoutMs: 330000 }),
+    /** one video's own words by the server's AI (it reads our earlier titles itself): { words: { title, hook, caption, hashtags, points } } */
+    words: (info) => call("/api/autopost/words", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brand, ...info }) }, { timeoutMs: 260000 }),
     /** the finished video kept on the server: its public https address */
     uploadVideo: async (jobId, file) => {
       const form = new FormData(); form.append("file", new Blob([fs.readFileSync(file)], { type: "video/mp4" }), `${jobId}.mp4`);

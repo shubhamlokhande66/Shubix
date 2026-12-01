@@ -23,7 +23,8 @@ export function wordsFor(config, plan, { clips = 8, credit = "", rand = Math.ran
   const line = parts(pick(W.kindHooks?.[plan.kind], v, rand) || pick(W.hooks?.[plan.hook], v, rand) || "Made with one tap");
   const hook = fill(line.screen, v).slice(0, 90), say = fill(line.say, v).slice(0, 200);
   const body = fill(pick(W.captions?.[plan.kind], v, rand) || hook, v);
-  const tips = (pick(W.tips, v, rand) || []).map((t) => fill(t, v));
+  // "why-shubix" shows the brand's reasons the way "tip" shows its tips
+  const tips = (pick(plan.kind === "why-shubix" && W.reasons ? W.reasons : W.tips, v, rand) || []).map((t) => fill(t, v));
   return { hook, say, voice: W.voice || "en", end: W.end || "", tips, title: hook.slice(0, 100), caption: [body, credit].filter(Boolean).join("\n") };
 }
 

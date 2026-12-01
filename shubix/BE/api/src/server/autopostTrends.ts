@@ -77,7 +77,7 @@ Find out and report:
 
 Then write Shubix's words for today in three languages: hinglish (Hindi in Roman letters), marathi, english. For each:
 - hooks: 6 opening lines in today's trending patterns, relatable first (POV, a pain, a question, a surprise), about making Reels with Shubix. "screen" is shown on the video: Roman letters only (no Devanagari), at most 8 words. "say" is what the voice says: for hinglish in Devanagari Hindi, for marathi in Devanagari Marathi, for english in English.
-- captions: 4 post captions, natural, a little emotion, a clear reason to try Shubix, no hashtags, no links.
+- captions: 4 post captions, natural, a little emotion, a clear reason to try Shubix, no hashtags, no links. For hinglish the captions are in Roman letters (Hindi words, like people text), never Devanagari.
 - tips: 2 sets of 3 short editing tips (Roman letters, at most 6 words each) that are true and useful.
 
 Only these facts about Shubix may be said:

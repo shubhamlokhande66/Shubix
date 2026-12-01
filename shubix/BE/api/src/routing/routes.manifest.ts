@@ -88,6 +88,7 @@ export const ROUTES: [string, () => Record<string, unknown>][] = [
   ["api/autopost/trends", () => require("../routes/api/autopost/trends/route")],
   ["api/autopost/videos/[brand]/[file]", () => require("../routes/api/autopost/videos/[brand]/[file]/route")],
   ["api/autopost/voice", () => require("../routes/api/autopost/voice/route")],
+  ["api/autopost/words", () => require("../routes/api/autopost/words/route")],
   ["api/billing/order", () => require("../routes/api/billing/order/route")],
   ["api/billing/payments", () => require("../routes/api/billing/payments/route")],
   ["api/billing/quote", () => require("../routes/api/billing/quote/route")],
