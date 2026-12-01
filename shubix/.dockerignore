@@ -15,6 +15,8 @@
 songs
 # not part of the app image
 FE/mobile-app
+# except the Reels font Autopost writes its words in (infra/docker/autopost.Dockerfile)
+!FE/mobile-app/modules/shubix-video/android/src/main/assets/fonts/poppins.ttf
 infra/cloudflare
 docs
 samples

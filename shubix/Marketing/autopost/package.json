@@ -1,0 +1,8 @@
+{
+  "name": "@marketing/autopost",
+  "private": true,
+  "type": "module",
+  "description": "A brand's daily video: planned from what worked, posted on Instagram, Facebook and YouTube, measured and learned from. No dependencies.",
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "engines": { "node": ">=20" }
+}

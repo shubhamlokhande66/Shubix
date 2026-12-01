@@ -168,6 +168,10 @@ export function suitFx(e){
   else if((e.mot||0) > 0.75 && e.efx!=='hook'){ e.efx = 'punch-soft'; e.why = 'busy shot: softer zoom'; }
   else if(len > 2.2 && (e.efx==='punch' || e.efx==='tilt')){ e.efx = 'pan'; e.why = 'long shot: slow move instead'; }
 }
+// The footage of a clip that In my order walks through at its own speed: from its first picture to its last (not a black
+// start or end, not what clipUse.ts leaves out), less TAIL. What a clip is given of the song is never more than this: the
+// code never slows a clip down to fill time (slow motion is only where the beat style or Shubix AI chose it for a shot).
+export function seqFoot(src){ const [lead, black] = blackEnds(src), part = useOf(src), from = Math.max(lead, part.from), trail = Math.max(black, src.dur - part.to); return { from, foot: Math.max(0.05, src.dur - TAIL - trail - from) }; }
 export function goodSecs(src){
   const S = src.samples || [], med = src.shMed || 1, usable = Math.max(0, (src.dur || 0) - TAIL);
   if(!S.length) return usable;
@@ -340,4 +344,25 @@ export function limitStereo(L, R, sr){
     const g = env > thr ? thr*Math.pow(env/thr, 1/20)/env : 1; A[i] = L[i]*g; B[i] = R[i]*g;
   }
   return [A, B];
+}
+
+// In my order's cuts from its shots' lengths: each cut one frame before the beat nearest to where it falls (counted from
+// the Reel's start, so a cut moved does not push the ones after it), among the beats its clip reaches at its own speed.
+// A clip that runs out before the next beat is cut on the beat before it (a few of its last frames left out), not
+// between two beats (2026-12-01: 5 of 26 cuts 95-613 ms off the beat). A clip shorter than one beat ends with its footage.
+export function seqBeatCuts(start, L, cap, beats){
+  const lead = 1/30, gaps = beats.slice(1).map((b, k) => b - beats[k]).filter(g => g > 0.2).sort((a, b) => a - b), per = gaps.length ? gaps[gaps.length >> 1] : 0.5;
+  const cuts = []; let t = start, want = start;
+  for(let i = 0; i < L.length - 1; i++){
+    want += L[i];
+    let c = Math.min(want, t + cap(i)), best = null;
+    for(const b0 of beats){
+      const b = b0 - lead;
+      if(b - t < 0.35 || b - t > cap(i) + 1e-6 || Math.abs(b - want) > Math.max(0.3, per*1.05)) continue;
+      if(best == null || Math.abs(b - want) < Math.abs(best - want)) best = b;
+    }
+    if(best != null) c = best;
+    c = Math.max(c, t + 0.05); cuts.push(c); t = c;
+  }
+  return cuts;
 }

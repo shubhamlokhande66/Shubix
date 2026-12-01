@@ -54,14 +54,15 @@ describe("browser editor preview proxies", () => {
     expect(previewProxyPlan({ size: 200 * MB, width: Number.NaN, height: 2160, duration: 60 })).toBeNull();
   });
 
-  it("gives iPhone 4K HDR 60 fps footage a 1080p 30 fps edit copy, whatever its size, used by the export too", () => {
+  it("gives iPhone 4K HDR 60 fps footage a 1080p 60 fps edit copy, whatever its size, used by the export too", () => {
     // the clips that lagged: 3840 x 2160 HEVC Main 10, HLG, 59.94 fps, ~54 Mbps, 1.8-5.9 s (12-40 MB)
     const iphone = { size: 12 * MB, width: 2160, height: 3840, duration: 1.8, fps: 59.94, hdr: true, tenBit: true };
     expect(isHeavySource(iphone)).toBe(true);
-    expect(previewProxyPlan(iphone)).toMatchObject({ width: 1080, height: 1920, bitrate: EDIT_BITRATE, fps: 30, forExport: true, reason: "heavy" });
+    // (60 fps kept since 2026-11-30: at 30 every slowed shot showed each picture twice; half again the bits for twice the pictures)
+    expect(previewProxyPlan(iphone)).toMatchObject({ width: 1080, height: 1920, bitrate: EDIT_BITRATE * 1.5, fps: 60, forExport: true, reason: "heavy" });
     expect(previewProxyPlan({ ...iphone, width: 3840, height: 2160 })).toMatchObject({ width: 1920, height: 1080 });
-    // 1080p 60 fps SDR: same size, 30 fps
-    expect(previewProxyPlan({ size: 30 * MB, width: 1080, height: 1920, duration: 10, fps: 60 })).toMatchObject({ width: 1080, height: 1920, fps: 30, forExport: true });
+    // 1080p 60 fps SDR: same size, 60 fps
+    expect(previewProxyPlan({ size: 30 * MB, width: 1080, height: 1920, duration: 10, fps: 60 })).toMatchObject({ width: 1080, height: 1920, fps: 60, forExport: true });
     // a 4K clip at 40 Mbps is heavy even without a probe
     expect(isHeavySource({ size: 300 * MB, width: 2160, height: 3840, duration: 60 })).toBe(true);
   });
@@ -81,6 +82,12 @@ describe("browser editor preview proxies", () => {
     // a long heavy clip: the copy's bitrate shrinks so it stays under 400 MB
     const long = editCopyPlan({ size: 3000 * MB, width: 3840, height: 2160, duration: 900 });
     expect(long).toMatchObject({ width: 1920, height: 1080, fps: 30 });
+    // filmed at 60 (an iPhone's 4K 60, an Android's 60): the copy keeps 60, or every slowed shot shows each picture twice
+    expect(editCopyPlan({ size: 400 * MB, width: 3840, height: 2160, duration: 20, fps: 59.94 })).toMatchObject({ width: 1920, height: 1080, fps: 60 });
+    expect(previewProxyPlan({ size: 400 * MB, width: 2160, height: 3840, duration: 20, fps: 60, hdr: true })).toMatchObject({ fps: 60, forExport: true });
+    expect(editCopyPlan({ size: 100 * MB, width: 3840, height: 2160, duration: 20, fps: 240 })!.fps).toBe(60);   // slo-mo: 60 at most
+    expect(editCopyPlan({ size: 100 * MB, width: 3840, height: 2160, duration: 20, fps: 30, hdr: true } as never)!.fps).toBe(30);
+    expect(editCopyPlan({ size: 100 * MB, width: 3840, height: 2160, duration: 20 })!.fps).toBe(30);   // not known: 30
     expect((long!.bitrate * 900) / 8).toBeLessThanOrEqual(400 * MB);
     expect(editCopyPlan({ size: 3000 * MB, width: 3840, height: 2160, duration: 3600 })).toBeNull();
     // odd sizes stay even

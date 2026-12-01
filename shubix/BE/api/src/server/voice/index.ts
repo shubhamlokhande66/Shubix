@@ -196,6 +196,70 @@ class OpenAIVoice implements Engine {
   }
 }
 
+/** Sarvam AI (Bulbul): Indian voices for Hindi, Marathi and 9 more Indian languages and Indian English, made in India.
+ * The language comes from the line's own letters (Devanagari: Marathi when it reads Marathi, else Hindi). */
+const SARVAM_VOICES: [string, string, string][] = [["shubh", "warm", "male"], ["aditya", "clear", "male"], ["rahul", "friendly", "male"], ["kabir", "deep", "male"],
+  ["priya", "bright", "female"], ["ritu", "calm", "female"], ["neha", "friendly", "female"], ["kavya", "soft", "female"]];
+const MARATHI = /(आहे|आहो|आणि|आपण|तुम्ही|तुमच|आम्ही|माझ|नाही|होत|झाल|मध्ये|साठी|करा|ळ)/;
+/** The Sarvam language code for a line: its xml:lang when it is an Indian one, else from its letters. */
+export function sarvamLanguage(text: string, tag = "") {
+  const t = tag.toLowerCase();
+  if (/^(bn|gu|hi|kn|ml|mr|od|pa|ta|te)-in$/.test(t)) return `${t.slice(0, 2)}-IN`;
+  if (/[ऀ-ॿ]/.test(text)) return MARATHI.test(text) ? "mr-IN" : "hi-IN";
+  if (/[஀-௿]/.test(text)) return "ta-IN";
+  if (/[ఀ-౿]/.test(text)) return "te-IN";
+  if (/[ঀ-৿]/.test(text)) return "bn-IN";
+  if (/[઀-૿]/.test(text)) return "gu-IN";
+  return "en-IN";
+}
+class SarvamVoice implements Engine {
+  name = "sarvam"; prefix = "sarvam:";
+  available() { return Boolean(settings.sarvamApiKey); }
+  async listVoices() { return this.available() ? SARVAM_VOICES.map(([n, c, g]) => ({ id: `${this.prefix}${n}`, name: `${n[0].toUpperCase()}${n.slice(1)} · ${c} (Indian, Hindi/Marathi)`, language: "multi", gender: g, provider: this.name })) : []; }
+  async findVoice(_l: string, preferred: string | null = null) {
+    const v = await this.listVoices();
+    if (!v.length) throw new VoiceUnavailable("Indian AI voices need a Sarvam API key.");
+    return v.find((x) => preferred && [x.id, x.name].includes(preferred)) ?? v[0];
+  }
+  private async request(text: string, speaker: string, language: string, pace: number, pitch: number): Promise<Buffer[]> {
+    const body = { text, language_code: language, speaker, model: settings.sarvamTtsModel, pace, pitch, speech_sample_rate: 24000, output_audio_codec: "wav", enable_preprocessing: true };
+    for (let attempt = 0; attempt < RATE_LIMIT_TRIES; attempt++) {
+      let r: Response;
+      try { r = await fetch("https://api.sarvam.ai/text-to-speech", { method: "POST", headers: { "api-subscription-key": settings.sarvamApiKey, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(120_000) }); }
+      catch { throw new VoiceUnavailable("The Indian voice service could not be reached."); }
+      if (r.status === 429) { if (attempt < RATE_LIMIT_TRIES - 1) { await sleep(Math.min(Number(r.headers.get("retry-after") || 5) + 1, MAX_WAIT)); continue; } throw new VoiceUnavailable("The Indian voice service is busy. Try again in a minute.", "VOICE_RATE_LIMITED"); }
+      if (r.status === 401 || r.status === 403) throw new VoiceUnavailable("The Sarvam API key was refused. Check SARVAM_API_KEY.", "VOICE_KEY_INVALID");
+      if (r.status !== 200) throw new VoiceUnavailable(`The Indian voice service refused the request (${r.status}).`, "VOICE_UNAVAILABLE", (await r.text()).slice(-300));
+      try {
+        const audios = ((await r.json()).audios ?? []) as string[], wavs = audios.map((a) => Buffer.from(a, "base64")).filter((b) => b.length > 44);
+        if (wavs.length) return wavs;
+      } catch { /* not JSON */ }
+      throw new VoiceUnavailable("The Indian voice service returned no audio.");
+    }
+    throw new VoiceUnavailable("The Indian voice service is busy. Try again in a minute.", "VOICE_RATE_LIMITED");
+  }
+  async synthesize(ssml: string, voiceId: string, out: string) {
+    const name = voiceId.replace(this.prefix, "");
+    if (!SARVAM_VOICES.some(([n]) => n === name)) throw new VoiceUnavailable(`The voice '${voiceId.slice(0, 60)}' does not exist.`);
+    const [text, speed, pitch] = ssmlToText(ssml);
+    if (!text) throw new VoiceUnavailable("Nothing to say on this line.");
+    const lang = sarvamLanguage(text, /xml:lang="([^"]+)"/.exec(ssml)?.[1] ?? ""), pace = Math.min(2, Math.max(0.5, speed)), tone = Math.min(0.5, Math.max(-0.5, pitch / 60));
+    const parts: string[] = [];
+    let cur = "";
+    for (const s of text.replace(/।/g, "। ").split(/(?<=[.!?।])\s+/)) { if (cur.length + s.length + 1 > 2400 && cur) { parts.push(cur); cur = ""; } cur = `${cur} ${s}`.trim(); }
+    if (cur) parts.push(cur);
+    const wavs: Buffer[] = [];
+    for (const p of parts) wavs.push(...(await this.request(p.slice(0, 2500), name, lang, pace, tone)));
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    if (wavs.length === 1) { fs.writeFileSync(out, wavs[0]); return; }
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "reel_tts_"));
+    try {
+      const files = wavs.map((w, i) => { const f = path.join(tmp, `p${i}.wav`); fs.writeFileSync(f, w); return f; });
+      await renderFfmpeg([...files.flatMap((f) => ["-i", f]), "-filter_complex", files.map((_, i) => `[${i}:a]`).join("") + `concat=n=${files.length}:v=0:a=1[out]`, "-map", "[out]", "-ac", "1", out], { timeout: 120 });
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  }
+}
+
 /** Natural AI voices first, then this computer's voices; each line goes to its engine by the voice id's prefix. */
 class Combined {
   name = "combined";
@@ -211,7 +275,7 @@ class Combined {
   synthesize(ssml: string, voiceId: string, out: string) { return this.engine(voiceId).synthesize(ssml, voiceId, out); }
 }
 const gv = globalThis as unknown as { __voices?: Combined };
-export const voiceProvider = () => (gv.__voices ??= new Combined(new Sapi(), [new GeminiVoice(), new OpenAIVoice()]));
+export const voiceProvider = () => (gv.__voices ??= new Combined(new Sapi(), [new SarvamVoice(), new GeminiVoice(), new OpenAIVoice()]));
 
 // ------------------------------------------------------------------ script -> voice (voice/service.py)
 const MAX_LINES_V = 40, MAX_LINE_CHARS_V = 400, WORDS_PER_MINUTE = 150;

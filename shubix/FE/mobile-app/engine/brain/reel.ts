@@ -2,7 +2,7 @@
 // the website's studio: its state is the object ES, and what is the app's own comes through EH.
 // The golden test (scripts/engine-golden.mjs) says it still makes the same Reel.
 // @ts-nocheck
-import { endWell, TAIL, crossesScene, suitFx, rampSpeed, leadSpeed, keyframesFor, windowStats, blackPart, goodSecs, useOf } from './pure';
+import { endWell, TAIL, crossesScene, suitFx, rampSpeed, leadSpeed, keyframesFor, windowStats, blackPart, goodSecs, useOf, seqFoot, seqBeatCuts } from './pure';
 import { repace } from '../components/studio/soundmap';
 import { inferAutonomousMood, createAutonomousReelPlan, validateAutonomousReelPlan, createDirectorPlan, evaluateKeyframes, reviewAutonomousEdit, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, SHORT_REEL } from '@mobile/video-engine';
 import { TR_DUR } from '@mobile/core/lib/shaders';
@@ -120,13 +120,14 @@ function makeEditNow(){
       ES.plan[i-1] = { ...ES.plan[i-1], end: ES.plan[i].end, sp: ES.slowAll ? EH.SPEED.slow : EH.SPEED.normal }; ES.plan.splice(i, 1); seq.splice(i, 1);
     } }
     else EH.seqKeepCuts(seq);
-    // a shot no slower than 0.4x can fill (a 2.5 s clip under a 9 s shot stood still for 3 s, its camera move still
-    // drifting over the stopped picture): its cut moves, its time goes to the clips beside it that have footage to
-    // spare, on a beat where one is near
-    // too little footage in all for the song even at 0.4x: every clip a little slower still (down to 0.25x), evenly
-    const footAll = seq.reduce((a, si) => a + Math.max(0.05, ES.sources[si].dur - TAIL), 0), reelLen = ES.plan[ES.plan.length-1].end - ES.plan[0].start;
-    ES.seqFloor = Math.min(0.4, Math.max(0.25, footAll/reelLen*0.98));
-    const cap = i => Math.max(0.3, (ES.sources[seq[i]].dur - TAIL)/ES.seqFloor), len = i => ES.plan[i].end - ES.plan[i].start;
+    // a shot no longer than its clip fills at its own speed (a 2.5 s clip under a 9 s shot stood still for 3 s; slowed
+    // to fill it, it stepped): its cut moves, its time goes to the clips beside it that have footage to spare, on a beat
+    // where one is near. The code never slows clips to fill the song: the Reel is as long as the clips (the app's
+    // footage(): no more than this footage In my order). Only footage short of the Reel (a length set by hand) is still
+    // filled the old way (slower, down to 0.25x).
+    const footAll = [...new Set(seq)].reduce((a, si) => a + seqFoot(ES.sources[si]).foot, 0), reelLen = ES.plan[ES.plan.length-1].end - ES.plan[0].start;
+    ES.seqFloor = footAll >= reelLen*0.97 ? 0.95 : Math.min(0.4, Math.max(0.25, footAll/reelLen*0.98));
+    const cap = i => Math.max(0.3, seqFoot(ES.sources[seq[i]]).foot/ES.seqFloor), len = i => ES.plan[i].end - ES.plan[i].start;
     if(ES.plan.some((_, i) => len(i) > cap(i) + 0.02)){
       // each shot at most what its clip fills; the time over goes to the shots with room, in proportion to it
       const L = ES.plan.map((_, i) => Math.min(len(i), cap(i)));
@@ -135,13 +136,9 @@ function makeEditNow(){
         if(D <= 0.01 || R <= 0.01) break;
         L.forEach((l, i) => { L[i] = l + Math.min(room[i], D*room[i]/R); });
       }
-      // the cuts again from these lengths, each on a beat when one is near and the shots around it still fit
-      let t = ES.plan[0].start;
-      for(let i = 0; i < ES.plan.length - 1; i++){
-        let c = t + L[i]; const b = ES.beats.reduce((x, y) => Math.abs(y - c) < Math.abs(x - c) ? y : x, Infinity);
-        if(Math.abs(b - c) < 0.3 && b - t <= cap(i) + 1e-6 && b - t >= 0.4) c = b;
-        ES.plan[i] = { ...ES.plan[i], start: t, end: c }; t = c;
-      }
+      // the cuts again from these lengths, each on a beat its clip reaches (seqBeatCuts)
+      const cuts = seqBeatCuts(ES.plan[0].start, L, cap, ES.beats); let t = ES.plan[0].start;
+      for(let i = 0; i < ES.plan.length - 1; i++){ ES.plan[i] = { ...ES.plan[i], start: t, end: cuts[i] }; t = cuts[i]; }
       ES.plan[ES.plan.length-1] = { ...ES.plan[ES.plan.length-1], start: t };
     }
   }
@@ -202,20 +199,25 @@ function makeEditNow(){
     ES.sources.forEach((src,si)=>{
       if(only != null && si !== only) return;   // (a repair: a moment of this one clip)
       let need = s.sp.pos(len), scaleR = 1;
+      // a clip shorter than the shot is not slowed down to fill it while another clip holds the shot at its own speed
+      const aiClip = !!(dir && dir.src === si);   // Shubix AI chose this clip for the shot: no rule passes it by
+      if(need > src.dur-TAIL && !aiClip && EH.longEnough(need, si)) return;
       if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
-      if(!allowNeighbour && ES.sources.length>1 && [res[i-1],res[i+1]].some(x=>x && x.src===si)) return;
+      if(!allowNeighbour && !aiClip && ES.sources.length>1 && [res[i-1],res[i+1]].some(x=>x && x.src===si)) return;
       const stepT = Math.max(0.1, Math.min(0.5, src.dur/120));
       const tryAt = (a) => {
+        const aiAt = aiClip && Math.abs(a-dir.in) < 0.26;   // its exact moment
         let ov = 0; used[si].forEach(([u0,u1])=>{ ov += Math.max(0, Math.min(u1,a+need)-Math.max(u0,a)); });
-        if(!allowOverlap && ov > 0.001) return;          // a moment of footage is used only once
-        if(!allowOverlap && held.some(h=>h.i!==i && h.si===si && !res[h.i] && Math.min(h.b,a+need)-Math.max(h.a,a) > 0.001)) return;
-        if(!anyScene && crossesScene(src, a, a+need)) return;   // a shot never runs across a cut inside the clip
+        if(!allowOverlap && !aiAt && ov > 0.001) return;          // a moment of footage is used only once (not over Shubix AI's own choice)
+        if(!allowOverlap && !aiAt && held.some(h=>h.i!==i && h.si===si && !res[h.i] && Math.min(h.b,a+need)-Math.max(h.a,a) > 0.001)) return;
+        if(!anyScene && !aiAt && crossesScene(src, a, a+need)) return;   // a shot never runs across a cut inside the clip
         const w = EH.scoreWindow(i, src, a, need, gmax, near);
         // A black part of a clip (it opens on black, a cut to black) is not footage to show: such a moment is not
         // taken while any other can be, footage shown twice included (a second of black looks broken; a moment seen
         // again does not). Not for a dark clip (night, a stage: four fifths of it or more under the limit): that is
         // the clip as filmed, and its moments are weighed as before. The last pass takes what there is.
-        if(!anyScene && !seen && blackPart(src) && (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds) return;
+        // (Shubix AI's own moment stays: it is told which moments are dark, and a dark opening can be its choice)
+        if(!anyScene && !seen && !aiAt && blackPart(src) && (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds) return;
         // (a repair: only a moment that can be seen; for a clip brought into the Reel, a sharp one too)
         if(seen && (w.st.b < EDIT_REVIEW_LIMITS.dark || (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds || (seen === 2 && w.st.sh/(src.shMed||1) < EDIT_REVIEW_LIMITS.soft))) return;
         let sc = w.sc - 5*ov/need + EH.rng()*0.15;
@@ -342,6 +344,11 @@ function makeEditNow(){
   landTransitions(ES.edit);
   EH.ukRestore(keptUk);
   EH.setCanvas(); ES.edit.forEach(e=>EH.camAt(e, 0)); EH.renderEDL();
+  // the rule (2026-12-01): the code that lays the shots on the song never slows a clip down by itself; slow motion is
+  // only the beat style's or Shubix AI's (a shot's speed), or asked for in words, or one clip's take. A shot it slowed
+  // anyway (a length set by hand longer than the clips, or a new way in) is told, so it is seen and never comes back quietly.
+  { const slowed = ES.edit.filter(e => (e.scaleR || 1) < 0.94 && e.take !== 'slow' && !ES.slowAll);
+    if(slowed.length) console.warn('The code slowed ' + slowed.length + ' shots to fill the song', JSON.stringify(slowed.map(e => ({ at: +e.start.toFixed(2), clip: e.src + 1, speed: +(e.scaleR || 1).toFixed(2) })).slice(0, 12))); }
   EH.autoTools(); EH.speechScan();
   EH.editShown(ES.dupCount);
   if(dirInfo && !ES.director.interim){ const shots = ES.edit.filter((e,i)=>EH.dirShot(i)).length, kept = ES.edit.filter(e=>e.byDir).length;

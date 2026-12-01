@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button, Icon, Spinner } from "@/components/atoms";
 import { api, patiently } from "@/lib/api";
-import { googleUrl, tellSignedIn } from "@/lib/googlePopup";
+import { googleUrl, inInstalledApp, markSignInTab, tellSignedIn } from "@/lib/googlePopup";
 import { lastPage } from "@/lib/returnTo";
 import { AuthFrame } from "@/components/molecules/AuthFrame";
 
@@ -15,12 +15,16 @@ export default function SignedInPage() {
   useEffect(() => {
     // opened by "Continue with Google": the server awake first, then Google's page, which comes back here
     if (new URLSearchParams(window.location.search).has("google")) {
+      markSignInTab();   // a try again in this tab stays in this tab
       const go = () => window.location.replace(googleUrl("/signed-in"));
       void Promise.resolve().then(() => setOff(true));
       void patiently(() => api.health()).then(go, go);
       return;
     }
     tellSignedIn();
+    // Google's answer opened the installed app (a phone with Shubix installed hands its own links to the app, also one
+    // started in Chrome): no tab to go back to here, so the app goes on, signed in, where it was (2026-12-01)
+    if (!window.opener && inInstalledApp()) { window.location.replace(lastPage()); return; }
     try { window.opener?.focus(); } catch { /* another site's window */ }
     window.close();
     const t = setTimeout(() => setOpen(true), 400); // still here: this tab could not close itself

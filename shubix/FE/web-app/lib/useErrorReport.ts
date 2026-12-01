@@ -6,7 +6,8 @@ import { installReelLog } from "./reelLog";
 /** Errors in this browser go to the administrator (Admin → Errors), so a crash on someone's phone is seen and fixed.
  * Noise is left out (browser extensions, "Script error." from other sites, ResizeObserver warnings); the same error is
  * sent once per page load. Also callable as window.__shubixReport(kind, message) by the studio. */
-const NOISE = /ResizeObserver loop|^Script error\.?$|chrome-extension:|moz-extension:|safari-extension:|Non-Error promise rejection|AbortError|The user aborted/i;
+// (iabjs:// and "Java object is gone": Instagram's in-app browser's own script, when its page closes; not Shubix's)
+const NOISE = /ResizeObserver loop|^Script error\.?$|chrome-extension:|moz-extension:|safari-extension:|Non-Error promise rejection|AbortError|The user aborted|iabjs:\/\/|Java object is gone/i;
 const sent = new Set<string>();
 export function reportError(kind: "error" | "rejection" | "studio" | "webgl" | "clip" | "audio" | "crash" | "perf" | "export", message: string, stack = "") {
   try {

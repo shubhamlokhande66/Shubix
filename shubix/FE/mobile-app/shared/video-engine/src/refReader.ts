@@ -39,6 +39,33 @@ export function lookStats(d: ArrayLike<number>, w: number, h: number, cd?: Array
 }
 export const avgLook = (arr: Look[]): Look | null => { const o: Look = {}; if(!arr.length) return null; for(const k of Object.keys(arr[0])) o[k] = arr.reduce((q,x)=>q+x[k],0)/arr.length; return o; };
 
+/** One step of the copied grade toward the reference's look, from paired moments (T[i]: the reference at a moment,
+ * O[i]: the copy at the same moment, made with the grade G). Each moment says how far each setting should move; the
+ * median is taken and only as much of it as the moments agree on: a grade moves every picture the same way, other
+ * content (another moment of the clip, the subject elsewhere) moves them every which way. Before (2026-11-30): the
+ * average of all moments was chased, so content read as colour gave contrast 2.0, warmth 1.6 and vignettes the
+ * original never had (the colour score was 54%). */
+export function lookStep(T: Look[], O: Look[], G: Record<string, number>, k = 1, teal = true): Record<string, number> {
+  const n = Math.min(T.length, O.length), cl = (x: number, a: number, b: number) => Math.min(b, Math.max(a, Number.isFinite(x) ? x : (a + b)/2));
+  const mono = (G.mono || 0) > 0, out = { ...G };
+  // per moment: the setting's change (in log for the multiplied ones), then the median scaled by how much they agree
+  const agreed = (ds: number[], eps: number) => { const v = ds.filter(Number.isFinite); if(!v.length) return 0; const s = [...v].sort((a,b)=>a-b);
+    const m = s.length % 2 ? s[s.length>>1] : (s[s.length/2 - 1] + s[s.length/2])/2; if(Math.abs(m) < eps) return m;
+    const big = v.filter(d => Math.abs(d) >= eps), same = big.filter(d => Math.sign(d) === Math.sign(m)).length; const f = big.length ? same/big.length : 1;
+    return m*Math.max(0, Math.min(1, 2*f - 1)); };
+  const each = (f: (t: Look, o: Look) => number) => Array.from({ length: n }, (_, i) => f(T[i], O[i]));
+  const ratio = (key: string, lo: number) => agreed(each((t, o) => k*Math.log(Math.max(1e-3, +t[key] || 0)/Math.max(lo, +o[key] || 0))), 0.03);
+  out.con = cl(G.con*Math.exp(ratio('std', 0.02)), 0.7, 2.0);
+  if(!mono) out.sat = cl(G.sat*Math.exp(ratio('sat', 0.02)), 0.35, 3);
+  out.bri = cl(G.bri*Math.exp(ratio('mean', 0.03)), 0.6, 1.4);
+  if(!mono) out.warm = cl(G.warm + agreed(each((t, o) => k*((+t.warm||0) - (+o.warm||0))/0.11), 0.05), -1.6, 1.6);
+  out.vig = cl(G.vig + agreed(each((t, o) => k*((+t.vig||0) - (+o.vig||0))*1.4), 0.03), 0, 0.9);
+  out.lift = cl(G.lift + agreed(each((t, o) => k*((+t.p5||0) - (+o.p5||0))), 0.01), 0, 0.15);
+  out.grain = cl(G.grain + agreed(each((t, o) => k*((+t.grain||0) - (+o.grain||0))*3), 0.005), 0, 0.15);
+  if(teal && !mono) out.teal = cl(agreed(each((t, o) => ((+t.split||0) - (+o.split||0) - 0.1)/0.3), 0.05), 0, 0.8);   // only a clear split beyond the clips'
+  return out;
+}
+
 // the Reel being read is letterboxed (wide footage between black bars): its frames are measured without the bars, or every
 // cut looks small and every shot looks dark (a night party read as fades to black)
 let refBars: { y0: number; y1: number } | null = null;   // the picture's rows, as fractions of the height
@@ -203,7 +230,7 @@ function colourGrid(p: Pic): Float32Array {
 }
 export async function frameCuts(small: (ts: number[]) => Promise<(Pic | null)[]>, dur: number, onP?: (p: number) => void){
   const FPS = 30, ts: number[] = []; for(let t=0.5/FPS; t<dur-0.02; t+=1/FPS) ts.push(+t.toFixed(4));
-  const n = ts.length, e5 = new Float32Array(n), r5 = new Float32Array(n).fill(1), d = new Float32Array(n), hd = new Float32Array(n), sh = new Float32Array(n), far = new Float32Array(n), cd = new Float32Array(n), last: Float32Array[] = [], cel: Float32Array[] = new Array(n); let pY: Float32Array | null = null, pH: Float32Array | null = null, pC: Float32Array | null = null;
+  const n = ts.length, e5 = new Float32Array(n), r5 = new Float32Array(n).fill(1), d = new Float32Array(n), hd = new Float32Array(n), sh = new Float32Array(n), far = new Float32Array(n), cd = new Float32Array(n), gj = new Float32Array(n), last: Float32Array[] = [], cel: Float32Array[] = new Array(n); let pY: Float32Array | null = null, pH: Float32Array | null = null, pC: Float32Array | null = null;
   for(let k=0;k<n;k+=150){
     const cv = await small(ts.slice(k, k+150));
     cv.forEach((c,j)=>{ const i = k+j; if(!c){ pY = null; pC = null; last.length = 0; return; }
@@ -213,7 +240,9 @@ export async function frameCuts(small: (ts: number[]) => Promise<(Pic | null)[]>
       const g = greyOf(c), H = new Float32Array(16); for(let q=0;q<g.Y.length;q++) H[Math.min(15, (g.Y[q]*16)|0)] += 1/g.Y.length;
       if(pY && pH && pY.length === g.Y.length){ let s2=0; for(let q=0;q<g.Y.length;q++) s2 += Math.abs(g.Y[q]-pY[q]); d[i] = s2/g.Y.length; let h2=0; for(let q=0;q<16;q++) h2 += Math.abs(H[q]-pH[q]); hd[i] = h2/2; }
       pY = g.Y; pH = H; sh[i] = sharpOfY(g.Y, g.FW);
-      { const o = new Float32Array(16*28), cn = new Float32Array(16*28), FH = g.Y.length/g.FW; for(let q=0;q<g.Y.length;q++){ const c = Math.min(27, (((q/g.FW)|0)*28/FH)|0)*16 + Math.min(15, ((q%g.FW)*16/g.FW)|0); o[c] += g.Y[q]; cn[c]++; } for(let c=0;c<o.length;c++) o[c] /= Math.max(1, cn[c]); cel[i] = o; }
+      { const o = new Float32Array(16*28), cn = new Float32Array(16*28), FH = g.Y.length/g.FW; for(let q=0;q<g.Y.length;q++){ const c = Math.min(27, (((q/g.FW)|0)*28/FH)|0)*16 + Math.min(15, ((q%g.FW)*16/g.FW)|0); o[c] += g.Y[q]; cn[c]++; } for(let c=0;c<o.length;c++) o[c] /= Math.max(1, cn[c]);
+        // how many of the 448 cells changed sharply since the frame before (a subject jumping on a still background)
+        const po = i > 0 ? cel[i-1] : undefined; if(po){ let j2 = 0; for(let c=0;c<o.length;c++) if(Math.abs(o[c] - po[c]) > 0.12) j2++; gj[i] = j2; } cel[i] = o; }
       last.push(g.Y); if(last.length > 17) last.shift();
       // a blend: the frame 5 back is the mix of the frames 10 back and now (a dissolve); a move is not a mix of its ends
       if(last.length >= 11 && i >= 10){ const A = last[last.length-11], M = last[last.length-6], B = g.Y; if(A.length === B.length && M.length === B.length){ let e=0, r=0; for(let q=0;q<B.length;q++){ e += Math.abs(B[q]-A[q]); r += Math.abs(M[q] - (A[q]+B[q])/2); } e /= B.length; r /= B.length; e5[i-5] = e; r5[i-5] = r/Math.max(1e-4, e); } }
@@ -240,7 +269,13 @@ export async function frameCuts(small: (ts: number[]) => Promise<(Pic | null)[]>
     // a colour cut: the colours jump far above their change around it (a pan or a light change moves them over many frames)
     const nc: number[] = []; for(let j=Math.max(1,i-4); j<=Math.min(n-1,i+4); j++) if(j !== i) nc.push(cd[j]); nc.sort((x,y)=>x-y);
     const locC = nc.length ? (nc[(nc.length-1)>>1] + nc[nc.length>>1])/2 : 0;
-    if(cd[i] > 0.05 && cd[i] > 3*locC + 0.01 && cd[i] >= cd[i-1] && cd[i] >= cd[i+1] && !cuts.some(c => Math.abs(c - t) < 2.5/FPS)) cuts.push(t); }
+    if(cd[i] > 0.05 && cd[i] > 3*locC + 0.01 && cd[i] >= cd[i-1] && cd[i] >= cd[i+1] && !cuts.some(c => Math.abs(c - t) < 2.5/FPS)){ cuts.push(t); continue; }
+    // a local jump cut: the same clip later on with only its subject moved (a tripod, a talking head, a product on a
+    // table). Little of the picture changes, so the frame's average barely moves; yet a block of cells jumps on this one
+    // frame, while motion changes cells a little on every frame and a flash on two (on, then off) (2026-11-30: 15 of 27
+    // jumps inside one clip were missed)
+    const ng: number[] = []; for(let j=Math.max(1,i-4); j<=Math.min(n-1,i+4); j++) if(j !== i) ng.push(gj[j]); ng.sort((x,y)=>x-y);
+    if(gj[i] >= 5 && gj[i] >= 3*Math.max(gj[i-1], gj[i+1]) + 3 && ng[ng.length>>1] <= 1 + 0.15*gj[i] && !cuts.some(c => Math.abs(c - t) < 2.5/FPS)) cuts.push(t); }
   // a dissolve between two pictures alike (the same clip later on: its brightness and colours do not jump, so the scene
   // reading misses it, 2026-11-28): a clear dip of the blend measure, the change between its ends real, the motion
   // around it no blend; its middle (the copy starts it half its length before)

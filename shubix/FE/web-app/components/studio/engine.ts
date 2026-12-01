@@ -12,7 +12,7 @@
 import { createTasks } from './tasks';
 import { safeMessage } from '@shubix/utils';
 import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, activity } from './dub';
-import { createDirectorPlan, createAutonomousReelPlan, validateAutonomousReelPlan, assessAutonomousRenderQuality, inferAutonomousMood, evaluateKeyframes, reviewAutonomousEdit, describeEditReview, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, shortReelFor, SHORT_REEL, oneTakeLength, ONE_TAKE, clearOfFaces, textBoxEstimate } from '@shubix/video-engine';
+import { createDirectorPlan, createAutonomousReelPlan, validateAutonomousReelPlan, assessAutonomousRenderQuality, inferAutonomousMood, evaluateKeyframes, reviewAutonomousEdit, describeEditReview, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, shortReelFor, SHORT_REEL, ONE_TAKE, clearOfFaces, textBoxEstimate } from '@shubix/video-engine';
 import { frameTone, toneOf, matchTones } from '@shubix/video-engine';
 import { budgetEffects, budgetLiftFrom, describeBudget, shotWords, momentsFound, bestMoment, bestMomentWords } from '@shubix/video-engine';
 import { compareMoments, applyCompared, keepOneComparison } from '@shubix/video-engine';
@@ -35,11 +35,11 @@ import { DEFAULT_TEMPLATES, liveTemplates, edgeAt } from '@shubix/core/lib/studi
 import { songAnalysis } from '@shubix/core/engine/studio/song';
 import { soundMap, describeCut, sectionsOf, repace } from './soundmap';
 import { shapeInside, SHAPE_REACH } from './refread';
-import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, REF_KINDS } from '@shubix/video-engine';
+import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS } from '@shubix/video-engine';
 import { onsetCurve, alignInSong, refineAlign } from './songAlign';
 import { Button, Chip } from "./ui";
 import { createPreviewProxy, previewProxyPlan, probeVideo, editCopyPlan, convertOnServer, SERVER_CONVERT_MAX_BYTES, hasPicture } from '../../lib/previewProxy';
-import { isHidden, whenVisible, isReclaimed, titleProgress, titleDone, askToNotify, notifyDone, holdAwake, breathe, stayAlive } from '../../lib/background';
+import { isHidden, whenVisible, isReclaimed, titleProgress, titleDone, askToNotify, notifyDone, holdAwake, breathe, breatheSoon, stayAlive } from '../../lib/background';
 // was the page in the background at any time since `mark` (work that failed then is tried again when the page is back)
 let readyToldGen = '', bgSeq = 0; if(typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if(isHidden()) bgSeq++; });
 // the file the decoders read: an iPhone 4K HDR 60 fps clip's edit copy (H.264, 1080p, 30 fps) when it has one
@@ -1036,13 +1036,16 @@ async function scanMotion(src, onProgress, faces){
   };
   // a frame every 1/30 s for short clips, sparser for long ones (at most every 0.2 s): about what playing the clip at 2-12x
   // speed on a 60 Hz screen used to sample, which the thresholds below were tuned on
-  const step = Math.max(1/10, Math.min(12, Math.max(2, src.dur/6))/60);   // 10 looks a second at most (every frame of a short clip was read: 30 clips took minutes)
+  // and a budget for very long footage (a vlogger's hour, 100 clips of 3 hours): at most 1500 looks in one clip (over 5 min) and about
+  // 12000 in all the clips together (over 40 min: 3 hours read at a look every 0.9 s, not 5 a second: hours on a phone, and the
+  // pictures kept while reading ran out of memory). Shots are still chosen from all of it, from fewer looks.
+  const step = Math.max(1/10, Math.min(12, Math.max(2, src.dur/6))/60, src.dur/1500, footageGuess(src)/12000);   // 10 looks a second at most (every frame of a short clip was read: 30 clips took minutes)
   const ts = [];
   for(let t=0; t<src.dur-0.02; t+=step) ts.push(+t.toFixed(4));
   try{
     let k = 0;
     let fi = 0; const half = step/2;
-    for await (const img of rd.frames(ts)){ const t = ts[k++]; if(img) grab(img, t); if(k % 8 === 0){ onProgress(t/src.dur); await breathe(); }
+    for await (const img of rd.frames(ts)){ const t = ts[k++]; if(img) grab(img, t); if(k % 8 === 0) onProgress(t/src.dur); { const b = breatheSoon(); if(b) await b; }
       // the faces' times this frame stands for (within half a step: at most 0.1 s off)
       if(faces && img) while(fi < faces.ts.length && faces.ts[fi] <= t + half){ if(faces.ts[fi] >= t - half && !(await faces.each(img, faces.ts[fi]))){ faces = null; break; } fi++; }
     }
@@ -1155,7 +1158,7 @@ async function findScenes(rd, src, S, H, LM){
     const ts = [], halve = (lo, hi, it) => { if(it >= 4 || hi - lo <= 1/60) return; const mid = (lo+hi)/2; ts.push(mid); halve(lo, mid, it+1); halve(mid, hi, it+1); };
     for(let i=1;i<n;i++) if(isCut[i]) halve(S[i-1].t, S[i].t, 0);
     ts.sort((x, y) => x - y);
-    try{ let k = 0; for await (const v of rd.frames(ts)){ const t = ts[k++]; if(v) ahead.set(t, histOf(v)); if(k % 8 === 0) await breathe(); } }catch(e){ /* asked one by one */ }
+    try{ let k = 0; for await (const v of rd.frames(ts)){ const t = ts[k++]; if(v) ahead.set(t, histOf(v)); { const b = breatheSoon(); if(b) await b; } } }catch(e){ /* asked one by one */ }
   }
   const grabH = async (t) => { if(ahead.has(t)) return ahead.get(t); let v; try{ v = await rd.at(t); }catch(e){ return null; } return v ? histOf(v) : null; };
   for(let i=1;i<n;i++) if(isCut[i]){
@@ -1321,6 +1324,8 @@ function queueClips(jobs){
   jobs.forEach(job => { job.seqNo = commitSeq++; readWait.push(job); });
   pumpReads();
 }
+// all the clips' footage (seconds), the clips not read yet guessed as long as this one
+const footageGuess = src => sources.reduce((t, s) => t + (s === src ? 0 : s.dur || 0), 0) + (src.dur || 0) * (1 + readWait.length + Math.max(0, reading - 1));
 const READ_AT_ONCE = IOS || /Android/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') ? 2 : 3;
 let readWait = [], reading = 0, readIdle = null, commitSeq = 0, commitNext = 0;
 const commitWait = new Map();
@@ -1479,6 +1484,9 @@ function makeCard(f){
  * fingerprint): opening a draft again, or adding the same clip again, uses it at once. SCAN_V: raise it when the reading
  * changes so old results are read again. They go with their clip's file (lib/drafts.ts deleteDraft; keptSweep for leftovers). */
 const SCAN_V = 3;
+// the saved edit copies' version: 3 since 2026-12-01, when Android stopped refusing the copy's bitrate (until then the copy
+// was recorded live from the player and missed pictures: a Reel froze 4-5 frames and jumped); older ones are made again
+const EDIT_COPY_V = 3, LIGHT_COPY_V = 2;   // light (preview-only) copies come from the same maker: 2 since then too
 async function keptGet(pre, f){ if(typeof indexedDB === 'undefined' || !f) return null; try{ return await idb('files', 'readonly', s => s.get(pre + fileFp(f))) || null; }catch(e){ return null; } }
 function keptPut(pre, f, val){ if(typeof indexedDB === 'undefined' || !f) return Promise.resolve(); return idb('files', 'readwrite', s => s.put(val, pre + fileFp(f))).catch(e => { console.info('clip reading not kept:', e && e.message); }); }
 async function scanGet(src){
@@ -1587,7 +1595,7 @@ async function makeEditCopy(src, dd, facts, plan, playable){
   }
   if(src.removed) return false;
   if(r && r.blob && r.blob.size){
-    setEditCopy(src, r.blob, r.plan.width, r.plan.height, facts && facts.decodes ? 'decoder' : 'player');
+    setEditCopy(src, r.blob, r.plan.width, r.plan.height, facts && facts.decodes ? 'decoder' : 'player'); src.edFps = r.plan.fps || 30;
   } else {
     // 2. Shubix converts it (what this browser cannot decode)
     if(src.file.size > SERVER_CONVERT_MAX_BYTES){ src.proxyStatus = 'Could not convert here'; src.edFail = 'big'; updateClipHoverInfo(src); titleDone('copy'); return false; }
@@ -1614,7 +1622,7 @@ async function makeEditCopy(src, dd, facts, plan, playable){
     rlog('compress', 'Smooth copy ready: ' + src.name + ' · ' + mb2(was) + ' MB → ' + mb2(now) + ' MB' + (was ? ' (' + Math.round((1 - now/was)*100) + '% smaller)' : ''), { beforeMb: mb2(was), afterMb: mb2(now), w: src.edW, h: src.edH, how: src.edHow || (r ? 'this device' : 'server') }, 'info', performance.now() - copyT0); }
   previewBatchCompressed++;
   previewBatchShow(src, 'Smooth copy ready (' + previewBatchCompressed + '/' + previewBatchDetected + '). Reading your videos…', 1);
-  try{ await keptPut('p:', src.file, { v: 2, edit: true, audio: !!src.edAudio, blob: src.edFile, width: src.edW, height: src.edH, mime: src.edFile.type || '' }); }catch(e){}
+  try{ await keptPut('p:', src.file, { v: EDIT_COPY_V, edit: true, audio: !!src.edAudio, blob: src.edFile, width: src.edW, height: src.edH, mime: src.edFile.type || '', fps: r && r.plan && r.plan.fps || 30 }); }catch(e){}
   return true;
 }
 // what the person sees when a heavy clip could not get its copy (it is kept, but may lag)
@@ -1637,9 +1645,11 @@ async function compressHighResolutionPreview(src, dd){
   // Reuse the copy made for this original file when a saved draft is reopened.
   const cached = await keptGet('p:', src.file);
   // (a copy kept without its picture, made before previewProxy.ts checked for one, is not used: it is made again)
-  const pictured = cached && cached.blob instanceof Blob && (heavy ? cached.v === 2 && cached.edit : cached.v === 1 && cached.blob.size < src.file.size) && await hasPicture(cached.blob);
+  // (a copy kept at 30 fps of footage filmed at 60, made before 2026-11-30, is made again at 60: its slowed shots went in jerks)
+  // (a copy kept before 2026-12-01 (v 2) may have been recorded live from the player on Android, missing pictures: made again)
+  const pictured = cached && cached.blob instanceof Blob && (heavy ? cached.v === EDIT_COPY_V && cached.edit && (cached.fps || 30) >= (plan.fps || 30) : cached.v === LIGHT_COPY_V && !cached.edit && cached.blob.size < src.file.size) && await hasPicture(cached.blob);
   if(pictured){
-    if(cached.edit){ src.edFile = cached.blob; src.edW = cached.width || 0; src.edH = cached.height || 0; src.edAudio = !!cached.audio; }
+    if(cached.edit){ src.edFile = cached.blob; src.edW = cached.width || 0; src.edH = cached.height || 0; src.edAudio = !!cached.audio; src.edFps = cached.fps || 30; }
     else src.lightFile = cached.blob;
     src.url = URL.createObjectURL(cached.blob);
     src.previewProxy = true; src.proxySize = cached.blob.size;
@@ -1652,8 +1662,11 @@ async function compressHighResolutionPreview(src, dd){
   if(heavy){
     // this browser decodes the original: the clip is read and the Reel made from it now, its smooth copy is made behind
     // (one at a time) and the players move to it when it is there. Else the copy first: nothing can read the clip without it.
+    // On a phone the copy comes first here too: reading the 4K original, copying it behind and the preview playing the
+    // originals meanwhile were three 4K HDR decodes at once, and 28 iPhone clips (4K HDR 60 fps) froze the preview of a
+    // 12 GB Android phone for 10 minutes (prod, 2026-11-30). The clip is then read and played from its 960p copy.
     const job = async () => { if(!(await makeEditCopy(src, dd, src.facts, plan, true)) && !src.removed) editCopyFailNote(src, src.facts); };
-    if(src.facts.decodes) bgCopy(src, job); else await job();
+    if(src.facts.decodes && !phoneLike()) bgCopy(src, job); else await job();
     return;
   }
   if(!plan){
@@ -1683,7 +1696,7 @@ async function lightCopy(src, dd, plan){
     if(result && result.blob && result.blob.size<src.file.size){
       const oldUrl=src.url; src.url=URL.createObjectURL(result.blob); swapSrc(src); src.lightFile=result.blob; src.previewProxy=true; src.proxySize=result.blob.size; src.proxyW=result.plan.width; src.proxyH=result.plan.height; src.proxyMime=result.blob.type; src.proxyStatus='Success'; src.proxyReason='Downscaled preview generated successfully.';
       // Persist the compressed preview separately; export always keeps using the original File.
-      await keptPut('p:', src.file, { v: 1, blob: result.blob, width: result.plan.width, height: result.plan.height, mime: result.blob.type || '' });
+      await keptPut('p:', src.file, { v: LIGHT_COPY_V, blob: result.blob, width: result.plan.width, height: result.plan.height, mime: result.blob.type || '' });
       try{URL.revokeObjectURL(oldUrl);}catch(e){}
       updateClipHoverInfo(src);
       previewBatchCompressed++;
@@ -1705,7 +1718,7 @@ async function rescueClip(src, dd){
   if(src.edFile || src.rescueTried) return false;
   src.rescueTried = true;
   const cached = await keptGet('p:', src.file).catch(() => null);
-  if(cached && cached.v === 2 && cached.edit && cached.blob instanceof Blob && await hasPicture(cached.blob)){ setEditCopy(src, cached.blob, cached.width || 0, cached.height || 0, cached.audio ? 'server' : 'player'); return true; }
+  if(cached && cached.v === EDIT_COPY_V && cached.edit && cached.blob instanceof Blob && await hasPicture(cached.blob)){ setEditCopy(src, cached.blob, cached.width || 0, cached.height || 0, cached.audio ? 'server' : 'player'); return true; }
   const probe = await probeVideo(src.file).catch(() => null);
   const facts = probe ? { size: src.file.size, width: probe.width, height: probe.height, duration: probe.duration, fps: probe.fps, hdr: probe.hdr, tenBit: probe.tenBit, chroma422: probe.chroma422, vfr: probe.vfr, decodes: probe.decodes } : null;
   src.facts = facts;
@@ -2204,6 +2217,12 @@ function blackEnds(src){
   }
   return (src._be = [lead, trail]);
 }
+// The footage of a clip that In my order walks through at its own speed: from its first picture to its last (not a black
+// start or end, not what clipUse.ts leaves out), less TAIL. What a clip is given of the song is never more than this: the
+// code never slows a clip down to fill time (slow motion is only where the beat style or Shubix AI chose it for a shot).
+// a clip other than si that holds a shot of this much footage at its own speed (mix: it is taken instead of slowing one)
+const longEnough = (need, si) => sources.some((o, k) => k !== si && !o.removed && o.dur - TAIL >= need);
+function seqFoot(src){ const [lead, black] = blackEnds(src), part = useOf(src), from = Math.max(lead, part.from), trail = Math.max(black, src.dur - part.to); return { from, foot: Math.max(0.05, src.dur - TAIL - trail - from) }; }
 function windowStats(src, a, b){
   const X = statsIndex(src);
   let i0 = lowerB(X.T, a), i1 = upperB(X.T, b), n = i1 - i0, m, br, cx, sh, dk;
@@ -3445,8 +3464,10 @@ function applyDirectorStyle(){
 // and a calm Reel has no loud tools on its quiet parts. What the creator asked for in their own words is kept.
 // The AI's flags stay on (trByDir / fxByDir): nothing of the rules' own is added back where the budget took one away.
 let lastBudget = null, budgetTold = '';
+// 2026-12-01, the creator: Shubix AI decides, the code does not cut its plan back. The budget is now advice in Shubix
+// AI's guide (direct.ts TASTE), never applied to its answer: every transition, effect, key and move it chose stays.
 function aiBudget(){
-  lastBudget = null;
+  lastBudget = null; return;
   if(!plan.length || (copyExact() && !wish && !chatN)) return;
   let music = []; try{ music = cutMusic(); }catch(e){ music = []; }
   const words = [wish, ...chatMsgs.filter(m => m.who === 'me').map(m => m.text)].join(' ');
@@ -4137,12 +4158,14 @@ function footCheckSoon(){ if(kind === 'talk') return;   // in Create and in the 
 const songLen = () => song && song.buf ? song.buf.duration : 0;
 const goodExact = () => sources.reduce((t, s) => t + goodSecs(s), 0);
 // several clips: a little is left over, so there is something to choose and no moment is needed twice
-const goodHave = () => { const g = goodExact(); return Math.floor(sources.length > 1 && !seqOn && g >= 10 ? g*0.85 : g); };   // whole seconds, said the same way everywhere
+// In my order: never more than the clips' own footage as the Reel walks it (seqFoot), so the Reel is never longer than
+// the clips and no clip is slowed down to fill it (good footage counted past a clip's black end gave a 71 s Reel from
+// clips that showed less, and 46 s of it in slow motion, 2026-12-01)
+const goodHave = () => { const g = goodExact(); return Math.floor(sources.length > 1 && !seqOn && g >= 10 ? g*0.85 : seqOn && sources.length > 1 ? Math.min(g, sources.reduce((t, s) => t + seqFoot(s).foot, 0)) : g); };   // whole seconds, said the same way everywhere
 // the Reel of very little video, by the song (null: enough video for the usual way, or too little for any Reel)
 const shortReel = () => { const g = goodExact(); return g < SHORT_REEL.enough && songLen() ? shortReelFor(g, (song.r && song.r.period) || 0, songLen()) : null; };
-// one clip is one take, part of it in slow motion (seqPick): the Reel it fills is longer than the clip
-const oneTake = () => sources.length === 1 && mode !== 'copy' && kind !== 'talk';
-const reach = have => slowAll ? Math.max(have, Math.floor(goodExact()/SPEED.slow.at())) : oneTake() ? Math.max(have, oneTakeLength(goodExact())) : have;   // (slow motion asked for: twice the video)
+// one clip is one take (seqPick), as long as the clip: slow only where the beat style or Shubix AI chose it
+const reach = have => slowAll ? Math.max(have, Math.floor(goodExact()/SPEED.slow.at())) : have;   // (slow motion asked for: twice the video)
 const shortNote = sr => 'Your Reel: ' + fmtS(sr.len) + (sr.speed < 0.9 ? ', your video in slow motion to suit the song.' : ', as long as your good video.');
 function lenLock(){
   const on = fitOn() && kind !== 'talk';
@@ -4160,7 +4183,6 @@ function footCheck(){
     $('fitnote').hidden = false;
     $('fitnote').textContent = sr ? shortNote(sr) : have < 5 ? 'Add more clips: your clips have ' + fmtS(have) + ' of good video.'
       : slowAll && have <= full * 1.1 ? 'Your Reel: ' + fmtS(Math.min(reach(have), full)) + ', your clips in slow motion, as you asked.'
-      : oneTake() && have <= full * 1.1 ? 'Your Reel: ' + fmtS(Math.min(reach(have), full)) + ', your clip as filmed, then in slow motion with the song.'
       : have < full * 0.95 ? 'Your Reel: ' + fmtS(have) + ', as long as your good video (the best part of the song).'
       : have > full * 1.1 ? 'Your clips have ' + fmtS(have) + ' of good video, longer than your song (' + fmtS(full) + '): Shubix picks the best moments for it.'
       : 'Your Reel: the whole song (' + fmtS(full) + ').';
@@ -4243,7 +4265,6 @@ function flowNear(i, res, gmax){
 // where the slow part is, this decides which footage plays in it (2026-11-19).
 const slowMo = (sp, len) => !!sp && len > 0 && sp.pos(len) < 0.8*len;
 // any part of the shot slower than its footage (a velocity's slow part, a shot stretched over the beat): its frames repeat
-const slowPart = e => { const len = e.end - e.start; for(let k = 0; k < 20; k++){ const r = rateAt(e, (k + 0.5)/20*len); if(r > 0 && r < 0.985) return true; } return false; };
 const slowFit = m => 1 - Math.abs(m - 0.4)*1.6 - (m < 0.1 ? 0.5 : 0);
 function scoreWindow(i, src, a, need, gmax, near){
   const s = plan[i], st = windowStats(src, a, a+need), m = st.m/gmax;
@@ -4289,19 +4310,41 @@ let remakeAfterExport = false;
 /* ---- Clip order: "Mix all clips" (the best moments of every clip, anywhere in the Reel) or "In my order" (the clips one
  * after another, as they were added: each gets a share of the shots by its length, and its moments go in time order) ---- */
 let seqOn = true; root.classList.add('seqon');   // In my order by default, as on the phone
+// In my order's cuts from its shots' lengths: each cut one frame before the beat nearest to where it falls (counted from
+// the Reel's start, so a cut moved does not push the ones after it), among the beats its clip reaches at its own speed.
+// A clip that runs out before the next beat is cut on the beat before it (a few of its last frames left out), not
+// between two beats (2026-12-01: 5 of 26 cuts 95-613 ms off the beat). A clip shorter than one beat ends with its footage.
+function seqBeatCuts(start, L, cap, beats){
+  const lead = 1/30, gaps = beats.slice(1).map((b, k) => b - beats[k]).filter(g => g > 0.2).sort((a, b) => a - b), per = gaps.length ? gaps[gaps.length >> 1] : 0.5;
+  const cuts = []; let t = start, want = start;
+  for(let i = 0; i < L.length - 1; i++){
+    want += L[i];
+    let c = Math.min(want, t + cap(i)), best = null;
+    for(const b0 of beats){
+      const b = b0 - lead;
+      if(b - t < 0.35 || b - t > cap(i) + 1e-6 || Math.abs(b - want) > Math.max(0.3, per*1.05)) continue;
+      if(best == null || Math.abs(b - want) < Math.abs(best - want)) best = b;
+    }
+    if(best != null) c = best;
+    c = Math.max(c, t + 0.05); cuts.push(c); t = c;
+  }
+  return cuts;
+}
 function seqSlots(n){
-  const S = sources, avg = S.reduce((a,s)=>a+s.dur,0)/S.length, w = S.map(s=>Math.min(2*avg, Math.max(0.5*avg, s.dur))), tot = w.reduce((a,b)=>a+b,0);
+  // each clip's share of the Reel's time is its own footage (as filmed: a 0.8 s clip a little, an 8 s clip a lot)
+  const S = sources, w = S.map(s => seqFoot(s).foot), tot = w.reduce((a,b)=>a+b,0);
   const sum = c => c.reduce((a,b)=>a+b,0);
   // how many shots each clip's footage fills: a short clip given more shows the same moment twice
   const shot = plan.length ? plan.reduce((a,s)=>a+s.end-s.start,0)/plan.length : 1, room = S.map(s => Math.max(1, Math.floor((s.dur - TAIL)/Math.max(0.2, shot))));
   // Shots enough for every clip: each clip gets its share of the Reel's TIME, as an editor lays clips out (its share
   // of the NUMBER of shots gave the first clip 7 s of a calm intro and a later one 0.6 s where the song cuts fast).
   // The clips' shots stay one after another, so this is where each clip ends among the song's cuts: the ends that
-  // leave every clip nearest its share (a clip's footage at 0.4x is the most it fills), a drop's cut kept as an end
-  // unless that leaves a clip far from its share (an editor does not miss the drop).
+  // leave every clip nearest its share (its own footage at its own speed is the most it fills: a short clip given more
+  // time was played at 0.4x, every picture held two or three frames, 2026-12-01), a drop's cut kept as an end unless
+  // that leaves a clip far from its share (an editor does not miss the drop).
   if(S.length > 1 && n >= S.length && plan.length === n){
     const pre = [0]; plan.forEach(s => pre.push(pre[pre.length-1] + s.end - s.start));
-    const T = pre[n], K = S.length, want = w.map(x => T*x/tot), capT = S.map(s => Math.max(0.3, (s.dur - TAIL)/0.4));
+    const T = pre[n], K = S.length, want = w.map(x => T*x/tot), capT = w.map(x => Math.max(0.3, x));
     const cost = (j, a, b) => { const t = pre[b] - pre[a], d = t - want[j], over = Math.max(0, t - capT[j]), more = Math.max(0, b - a - room[j]);
       return d*d/want[j] + over*over*4 + more*0.2 - (b < n && plan[b].type === 'drop' ? 1.5 : 0); };
     const best = Array.from({ length: K + 1 }, () => new Array(n + 1).fill(Infinity)), from = Array.from({ length: K + 1 }, () => new Array(n + 1).fill(0));
@@ -4402,19 +4445,22 @@ function seqPick(seq, res, gmax){
   for(const si of [...new Set(seq)]){
     // a clip that opens or ends on black (a fade in, the lens covered) is walked from its first picture to its last: the
     // black is not footage, so as for a shorter clip its shots play a little slower rather than show it
-    const src = sources[si], ids = seq.map((x, i) => x === si ? i : -1).filter(i => i >= 0), [lead, black] = blackEnds(src), part = useOf(src), from = Math.max(lead, part.from), trail = Math.max(black, src.dur - part.to), foot = Math.max(0.05, src.dur - TAIL - trail - from), end = from + foot;
+    const src = sources[si], ids = seq.map((x, i) => x === si ? i : -1).filter(i => i >= 0), { from, foot } = seqFoot(src), end = from + foot;
     const need = ids.map(i => plan[i].sp.pos(lenOf(i))), sum = a => a.reduce((x, y) => x + y, 0);
     const fastNeed = sum(need.filter((x, k) => fast[ids[k]])), spare = foot - sum(need);
-    // a clip too short for its shots plays a little slower over them (down to 0.4x), instead of standing still on its
-    // last picture until the cut ("it stops when the clip ends") or showing a moment of it twice
+    // a clip a little short for its shots (the cuts land on beats, not on its last picture) plays a hair slower over
+    // them (seqFloor: 0.95 when the clips fill the Reel), instead of standing still on its last picture until the cut
     const fit = spare < 0 ? Math.max(seqFloor, foot/sum(need)*0.98) : 1;
     const scale = ids.map(i => spare < 0 ? fit : fast[i] && fastNeed > 0 ? Math.min(SEQ_MAX, 1 + spare*0.6/fastNeed) : 1);
     const use = need.map((x, k) => x*scale[k]);
     let cur = from;
-    // (far too little video for the take, a 4 s clip under an 8 s Reel: the walk below, slower all through)
-    const want = ids.map(i => lenOf(i)*(i >= slowAt || slowAll ? ONE_TAKE.slow : 1)), all = sum(want);
-    if(slowAt > 0 && all*0.8 <= foot){
-      // the take: every shot runs straight on from the one before; a clip a little short for it plays a little slower all through
+    // one clip is one take: every shot runs straight on from the one before, each at the speed the beat style or Shubix
+    // AI chose for it (need), never a slow motion of the code's own (it slowed the clip from the song's drop and made the
+    // Reel longer than the clip, 2026-12-01). Slow motion asked for in words (slowAll) is the only other slow.
+    // (too little video for the take: the walk below)
+    const want = ids.map((i, k) => slowAll ? lenOf(i)*ONE_TAKE.slow : need[k]), all = sum(want);
+    if(slowAt > 0 && (slowAll ? all*0.8 <= foot : all <= foot/0.95)){
+      // a clip a little short for it (the cuts land on beats) plays a hair slower all through
       const f = all > foot ? foot/all*0.98 : 1;
       const run = want.map(x => x*f), total = sum(run), stepT = Math.max(0.05, Math.min(0.5, src.dur/120));
       let bestA = from, bs = -Infinity;
@@ -4423,7 +4469,7 @@ function seqPick(seq, res, gmax){
         if(sc > bs){ bs = sc; bestA = a; }
       }
       ids.forEach((i, k) => { const w = scoreWindow(i, src, bestA, run[k], gmax), st = w.st;
-        res[i] = { src: si, in: bestA, scaleR: run[k]/Math.max(1e-6, need[k]), cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov: 0, aiNote: w.ai ? w.ai.note : '', byDir: false, take: i >= slowAt ? 'slow' : 'filmed' };
+        res[i] = { src: si, in: bestA, scaleR: run[k]/Math.max(1e-6, need[k]), cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov: 0, aiNote: w.ai ? w.ai.note : '', byDir: false, take: slowAll ? 'slow' : 'filmed' };
         bestA += run[k]; });
       continue;
     }
@@ -4601,13 +4647,14 @@ function makeEditNow(){
       plan[i-1] = { ...plan[i-1], end: plan[i].end, sp: slowAll ? SPEED.slow : SPEED.normal }; plan.splice(i, 1); seq.splice(i, 1);
     } }
     else seqKeepCuts(seq);
-    // a shot no slower than 0.4x can fill (a 2.5 s clip under a 9 s shot stood still for 3 s, its camera move still
-    // drifting over the stopped picture): its cut moves, its time goes to the clips beside it that have footage to
-    // spare, on a beat where one is near
-    // too little footage in all for the song even at 0.4x: every clip a little slower still (down to 0.25x), evenly
-    const footAll = seq.reduce((a, si) => a + Math.max(0.05, sources[si].dur - TAIL), 0), reelLen = plan[plan.length-1].end - plan[0].start;
-    seqFloor = Math.min(0.4, Math.max(0.25, footAll/reelLen*0.98));
-    const cap = i => Math.max(0.3, (sources[seq[i]].dur - TAIL)/seqFloor), len = i => plan[i].end - plan[i].start;
+    // a shot no longer than its clip fills at its own speed (a 2.5 s clip under a 9 s shot stood still for 3 s; slowed
+    // to fill it, it stepped): its cut moves, its time goes to the clips beside it that have footage to spare, on a beat
+    // where one is near. The code never slows clips to fill the song: the Reel is as long as the clips (Make the Reel as
+    // long as my clips: goodHave counts no more than this footage). Only a length the person set by hand (the box
+    // unticked), longer than all their clips, is still filled the old way (slower, down to 0.25x), and told (footCheck).
+    const footAll = [...new Set(seq)].reduce((a, si) => a + seqFoot(sources[si]).foot, 0), reelLen = plan[plan.length-1].end - plan[0].start;
+    seqFloor = footAll >= reelLen*0.97 || fitOn() ? 0.95 : Math.min(0.4, Math.max(0.25, footAll/reelLen*0.98));
+    const cap = i => Math.max(0.3, seqFoot(sources[seq[i]]).foot/seqFloor), len = i => plan[i].end - plan[i].start;
     if(plan.some((_, i) => len(i) > cap(i) + 0.02)){
       // each shot at most what its clip fills; the time over goes to the shots with room, in proportion to it
       const L = plan.map((_, i) => Math.min(len(i), cap(i)));
@@ -4616,13 +4663,9 @@ function makeEditNow(){
         if(D <= 0.01 || R <= 0.01) break;
         L.forEach((l, i) => { L[i] = l + Math.min(room[i], D*room[i]/R); });
       }
-      // the cuts again from these lengths, each on a beat when one is near and the shots around it still fit
-      let t = plan[0].start;
-      for(let i = 0; i < plan.length - 1; i++){
-        let c = t + L[i]; const b = beats.reduce((x, y) => Math.abs(y - c) < Math.abs(x - c) ? y : x, Infinity);
-        if(Math.abs(b - c) < 0.3 && b - t <= cap(i) + 1e-6 && b - t >= 0.4) c = b;
-        plan[i] = { ...plan[i], start: t, end: c }; t = c;
-      }
+      // the cuts again from these lengths, each on a beat its clip reaches (seqBeatCuts)
+      const cuts = seqBeatCuts(plan[0].start, L, cap, beats); let t = plan[0].start;
+      for(let i = 0; i < plan.length - 1; i++){ plan[i] = { ...plan[i], start: t, end: cuts[i] }; t = cuts[i]; }
       plan[plan.length-1] = { ...plan[plan.length-1], start: t };
     }
   }
@@ -4683,20 +4726,25 @@ function makeEditNow(){
     sources.forEach((src,si)=>{
       if(only != null && si !== only) return;   // (a repair: a moment of this one clip)
       let need = s.sp.pos(len), scaleR = 1;
+      // a clip shorter than the shot is not slowed down to fill it while another clip holds the shot at its own speed
+      const aiClip = !!(dir && dir.src === si);   // Shubix AI chose this clip for the shot: no rule passes it by
+      if(need > src.dur-TAIL && !aiClip && longEnough(need, si)) return;
       if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
-      if(!allowNeighbour && sources.length>1 && [res[i-1],res[i+1]].some(x=>x && x.src===si)) return;
+      if(!allowNeighbour && !aiClip && sources.length>1 && [res[i-1],res[i+1]].some(x=>x && x.src===si)) return;
       const stepT = Math.max(0.1, Math.min(0.5, src.dur/120));
       const tryAt = (a) => {
+        const aiAt = aiClip && Math.abs(a-dir.in) < 0.26;   // its exact moment
         let ov = 0; used[si].forEach(([u0,u1])=>{ ov += Math.max(0, Math.min(u1,a+need)-Math.max(u0,a)); });
-        if(!allowOverlap && ov > 0.001) return;          // a moment of footage is used only once
-        if(!allowOverlap && held.some(h=>h.i!==i && h.si===si && !res[h.i] && Math.min(h.b,a+need)-Math.max(h.a,a) > 0.001)) return;
-        if(!anyScene && crossesScene(src, a, a+need)) return;   // a shot never runs across a cut inside the clip
+        if(!allowOverlap && !aiAt && ov > 0.001) return;          // a moment of footage is used only once (not over Shubix AI's own choice)
+        if(!allowOverlap && !aiAt && held.some(h=>h.i!==i && h.si===si && !res[h.i] && Math.min(h.b,a+need)-Math.max(h.a,a) > 0.001)) return;
+        if(!anyScene && !aiAt && crossesScene(src, a, a+need)) return;   // a shot never runs across a cut inside the clip
         const w = scoreWindow(i, src, a, need, gmax, near);
         // A black part of a clip (it opens on black, a cut to black) is not footage to show: such a moment is not
         // taken while any other can be, footage shown twice included (a second of black looks broken; a moment seen
         // again does not). Not for a dark clip (night, a stage: four fifths of it or more under the limit): that is
         // the clip as filmed, and its moments are weighed as before. The last pass takes what there is.
-        if(!anyScene && !seen && blackPart(src) && (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds) return;
+        // (Shubix AI's own moment stays: it is told which moments are dark, and a dark opening can be its choice)
+        if(!anyScene && !seen && !aiAt && blackPart(src) && (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds) return;
         // (a repair: only a moment that can be seen; for a clip brought into the Reel, a sharp one too)
         if(seen && (w.st.b < EDIT_REVIEW_LIMITS.dark || (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds || (seen === 2 && w.st.sh/(src.shMed||1) < EDIT_REVIEW_LIMITS.soft))) return;
         let sc = w.sc - 5*ov/need + rng()*0.15;
@@ -4822,6 +4870,11 @@ function makeEditNow(){
   });
   if(!natural) motionMatch();
   landTransitions(edit);
+  // the rule (2026-12-01): the code that lays the shots on the song never slows a clip down by itself; slow motion is
+  // only the beat style's or Shubix AI's (a shot's speed), or asked for in words, or one clip's take. A shot it slowed
+  // anyway (a length set by hand longer than the clips, or a new way in) is told, so it is seen and never comes back quietly.
+  { const slowed = edit.filter(e => (e.scaleR || 1) < 0.94 && e.take !== 'slow' && !slowAll);
+    if(slowed.length) rlog('edit', 'The code slowed ' + slowed.length + ' shot' + (slowed.length > 1 ? 's' : '') + ' to fill the song', { shots: slowed.map(e => ({ at: +e.start.toFixed(2), clip: e.src + 1, speed: +(e.scaleR || 1).toFixed(2) })).slice(0, 12), fit: fitOn() }, 'warn'); }
   ukRestore(keptUk);
   setCanvas(); edit.forEach(e=>camAt(e, 0)); renderEDL();
   autoTools(); speechScan();
@@ -4904,7 +4957,9 @@ function repick(i, avoidCurrent, onlySrc){
   let best=null, bs=-Infinity;
   sources.forEach((src,si)=>{
     if(onlySrc != null ? si !== onlySrc : sources.length>1 && [edit[i-1],edit[i+1]].some(x=>x && x.src===si)) return;
-    let need = e.sp.pos(len), scaleR = 1; if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
+    let need = e.sp.pos(len), scaleR = 1;
+    if(need > src.dur-TAIL && onlySrc == null && longEnough(need, si)) return;   // (another clip holds it at its own speed)
+    if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
     for(let a=0; a<=src.dur-need-TAIL+1e-6; a+=Math.max(0.1, Math.min(0.5, src.dur/120))){
       if(avoidCurrent && si===e.src && Math.abs(a-e.in) < Math.max(0.3, need*0.5)) continue;
       if(used[si].some(([u0,u1])=>Math.min(u1,a+need)-Math.max(u0,a) > 0.001)) continue;
@@ -4928,6 +4983,7 @@ function changed(i, refit){
   if(refit){ const need = e.sp.pos(e.end-e.start)*e.scaleR, src = sources[e.src];
     const clash = edit.some((x,k)=>k!==i && x.src===e.src && Math.min(x.in+x.sp.pos(x.end-x.start)*x.scaleR, e.in+need)-Math.max(x.in,e.in) > 0.001);
     if(e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) repick(i, false); }
+  if(kind !== 'talk') smoothShot(e, Math.max(30, xq.fps || 30));   // a speed changed: the shot glides if it now has too few pictures
   renderEDL(true); showShot(i);
 }
 /* ---- shot tools (as in every editor): split, duplicate, delete, replace. The song's timing stays: a shot's time goes to
@@ -5687,7 +5743,8 @@ async function subjectPop(auto = false){
   try{
     let best = null; const tried = []; root.__lastPop = { auto, tried };   // what was looked at (the studio's tests read it)
     for(const i of shots){
-      const e = edit[i], c0 = csOf(e, 0); if(c0.rot || c0.fh || c0.fv || e.flick || e.black || crossesScene(sources[e.src], srcPos(e, 0) - 0.05, srcPos(e, 0) + 0.6)) continue;   // a turned or mirrored picture, or a scene change at the shot's start: its cut-out would not line up
+      if(editGen !== gen) break;   // the Reel was made again meanwhile: its shots are not these
+      const e = edit[i]; if(!e) continue; const c0 = csOf(e, 0); if(c0.rot || c0.fh || c0.fv || e.flick || e.black || crossesScene(sources[e.src], srcPos(e, 0) - 0.05, srcPos(e, 0) + 0.6)) continue;   // a turned or mirrored picture, or a scene change at the shot's start: its cut-out would not line up
       let px; try{ [px] = await popFrames(e, [POP_SIDE]); }catch(err){ tried.push({ shot: i, error: String(err && err.message || err) }); continue; }
       if(!px || editGen !== gen){ tried.push({ shot: i, none: !px, newEdit: editGen !== gen }); continue; }
       const mask = await subjectMask(new Uint8ClampedArray(px)), f = popScore(mask, px); tried.push({ shot: i, score: f.score, cover: f.cover });
@@ -7228,7 +7285,7 @@ const PAUSE_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="
 function setPlayLabel(on){ $('play').innerHTML = (on ? PAUSE_SVG : PLAY_SVG) + '<span>' + (on ? 'Pause' : 'Preview') + '</span>'; }
 // every start or stop gets a new number: a start that is still loading (the mix, the clips) gives up when the number
 // moved on, so two quick taps never leave two songs playing (and Pause always stops the one that plays)
-function stopAll(){ playGen++; starting = false; stopPart(); stopLayers(); playing=false; if(src){ const s=src; src=null; try{s.stop();}catch(e){} } clearInterval(timer); cancelAnimationFrame(rafId); edit.forEach(e=>e.el.pause()); setPlayLabel(false); }
+function stopAll(){ pwEnd(); playGen++; starting = false; stopPart(); stopLayers(); playing=false; if(src){ const s=src; src=null; try{s.stop();}catch(e){} } clearInterval(timer); cancelAnimationFrame(rafId); edit.forEach(e=>e.el.pause()); setPlayLabel(false); }
 let rafId=0;
 let liveShot = -1, liveDrawn = 0;
 const PHONE = IOS || (typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches);
@@ -7237,8 +7294,31 @@ const LP = { at: 0, n: 0, ms: 0, sent: false };
 function livePerf(t0, ms, e){ if(LP.sent) return; if(!LP.at || t0 - LP.last > 1000){ LP.at = t0; LP.n = 0; LP.ms = 0; } LP.last = t0; LP.n++; LP.ms += ms; if(t0 - LP.at < 8000) return;
   LP.sent = true; const v = e && e.el, s = (t0 - LP.at)/1000;
   try{ window.__shubixReport && window.__shubixReport('perf', 'Preview on iPhone: ' + (LP.n/s).toFixed(1) + ' pictures a second, ' + (LP.ms/LP.n).toFixed(1) + ' ms each, video ' + (v ? v.videoWidth + 'x' + v.videoHeight : '?') + ', canvas ' + out.width + 'x' + out.height); }catch(err){} }
+/* ---- how the preview really plays, on every phone and computer (Admin -> Logs, step "preview"; Errors when it is bad) ----
+ * Pictures drawn a second, screen frames that came late (over 50 ms: a hitch), the longest wait, the video players that
+ * hold a decoder, the pictures the browser's video decoders dropped, and the page's memory (Chrome). Measured from Play to
+ * stop, nothing is drawn or loaded for it. A test reads the last one as __studio.previewStats. */
+let PW = null, previewStats = null;
+const loadedPlayers = () => sources.reduce((n, s) => n + (s.els || []).filter(v => v.getAttribute('src')).length, 0);
+const droppedNow = () => sources.reduce((n, s) => n + (s.els || []).reduce((m, v) => { try{ return m + (v.getAttribute('src') && v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().droppedVideoFrames : 0); }catch(e){ return m; } }, 0), 0);
+const heapMB = () => { try{ const m = performance.memory; return m ? Math.round(m.usedJSHeapSize / 1e6) : null; }catch(e){ return null; } };
+function pwStart(){ const t = performance.now(); PW = { t0: t, last: t, frames: 0, drawn: 0, late: 0, longest: 0, players: loadedPlayers(), dropped0: droppedNow(), heapMax: heapMB() || 0 }; }
+function pwTick(t, drew){ if(!PW) return; const gap = t - PW.last; PW.last = t; PW.frames++; if(drew) PW.drawn++;
+  if(gap > 50) PW.late++; if(gap > PW.longest) PW.longest = gap;
+  if(!(PW.frames % 30)){ PW.players = Math.max(PW.players, loadedPlayers()); const h = heapMB(); if(h && h > PW.heapMax) PW.heapMax = h; } }
+function pwEnd(){
+  const w = PW; PW = null; if(!w || recording) return;
+  const sec = (performance.now() - w.t0) / 1000; if(sec < 2 || !w.frames) return;
+  previewStats = { seconds: +sec.toFixed(1), picturesPerSecond: +(w.drawn / sec).toFixed(1), screenFps: +(w.frames / sec).toFixed(1), lateFrames: w.late, longestMs: Math.round(w.longest),
+    videoDropped: Math.max(0, droppedNow() - w.dropped0), players: w.players, clips: sources.length, shots: edit.length, heapMB: w.heapMax || null, phone: PHONE, lowMemory: LOW_MEMORY_DEVICE };
+  rlog('preview', 'Preview: ' + previewStats.picturesPerSecond + ' pictures/s, ' + w.late + ' late frames, longest ' + previewStats.longestMs + ' ms, ' + w.players + ' players loaded, ' + previewStats.videoDropped + ' video frames dropped', previewStats, previewStats.picturesPerSecond < 20 || previewStats.longestMs > 400 ? 'warn' : 'info');
+  if(previewStats.picturesPerSecond < 18 || previewStats.longestMs > 700){ try{ window.__shubixReport && window.__shubixReport('perf', 'Preview not smooth: ' + previewStats.picturesPerSecond + ' pictures a second, longest wait ' + previewStats.longestMs + ' ms, ' + sources.length + ' clips, ' + w.players + ' players, ' + (previewStats.heapMB || '?') + ' MB'); }catch(e){} }
+}
 async function startPlayback(from, destNode){
   if(!destNode && root.classList.contains('aineed')) return;   // waiting for Shubix AI: nothing to play yet
+  // a place on the song before 0 or past its end (a timeline tap, or a place kept from the song before a new one) made
+  // the sound's start() throw and Play stop (prod: "offset -168.759 is less than the minimum bound")
+  from = Number.isFinite(from) ? Math.min(Math.max(0, from), Math.max(0, (buf ? buf.duration : 0) - 0.05)) : 0;
   stopAll();
   const g0 = playGen; starting = true; setPlayLabel(true);
   life({ stage: destNode ? 'exporting' : 'playing the preview', players: sources.reduce((n, s) => n + (s.els || []).filter(v => v.getAttribute('src')).length, 0) });
@@ -7275,10 +7355,10 @@ async function startPlayback(from, destNode){
   g.gain.setValueAtTime(normGain, Math.max(now+0.03, endAt-0.25)); g.gain.linearRampToValueAtTime(0.0001, endAt);
   s.connect(g); g.connect(lim);
   if(destNode){ lim.connect(destNode); } lim.connect(c.destination);
-  s.start(0, from); src = s; startedAt = c.currentTime; startOff = from; playing = true;
+  s.start(0, from); src = s; startedAt = c.currentTime; startOff = from; playing = true; if(!destNode) pwStart();
   if(rawRate(edit[curIdx], Math.max(0, from - edit[curIdx].start)) <= PLAY_MAX) edit[curIdx].el.play().catch(()=>{});
   setPlayLabel(true);
-  s.onended = () => { if(src===s){ src=null; playing=false; pos=0; edit.forEach(e=>e.el.pause()); setPlayLabel(false); onEnd && onEnd();
+  s.onended = () => { if(src===s){ pwEnd(); src=null; playing=false; pos=0; edit.forEach(e=>e.el.pause()); setPlayLabel(false); onEnd && onEnd();
     // back at the start: the picture, the progress bar and the playhead too (the time already says 0:00)
     if(!recording){ try{ if(edit.length){ prepare(0, 0).then(() => { if(!playing){ drawFrame(0); drawTimeline(); } }); } drawTimeline(); }catch(e){} } } };
   const loop = () => {
@@ -7336,7 +7416,8 @@ async function startPlayback(from, destNode){
     if(!PHONE || recording || i !== liveShot || t0 - liveDrawn >= 30){
       liveShot = i; liveDrawn = t0; drawFrame(t);
       if(IOS) livePerf(t0, performance.now() - t0, edit[i]);
-    }
+      pwTick(t0, true);
+    } else pwTick(t0, false);
   };
   // one picture that fails (a video not ready, the graphics busy right after the Reel was made) must not stop the preview:
   // the loop stopped for good, the song went on and the picture and time stood at 0:00 (2026-11-12). The next picture is
@@ -7838,6 +7919,7 @@ async function runExport(toCloud){
   if(recording || exportBusy) return;
   if(root.classList.contains('aineed') && !$('aiaskgo').dataset.change){ $('aiaskgo').click(); return; }   // no Reel without its Shubix AI (the creator closed the question)
   exportBusy = true; $('saverow').hidden = true; lastVideo = null;
+  if(kind !== 'talk') smoothSlowShots();   // the export's frame rate is chosen now: a 60 fps Reel needs more slowed shots blended
   const expT0 = performance.now();
   try{ const L = shotsForLog(); rlog('export', 'Export started · ' + L.shots + ' shots · ' + L.onBeat + '/' + L.cuts + ' cuts on the beat', { ...L, ...creatorChanges(), clips: sources.length, toCloud: !!toCloud, mem: navigator.deviceMemory || null, ua: navigator.userAgent.slice(0, 200) }); }catch(e){}
   tasks.start('export', 'export', 'Exporting your Reel', 'Getting ready');   // in view at once, whatever comes next
@@ -8346,7 +8428,7 @@ function copyLookPoints(R){
   if(ok.length < 3) return null;
   const n = Math.min(16, ok.length); return Array.from({ length: n }, (_, i) => ok[Math.floor(i*ok.length/n)]);
 }
-async function renderedLook(pts){
+async function renderedLook(pts, each){
   if(!edit.length) return null;
   const sv = showSafe, h = hookText, res = []; showSafe = false; hookText = '';
   try{
@@ -8356,7 +8438,7 @@ async function renderedLook(pts){
       await prepare(segAt(t), t); drawFrame(t); res.push(lookOfImage(out, out.width, out.height));
     }
   } finally { showSafe = sv; hookText = h; }
-  return avgLook(res);
+  return each ? res : avgLook(res);
 }
 async function copyLook(){
   const R = refProfile; if(!R || !R.look || copyLookBusy || look !== 'copy') return;
@@ -8369,16 +8451,11 @@ async function copyLook(){
   copyLookBusy = true;
   try{
     for(let pass=0; pass<4; pass++){
-      const O = await renderedLook(pts); if(!O) break;
-      const k = pass === 0 ? 1 : 0.85;
-      G.con = cl(G.con * Math.pow(T.std/Math.max(0.02, O.std), k), 0.7, 2.0);
-      if(!mono) G.sat = cl(G.sat * Math.pow(T.sat/Math.max(0.02, O.sat), k), 0.35, 3);
-      G.bri = cl(G.bri * Math.pow(T.mean/Math.max(0.03, O.mean), k), 0.6, 1.4);
-      if(!mono) G.warm = cl(G.warm + k*(T.warm - O.warm)/0.11, -1.6, 1.6);
-      G.vig = cl(G.vig + k*(T.vig - O.vig)*1.4, 0, 0.9);
-      G.lift = cl(G.lift + k*(T.p5 - O.p5), 0, 0.15);
-      G.grain = cl(G.grain + k*(T.grain - O.grain)*3, 0, 0.15);
-      if(pass === 0 && !mono) G.teal = cl((T.split - O.split - 0.1)/0.3, 0, 0.8);   // only a clear split beyond what the clips have
+      // each of the reference's moments against the copy at that moment (lookStep: the median of what they agree on);
+      // an older reading without its moments: the averages, as one pair
+      const k = pass === 0 ? 1 : 0.85, Os = pts ? await renderedLook(pts, true) : null, O = Os ? null : await renderedLook(null);
+      if(Os ? Os.length < 2 : !O) break;
+      Object.assign(G, lookStep(Os ? pts.map(p => p.look) : [T], Os || [O], G, k, pass === 0));
       GRADES.copy = { ...G };
     }
     copyLookKey = key;
@@ -8961,10 +9038,24 @@ function csAutoSet(e, patch){
   if(auto.length) e.cs.auto = auto; if(!Object.keys(e.cs).length) e.cs = undefined;
 }
 function csAutoClear(e){ if(!e.cs || !e.cs.auto) return; for(const k of e.cs.auto) delete e.cs[k]; delete e.cs.auto; if(!Object.keys(e.cs).length) e.cs = undefined; }
+/* a slowed shot glides (Smooth slow-mo, as an editor turns it on in CapCut) whenever its clip has fewer real pictures than
+ * the Reel shows: 30 fps footage at half speed showed every picture twice, 60 fps at a quarter four times, and the shot
+ * stepped (24 iPhone clips, 43% of the Reel's frames repeated, 2026-12-01). Not a choice of the AI tools: every Reel, AI
+ * tools on or off. A shot whose clip fills it (60 fps at half speed under a 30 fps Reel) is left as it is: blending real
+ * pictures only ghosts them. A freeze (speed 0) stays a freeze. Smooth set by hand (on or off) is the person's. */
+const clipFps = s => s.edFile ? (s.edFps || 30) : (s.facts && s.facts.fps || 30);
+function blendNeeded(e, fps, outFps){ const len = e.end - e.start;
+  for(let k = 0; k < 24; k++){ const r = rateAt(e, (k + 0.5)/24*len); if(r > 0 && r*fps < outFps*0.9) return true; } return false; }
+function smoothShot(e, outFps){ const s = sources[e.src]; if(!s) return;
+  if(e.cs && e.cs.auto && e.cs.auto.includes('smooth')){ delete e.cs.smooth; e.cs.auto = e.cs.auto.filter(k => k !== 'smooth'); if(!e.cs.auto.length) delete e.cs.auto; if(!Object.keys(e.cs).length) e.cs = undefined; }
+  if(!e.black && !(e.cs && e.cs.rev) && blendNeeded(e, clipFps(s), outFps)) csAutoSet(e, { smooth: 1 }); }
+// every shot again (the Reel made, a speed changed, the export's frame rate chosen)
+function smoothSlowShots(){ const outFps = Math.max(30, xq.fps || 30); edit.forEach(e => smoothShot(e, outFps)); }
 function speechShare(s, a, b){ const S = s.speech; if(!S) return 0; const i0 = Math.max(0, Math.floor(a/S.hop)), i1 = Math.min(S.p.length, Math.ceil(b/S.hop)); let n = 0; for(let i=i0;i<i1;i++) if(S.p[i] > 0.5) n++; return i1 > i0 ? n/(i1 - i0) : 0; }
 function autoTools(){
   if(kind === 'talk' || !edit.length) return;
   edit.forEach(csAutoClear);
+  smoothSlowShots();
   if(!au.ai){ if(au.clip === 'all') edit.forEach(e => csAutoSet(e, { vol: 0.7 })); clipMixKey = ''; return; }
   const W = out.width, H = out.height;
   edit.forEach((e) => {
@@ -8977,11 +9068,6 @@ function autoTools(){
     // the clips' own sound, as chosen (a shot's own volume set by hand always stays)
     if(au.clip === 'all') csAutoSet(e, { vol: 0.7 });
     else if(au.clip === 'voices' && speechShare(s, e.in, e.in + need) > 0.4) csAutoSet(e, { vol: 0.9 });
-    // a slowed shot (0.5x, a ramp's slow part) glides with Smooth slow-mo, as an editor turns it on in CapCut: 30 fps footage at
-    // half speed shows every picture twice and steps. Not for footage of 50 fps or more played from its own file (its real
-    // pictures fill the slow part); a heavy clip played from its 30 fps edit copy is 30 fps.
-    const fps = s.facts && s.facts.fps || 0;
-    if(!(fps >= 50 && !s.edFile) && slowPart(e)) csAutoSet(e, { smooth: 1 });
   });
   // the AI director's own look for a shot (mirror, black and white, a framed photo, a fade...), like a person's clip tools
   // fitted to the shot's picture first (lookFit.ts): a mask round the subject, a key only on a green screen, gentle curves
@@ -9520,7 +9606,7 @@ async function pickRecent(fp){
 listRecent();
 
 const aiPrice = () => ({ on: !!aiOn && !aiLocked, cost: aiCostOf('reel'), balance: aiBal(), low: !!aiOn && !aiLocked && (IN_APP || planNow !== 'free') && !!aiCostOf('reel') && aiBal() !== null && aiBal() < aiCostOf('reel') && lowAsked !== reelIdNow() });
-root.__studio = { aiPrice, askShort, askLow: () => aiGate(true), get songR(){ return song && song.r; }, get now(){ return playing ? Math.max(0, curTime()) : (pos || 0); }, get playing(){ return playing; }, get dur(){ return buf ? buf.duration : 0; }, get songName(){ return song && song.name ? song.name.replace(/\.[^.]+$/, '') : ''; }, get title(){ return reelTitle; }, get hook(){ return hookText; }, get capsOn(){ return capsOn; }, segAt, drawTimeline, state: () => stateOf(), get pos(){ return pos; }, get playing(){ return playing; }, kfSet, kfTarget: () => kfTarget(), kfSeek, uAt, emph: emphAt, get capLines(){ return capLines; }, get editGen(){ return editGen; }, get vo(){ return vo; }, get base(){ return { buf: baseBuf, norm: baseNorm }; }, get overlays(){ return overlays; }, setOverlays: setOverlaysFromNative, get bg(){ return { mode: bgMode, mask: !!bgMask, err: bgErr }; }, get faceHow(){ return sources.map(s => s.faceHow); }, seek: t => { pos = t; const i = segAt(t); return prepare(i, t).then(()=>drawFrame(t)); }, get talk(){ return talk; }, get audio(){ return buf; }, get kind(){ return kind; }, get section(){ return { start: secStart, len: buf ? buf.duration : 0, auto: sec.auto, whole: song ? song.buf.duration : 0, words: capWords }; }, get wakeLockHeld(){ return !!wakeLock; }, get layers(){ return layers; }, subjectPop, finishSet, brandSave, get brandLayers(){ return layers.filter(L => L.brand || L.finish).map(L => ({ kind: (lmedia[L.m] || {}).kind, role: L.role, finish: L.finish, t0: L.t0, t1: L.t1 })); }, loseGL: () => GL && GL.gl.getExtension('WEBGL_lose_context'), renderedLook, get capLines(){ return capLines; }, faceYOnScreen, get edit(){ return edit; }, setEdit: list => restoreEdit(list), get plan(){ return plan; }, sources, gl: !!GL, get beats(){ return beats; }, get beatAccents(){ return beatAccents; }, get drumHits(){ return drumHits; }, get parts(){ return songPartsRel; }, get mode(){ return mode; }, get recipe(){ return recipeNow().name; }, planNow: () => adaptPlan().map(x => +x.start.toFixed(2)), get beatInfo(){ return beatInfo; }, get ref(){ return refProfile; }, fingerprint: () => refProfile ? fingerprintOf(refProfile) : null, copyMatch, get grade(){ return GRADES[look]; },
+root.__studio = { get previewStats(){ return previewStats; }, aiPrice, askShort, askLow: () => aiGate(true), get songR(){ return song && song.r; }, get now(){ return playing ? Math.max(0, curTime()) : (pos || 0); }, get playing(){ return playing; }, get dur(){ return buf ? buf.duration : 0; }, get songName(){ return song && song.name ? song.name.replace(/\.[^.]+$/, '') : ''; }, get title(){ return reelTitle; }, get hook(){ return hookText; }, get capsOn(){ return capsOn; }, segAt, drawTimeline, state: () => stateOf(), get pos(){ return pos; }, get playing(){ return playing; }, kfSet, kfTarget: () => kfTarget(), kfSeek, uAt, emph: emphAt, get capLines(){ return capLines; }, get editGen(){ return editGen; }, get vo(){ return vo; }, get base(){ return { buf: baseBuf, norm: baseNorm }; }, get overlays(){ return overlays; }, setOverlays: setOverlaysFromNative, get bg(){ return { mode: bgMode, mask: !!bgMask, err: bgErr }; }, get faceHow(){ return sources.map(s => s.faceHow); }, seek: t => { pos = t; const i = segAt(t); return prepare(i, t).then(()=>drawFrame(t)); }, get talk(){ return talk; }, get audio(){ return buf; }, get kind(){ return kind; }, get section(){ return { start: secStart, len: buf ? buf.duration : 0, auto: sec.auto, whole: song ? song.buf.duration : 0, words: capWords }; }, get wakeLockHeld(){ return !!wakeLock; }, get layers(){ return layers; }, subjectPop, finishSet, brandSave, get brandLayers(){ return layers.filter(L => L.brand || L.finish).map(L => ({ kind: (lmedia[L.m] || {}).kind, role: L.role, finish: L.finish, t0: L.t0, t1: L.t1 })); }, loseGL: () => GL && GL.gl.getExtension('WEBGL_lose_context'), renderedLook, get capLines(){ return capLines; }, faceYOnScreen, get edit(){ return edit; }, setEdit: list => restoreEdit(list), get plan(){ return plan; }, sources, gl: !!GL, get beats(){ return beats; }, get beatAccents(){ return beatAccents; }, get drumHits(){ return drumHits; }, get parts(){ return songPartsRel; }, get mode(){ return mode; }, get recipe(){ return recipeNow().name; }, planNow: () => adaptPlan().map(x => +x.start.toFixed(2)), get beatInfo(){ return beatInfo; }, get ref(){ return refProfile; }, fingerprint: () => refProfile ? fingerprintOf(refProfile) : null, copyMatch, get grade(){ return GRADES[look]; },
   snap: histSnap, unsnap: snapRestore, upsell, changeGate, keepOldReel, askNotDone, aiRetry,
   // Make Reel waits for Shubix's plan and nothing is running (flow.ts): its next step is tried again, then it is said (Retry / Close)
   aiKick: () => { if(sources.some(s => !s.ai && !s.aiFailed && !s.removed)) aiRun(); else if(buf && sources.length && !recording){ paceMaybe(); directorMaybe(); } }, aiStalled: () => { dirFailedKey = dirKey(); aiDown(); }, cancelled: () => ({ song: songCancelled, clips: clipsStopped }), guard: on => tasks.setGuard(on ? flowGuard : null), projId: () => proj ? proj.id : '', saveNow, shotOp, shotMove: shotReorder, shotRoll, ovSelect: i => { ovSel = overlays[i] ? i : -1; renderOvList(); redraw(); }, ovRefresh: () => { renderOvList(); redraw(); }, get ovSel(){ return ovSel; }, shotCs, shotSet, shotSlip, shotTrim, shotRipple, shotReverse, addMark, clearMarks, setTlZoom, sfxAdd, sfxEvents, ensureMix, setLook: k => { const b = $('look').querySelector('[data-l="' + k + '"]'); if(b) b.click(); return look; }, get marks(){ return userMarks; }, autoExport, extractAudio, autoSound, storyRun, setPart: t => { remakeOk(); sec.start = Math.max(0, +t || 0); sec.auto = false; return useSection(); }, saveLast: () => lastVideo && saveFile(lastVideo, lastName || 'reel.mp4'),
