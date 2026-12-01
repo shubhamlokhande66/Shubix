@@ -2202,12 +2202,6 @@ const TAIL = 0.15;   // seconds of clip kept free after a shot's window
 function blackPart(src){ if(src._bp === undefined){ const S = src.samples || [], d = S.filter(x => x.b < 0.08).length; src._bp = S.length > 0 && d > 0 && d < S.length*0.8; } return src._bp; }
 // How long such a clip is black at its start and at its end (a fade in, the lens covered, a cut to black), in seconds:
 // [0, 0] for a clip with no such fault, for under 0.2 s of it, and when less than half a second of picture would be left.
-// The footage of a clip that In my order walks through at its own speed: from its first picture to its last (not a black
-// start or end, not what clipUse.ts leaves out), less TAIL. What a clip is given of the song is never more than this: the
-// code never slows a clip down to fill time (slow motion is only where the beat style or Shubix AI chose it for a shot).
-// a clip other than si that holds a shot of this much footage at its own speed (mix: it is taken instead of slowing one)
-const longEnough = (need, si) => sources.some((o, k) => k !== si && !o.removed && o.dur - TAIL >= need);
-function seqFoot(src){ const [lead, black] = blackEnds(src), part = useOf(src), from = Math.max(lead, part.from), trail = Math.max(black, src.dur - part.to); return { from, foot: Math.max(0.05, src.dur - TAIL - trail - from) }; }
 function blackEnds(src){
   if(src._be) return src._be;
   const S = src.samples || []; let lead = 0, trail = 0;
@@ -2219,6 +2213,12 @@ function blackEnds(src){
   }
   return (src._be = [lead, trail]);
 }
+// The footage of a clip that In my order walks through at its own speed: from its first picture to its last (not a black
+// start or end, not what clipUse.ts leaves out), less TAIL. What a clip is given of the song is never more than this: the
+// code never slows a clip down to fill time (slow motion is only where the beat style or Shubix AI chose it for a shot).
+// a clip other than si that holds a shot of this much footage at its own speed (mix: it is taken instead of slowing one)
+const longEnough = (need, si) => sources.some((o, k) => k !== si && !o.removed && o.dur - TAIL >= need);
+function seqFoot(src){ const [lead, black] = blackEnds(src), part = useOf(src), from = Math.max(lead, part.from), trail = Math.max(black, src.dur - part.to); return { from, foot: Math.max(0.05, src.dur - TAIL - trail - from) }; }
 function windowStats(src, a, b){
   const X = statsIndex(src);
   let i0 = lowerB(X.T, a), i1 = upperB(X.T, b), n = i1 - i0, m, br, cx, sh, dk;
