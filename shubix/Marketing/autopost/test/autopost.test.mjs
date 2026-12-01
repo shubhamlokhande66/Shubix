@@ -78,6 +78,9 @@ describe("the day's flow", () => {
     assert.equal(s2.posts.length, 3); assert.equal(k.status, "failed");
     await publish(s2, [{ name: "instagram", publish: async () => ({ remoteId: "x" }) }], { now: k.postAt + 86400001, log: () => {} });
     assert.equal(s2.posts.length, 3);   // a day late: never
+    k.retryNow = 1; let fb2 = 0;        // Admin → Post again: past the day and the 3 tries, only the failed platform
+    await publish(s2, [{ name: "instagram", publish: async () => ({ remoteId: "I9" }) }, { name: "facebook", publish: async () => { fb2++; return { remoteId: "F9" }; } }], { now: k.postAt + 86400002, log: () => {} });
+    assert.equal(s2.posts.at(-1).remoteId, "I9"); assert.equal(fb2, 0); assert.equal(k.status, "posted"); assert.equal(k.retryNow, undefined);
   });
   it("a dry run posts nothing", async () => {
     const s = state({ mode: "auto" }), j = plan(s, 0, () => 0.9); ready(s, j.jobId, "https://cdn/v.mp4", 14, "T");

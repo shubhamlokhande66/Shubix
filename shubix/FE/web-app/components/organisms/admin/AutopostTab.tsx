@@ -176,10 +176,13 @@ function AutopostVideos() {
   );
 }
 
-function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean; onAct: (c: { action: "approve" | "skip" | "edit" | "postnow" | "remake"; caption?: string; title?: string; comment?: string }) => void; onDelete: () => void }) {
+function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean; onAct: (c: { action: "approve" | "skip" | "edit" | "postnow" | "remake" | "retry"; caption?: string; title?: string; comment?: string }) => void; onDelete: () => void }) {
   const [caption, setCaption] = useState(j.caption ?? ""), [title, setTitle] = useState(j.title ?? ""), [comment, setComment] = useState("");
   const st = STATUS[j.status] ?? { text: j.status, tone: "neutral" as const }, open = j.status === "waiting" || j.status === "approved" || j.status === "skipped";
   const changed = caption !== (j.caption ?? "") || title !== (j.title ?? "");
+  // platforms that failed and never posted this video (Facebook posted, Instagram failed): Post again tries only those
+  const failedOn = [...new Set(j.posts.filter((p) => !p.remoteId).map((p) => p.platform))].filter((n) => !j.posts.some((p) => p.platform === n && p.remoteId));
+  const canRetry = (j.status === "posted" || j.status === "failed") && !!j.videoUrl && failedOn.length > 0;
   return (
     <Card className="grid gap-3 md:grid-cols-[220px_1fr]">
       {j.videoUrl ? <video src={j.videoUrl} controls preload="metadata" playsInline className="aspect-[9/16] w-full rounded-xl bg-black" /> : <div className="grid aspect-[9/16] w-full place-items-center rounded-xl bg-surface-2 text-[12.5px] text-muted">{j.status === "failed" ? "Not made" : "Being made…"}</div>}
@@ -212,6 +215,12 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
               <textarea className="min-h-[64px] w-full rounded-xl border border-border bg-surface p-2 text-[13px]" value={comment} maxLength={1000} placeholder="e.g. The hook is boring, start with the twist. Voice too fast. Use Marathi." onChange={(e) => setComment(e.target.value)} />
             </Field>
             <div><Button size="sm" variant="secondary" disabled={busy || comment.trim().length < 3} onClick={() => { onAct({ action: "remake", comment: comment.trim() }); setComment(""); }}>Make it again with this change</Button></div>
+          </div>
+        )}
+        {canRetry && (
+          <div className="flex flex-wrap items-center gap-2">
+            {j.retryNow ? <span className="text-[12.5px] text-muted">Trying {failedOn.join(", ")} again…</span>
+              : <Button size="sm" icon="send" disabled={busy} onClick={async () => { if (await confirmAction({ title: `Post again to ${failedOn.join(", ")}?`, body: "Only the platforms where it failed. The ones where it is posted are not posted again.", ok: "Post again" })) onAct({ action: "retry" }); }}>Post again to {failedOn.join(", ")}</Button>}
           </div>
         )}
         {j.status === "remake" && j.remakeNote && <span className="text-[12.5px] text-muted">Being made again: {j.remakeNote}</span>}

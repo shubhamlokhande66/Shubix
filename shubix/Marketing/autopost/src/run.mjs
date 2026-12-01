@@ -123,12 +123,13 @@ export async function publish(state, platforms, { now = Date.now(), log = consol
   // ones that posted are never posted again (guard.mjs: "already posted")
   const tries = (j, name) => (state.posts || []).filter((p) => p.jobId === j.jobId && p.platform === name && p.error).length;
   const done = (j, name) => (state.posts || []).some((p) => p.jobId === j.jobId && p.platform === name && p.remoteId);
-  const retry = (j) => ["posted", "failed"].includes(j.status) && j.postAt > now - DAY && j.postAt <= now;
+  // Admin → Post again (retryNow): the failed platforms are tried now, past the day and the 3 tries
+  const retry = (j) => ["posted", "failed"].includes(j.status) && ((j.postAt > now - DAY && j.postAt <= now) || !!j.retryNow);
   for (const j of state.jobs.filter((x) => (x.status === "approved" && x.postAt <= now) || retry(x))) {
     const again = j.status !== "approved";
     let any = again && j.status === "posted";
     for (const P of platforms) {
-      if (again && (done(j, P.name) || !tries(j, P.name) || tries(j, P.name) >= 3)) continue;
+      if (again && (done(j, P.name) || !tries(j, P.name) || (tries(j, P.name) >= 3 && !j.retryNow))) continue;
       if (P.name === "youtube" && j.noYoutube) { log(`${j.jobId} youtube: not posted (its song is not royalty-free)`); continue; }
       const post = { ...j, caption: captionFor(j.caption, C, P.name, j.jobId), synthetic: !!C.synthetic }, bad = problems(post, P.name, state, now);
       if (bad.length) { log(`${j.jobId} ${P.name}: not posted (${bad.join(", ")})`); continue; }
@@ -136,7 +137,7 @@ export async function publish(state, platforms, { now = Date.now(), log = consol
       try { const r = await P.publish(post); state.posts.push({ jobId: j.jobId, platform: P.name, remoteId: r.remoteId, at: now, plan: j.plan }); any = true; log(`${j.jobId} ${P.name}: posted ${r.remoteId}`); }
       catch (e) { state.posts.push({ jobId: j.jobId, platform: P.name, at: now, plan: j.plan, error: String(e.message).slice(0, 300) }); log(`${j.jobId} ${P.name}: FAILED ${e.message}`); }
     }
-    if (!dry) j.status = any ? "posted" : "failed";
+    if (!dry) { j.status = any ? "posted" : "failed"; delete j.retryNow; }
   }
 }
 

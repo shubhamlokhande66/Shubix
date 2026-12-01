@@ -80,6 +80,12 @@ describe("the jobs' state", () => {
     const { lessons } = await import("../../src/server/autopostPlan");
     expect((await lessons("shubix")).map((l) => l.text)).toContain("Start with the twist");
   });
+  it("Post again: only a posted or failed video, marked to be tried again now", async () => {
+    const { version } = await J.getAutopostState();
+    await J.putAutopostState(null, { version, state: { jobs: [job({ jobId: "2026-12-01-fbo", status: "posted" }), job({ jobId: "2026-12-01-wai" })], posts: [] } });
+    expect((await J.changeAutopostJob(null, "2026-12-01-fbo", { action: "retry" })).retryNow).toBeGreaterThan(0);
+    await expect(J.changeAutopostJob(null, "2026-12-01-wai", { action: "retry" })).rejects.toThrow(/not posted yet/);
+  });
   it("delete: a video not posted goes; a posted one stays", async () => {
     const { version } = await J.getAutopostState();
     await J.putAutopostState(null, { version, state: { jobs: [job({ jobId: "2026-11-30-del" }), job({ jobId: "2026-11-29-pst", status: "posted" })], posts: [] } });
