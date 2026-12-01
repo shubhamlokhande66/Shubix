@@ -34,7 +34,7 @@ export async function shrinkVideo(file: File, onProgress?: (f: number) => void):
     const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
     const conversion = await mb.Conversion.init({
       input, output,
-      video: { width: plan.width, height: plan.height, fit: "contain", codec: "avc", quality: new mb.Quality(TARGET_BITRATE), keyFrameInterval: 1 },
+      video: { width: plan.width, height: plan.height, fit: "contain", codec: "avc", quality: new mb.Quality({ bitrate: Math.round(TARGET_BITRATE) }), keyFrameInterval: 1 },
       audio: { codec: "aac" },
     });
     if (!conversion.isValid) return file;
