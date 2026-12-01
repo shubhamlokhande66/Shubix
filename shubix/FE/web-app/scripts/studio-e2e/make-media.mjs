@@ -42,6 +42,18 @@ for (let i = 0; i < 6; i++) { const h = 30 + i * 60, [r, g, b] = rgb(h), hex = '
     '-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-b:v', '20M', '-g', '60', '-movflags', '+faststart', '-an', path.join(out, file)], { stdio: 'inherit' });
   if (r2.status !== 0) { console.error('ffmpeg failed for ' + file); process.exit(1); }
   clips.push({ file, index: clips.length, hue: h, rgb: [r, g, b], dur: secs, short: true, hfr: true }); }
+// many clips at once (run K): 100 clips of a phone, mixed as people bring them: 80 × 1080 × 1920 at 30 fps, 15 × 1080p
+// at 60 fps and 5 × 4K (both get an edit copy). Short (2-3 s), each with its own colour and a moving box. MANY=0: none
+if (process.env.MANY !== '0') for (let i = 0; i < 100; i++) {
+  const kind = i % 20 === 19 ? '4k' : i % 20 >= 16 ? 'fps60' : 'hd', h = (i * 37) % 360, [r, g, b] = rgb(h), hex = '0x' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  const [W, H, fps, secs, mbps] = kind === '4k' ? [2160, 3840, 30, 2, '20M'] : kind === 'fps60' ? [1080, 1920, 60, 2.5, '12M'] : [1080, 1920, 30, 2 + (i % 3) * 0.5, '5M'];
+  const file = `many_${String(i).padStart(3, '0')}.mp4`, bw = Math.round(W / 5), bh = Math.round(H / 6);
+  const r2 = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${hex}:s=${W}x${H}:r=${fps}:d=${secs}`, '-f', 'lavfi', '-i', `color=c=white:s=${bw}x${bh}:r=${fps}:d=${secs}`,
+    '-filter_complex', `[0][1]overlay=x='mod(t*${Math.round(W / 3)}+${i * 41},${W - bw})':y=${Math.round(H * (0.2 + 0.5 * ((i * 7) % 10) / 10))},noise=alls=6:allf=t`,
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-b:v', mbps, '-g', String(fps), '-an', path.join(out, file)], { stdio: 'inherit' });
+  if (r2.status !== 0) { console.error('ffmpeg failed for ' + file); process.exit(1); }
+  clips.push({ file, index: clips.length, hue: h, rgb: [r, g, b], dur: secs, short: true, many: kind });
+}
 const songs = [];
 for (const [set, name] of [['set2', 'four_floor_124'], ['set3', 'bhangra_dhol_98'], ['set3', 'bollywood_dembow_96'], ['set1', 'slow_72']]) {
   const wav = path.join(beats, set, name + '.wav'), truth = JSON.parse(fs.readFileSync(path.join(beats, set, 'truth.json'), 'utf8'))[name];

@@ -29,6 +29,7 @@ has the H.264 encoder the export wants. `ONLY=A,C` runs some of the runs.
 | F | a computer, the same clip under a fast song (124 BPM), 720p: a Reel about as long as the clip |
 | G | a computer, one clip of 10 s, 720p: one take, as filmed up to the song's moment and in slow motion from there (the speed before and after is measured in the file) |
 | H | a computer, five clips, then "clip slow kar" typed to Shubix: what it answers, each shot's speed before and after |
+| K | a phone screen, 100 clips at once (80 × 1080p 30 fps, 15 × 1080p 60 fps, 5 × 4K): read, made, played, exported; the preview's own watch and the page's memory |
 
 No API runs behind the website here: `/api/auth/me` is answered "accounts are off" so Generate goes on, the popup
 "Shubix is not answering right now" is closed, and what needs an account or the cloud (Shubix AI's plan, saving to My
