@@ -220,7 +220,8 @@ function makeEditNow(){
         // taken while any other can be, footage shown twice included (a second of black looks broken; a moment seen
         // again does not). Not for a dark clip (night, a stage: four fifths of it or more under the limit): that is
         // the clip as filmed, and its moments are weighed as before. The last pass takes what there is.
-        if(!anyScene && !seen && blackPart(src) && (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds) return;
+        // (Shubix AI's own moment stays: it is told which moments are dark, and a dark opening can be its choice)
+        if(!anyScene && !seen && !aiAt && blackPart(src) && (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds) return;
         // (a repair: only a moment that can be seen; for a clip brought into the Reel, a sharp one too)
         if(seen && (w.st.b < EDIT_REVIEW_LIMITS.dark || (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds || (seen === 2 && w.st.sh/(src.shMed||1) < EDIT_REVIEW_LIMITS.soft))) return;
         let sc = w.sc - 5*ov/need + EH.rng()*0.15;
