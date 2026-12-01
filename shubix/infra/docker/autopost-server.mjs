@@ -50,5 +50,7 @@ http.createServer((req, res) => {
   if (req.url === "/status") return send(200, { busy: !!job, job, last, log: lines.slice(-120) });
   send(404, { error: "not found" });
 }).listen(Number(process.env.PORT || 8080), () => console.log("autopost container ready"));
-// the container asked to stop (Cloudflare's stop(): every process gets it): said in the log, so a job ended by it is known
-process.on("SIGTERM", () => keep(`server: SIGTERM${job ? ` while ${job.what} runs` : ""}`));
+// the container asked to stop (Cloudflare's stop(): every process gets it): said in the log, so a job ended by it is
+// known, and the server exits. (It only logged before: a SIGTERM handler replaces node's own exit, so the container
+// never stopped and was billed all day, a SIGTERM every 3 min, 2026-12-01.) The box asks only when idle or after MAX_JOB_MS.
+process.on("SIGTERM", () => { keep(`server: SIGTERM${job ? ` while ${job.what} runs` : ""}: exit`); setTimeout(() => process.exit(0), 200); });
