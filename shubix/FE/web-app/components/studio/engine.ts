@@ -39,7 +39,7 @@ import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, REF_KIN
 import { onsetCurve, alignInSong, refineAlign } from './songAlign';
 import { Button, Chip } from "./ui";
 import { createPreviewProxy, previewProxyPlan, probeVideo, editCopyPlan, convertOnServer, SERVER_CONVERT_MAX_BYTES, hasPicture } from '../../lib/previewProxy';
-import { isHidden, whenVisible, isReclaimed, titleProgress, titleDone, askToNotify, notifyDone, holdAwake, breathe, stayAlive } from '../../lib/background';
+import { isHidden, whenVisible, isReclaimed, titleProgress, titleDone, askToNotify, notifyDone, holdAwake, breathe, breatheSoon, stayAlive } from '../../lib/background';
 // was the page in the background at any time since `mark` (work that failed then is tried again when the page is back)
 let readyToldGen = '', bgSeq = 0; if(typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if(isHidden()) bgSeq++; });
 // the file the decoders read: an iPhone 4K HDR 60 fps clip's edit copy (H.264, 1080p, 30 fps) when it has one
@@ -1036,13 +1036,16 @@ async function scanMotion(src, onProgress, faces){
   };
   // a frame every 1/30 s for short clips, sparser for long ones (at most every 0.2 s): about what playing the clip at 2-12x
   // speed on a 60 Hz screen used to sample, which the thresholds below were tuned on
-  const step = Math.max(1/10, Math.min(12, Math.max(2, src.dur/6))/60);   // 10 looks a second at most (every frame of a short clip was read: 30 clips took minutes)
+  // and a budget for very long footage (a vlogger's hour, 100 clips of 3 hours): at most 1500 looks in one clip (over 5 min) and about
+  // 12000 in all the clips together (over 40 min: 3 hours read at a look every 0.9 s, not 5 a second: hours on a phone, and the
+  // pictures kept while reading ran out of memory). Shots are still chosen from all of it, from fewer looks.
+  const step = Math.max(1/10, Math.min(12, Math.max(2, src.dur/6))/60, src.dur/1500, footageGuess(src)/12000);   // 10 looks a second at most (every frame of a short clip was read: 30 clips took minutes)
   const ts = [];
   for(let t=0; t<src.dur-0.02; t+=step) ts.push(+t.toFixed(4));
   try{
     let k = 0;
     let fi = 0; const half = step/2;
-    for await (const img of rd.frames(ts)){ const t = ts[k++]; if(img) grab(img, t); if(k % 8 === 0){ onProgress(t/src.dur); await breathe(); }
+    for await (const img of rd.frames(ts)){ const t = ts[k++]; if(img) grab(img, t); if(k % 8 === 0) onProgress(t/src.dur); { const b = breatheSoon(); if(b) await b; }
       // the faces' times this frame stands for (within half a step: at most 0.1 s off)
       if(faces && img) while(fi < faces.ts.length && faces.ts[fi] <= t + half){ if(faces.ts[fi] >= t - half && !(await faces.each(img, faces.ts[fi]))){ faces = null; break; } fi++; }
     }
@@ -1155,7 +1158,7 @@ async function findScenes(rd, src, S, H, LM){
     const ts = [], halve = (lo, hi, it) => { if(it >= 4 || hi - lo <= 1/60) return; const mid = (lo+hi)/2; ts.push(mid); halve(lo, mid, it+1); halve(mid, hi, it+1); };
     for(let i=1;i<n;i++) if(isCut[i]) halve(S[i-1].t, S[i].t, 0);
     ts.sort((x, y) => x - y);
-    try{ let k = 0; for await (const v of rd.frames(ts)){ const t = ts[k++]; if(v) ahead.set(t, histOf(v)); if(k % 8 === 0) await breathe(); } }catch(e){ /* asked one by one */ }
+    try{ let k = 0; for await (const v of rd.frames(ts)){ const t = ts[k++]; if(v) ahead.set(t, histOf(v)); { const b = breatheSoon(); if(b) await b; } } }catch(e){ /* asked one by one */ }
   }
   const grabH = async (t) => { if(ahead.has(t)) return ahead.get(t); let v; try{ v = await rd.at(t); }catch(e){ return null; } return v ? histOf(v) : null; };
   for(let i=1;i<n;i++) if(isCut[i]){
@@ -1321,6 +1324,8 @@ function queueClips(jobs){
   jobs.forEach(job => { job.seqNo = commitSeq++; readWait.push(job); });
   pumpReads();
 }
+// all the clips' footage (seconds), the clips not read yet guessed as long as this one
+const footageGuess = src => sources.reduce((t, s) => t + (s === src ? 0 : s.dur || 0), 0) + (src.dur || 0) * (1 + readWait.length + Math.max(0, reading - 1));
 const READ_AT_ONCE = IOS || /Android/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') ? 2 : 3;
 let readWait = [], reading = 0, readIdle = null, commitSeq = 0, commitNext = 0;
 const commitWait = new Map();

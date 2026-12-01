@@ -44,6 +44,16 @@ export function breathe(): Promise<void> {
   return new Promise((ok) => { hops.push(ok); h.port2.postMessage(0); });
 }
 
+/** breathe(), but only once the page has worked 30 ms without a pause (under the 50 ms a browser counts as a stall):
+ * null when it may go on. Reading 100 clips paused every 8 frames, and 8 frames of a big clip took 100-1500 ms on a
+ * phone: taps and scrolling waited that long (2026-12-01). */
+let lastBreath = 0;
+export function breatheSoon(budgetMs = 30): Promise<void> | null {
+  const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+  if (now - lastBreath < budgetMs) return null;
+  return breathe().then(() => { lastBreath = typeof performance !== "undefined" ? performance.now() : Date.now(); });
+}
+
 /** Keeps long work at full speed while the person is in another tab or app, or the window is minimized: a held Web Lock
  * (the browser does not freeze or throw away the page) and a sound too low and too quiet to hear (a page that plays sound
  * keeps its timers on time and is not slowed). Called from a tap. Returns what ends it. */
