@@ -162,6 +162,8 @@ jobs:
           pnpm --filter @shubix/web-app build
       - name: Make the test clips and songs
         working-directory: shubix/FE/web-app/scripts
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           node studio-beats/make-sets.mjs "$RUNNER_TEMP/beats"
           node studio-e2e/make-media.mjs "$RUNNER_TEMP/media" "$RUNNER_TEMP/beats"

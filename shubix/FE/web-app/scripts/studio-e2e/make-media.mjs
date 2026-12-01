@@ -44,7 +44,18 @@ for (let i = 0; i < 6; i++) { const h = 30 + i * 60, [r, g, b] = rgb(h), hex = '
   clips.push({ file, index: clips.length, hue: h, rgb: [r, g, b], dur: secs, short: true, hfr: true }); }
 // many clips at once (run K): 100 clips of a phone, mixed as people bring them: 80 × 1080 × 1920 at 30 fps, 15 × 1080p
 // at 60 fps and 5 × 4K (both get an edit copy). Short (2-3 s), each with its own colour and a moving box. MANY=0: none
-if (process.env.MANY !== '0') for (let i = 0; i < 100; i++) {
+// (made only when run K is asked, or every run is: 100 clips take a few minutes to make)
+const asked = (id) => !process.env.ONLY || process.env.ONLY.split(',').some((x) => x.trim() && id.startsWith(x.trim()));
+// long footage (run L): 4 clips of 5 minutes, 20 minutes in all, 1080 × 1920 at 30 fps, as a vlogger brings a day
+if (asked('L')) for (let i = 0; i < 4; i++) {
+  const h = 20 + i * 90, [r, g, b] = rgb(h), hex = '0x' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join(''), file = `long_${i}.mp4`, secs = 300;
+  const r2 = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${hex}:s=1080x1920:r=30:d=${secs}`, '-f', 'lavfi', '-i', `color=c=white:s=216x320:r=30:d=${secs}`,
+    '-filter_complex', `[0][1]overlay=x='mod(t*360+${i * 50},864)':y='600+300*sin(t/3)',noise=alls=6:allf=t`,
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-b:v', '3M', '-g', '30', '-an', path.join(out, file)], { stdio: 'inherit' });
+  if (r2.status !== 0) { console.error('ffmpeg failed for ' + file); process.exit(1); }
+  clips.push({ file, index: clips.length, hue: h, rgb: [r, g, b], dur: secs, short: true, long: true });
+}
+if (process.env.MANY !== '0' && asked('K')) for (let i = 0; i < 100; i++) {
   const kind = i % 20 === 19 ? '4k' : i % 20 >= 16 ? 'fps60' : 'hd', h = (i * 37) % 360, [r, g, b] = rgb(h), hex = '0x' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
   const [W, H, fps, secs, mbps] = kind === '4k' ? [2160, 3840, 30, 2, '20M'] : kind === 'fps60' ? [1080, 1920, 60, 2.5, '12M'] : [1080, 1920, 30, 2 + (i % 3) * 0.5, '5M'];
   const file = `many_${String(i).padStart(3, '0')}.mp4`, bw = Math.round(W / 5), bh = Math.round(H / 6);
