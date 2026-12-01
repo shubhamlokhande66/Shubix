@@ -12,7 +12,7 @@
 import { createTasks } from './tasks';
 import { safeMessage } from '@shubix/utils';
 import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, activity } from './dub';
-import { createDirectorPlan, createAutonomousReelPlan, validateAutonomousReelPlan, assessAutonomousRenderQuality, inferAutonomousMood, evaluateKeyframes, reviewAutonomousEdit, describeEditReview, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, shortReelFor, SHORT_REEL, oneTakeLength, ONE_TAKE, clearOfFaces, textBoxEstimate } from '@shubix/video-engine';
+import { createDirectorPlan, createAutonomousReelPlan, validateAutonomousReelPlan, assessAutonomousRenderQuality, inferAutonomousMood, evaluateKeyframes, reviewAutonomousEdit, describeEditReview, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, shortReelFor, SHORT_REEL, ONE_TAKE, clearOfFaces, textBoxEstimate } from '@shubix/video-engine';
 import { frameTone, toneOf, matchTones } from '@shubix/video-engine';
 import { budgetEffects, budgetLiftFrom, describeBudget, shotWords, momentsFound, bestMoment, bestMomentWords } from '@shubix/video-engine';
 import { compareMoments, applyCompared, keepOneComparison } from '@shubix/video-engine';
@@ -4158,9 +4158,8 @@ const goodExact = () => sources.reduce((t, s) => t + goodSecs(s), 0);
 const goodHave = () => { const g = goodExact(); return Math.floor(sources.length > 1 && !seqOn && g >= 10 ? g*0.85 : seqOn && sources.length > 1 ? Math.min(g, sources.reduce((t, s) => t + seqFoot(s).foot, 0)) : g); };   // whole seconds, said the same way everywhere
 // the Reel of very little video, by the song (null: enough video for the usual way, or too little for any Reel)
 const shortReel = () => { const g = goodExact(); return g < SHORT_REEL.enough && songLen() ? shortReelFor(g, (song.r && song.r.period) || 0, songLen()) : null; };
-// one clip is one take, part of it in slow motion (seqPick): the Reel it fills is longer than the clip
-const oneTake = () => sources.length === 1 && mode !== 'copy' && kind !== 'talk';
-const reach = have => slowAll ? Math.max(have, Math.floor(goodExact()/SPEED.slow.at())) : oneTake() ? Math.max(have, oneTakeLength(goodExact())) : have;   // (slow motion asked for: twice the video)
+// one clip is one take (seqPick), as long as the clip: slow only where the beat style or Shubix AI chose it
+const reach = have => slowAll ? Math.max(have, Math.floor(goodExact()/SPEED.slow.at())) : have;   // (slow motion asked for: twice the video)
 const shortNote = sr => 'Your Reel: ' + fmtS(sr.len) + (sr.speed < 0.9 ? ', your video in slow motion to suit the song.' : ', as long as your good video.');
 function lenLock(){
   const on = fitOn() && kind !== 'talk';
@@ -4178,7 +4177,6 @@ function footCheck(){
     $('fitnote').hidden = false;
     $('fitnote').textContent = sr ? shortNote(sr) : have < 5 ? 'Add more clips: your clips have ' + fmtS(have) + ' of good video.'
       : slowAll && have <= full * 1.1 ? 'Your Reel: ' + fmtS(Math.min(reach(have), full)) + ', your clips in slow motion, as you asked.'
-      : oneTake() && have <= full * 1.1 ? 'Your Reel: ' + fmtS(Math.min(reach(have), full)) + ', your clip as filmed, then in slow motion with the song.'
       : have < full * 0.95 ? 'Your Reel: ' + fmtS(have) + ', as long as your good video (the best part of the song).'
       : have > full * 1.1 ? 'Your clips have ' + fmtS(have) + ' of good video, longer than your song (' + fmtS(full) + '): Shubix picks the best moments for it.'
       : 'Your Reel: the whole song (' + fmtS(full) + ').';
@@ -4430,10 +4428,13 @@ function seqPick(seq, res, gmax){
     const scale = ids.map(i => spare < 0 ? fit : fast[i] && fastNeed > 0 ? Math.min(SEQ_MAX, 1 + spare*0.6/fastNeed) : 1);
     const use = need.map((x, k) => x*scale[k]);
     let cur = from;
-    // (far too little video for the take, a 4 s clip under an 8 s Reel: the walk below, slower all through)
-    const want = ids.map(i => lenOf(i)*(i >= slowAt || slowAll ? ONE_TAKE.slow : 1)), all = sum(want);
-    if(slowAt > 0 && all*0.8 <= foot){
-      // the take: every shot runs straight on from the one before; a clip a little short for it plays a little slower all through
+    // one clip is one take: every shot runs straight on from the one before, each at the speed the beat style or Shubix
+    // AI chose for it (need), never a slow motion of the code's own (it slowed the clip from the song's drop and made the
+    // Reel longer than the clip, 2026-12-01). Slow motion asked for in words (slowAll) is the only other slow.
+    // (too little video for the take: the walk below)
+    const want = ids.map((i, k) => slowAll ? lenOf(i)*ONE_TAKE.slow : need[k]), all = sum(want);
+    if(slowAt > 0 && (slowAll ? all*0.8 <= foot : all <= foot/0.95)){
+      // a clip a little short for it (the cuts land on beats) plays a hair slower all through
       const f = all > foot ? foot/all*0.98 : 1;
       const run = want.map(x => x*f), total = sum(run), stepT = Math.max(0.05, Math.min(0.5, src.dur/120));
       let bestA = from, bs = -Infinity;
@@ -4442,7 +4443,7 @@ function seqPick(seq, res, gmax){
         if(sc > bs){ bs = sc; bestA = a; }
       }
       ids.forEach((i, k) => { const w = scoreWindow(i, src, bestA, run[k], gmax), st = w.st;
-        res[i] = { src: si, in: bestA, scaleR: run[k]/Math.max(1e-6, need[k]), cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov: 0, aiNote: w.ai ? w.ai.note : '', byDir: false, take: i >= slowAt ? 'slow' : 'filmed' };
+        res[i] = { src: si, in: bestA, scaleR: run[k]/Math.max(1e-6, need[k]), cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov: 0, aiNote: w.ai ? w.ai.note : '', byDir: false, take: slowAll ? 'slow' : 'filmed' };
         bestA += run[k]; });
       continue;
     }

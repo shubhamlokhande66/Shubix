@@ -930,10 +930,13 @@ function seqPick(seq, res, gmax){
     const scale = ids.map(i => spare < 0 ? fit : fast[i] && fastNeed > 0 ? Math.min(EH.SEQ_MAX, 1 + spare*0.6/fastNeed) : 1);
     const use = need.map((x, k) => x*scale[k]);
     let cur = from;
-    // (far too little video for the take, a 4 s clip under an 8 s Reel: the walk below, slower all through)
-    const want = ids.map(i => lenOf(i)*(i >= slowAt || ES.slowAll ? ONE_TAKE.slow : 1)), all = sum(want);
-    if(slowAt > 0 && all*0.8 <= foot){
-      // the take: every shot runs straight on from the one before; a clip a little short for it plays a little slower all through
+    // one clip is one take: every shot runs straight on from the one before, each at the speed the beat style or Shubix
+    // AI chose for it (need), never a slow motion of the code's own (it slowed the clip from the song's drop and made the
+    // Reel longer than the clip, 2026-12-01). Slow motion asked for in words (slowAll) is the only other slow.
+    // (too little video for the take: the walk below)
+    const want = ids.map((i, k) => ES.slowAll ? lenOf(i)*ONE_TAKE.slow : need[k]), all = sum(want);
+    if(slowAt > 0 && (ES.slowAll ? all*0.8 <= foot : all <= foot/0.95)){
+      // a clip a little short for it (the cuts land on beats) plays a hair slower all through
       const f = all > foot ? foot/all*0.98 : 1;
       const run = want.map(x => x*f), total = sum(run), stepT = Math.max(0.05, Math.min(0.5, src.dur/120));
       let bestA = from, bs = -Infinity;
@@ -942,7 +945,7 @@ function seqPick(seq, res, gmax){
         if(sc > bs){ bs = sc; bestA = a; }
       }
       ids.forEach((i, k) => { const w = scoreWindow(i, src, bestA, run[k], gmax), st = w.st;
-        res[i] = { src: si, in: bestA, scaleR: run[k]/Math.max(1e-6, need[k]), cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov: 0, aiNote: w.ai ? w.ai.note : '', byDir: false, take: i >= slowAt ? 'slow' : 'filmed' };
+        res[i] = { src: si, in: bestA, scaleR: run[k]/Math.max(1e-6, need[k]), cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov: 0, aiNote: w.ai ? w.ai.note : '', byDir: false, take: ES.slowAll ? 'slow' : 'filmed' };
         bestA += run[k]; });
       continue;
     }
