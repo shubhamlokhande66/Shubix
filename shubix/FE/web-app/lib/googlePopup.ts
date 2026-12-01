@@ -14,6 +14,13 @@ export function openGoogle(): boolean {
   return !!window.open("/signed-in?google=1", NAME, feat);
 }
 
+/** This page is in Shubix installed as an app (from the home screen: no browser bar). */
+export const inInstalledApp = () => typeof window !== "undefined" &&
+  (!!window.matchMedia?.("(display-mode: standalone)").matches || !!window.matchMedia?.("(display-mode: minimal-ui)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+/** An iPhone's home-screen app keeps its own cookies, apart from Safari's: a window it opens is Safari, and an account
+ * signed in there is not signed in in the app. Google goes on in the app's own window there. */
+export const appKeepsOwnCookies = () => inInstalledApp() && /iphone|ipad|ipod/i.test(navigator.userAgent);
+
 /** /signed-in?google=1: this tab is the Google tab. Opened from the studio (its page is cross-origin isolated, next.config)
  * the tab starts in a new browsing context group and loses the name window.open gave it: if Google failed there and the
  * person tried again on the sign-in page it showed, a new tab opened each time (2026-11-30, the phone website). */

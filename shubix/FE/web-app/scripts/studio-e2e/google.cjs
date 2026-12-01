@@ -24,7 +24,7 @@ async function run(browser, id, how) {
   let signedIn = false, n = 0, starts = 0, callbacks = 0;
   const cookieOf = (h, k) => (new RegExp('(?:^|;\\s*)' + k + '=([^;]*)').exec(h || '') || [])[1] || '';
   const me = () => ({ authEnabled: true, user: signedIn ? { id: 'u1', email: 'someone@example.com', emailVerified: true } : null });
-  await ctx.route(/\/api\//, async (route) => {
+  const apiOn = (ctx) => Promise.all([ctx.route(/\/api\//, async (route) => {
     const req = route.request(), u = new URL(req.url()), p = u.pathname, cookie = (await req.allHeaders()).cookie || '';
     if (u.host !== new URL(BASE).host) return route.continue();
     if (p === '/api/boot') return route.fulfill({ json: { me: me(), access: { open: OPEN, google: true, googleReady: true } } });
@@ -59,17 +59,23 @@ async function run(browser, id, how) {
       return route.fulfill({ status: 302, headers: { Location: BASE + next, 'Set-Cookie': 'g_oauth=; Max-Age=0; Path=/api/auth/google' } });
     }
     return route.fulfill({ status: 404, json: { error: { code: 'NOT_HERE', message: 'not in this check' } } });
-  });
+  }),
   // Google's account chooser: one account, as a person picks it
-  await ctx.route(/^https:\/\/accounts\.google\.com\//, (route) => {
+  ctx.route(/^https:\/\/accounts\.google\.com\//, (route) => {
     const u = new URL(route.request().url()), back = new URL(u.searchParams.get('redirect_uri'));
     back.search = new URLSearchParams({ state: u.searchParams.get('state'), code: 'code' + (++n) }).toString();
     return route.fulfill({ contentType: 'text/html', body: `<!doctype html><meta name=viewport content="width=device-width"><title>Sign in - Google Accounts</title><h1>Choose an account</h1><a id=acct href="${back}">someone@example.com</a>` });
-  });
+  })]);
+  // Shubix installed as an app (display-mode standalone: no browser bar)
+  const asApp = (c) => c.addInitScript(() => { const mm = window.matchMedia.bind(window);
+    window.matchMedia = (q) => (/display-mode:\s*standalone/.test(q) ? { matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, onchange: null, dispatchEvent: () => false } : mm(q)); });
+  await apiOn(ctx);
+  if (how.app) await asApp(ctx);
   const pages = [];
   const watch = (p, why) => { const k = pages.length; pages.push(p); log(`TAB ${k} opened (${why}) at ${short(p.url())}`);
     p.on('framenavigated', (f) => { if (f === p.mainFrame()) log(`TAB ${k} → ${short(f.url())}`); });
     p.on('close', () => log(`TAB ${k} closed`)); p.on('pageerror', (e) => log(`TAB ${k} PAGE ERROR ${String(e.message).slice(0, 200)}`)); };
+  const result = { id, how, starts: 0, callbacks: 0, tabsOpened: 0, tabsOpenAtEnd: 0, wentOn: false, signedIn: false };
   const page = await ctx.newPage(); watch(page, 'by the person');
   ctx.on('page', (p) => { if (!pages.includes(p)) watch(p, 'by the page'); });
   const open = () => pages.filter((p) => !p.isClosed());
@@ -79,8 +85,21 @@ async function run(browser, id, how) {
   const googleTab = async () => { for (let k = 0; k < 60; k++) { const g = open().find((p) => /accounts\.google\.com/.test(p.url()) && !p.__picked); if (g) { g.__picked = true; return g; } await wait(500); } return null; };
   const pickAccount = async () => { const g = await googleTab(); if (!g) { log('no tab reached Google'); return false; }
     log(`Google's page in TAB ${pages.indexOf(g)} (its window name: "${await g.evaluate(() => window.name).catch(() => '?')}")`); await shot(g, 'google');
+    if (how.answerToApp) {
+      // a phone with Shubix installed hands the answer (a link to the site) to the app: the Chrome tab stays on Google's page
+      const back = await g.locator('#acct').getAttribute('href');
+      const app = await browser.newContext({ ...PHONE, serviceWorkers: 'block', storageState: await ctx.storageState() });
+      await apiOn(app); await asApp(app);
+      const w = await app.newPage(); log('the answer opens in the installed app');
+      w.on('framenavigated', (f) => { if (f === w.mainFrame()) log(`APP → ${short(f.url())}`); });
+      await w.goto(back, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch((e) => log('APP did not open: ' + e.message.split('\n')[0]));
+      await wait(3000);
+      result.app = { at: short(w.url()), says: (await w.locator('h1').first().innerText({ timeout: 2000 }).catch(() => '')).slice(0, 60) };
+      log(`APP shows ${result.app.at} · "${result.app.says}"`); await shot(w, 'app');
+      await page.bringToFront();   // the person goes back to Chrome's tab with the sign-in page
+      await app.close(); return true;
+    }
     await g.locator('#acct').tap(); return true; };
-  const result = { id, how, starts: 0, callbacks: 0, tabsOpened: 0, tabsOpenAtEnd: 0, wentOn: false, signedIn: false };
   try {
     if (how.from === 'studio') {
       await page.goto(BASE + '/create/music', { waitUntil: 'domcontentloaded', timeout: 120000 });
@@ -92,7 +111,7 @@ async function run(browser, id, how) {
     }
     await wait(1500); await shot(page, '1-before');
     await tapGoogle(page);
-    if (how.ua) {   // an app's own browser: no Google, the way out said
+    if (how.inApp) {   // an app's own browser: no Google, the way out said
       await wait(2500); await shot(page, '2-in-app');
       log(`in an app's browser: ${open().length - 1} tab(s) opened; says: ${(await page.locator('[role=alert]').first().innerText({ timeout: 3000 }).catch(() => '(nothing)')).slice(0, 200)}`);
     } else if (how.twice) {   // the person comes back to the studio before choosing an account, and taps Google again
@@ -115,7 +134,7 @@ async function run(browser, id, how) {
     for (let k = 0; k < 40 && !result.wentOn; k++) {
       await wait(1000);
       if (page.isClosed()) break;
-      result.wentOn = how.from === 'studio' ? await page.evaluate(() => window.__wentOn > 0).catch(() => false) : !/\/login/.test(page.url());
+      result.wentOn = how.from === 'studio' ? (how.ua && /iPhone/.test(how.ua) ? /\/create\/music/.test(page.url()) && signedIn : await page.evaluate(() => window.__wentOn > 0).catch(() => false)) : !/\/login|accounts\.google/.test(page.url());
     }
     await wait(1500);
   } catch (e) { log('FAILED ' + String(e.message).split('\n')[0]); }
@@ -130,11 +149,14 @@ async function run(browser, id, how) {
   const browser = await chromium.launch({ ...(process.env.CHANNEL ? { channel: process.env.CHANNEL } : {}) });
   const all = [];
   for (const [id, how] of [
+    ['app-login', { from: 'login', app: true }],
+    ['app-iphone-studio', { from: 'studio', app: true, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' }],
+    ['chrome-answer-to-app', { from: 'login', answerToApp: true }],
     ['studio-ok', { from: 'studio' }],
     ['studio-api-asleep', { from: 'studio', slow: 25000 }],
     ['studio-fails-then-again', { from: 'studio', failFirst: true }],
     ['studio-google-twice', { from: 'studio', twice: true }],
-    ['login-in-instagram', { from: 'login', ua: 'Mozilla/5.0 (Linux; Android 14; SM-S918B Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.6723.58 Mobile Safari/537.36 Instagram 356.0.0.41.101 Android' }],
+    ['login-in-instagram', { from: 'login', inApp: true, ua: 'Mozilla/5.0 (Linux; Android 14; SM-S918B Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.6723.58 Mobile Safari/537.36 Instagram 356.0.0.41.101 Android' }],
   ]) all.push(await run(browser, id, how));
   console.log('GOOGLE ' + JSON.stringify(all));
   fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ at: new Date().toISOString(), base: BASE, media: { clips: [], songs: [] }, scenarios: [] }, null, 1));
