@@ -345,6 +345,11 @@ function makeEditNow(){
   landTransitions(ES.edit);
   EH.ukRestore(keptUk);
   EH.setCanvas(); ES.edit.forEach(e=>EH.camAt(e, 0)); EH.renderEDL();
+  // the rule (2026-12-01): the code that lays the shots on the song never slows a clip down by itself; slow motion is
+  // only the beat style's or Shubix AI's (a shot's speed), or asked for in words, or one clip's take. A shot it slowed
+  // anyway (a length set by hand longer than the clips, or a new way in) is told, so it is seen and never comes back quietly.
+  { const slowed = ES.edit.filter(e => (e.scaleR || 1) < 0.94 && e.take !== 'slow' && !ES.slowAll);
+    if(slowed.length) console.warn('The code slowed ' + slowed.length + ' shots to fill the song', JSON.stringify(slowed.map(e => ({ at: +e.start.toFixed(2), clip: e.src + 1, speed: +(e.scaleR || 1).toFixed(2) })).slice(0, 12))); }
   EH.autoTools(); EH.speechScan();
   EH.editShown(ES.dupCount);
   if(dirInfo && !ES.director.interim){ const shots = ES.edit.filter((e,i)=>EH.dirShot(i)).length, kept = ES.edit.filter(e=>e.byDir).length;

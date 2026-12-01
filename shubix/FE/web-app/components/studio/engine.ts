@@ -4844,6 +4844,11 @@ function makeEditNow(){
   });
   if(!natural) motionMatch();
   landTransitions(edit);
+  // the rule (2026-12-01): the code that lays the shots on the song never slows a clip down by itself; slow motion is
+  // only the beat style's or Shubix AI's (a shot's speed), or asked for in words, or one clip's take. A shot it slowed
+  // anyway (a length set by hand longer than the clips, or a new way in) is told, so it is seen and never comes back quietly.
+  { const slowed = edit.filter(e => (e.scaleR || 1) < 0.94 && e.take !== 'slow' && !slowAll);
+    if(slowed.length) rlog('edit', 'The code slowed ' + slowed.length + ' shot' + (slowed.length > 1 ? 's' : '') + ' to fill the song', { shots: slowed.map(e => ({ at: +e.start.toFixed(2), clip: e.src + 1, speed: +(e.scaleR || 1).toFixed(2) })).slice(0, 12), fit: fitOn() }, 'warn'); }
   ukRestore(keptUk);
   setCanvas(); edit.forEach(e=>camAt(e, 0)); renderEDL();
   autoTools(); speechScan();
