@@ -23,7 +23,8 @@ const MAX_JOB_MS = 100 * 60_000;
 
 export class AutopostBox extends Container<Env> {
   defaultPort = 8080;
-  sleepAfter = "3m";
+  // stopped 30 s after its last job (a 4 vCPU / 12 GiB box is billed while up; a running job keeps it up, see below)
+  sleepAfter = "30s";
   constructor(ctx: ConstructorParameters<typeof Container<Env>>[0], env: Env) {
     super(ctx, env);
     // every setting and secret goes to the job as an environment variable; bindings are not strings
@@ -39,11 +40,14 @@ export class AutopostBox extends Container<Env> {
     if (!this.upSince) this.upSince = Date.now();
     const long = Date.now() - (s?.job?.startedAt ?? this.upSince) >= MAX_JOB_MS;
     if ((s === null || s.busy) && !long) { console.log(`autopost box: ${s === null ? "server not answering" : `${s.job?.what} running`}: kept up`); this.renewActivityTimeout(); return; }
+    // asked to stop before and still running at this check: killed (a server that does not exit kept it up and billed)
+    if (this.stopAsked) { console.warn("autopost box: did not stop after SIGTERM: killed"); this.stopAsked = false; this.upSince = 0; try { await this.destroy(); } catch { /* already gone */ } return; }
     console.log(`autopost box: ${long ? `up ${MAX_JOB_MS / 60_000} min: stopped` : "idle: stopped"}`);
-    this.upSince = 0;
+    this.upSince = 0; this.stopAsked = true;
     await this.stop();
   }
-  override onStop() { console.log("autopost box: container stopped"); this.upSince = 0; }
+  private stopAsked = false;
+  override onStop() { console.log("autopost box: container stopped"); this.upSince = 0; this.stopAsked = false; }
   private async status(): Promise<{ busy: boolean; job?: { what: string; startedAt: number } } | null> {
     try {
       const r = await this.ctx.container!.getTcpPort(this.defaultPort).fetch("http://box/status", { signal: AbortSignal.timeout(5000) });
