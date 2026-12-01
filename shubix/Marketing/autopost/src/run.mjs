@@ -97,7 +97,9 @@ export function ready(state, jobId, videoUrl, seconds, title, caption, more = []
 /** a job for one video of the approved month plan (once: its id is the day and the plan's id) */
 export function addPlanned(state, it) {
   const jobId = `${it.day}-${String(it.id).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8)}`;
-  if (state.jobs.some((j) => j.jobId === jobId)) return null;
+  // made or being made already (a preview from Admin → Make it now to see is that day's video); a failed one is tried again
+  if (state.jobs.some((j) => j.jobId === jobId && j.status !== "failed")) return null;
+  state.jobs = state.jobs.filter((j) => j.jobId !== jobId);
   const job = { jobId, status: "planned", createdAt: Date.now(), postAt: it.postAt, why: { plan: it.why || "the month plan" },
     plan: { kind: it.kind, lang: it.lang, topic: it.topic || "", idea: it.idea, planHook: it.hook, seconds: it.seconds, hour: it.time, fromPlan: true, hook: "result-first" } };
   state.jobs.push(job); return job;
@@ -217,7 +219,7 @@ async function main() {
       // 3. told to the state: waiting for approval (or approved: mode "auto", or the approved month plan's video, posted at
       // its time unless the owner skips it or asks for a change)
       await withState((st) => { const j = ready(st, job.jobId, made.videoUrl, made.seconds, made.title, made.caption, made.hashtags);
-        if (job.plan?.fromPlan) j.status = "approved";
+        if (job.plan?.fromPlan && !job.plan?.preview) j.status = "approved";   // a preview (Admin → Make it now to see) waits
         if (j.postAt <= Date.now()) j.status = "waiting";   // its time has passed (a late remake): the owner posts it (Post now)
         delete j.remakeNote;
         Object.assign(j, { plan: made.plan, hook: made.hook, say: made.say, noMusicUrl: made.noMusicUrl || undefined, song: made.song, noYoutube: made.noYoutube, clips: made.clips, madeAt: Date.now() });

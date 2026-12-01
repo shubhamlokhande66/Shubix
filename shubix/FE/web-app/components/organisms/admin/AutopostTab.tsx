@@ -301,6 +301,9 @@ function AutopostMonthPlan() {
 function PlanItemRow({ month, it, onDone }: { month: string; it: AutopostPlanItem; onDone: () => void }) {
   const [ask, setAsk] = useState(""), [open, setOpen] = useState(false);
   const change = useMutation({ meta: { errorShown: true }, mutationFn: () => api.changeAutopostPlanItem({ month, id: it.id, ask: ask.trim() }), onSuccess: () => { setAsk(""); setOpen(false); onDone(); } });
+  const qc = useQueryClient();
+  const preview = useMutation({ meta: { errorShown: true }, mutationFn: () => api.previewAutopostPlanItem({ month, id: it.id }), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] }); void qc.invalidateQueries({ queryKey: ["admin", "autopost-run"] }); } });
+  const [future] = useState(() => Date.parse(`${it.day}T${it.time}:00+05:30`) > Date.now());   // read once: Date.now() is not for render
   return (
     <div className="grid gap-1.5 border-t border-border pt-2 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
@@ -316,7 +319,13 @@ function PlanItemRow({ month, it, onDone }: { month: string; it: AutopostPlanIte
           <Button size="sm" disabled={change.isPending || ask.trim().length < 3} onClick={() => change.mutate()}>{change.isPending ? "Changing…" : "Change"}</Button>
           <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
         </div>
-      ) : <div><Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Change this day</Button></div>}
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Change this day</Button>
+          {future && !preview.isSuccess && <Button size="sm" variant="secondary" icon="play" disabled={preview.isPending} onClick={() => preview.mutate()}>{preview.isPending ? "Starting…" : "Make it now to see"}</Button>}
+          {preview.isSuccess && <span className="text-[12.5px] text-muted">{preview.data.run?.started === false ? `Saved; the run did not start (${preview.data.run.message}): use Make a video now.` : "Being made: it shows in Videos in about 20-40 min, waiting for your approval (not posted by itself)."}</span>}
+        </div>
+      )}
     </div>
   );
 }
