@@ -50,7 +50,7 @@ async function changeJob(brand: string | null | undefined, jobId: string, fn: (j
   throw new AppError("Busy: try again.", { code: "STATE_BUSY", status: 409 });
 }
 
-export const JobChange = z.object({ action: z.enum(["approve", "skip", "edit", "postnow", "remake"]), caption: z.string().max(2200).optional(), title: z.string().trim().min(1).max(100).optional(),
+export const JobChange = z.object({ action: z.enum(["approve", "skip", "edit", "postnow", "remake", "retry"]), caption: z.string().max(2200).optional(), title: z.string().trim().min(1).max(100).optional(),
   /** remake: what the owner wants changed (it is also kept as a lesson for every later video) */
   comment: z.string().trim().max(1000).optional() });
 export async function changeAutopostJob(brand: string | null | undefined, jobId: string, c: z.infer<typeof JobChange>) {
@@ -71,6 +71,13 @@ export async function changeAutopostJob(brand: string | null | undefined, jobId:
       if (!j.videoUrl) throw new ValidationFailed("This video is not made yet.", { code: "JOB_NOT_READY" });
       if (j.status === "posted") throw new ValidationFailed("This video is already posted.", { code: "JOB_STATE" });
       j.status = "approved"; j.postAt = Date.now() - 1000;
+    }
+    // Post again: a posted video whose other platform failed (Facebook posted, Instagram failed) is tried again on the
+    // platforms that failed only, now, even after the day or the 3 automatic tries (the box clears retryNow after)
+    else if (c.action === "retry") {
+      if (!j.videoUrl) throw new ValidationFailed("This video is not made yet.", { code: "JOB_NOT_READY" });
+      if (!["posted", "failed"].includes(j.status)) throw new ValidationFailed("This video is not posted yet: use Post now.", { code: "JOB_STATE" });
+      j.retryNow = Date.now(); delete j.error;
     }
     else { if (j.status === "posted") throw new ValidationFailed("This video is already posted.", { code: "JOB_STATE" }); if (c.caption !== undefined) j.caption = c.caption; if (c.title) j.title = c.title; }
   });

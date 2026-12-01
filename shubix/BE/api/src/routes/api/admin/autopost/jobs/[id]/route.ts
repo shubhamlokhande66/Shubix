@@ -12,6 +12,6 @@ export const PATCH = route<{ id: string }>(async (req, { id }) => {
   await requireAdmin(req);
   const c = await body(req, JobChange), job = await changeAutopostJob(new URL(req.url).searchParams.get("brand"), id, c);
   let run: { started: boolean; message: string } | null = null;
-  if (c.action === "postnow" || c.action === "skip" || c.action === "remake") { try { run = await runAutopostNow(c.action === "postnow" ? "publish" : "make"); } catch (e) { run = { started: false, message: (e as Error).message }; } }
+  if (c.action === "postnow" || c.action === "retry" || c.action === "skip" || c.action === "remake") { try { run = await runAutopostNow(c.action === "postnow" || c.action === "retry" ? "publish" : "make"); } catch (e) { run = { started: false, message: (e as Error).message }; } }
   return { ...job, run };
 });

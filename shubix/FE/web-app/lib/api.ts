@@ -244,7 +244,7 @@ export type AutopostClip = { id: string; name: string; topic: string; dur: numbe
 /** a marketing video (shubix/Marketing/autopost): planned, made (waiting), approved, posted, skipped, missed, failed */
 export interface AutopostRunStatus { known: boolean; busy: boolean; what?: string; startedAt?: number; stage?: string; expectMin?: number; last?: { what: string; startedAt: number; endedAt: number; ok: boolean } }
 export interface AutopostSettings { runner: "github" | "cloudflare"; times: string[]; live: boolean; updatedAt: number | null }
-export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string | number | boolean>; remakeNote?: string; remakes?: { title?: string; comment?: string; at: number }[]; title?: string; caption?: string; hook?: string; videoUrl?: string; noMusicUrl?: string; say?: string; seconds?: number; error?: string;
+export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string | number | boolean>; remakeNote?: string; remakes?: { title?: string; comment?: string; at: number }[]; title?: string; caption?: string; hook?: string; videoUrl?: string; noMusicUrl?: string; say?: string; seconds?: number; error?: string; retryNow?: number;
   noYoutube?: boolean; song?: { name: string; royaltyFree: boolean; credit: string }; posts: { platform: string; remoteId?: string; error?: string; at: number; day?: { views?: number; likes?: number }; score?: number }[] };
 /** Admin → Autopost → Month plan: the AI's plan for a month (a draft until approved) */
 export type AutopostPlanItem = { id: string; day: string; time: string; kind: string; lang: string; idea: string; hook: string; topic: string; seconds: number; why: string; change?: string; edited?: boolean };
@@ -427,7 +427,7 @@ export const api = {
   approveAutopostPlan: (month: string) => request<{ plan: AutopostPlan }>("/api/admin/autopost/plan/approve", { method: "POST", body: JSON.stringify({ month }) }),
   autopostLessons: () => request<{ lessons: { id: string; text: string; at: number; jobId?: string }[] }>("/api/admin/autopost/lessons"),
   deleteAutopostLesson: (id: string) => request<{ ok: boolean }>("/api/admin/autopost/lessons", { method: "DELETE", body: JSON.stringify({ id }) }),
-  changeAutopostJob: (id: string, c: { action: "approve" | "skip" | "edit" | "postnow" | "remake"; caption?: string; title?: string; comment?: string }) => request<AutopostJob & { run?: { started: boolean; message: string } | null }>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(c) }),
+  changeAutopostJob: (id: string, c: { action: "approve" | "skip" | "edit" | "postnow" | "remake" | "retry"; caption?: string; title?: string; comment?: string }) => request<AutopostJob & { run?: { started: boolean; message: string } | null }>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(c) }),
   // Admin → Songs → Song sites: where the studio's Get songs sends people (server/songSites.ts)
   adminSongSites: () => request<{ sites: SongSite[] }>("/api/admin/song-sites"),
   addSongSite: (d: SongSiteInput) => request<SongSite>("/api/admin/song-sites", { method: "POST", body: JSON.stringify(d) }),
