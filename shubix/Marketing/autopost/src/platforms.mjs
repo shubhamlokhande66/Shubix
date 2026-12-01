@@ -12,7 +12,8 @@ const form = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !=
  * system user's from "API setup with Unified login", which never ends), read through graph.facebook.com. Meta gives
  * new apps only Unified login (2026-12-01): the same /media, /media_publish and /insights, on the other host. */
 export const igLoginToken = (token) => /^IG/.test(token || "");
-export function instagram({ http, userId, token, wait }) {
+// the run never passed a wait (2026-12-01: "wait is not a function" on the first live post): a real one by default
+export function instagram({ http, userId, token, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const IG = igLoginToken(token) ? IGH : G;
   return {
     name: "instagram",
