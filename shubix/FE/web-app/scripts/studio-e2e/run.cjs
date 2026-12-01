@@ -16,6 +16,8 @@ const media = JSON.parse(fs.readFileSync(path.join(MEDIA, 'media.json'), 'utf8')
 fs.mkdirSync(OUT, { recursive: true });
 // ONLY=look: not a Reel, a look at the phone screens of the Create flow (look.cjs)
 if (/^look/i.test(process.env.ONLY || '')) { require('./look.cjs'); return; }
+// ONLY=google: "Continue with Google" on a phone, the API and Google played by the script (google.cjs)
+if (/^google/i.test(process.env.ONLY || '')) { require('./google.cjs'); return; }
 
 // what each run is: the song, which clips, and why it is here
 const PHONE = { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
@@ -29,6 +31,20 @@ const SCENARIOS = [
   ...(media.clips.some((c) => c.short) && media.songs.some((s) => s.name === 'slow_72') ? [
     { id: 'E-1clip-4s-slow-song', song: 'slow_72', clips: [media.clips.find((c) => c.short).index], res: '720p', why: 'one clip of 4 s under a slow song (72 BPM): a slow motion Reel of about 8 s' },
     { id: 'F-1clip-4s-fast-song', song: 'four_floor_124', clips: [media.clips.find((c) => c.short).index], res: '720p', why: 'one clip of 4 s under a fast song (124 BPM): a Reel about as long as the clip, nearly as filmed' },
+  ] : []),
+  // 100 clips at once on a phone (mixed 1080p 30, 1080p 60 and 4K): read, made, played and exported without the page
+  // stalling; the preview's own watch (__studio.previewStats) and the page's memory are kept
+  ...(media.clips.filter((c) => c.many).length >= 100 ? [
+    { id: 'K-phone-100-clips', song: 'four_floor_124', clips: media.clips.filter((c) => c.many).map((c) => c.index), phone: true, res: '1080p', why: 'a phone screen, 100 clips at once (80 × 1080p 30 fps, 15 × 1080p 60 fps, 5 × 4K): read, made, played smoothly, exported' },
+  ] : []),
+  // long footage on a phone (4 clips of 5 minutes): how long reading takes for each minute of video, and the memory
+  ...(media.clips.filter((c) => c.long).length ? [
+    { id: 'L-phone-20-minutes', song: 'four_floor_124', clips: media.clips.filter((c) => c.long).map((c) => c.index), phone: true, res: '720p', why: 'a phone screen, 4 clips of 5 minutes (20 minutes of 1080p): read and made without the page stalling, memory kept low' },
+  ] : []),
+  // clips filmed at 60 pictures a second on a phone (an iPhone's): smooth in the export at normal speed and in slow motion
+  ...(media.clips.some((c) => c.hfr) ? [
+    { id: 'I-phone-60fps-clips', song: 'four_floor_124', clips: media.clips.filter((c) => c.hfr).map((c) => c.index), phone: true, res: '720p', why: 'a phone screen, six clips filmed at 60 fps (1080 × 1920): each moving picture shown once, none twice' },
+    { id: 'J-phone-60fps-slow', song: 'four_floor_124', clips: media.clips.filter((c) => c.hfr).map((c) => c.index), phone: true, res: '720p', say: 'clip slow kar', why: 'the same, then "clip slow kar": slow motion from 60 fps clips stays smooth (a 30 fps copy shows each picture twice)' },
   ] : []),
   // "clip slow kar" typed to Shubix: real slow motion on every shot, and a longer Reel where the clips allow
   { id: 'H-5clips-slow-asked', song: 'bhangra_dhol_98', clips: [0, 2, 4, 6, 8], res: '720p', say: 'clip slow kar', why: 'five clips, then "clip slow kar" typed to Shubix: every shot at half speed' },
@@ -93,7 +109,9 @@ async function scenario(browser, sc) {
   p.on('requestfailed', () => { rep.failedRequests++; });
   await p.addInitScript(() => {
     window.__long = [];
-    try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch (e) { /* no long task timing here */ }
+    // each block of the page with what the studio was doing then (its own note of the stage, lib: life())
+    const stage = () => { try { const n = JSON.parse(sessionStorage.getItem('brs-life') || '{}'); return String(n.stage || '?').slice(0, 40); } catch (e) { return '?'; } };
+    try { new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__long.push(Math.round(e.duration)); (window.__longAt = window.__longAt || []).push([Math.round(e.duration), stage()]); } }).observe({ type: 'longtask', buffered: true }); } catch (e) { /* no long task timing here */ }
   });
   const shot = async (name) => { try { const buf = await p.screenshot({ type: 'jpeg', quality: 38 }); fs.writeFileSync(path.join(OUT, `${sc.id}-${name}.jpg`), buf);
     if (process.env.SHOTS_IN_LOG !== '0') console.log(`SHOT ${sc.id}-${name} ${buf.toString('base64')} END`); } catch (e) { /* the page is gone */ } };
@@ -105,7 +123,10 @@ async function scenario(browser, sc) {
       const buttons = [...document.querySelectorAll('button')].filter((b) => vis(b) && !b.disabled).map((b) => (b.id ? '#' + b.id + ' ' : '') + b.innerText.replace(/\s+/g, ' ').trim().slice(0, 30)).slice(0, 60);
       return { url: location.pathname + location.search, s1st: txt('s1st'), s3st: txt('s3st'), qinfo: txt('qinfo'), fgent: txt('fgent'), freadys: txt('freadys'), xmsg: txt('xmsg'), dialogs, buttons };
     }); console.log(`[${sc.id}] SEE ${name} ` + JSON.stringify(v)); return v; } catch (e) { console.log(`[${sc.id}] SEE ${name} failed: ` + e.message); return null; } };
-  const long = async () => p.evaluate(() => { const l = window.__long.splice(0); return { blocks: l.length, longestMs: Math.max(0, ...l), over200: l.filter((x) => x > 200).length, totalMs: l.reduce((a, b) => a + b, 0) }; });
+  const long = async () => p.evaluate(() => { const l = window.__long.splice(0), at = (window.__longAt || []).splice(0), by = {};
+    for (const [d, st] of at) { const b = by[st] || (by[st] = { ms: 0, n: 0, longest: 0 }); b.ms += d; b.n++; if (d > b.longest) b.longest = d; }
+    const byStage = Object.fromEntries(Object.entries(by).sort((x, y) => y[1].ms - x[1].ms).slice(0, 6));
+    return { blocks: l.length, longestMs: Math.max(0, ...l), over200: l.filter((x) => x > 200).length, totalMs: l.reduce((a, b) => a + b, 0), byStage }; });
   // The popups a creator answers on the way, answered as one would: the server is not there in this check ("Shubix is
   // not answering": Close), and with more clips than song Shubix is let to pick ("Shubix picks the best 30 s"). Every
   // popup answered is written down; one this does not know is left open and said.
@@ -173,14 +194,15 @@ async function scenario(browser, sc) {
     await p.setInputFiles('#vfile', files);
     // the Create flow: Generate Reel comes on when the song, the beats and the clips are read; pressing it opens the Reel
     const GEN = sc.phone ? 'fclipsnext' : 'fgen';
-    await p.waitForFunction((id) => { const g = document.getElementById(id), r = g && g.getBoundingClientRect(); return g && !g.disabled && r.width > 0 && r.height > 0; }, GEN, { timeout: 600000 });
+    await p.waitForFunction((id) => { const g = document.getElementById(id), r = g && g.getBoundingClientRect(); return g && !g.disabled && r.width > 0 && r.height > 0; }, GEN, { timeout: (files.length > 40 ? 45 : 10) * 60000 });
     const readMs = now() - t0;
-    step('clips read', { ms: readMs, ...(await long()) });
+    const mem = await p.evaluate(() => { const m = performance.memory; return { heapMB: m ? Math.round(m.usedJSHeapSize / 1e6) : null, videos: document.querySelectorAll('video').length, videosLoaded: [...document.querySelectorAll('video')].filter((v) => v.getAttribute('src')).length, clips: (document.querySelector('.brs').__studio.sources || []).length }; }).catch(() => ({}));
+    step('clips read', { ms: readMs, ...mem, ...(await long()) });
     await see('before-generate'); await shot('before-generate');
     await p.evaluate((id) => document.getElementById(id).click(), GEN);
     // what comes after Generate is watched and said, popup by popup, until the Reel can be played
     const tGen = now(); let opened = false;
-    for (let k = 0; k < OPEN_TRIES && !opened; k++) {
+    for (let k = 0; k < OPEN_TRIES * (files.length > 40 ? 4 : sc.id.startsWith('L') ? 12 : 1) && !opened; k++) {
       await p.waitForTimeout(2000); await settle();
       opened = (await openDialogs()).filter((t) => !/Crafting your Reel/.test(t)).length === 0 && await p.evaluate(() => { const pl = document.getElementById('play'), r = pl && pl.getBoundingClientRect(); return !!pl && !pl.disabled && r.width > 0 && r.height > 0 && (document.querySelector('.brs').__studio.edit || []).length > 0; });
       if (!opened && (k < 6 || k % 10 === 0)) { const v = await see('after-generate-' + (k * 2) + 's'); if (k === 2 || (v && v.dialogs.length && k < 12)) await shot('after-generate-' + (k * 2) + 's'); }
@@ -193,6 +215,20 @@ async function scenario(browser, sc) {
     let gen = -1, same = 0;
     for (let k = 0; k < 60 && same < 4; k++) { const g = await p.evaluate(() => document.querySelector('.brs').__studio.editGen); same = g === gen ? same + 1 : 0; gen = g; await p.waitForTimeout(500); }
     await settle();
+    // clips filmed at 60 fps (run I, J): what copy the studio made of each, and which shots it blends (Smooth slow-mo)
+    if (sc.clips && sc.clips.some((i) => (media.clips[i] || {}).hfr)) {
+      const copies = await p.evaluate(async () => { const S = document.querySelector('.brs').__studio, out = [];
+        for (const s of (S.sources || []).slice(0, 3)) {
+          const f = s.edFile; let fps = null;
+          if (f) { const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(f);
+            try { await new Promise((r, j) => { v.onloadeddata = r; v.onerror = j; setTimeout(j, 8000); }); let n = 0, t0 = null, t1 = null;
+              await new Promise((r) => { const cb = (_, m) => { n++; if (t0 === null) t0 = m.mediaTime; t1 = m.mediaTime; if (n < 40 && !v.ended) v.requestVideoFrameCallback(cb); else r(); }; v.requestVideoFrameCallback(cb); v.playbackRate = 0.25; v.play().catch(r); setTimeout(r, 12000); });
+              fps = t1 > t0 ? +((n - 1) / (t1 - t0)).toFixed(1) : null; } catch (e) { fps = 'unread'; } v.pause(); }
+          out.push({ name: s.name, filmedFps: s.facts && s.facts.fps, copy: f ? { mb: +(f.size / 1e6).toFixed(1), w: s.edW, h: s.edH, how: s.edHow, fps } : null });
+        }
+        return { copies: out, blended: S.edit.filter((e) => e.cs && e.cs.smooth > 0).length, shots: S.edit.length }; }).catch((e) => ({ err: String(e) }));
+      step('edit copies', copies);
+    }
     // words typed to Shubix once the Reel is made (run H: "clip slow kar"): what it answers and what changed
     if (sc.say) {
       const said = await p.evaluate(async (t) => { const S = document.querySelector('.brs').__studio, sp = () => S.edit.map((s) => +((s.sp && s.sp.pos ? s.sp.pos(s.end - s.start) : s.end - s.start) * (s.scaleR || 1) / (s.end - s.start)).toFixed(2));
@@ -272,7 +308,11 @@ async function scenario(browser, sc) {
         medianGapMs: g.length ? +g[g.length >> 1].toFixed(1) : null, worstGapMs: g.length ? +g[g.length - 1].toFixed(0) : null, over100ms: gaps.filter((x) => x > 100).length };
     });
     await p.evaluate(() => document.querySelector('.brs').__studio.stopPreview && document.querySelector('.brs').__studio.stopPreview());
-    step('preview played', { ...play, ...(await long()) });
+    // the studio's own watch of the preview (from Play to stop): stopped by Play itself, as a person does
+    const watch = await p.evaluate(async () => { const S = document.querySelector('.brs').__studio; if (S.playing) document.getElementById('play').click();
+      await new Promise((r) => setTimeout(r, 300)); const m = performance.memory;
+      return { previewStats: S.previewStats, heapMB: m ? Math.round(m.usedJSHeapSize / 1e6) : null, videos: document.querySelectorAll('video').length, videosLoaded: [...document.querySelectorAll('video')].filter((v) => v.getAttribute('src')).length }; }).catch((e) => ({ err: String(e) }));
+    step('preview played', { ...play, ...watch, ...(await long()) });
 
     // ---- 5. export, and the file kept
     await p.waitForTimeout(500);

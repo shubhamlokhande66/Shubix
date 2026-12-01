@@ -694,6 +694,33 @@ export function initFlow(root: HTMLElement): () => void {
     } else if (what === "download" || !share.onclick) dl.click(); // no share sheet here (a computer): the file is saved
     else share.click(); // the phone's share sheet: Instagram, WhatsApp, "Save Video" to Photos
   };
+  /* ---- Get featured: after an export, the person may share the Reel with Shubix to be posted on its pages with their
+   * name (BE/api server/autopostShowcase.ts). Only with their yes; nothing is posted before an administrator picks it. ---- */
+  const featReset = () => {
+    $<HTMLInputElement>("featyes").checked = false; $<HTMLButtonElement>("featgo").disabled = true;
+    setText($("featgo"), "Send to Shubix"); $("featmsg").hidden = true; $("featbox").hidden = false;
+  };
+  $("featyes").addEventListener("change", () => { $<HTMLButtonElement>("featgo").disabled = !$<HTMLInputElement>("featyes").checked; }, sig);
+  $("featgo").addEventListener("click", async () => {
+    const go = $<HTMLButtonElement>("featgo"), msg = $("featmsg"), url = $<HTMLAnchorElement>("dlvid").href;
+    if (!url || !$<HTMLInputElement>("featyes").checked) return;
+    go.disabled = true; setText(go, "Sending…"); msg.hidden = true;
+    const say = (t: string) => { setText(msg, t); msg.hidden = false; };
+    try {
+      const blob = await (await fetch(url)).blob(), form = new FormData();
+      form.append("file", blob, "reel.mp4"); form.append("consent", "yes"); form.append("handle", $<HTMLInputElement>("feathandle").value.trim());
+      const r = await fetch("/api/showcase", { method: "POST", body: form, credentials: "include" });
+      if (r.ok) { setText(go, "Sent ✓"); say("Thank you! If we post it, your name goes with it."); return; }
+      const j = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
+      say(r.status === 401 ? "Sign in to share your Reel with Shubix." : j?.error?.message || "It could not be sent. Try again.");
+    } catch { say("It could not be sent. Check your connection and try again."); }
+    go.disabled = false; setText(go, "Send to Shubix");
+  }, sig);
+  root.addEventListener("studio-task", (e) => {
+    const d = (e as CustomEvent<TaskEvent>).detail;
+    if (d.id === "export" && d.state === "start") $("featbox").hidden = true;
+    if (d.id === "export" && d.state === "done") { featReset(); if (phone()) $("fdone").append($("featbox")); }
+  }, sig);
   root.addEventListener("studio-task", (e) => {
     const d = (e as CustomEvent<TaskEvent>).detail;
     if (d.id !== "export" || !phone()) return;

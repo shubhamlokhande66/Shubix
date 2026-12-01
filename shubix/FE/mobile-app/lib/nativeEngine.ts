@@ -2,8 +2,8 @@ import { safeMessage } from "@mobile/utils";
 import { createHost, soundOf } from "../engine/brain/host";
 import { TR_DUR } from "@mobile/core/lib/shaders";
 import initial from "../engine/brain/initial-state.json";
-import { goodSecs, limitStereo, srcPos, windowStats } from "../engine/brain/pure";
-import { bestMoment, checkExportedReel, clipAdvice, instaCardStart, lookStats, onsetCurve, reactionsOf, readReel, stillEnd, type ExportExpect, type Pic } from "@mobile/video-engine";
+import { goodSecs, limitStereo, seqFoot, srcPos, windowStats } from "../engine/brain/pure";
+import { bestMoment, checkExportedReel, clipAdvice, instaCardStart, lookStats, lookStep, onsetCurve, reactionsOf, readReel, stillEnd, type ExportExpect, type Pic } from "@mobile/video-engine";
 import { describeCut, soundMap } from "../engine/components/studio/soundmap";
 import { TTS_VOICES, voiceLanguage } from "../engine/lib/tts/voices";
 
@@ -313,30 +313,30 @@ export function createNativeEngine(io: NativeIo) {
     try {
       const key = `${R.name}|${R.dur}|` + ES.edit.map((e: { src: number; in: number }) => `${e.src}:${(+e.in).toFixed(2)}`).join(";");
       if (R.look && ES.look === "copy" && V.GRADES && key !== ES.copyLookKey) {
-        const n = ES.edit.length, looks: Record<string, number>[] = [];
+        const n = ES.edit.length, looks: Record<string, number>[] = [], targets: Record<string, number>[] = [];
         // the reference's looks at their own moments, inside this Reel's length (at most 16, spread): the copy is measured
         // at the same moments, so the same picture is compared (the website's copyLookPoints, 2026-11-28); an older
         // reading without them: six frames across the Reel, as before
         type Pt = { t: number; look: Record<string, number> };
         const t0 = ES.edit[0].start, len = ES.edit[n - 1].end - t0, at = ((R.lookAt || []) as Pt[]).filter((q) => q && q.look && q.t > 0.05 && q.t < len - 0.05);
         const k = Math.min(16, at.length), pts: Pt[] | null = at.length >= 3 ? Array.from({ length: k }, (_, i) => at[Math.floor(i * at.length / k)]) : null;
-        const spots = pts ? pts.map((q) => { const t = t0 + q.t; return { e: ES.edit.find((x: { start: number; end: number }) => t >= x.start && t < x.end) || ES.edit[n - 1], local: (e: { start: number; end: number }) => Math.max(0, Math.min(e.end - e.start - 0.03, t - e.start)) }; })
-          : [0.08, 0.25, 0.42, 0.58, 0.75, 0.92].map((f) => ({ e: ES.edit[Math.min(n - 1, Math.floor(f * n))], local: (e: { start: number; end: number }) => 0.5 * (e.end - e.start) }));
-        for (const { e, local } of spots) {
+        const spots = pts ? pts.map((q) => { const t = t0 + q.t; return { look: q.look, e: ES.edit.find((x: { start: number; end: number }) => t >= x.start && t < x.end) || ES.edit[n - 1], local: (e: { start: number; end: number }) => Math.max(0, Math.min(e.end - e.start - 0.03, t - e.start)) }; })
+          : [0.08, 0.25, 0.42, 0.58, 0.75, 0.92].map((f) => ({ look: null as Record<string, number> | null, e: ES.edit[Math.min(n - 1, Math.floor(f * n))], local: (e: { start: number; end: number }) => 0.5 * (e.end - e.start) }));
+        for (const { e, local, look } of spots) {
           const src = ES.sources[e.src];
           if (!src || !src.path || !src.w || !src.h) continue;
           const w = 240, hh = Math.max(2, Math.round(w * src.h / src.w / 2) * 2);
-          try { const [p] = await framesOf(src.path, w, hh, src.fps || 30, [srcPos(e, local(e))]); if (p) looks.push(lookOfPic(p) as unknown as Record<string, number>); } catch { /* a photo or a clip it cannot read: the others */ }
+          try { const [p] = await framesOf(src.path, w, hh, src.fps || 30, [srcPos(e, local(e))]); if (p) { looks.push(lookOfPic(p) as unknown as Record<string, number>); if (look) targets.push(look); } } catch { /* a photo or a clip it cannot read: the others */ }
           if (!live()) return;
         }
         if (looks.length >= 2) {
           const avg = (L: Record<string, number>[]) => { const o: Record<string, number> = {}; for (const k of ["mean", "std", "sat", "warm", "vig", "p5", "grain", "split"]) o[k] = L.reduce((q, l) => q + (+l[k] || 0), 0) / L.length; return o; };
           const T = pts ? avg(pts.map((q) => q.look)) : R.look as Record<string, number>, O: Record<string, number> = {};
           for (const k of ["mean", "std", "sat", "warm", "vig", "p5", "grain", "split"]) O[k] = looks.reduce((q, l) => q + (+l[k] || 0), 0) / looks.length;
-          const cl = (x: number, a: number, b: number) => Math.min(b, Math.max(a, Number.isFinite(x) ? x : (a + b) / 2)), mono = T.sat < 0.05 ? 1 : 0;
-          V.GRADES.copy = { con: cl(T.std / Math.max(0.02, O.std), 0.7, 2), sat: mono ? 1 : cl(T.sat / Math.max(0.02, O.sat), 0.35, 3), bri: cl(T.mean / Math.max(0.03, O.mean), 0.6, 1.4),
-            warm: mono ? 0 : cl((T.warm - O.warm) / 0.11, -1.6, 1.6), teal: mono ? 0 : cl((T.split - O.split - 0.1) / 0.3, 0, 0.8), mono,
-            lift: cl(T.p5 - O.p5, 0, 0.15), vig: cl((T.vig - O.vig) * 1.4, 0, 0.9), grain: cl((T.grain - O.grain) * 3, 0, 0.15) };
+          // each reference moment against the clip's own frame there (the shared lookStep: the median of what they agree on,
+          // the website's copyLook); an older reading without moments: the averages, as one pair
+          const mono = T.sat < 0.05 ? 1 : 0, paired = pts && targets.length === looks.length;
+          V.GRADES.copy = lookStep(paired ? targets : [T], paired ? looks : [O], { con: 1, sat: 1, bri: 1, warm: 0, teal: 0, mono, lift: 0, vig: 0, grain: 0 }, 1, true);
           ES.copyLookKey = key; ES.copyLookScore = null;
         }
       }
@@ -626,7 +626,9 @@ export function createNativeEngine(io: NativeIo) {
     aiState: async () => { if (!signedIn) { signedIn = true; await host.account().catch(() => false); } return { on: !!host.ES.aiOn }; },
     /** the good footage in the clips read, in whole seconds, and the Reel's length: enough clips? */
     footage: () => { const exact = host.ES.sources.reduce((t: number, c: Parameters<typeof goodSecs>[0]) => t + goodSecs(c), 0) as number;
-      return { have: Math.floor(host.ES.sources.length > 1 && !host.ES.seqOn && exact >= 10 ? exact * 0.85 : exact), exact, clips: host.ES.sources.length as number, period: Number(host.ES.song?.r?.period) || 0, need: (host.ES.buf?.duration as number | undefined) ?? 0 }; },
+      // In my order: never more than the clips' own footage as the Reel walks it (seqFoot), so no clip is slowed to fill the Reel
+      const walk = host.ES.sources.reduce((t: number, c: Parameters<typeof seqFoot>[0]) => t + seqFoot(c).foot, 0) as number;
+      return { have: Math.floor(host.ES.sources.length > 1 && !host.ES.seqOn && exact >= 10 ? exact * 0.85 : host.ES.seqOn && host.ES.sources.length > 1 ? Math.min(exact, walk) : exact), exact, clips: host.ES.sources.length as number, period: Number(host.ES.song?.r?.period) || 0, need: (host.ES.buf?.duration as number | undefined) ?? 0 }; },
     /** Shubix AI's price for this Reel and the person's balance, read again each time: shown before Make Reel */
     aiPrice: async () => { signedIn = true; await host.account().catch(() => false); return { on: !!host.ES.aiOn, cost: host.brain.aiCostOf("reel") as number, balance: host.brain.aiBal() as number | null, paid: host.ES.planNow !== "free" }; },
     /** Make Reel was pressed with the price on the screen: that is the person's answer, so nothing is asked again */

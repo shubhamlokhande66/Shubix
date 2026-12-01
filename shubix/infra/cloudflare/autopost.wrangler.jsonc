@@ -1,0 +1,32 @@
+// Autopost on Cloudflare: src/autopost.ts (the cron triggers and the job's container), image ../docker/autopost.Dockerfile.
+// Deploy: Actions → "Deploy Autopost (Cloudflare)" (it copies the repository's Autopost secrets into this Worker), or
+//   npx wrangler deploy -c autopost.wrangler.jsonc
+// Secrets (never here): AUTOPOST_API, AUTOPOST_KEY, PIXABAY_API_KEY, PEXELS_API_KEY, IG_USER_ID, IG_TOKEN, FB_PAGE_ID,
+// FB_PAGE_TOKEN, YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "shubix-autopost",
+  "main": "src/autopost.ts",
+  "compatibility_date": "2026-10-01",
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  // UTC: make at 06:00 IST; every 6 hours the API is asked what is coming, and the clock posts at each video's minute
+  "triggers": { "crons": ["30 0 * * *", "0 0,6,12,18 * * *"] },
+  "containers": [
+    {
+      "class_name": "AutopostBox",
+      "image": "../docker/autopost.Dockerfile",
+      "image_build_context": "../..",
+      // standard-4 = 4 vCPU, 12 GiB: Chrome exports without a GPU, the more CPU the shorter (and the bill is per second
+      // while up, about 25 min a day)
+      "instance_type": "standard-4",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "BOX", "class_name": "AutopostBox" }, { "name": "CLOCK", "class_name": "AutopostClock" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AutopostBox"] }, { "tag": "v2", "new_sqlite_classes": ["AutopostClock"] }],
+  "vars": {
+    // the site whose studio makes the video: qa's until Autopost is released (then https://shubix.in)
+    "BASE": "https://qa.shubix.in"
+  }
+}

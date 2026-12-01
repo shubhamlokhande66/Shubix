@@ -14,6 +14,37 @@ export function openGoogle(): boolean {
   return !!window.open("/signed-in?google=1", NAME, feat);
 }
 
+/** This page is in Shubix installed as an app (from the home screen: no browser bar). */
+export const inInstalledApp = () => typeof window !== "undefined" &&
+  (!!window.matchMedia?.("(display-mode: standalone)").matches || !!window.matchMedia?.("(display-mode: minimal-ui)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+/** An iPhone's home-screen app keeps its own cookies, apart from Safari's: a window it opens is Safari, and an account
+ * signed in there is not signed in in the app. Google goes on in the app's own window there. */
+export const appKeepsOwnCookies = () => inInstalledApp() && /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+/** /signed-in?google=1: this tab is the Google tab. Opened from the studio (its page is cross-origin isolated, next.config)
+ * the tab starts in a new browsing context group and loses the name window.open gave it: if Google failed there and the
+ * person tried again on the sign-in page it showed, a new tab opened each time (2026-11-30, the phone website). */
+export function markSignInTab() { try { window.name = NAME; } catch { /* kept as it is */ } }
+
+/** An app's own browser (Instagram, Facebook, Snapchat, LinkedIn… or any Android web view), where Google refuses to sign
+ * anyone in ("disallowed_useragent"): its name, else null. Google is not opened there: the person is told to open the page
+ * in Chrome or Safari (or uses their email). */
+export function inAppBrowser(ua = typeof navigator === "undefined" ? "" : navigator.userAgent): string | null {
+  if (/Instagram/i.test(ua)) return "Instagram";
+  if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return "Facebook";
+  if (/Snapchat/i.test(ua)) return "Snapchat";
+  if (/LinkedInApp/i.test(ua)) return "LinkedIn";
+  if (/\bLine\//i.test(ua)) return "LINE";
+  if (/Twitter|TwitterAndroid/i.test(ua)) return "X";
+  if (/Android/i.test(ua) && /; wv\)/.test(ua)) return "this app";
+  return null;
+}
+/** Android: this page in Chrome itself (an intent link an app's browser hands to Chrome); null elsewhere */
+export function chromeLink(href = typeof window === "undefined" ? "" : window.location.href): string | null {
+  if (typeof navigator === "undefined" || !/Android/i.test(navigator.userAgent)) return null;
+  try { const u = new URL(href); return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;end`; } catch { return null; }
+}
+
 /** /signed-in: tell the page that opened this window */
 export function tellSignedIn() {
   try { const c = new BroadcastChannel(CHANNEL); c.postMessage("in"); c.close(); } catch { /* an old browser: the page looks by itself */ }

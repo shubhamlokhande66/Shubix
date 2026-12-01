@@ -34,7 +34,7 @@ describe("studio clip conversion", () => {
     execFileSync(findBinary("ffmpeg"), ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=2560x1440:rate=50:duration=1", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv422p10le", "-profile:v", "high422", src]);
     const { id } = await startConvert(post(new Uint8Array(fs.readFileSync(src))));
     let st = convertStatus(id);
-    for (let i = 0; i < 120 && st.status === "running"; i++) { await new Promise((r) => setTimeout(r, 250)); st = convertStatus(id); }
+    for (let i = 0; i < 120 && (st.status === "running" || st.status === "queued"); i++) { await new Promise((r) => setTimeout(r, 250)); st = convertStatus(id); }
     expect(st).toMatchObject({ status: "done", progress: 1 });
     const res = await convertFile(new Request("http://x"), id);
     expect(res.headers.get("Content-Type")).toBe("video/mp4");
@@ -46,6 +46,17 @@ describe("studio clip conversion", () => {
     expect(fs.existsSync(path.join(settingsScratch(), "convert", id))).toBe(false);
     fs.rmSync(dir, { recursive: true, force: true });
   }, 60_000);
+
+  it.skipIf(!ffmpegAvailable())("more videos than may convert at once wait their turn (none is refused as busy)", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conv-")), src = path.join(dir, "clip.mov");
+    execFileSync(findBinary("ffmpeg"), ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=1", "-c:v", "libx264", "-preset", "ultrafast", src]);
+    const bytes = new Uint8Array(fs.readFileSync(src));
+    const ids = await Promise.all(Array.from({ length: CONVERT_LIMITS.running + 3 }, () => startConvert(post(bytes)).then((r) => r.id)));
+    expect(ids.map((id) => convertStatus(id).status)).toContain("queued");
+    for (let i = 0; i < 240 && ids.some((id) => convertStatus(id).status !== "done"); i++) await new Promise((r) => setTimeout(r, 250));
+    expect(ids.map((id) => convertStatus(id).status)).toEqual(ids.map(() => "done"));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }, 90_000);
 
   it("a finished job that is gone says so", () => {
     expect(() => convertStatus("nope")).toThrowError(/no longer here/);

@@ -15,10 +15,15 @@ import { limits } from "../core/rateLimit";
  * (no request waits for the conversion, so proxy and CDN time limits never cut it).
  * Nothing stays on the server: the sent file is deleted as soon as it is converted (or fails), the result as soon as the
  * phone has fetched it, a result never fetched 15 minutes after it was made, and anything left by a restart at start. */
-export const CONVERT_LIMITS = { bytes: 95 * 1024 * 1024, seconds: 180, running: 2, keepMs: 15 * 60_000 };
-type Job = { status: "running" | "done" | "failed"; progress: number; error?: { code: string; message: string }; dir: string; out: string; type: string; at: number };
+/** running: ffmpeg jobs at once; held: what may wait on the disk (uploads + queued + running), the disk being 4 GB */
+export const CONVERT_LIMITS = { bytes: 95 * 1024 * 1024, seconds: 180, running: 2, held: 1536 * 1024 * 1024, keepMs: 15 * 60_000 };
+type Job = { status: "queued" | "running" | "done" | "failed"; progress: number; error?: { code: string; message: string }; dir: string; out: string; type: string; at: number };
 const jobs = new Map<string, Job>();
-let running = 0;
+let running = 0, held = 0;
+// a video sent while 2 are converting waits its turn here (it was refused as busy, and a Reel of 24 iPhone clips lost 3)
+const waiting: (() => void)[] = [];
+const slot = async () => { while (running >= CONVERT_LIMITS.running) await new Promise<void>((r) => waiting.push(r)); running++; };
+const free = () => { running--; waiting.shift()?.(); };
 const convertRoot = () => path.join(settings.scratchPath, "convert");
 // a restart forgets its jobs: their files go too
 try { fs.rmSync(convertRoot(), { recursive: true, force: true }); } catch { /* nothing there */ }
@@ -34,7 +39,7 @@ export function convertFilter(stream: { color_transfer?: string; color_primaries
 
 function sweep() {
   const now = Date.now();
-  for (const [id, j] of jobs) if (j.status !== "running" && now - j.at > CONVERT_LIMITS.keepMs) { fs.rmSync(j.dir, { recursive: true, force: true }); jobs.delete(id); }
+  for (const [id, j] of jobs) if ((j.status === "done" || j.status === "failed") && now - j.at > CONVERT_LIMITS.keepMs) { fs.rmSync(j.dir, { recursive: true, force: true }); jobs.delete(id); }
 }
 
 export async function startConvert(req: Request): Promise<{ id: string }> {
@@ -43,12 +48,13 @@ export async function startConvert(req: Request): Promise<{ id: string }> {
   const len = Number(req.headers.get("content-length") || 0);
   if (!req.body) throw new ValidationFailed("No video was sent.", { code: "CONVERT_EMPTY" });
   if (len > CONVERT_LIMITS.bytes) throw new ValidationFailed(`This video is too big to convert online (at most ${Math.round(CONVERT_LIMITS.bytes / 1048576)} MB). Export it from the camera or phone as MP4 (H.264) and add it again.`, { code: "CONVERT_TOO_BIG" });
-  if (running >= CONVERT_LIMITS.running) throw new AppError("Many videos are being converted right now. Please try again in a minute.", { code: "CONVERT_BUSY", status: 503 });
+  const hold = len || CONVERT_LIMITS.bytes;
+  if (held + hold > CONVERT_LIMITS.held) throw new AppError("Many videos are being converted right now. Please try again in a minute.", { code: "CONVERT_BUSY", status: 503 });
   const webm = new URL(req.url).searchParams.get("to") === "webm";   // a browser without H.264 (some Linux builds)
   const id = crypto.randomUUID(), dir = path.join(convertRoot(), id);
   fs.mkdirSync(dir, { recursive: true });
   const src = path.join(dir, "in"), out = path.join(dir, webm ? "out.webm" : "out.mp4");
-  running++;
+  held += hold;
   let started = false;
   try {
     let got = 0;
@@ -60,7 +66,7 @@ export async function startConvert(req: Request): Promise<{ id: string }> {
     const dur = Number(info.format?.duration || 0);
     if (dur > CONVERT_LIMITS.seconds) throw new ValidationFailed(`This video is too long to convert online (at most ${CONVERT_LIMITS.seconds / 60} min). Trim it or export it as MP4 (H.264) and add it again.`, { code: "CONVERT_TOO_LONG" });
     const hasAudio = (info.streams ?? []).some((s: { codec_type?: string }) => s.codec_type === "audio");
-    const job: Job = { status: "running", progress: 0, dir, out, type: webm ? "video/webm" : "video/mp4", at: Date.now() };
+    const job: Job = { status: "queued", progress: 0, dir, out, type: webm ? "video/webm" : "video/mp4", at: Date.now() };
     jobs.set(id, job);
     const args = ["-i", src, "-map", "0:v:0", ...(hasAudio ? ["-map", "0:a:0"] : []), "-vf", convertFilter(v),
       ...(webm ? ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "6", "-row-mt", "1", "-b:v", "8M", "-g", "30"]
@@ -69,13 +75,13 @@ export async function startConvert(req: Request): Promise<{ id: string }> {
       ...(hasAudio ? (webm ? ["-c:a", "libopus", "-b:a", "160k", "-ac", "2"] : ["-c:a", "aac", "-b:a", "160k", "-ac", "2"]) : []),
       ...(webm ? [] : ["-movflags", "+faststart"]), out];
     started = true;
-    void renderFfmpeg(args, { timeout: 20 * 60, expectedDuration: dur || undefined, onProgress: (f) => { job.progress = Math.max(job.progress, Math.min(0.99, f)); }, errorCode: "CONVERT_FAILED" })
+    void slot().then(() => { job.status = "running"; return renderFfmpeg(args, { timeout: 20 * 60, expectedDuration: dur || undefined, onProgress: (f) => { job.progress = Math.max(job.progress, Math.min(0.99, f)); }, errorCode: "CONVERT_FAILED" }); })
       .then(() => { job.status = "done"; job.progress = 1; fs.rmSync(src, { force: true }); })
       .catch((e: unknown) => { const err = e as { code?: string; message?: string }; job.status = "failed"; job.error = { code: err.code || "CONVERT_FAILED", message: "Shubix could not convert this video. " + (err.message ? String(err.message).split("\n")[0].slice(0, 160) : "") }; fs.rmSync(dir, { recursive: true, force: true }); })
-      .finally(() => { running--; job.at = Date.now(); setTimeout(() => drop(id), CONVERT_LIMITS.keepMs).unref?.(); });
+      .finally(() => { free(); held -= hold; job.at = Date.now(); setTimeout(() => drop(id), CONVERT_LIMITS.keepMs).unref?.(); });
     return { id };
   } finally {
-    if (!started) { running--; fs.rmSync(dir, { recursive: true, force: true }); }
+    if (!started) { held -= hold; fs.rmSync(dir, { recursive: true, force: true }); }
   }
 }
 

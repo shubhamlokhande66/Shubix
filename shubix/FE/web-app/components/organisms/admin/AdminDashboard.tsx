@@ -18,16 +18,18 @@ import { UsersTab } from "./UsersTab";
 import { MarketingTab } from "./MarketingTab";
 import { MessagesTab } from "./MessagesTab";
 import { SongsTab } from "./SongsTab";
+import { AutopostTab } from "./AutopostTab";
 import { ReviewsTab } from "./ReviewsTab";
 import { SupportTab } from "./SupportTab";
 
 /** The admin panel (like the shop's): a grouped sidebar, a header with who is online and Refresh, then the open tab. */
-type Tab = "overview" | "users" | "messages" | "marketing" | "support" | "templates" | "songs" | "settings" | "errors" | "logs" | "reviews" | "ai" | "trends";
+type Tab = "overview" | "users" | "messages" | "marketing" | "support" | "templates" | "songs" | "autopost" | "settings" | "errors" | "logs" | "reviews" | "ai" | "trends";
 const NAV: { title: string; items: { id: Tab; label: string; icon: string; hint: string }[] }[] = [
   { title: "Overview", items: [{ id: "overview", label: "Dashboard", icon: "home", hint: "Visitors, sign-ups, revenue and credits at a glance" }] },
   { title: "People", items: [{ id: "users", label: "Users", icon: "user", hint: "Everyone who signed up: logins, purchases, credits left" },
     { id: "messages", label: "Messages", icon: "bell", hint: "Tell everyone (or the paying, free or affiliates) something: in their bell, on the site and the app, and by email" },
     { id: "marketing", label: "Marketing", icon: "gift", hint: "Invite rewards, sending credits, affiliates, coupon codes and sales" },
+    { id: "autopost", label: "Autopost", icon: "send", hint: "Shubix's own daily marketing video: its songs (only for marketing, never shown to people), and the videos waiting to be posted" },
     { id: "support", label: "Support", icon: "mail", hint: "Messages from the Contact page, and what people ask the Help chat" },
     { id: "reviews", label: "Reviews", icon: "star", hint: "What people said after exporting a Reel: approve the ones to show on Home, read what to improve" }] },
   { title: "Content", items: [{ id: "templates", label: "Templates", icon: "grid", hint: "Every template of the studio: add, change, hide, order, its times and its days" },
@@ -165,6 +167,7 @@ export function AdminDashboard() {
             {tab === "messages" && <MessagesTab />}
             {tab === "songs" && <SongsTab />}
             {tab === "marketing" && <MarketingTab />}
+            {tab === "autopost" && <AutopostTab />}
             {tab === "support" && <SupportTab />}
             {tab === "settings" && <SettingsTab />}
             {tab === "templates" && <TemplatesTab />}

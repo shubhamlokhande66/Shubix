@@ -118,6 +118,8 @@ export const settings = {
   ollamaModel: env("OLLAMA_MODEL", ""),
   ollamaVisionModel: env("OLLAMA_VISION_MODEL", ""),
   openaiApiKey: env("OPENAI_API_KEY", ""),
+  sarvamApiKey: env("SARVAM_API_KEY", ""),
+  sarvamTtsModel: env("SARVAM_TTS_MODEL", "bulbul:v3"),
   openaiTextModel: env("OPENAI_TEXT_MODEL", ""),
   openaiVisionModel: env("OPENAI_VISION_MODEL", ""),
   openaiBaseUrl: env("OPENAI_BASE_URL", ""),

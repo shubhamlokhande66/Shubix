@@ -66,6 +66,28 @@ describe("Google's answer is checked", () => {
   });
 });
 
+describe("Google opened twice (a phone: a second tap, or again from the studio)", () => {
+  const begin = async (cookie = "") => { const r = await G.start(new Request("https://shubix.test/api/auth/google?next=%2Fsigned-in", { headers: cookie ? { cookie } : {} }));
+    return { cookie: /g_oauth=[^;]+/.exec(r.headers.get("set-cookie")!)![0], state: new URL(r.headers.get("location")!).searchParams.get("state")! }; };
+  const answer = (state: string, cookie: string) => G.callback(new Request(`https://shubix.test/api/auth/google/callback?code=c1&state=${state}`, { headers: { cookie } }), google(claims()));
+  it("the first tab's answer still signs in after a second start", async () => {
+    const a = await begin(), b = await begin(a.cookie);
+    expect(b.state).not.toBe(a.state);
+    const r = await answer(a.state, b.cookie);
+    expect(r.headers.get("location")).toBe("https://shubix.test/signed-in");
+    expect(r.headers.get("set-cookie")).toMatch(/reel_session=/);
+  });
+  it("and the second tab's too; at most three starts wait", async () => {
+    const a = await begin(), b = await begin(a.cookie), c = await begin(b.cookie), d = await begin(c.cookie);
+    expect((await answer(c.state, d.cookie)).headers.get("location")).toBe("https://shubix.test/signed-in");
+    expect((await answer(a.state, d.cookie)).headers.get("location")).toContain("error=google_state");   // the oldest, let go
+  });
+  it("a state never sent is still refused", async () => {
+    const a = await begin(), b = await begin(a.cookie);
+    expect((await answer("forged", b.cookie)).headers.get("location")).toContain("error=google_state");
+  });
+});
+
 describe("the account", () => {
   it("is made with a proved email, signed in, and back on the studio page", async () => {
     const r = await signIn(claims());

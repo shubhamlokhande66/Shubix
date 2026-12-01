@@ -45,5 +45,8 @@ describe("Android does what the website does", () => {
     expect(web).toContain("if(!edit.length || !R || !R.lookAt || R.lookAt.length < 3) return null;");
     expect(native).toContain("pts: Pt[] | null = at.length >= 3 ? Array.from({ length: k }, (_, i) => at[Math.floor(i * at.length / k)]) : null;");
     expect(native).toContain("[srcPos(e, local(e))]");
+    // each moment against its own frame, the shared lookStep: what the moments agree on, not their average (2026-11-30)
+    expect(web).toContain("Object.assign(G, lookStep(Os ? pts.map(p => p.look) : [T], Os || [O], G, k, pass === 0));");
+    expect(native).toContain("V.GRADES.copy = lookStep(paired ? targets : [T], paired ? looks : [O],");
   });
 });

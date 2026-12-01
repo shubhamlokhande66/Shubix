@@ -589,6 +589,9 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     label("Video", rows[0], "▣");
     track(() => st.edit.forEach((e, k) => {
       const [a, b] = at(k), x0 = X(a) + dpr, x1 = X(b) - dpr, h = rows[0];
+      // only the shots on screen are drawn (a Reel of 100 clips has many shots; the tracks are drawn again at every
+      // picture while they follow the playhead). The chosen one always: it says where its handles are
+      if ((x1 < lab - 20 * dpr || x0 > W + 20 * dpr) && k !== sel) return;
       g.fillStyle = CLIP_COL[e.src % CLIP_COL.length]; rr(x0, y, x1 - x0, h, 5 * dpr); g.fill();
       // a film strip: the clip's picture, again and again along the shot (as the editors show it)
       const th = st.sources[e.src]?.card?.querySelector<HTMLCanvasElement>(".th"), strip = st.sources[e.src]?.strip;

@@ -40,9 +40,9 @@ async function reelOf(durs: number[], bpm: number) {
   await w.e.call("song", { path: "/s.mp3", name: "s.mp3" }); await w.e.call("clips", { paths: w.paths });
   const f = await w.e.call("footage") as { have: number; exact: number; period: number };
   const short = shortReelFor(f.exact, f.period, 30);
-  // (one clip of 5 s and more is one take: its Reel is longer than the clip, as the create flow sets it)
+  // (one clip of 5 s and more: the Reel is as long as the clip, as the create flow sets it)
   const f1 = f as typeof f & { clips: number };
-  if (short) await w.e.call("choose", { length: f1.have >= 5 && f1.clips === 1 ? Math.min(30, Math.max(f1.have, oneTakeLength(f1.exact))) : short.len });
+  if (short) await w.e.call("choose", { length: f1.have >= 5 && f1.clips === 1 ? Math.min(30, f1.have) : short.len });
   await w.e.call("ready");
   const edit = (w.e.host() as unknown as { ES: { edit: Shot[] } }).ES.edit, len = edit[edit.length - 1].end - edit[0].start;
   const used = edit.map((s) => ({ src: s.src, a: s.in, b: s.in + s.sp.pos(s.end - s.start) * (s.scaleR || 1), time: s.end - s.start }));
@@ -81,24 +81,21 @@ describe("a Reel from one short clip", () => {
   });
 });
 
-// One clip of 5 s and more is one take, as a creator edits it: as filmed up to the song's moment, slow motion from there.
+// One clip of 5 s and more is one take, as a creator edits it: the shots run on through the clip without a jump, each at
+// the speed the beat style or Shubix AI chose; the code adds no slow motion of its own (it slowed the clip from the
+// song's drop and made the Reel longer than the clip until 2026-12-01: "only slow when the AI says so").
 describe("one clip is one take", () => {
   for (const [name, dur, bpm] of [["a 12 s clip, 120 BPM", 12, 120], ["a 20 s clip, 100 BPM", 20, 100], ["a 9 s clip, 140 BPM", 9, 140], ["a 6 s clip, 120 BPM", 6, 120]] as const) {
-    it(`${name}: as filmed, then slow motion, running on without a jump, and a Reel longer than the clip`, async () => {
+    it(`${name}: one take at the style's speed, no slow motion of the code's own, a Reel no longer than the clip`, async () => {
       const r = await reelOf([dur], bpm);
-      const at = r.edit.findIndex((s) => s.take === "slow");
-      expect(at).toBeGreaterThan(0);                                             // it begins as filmed
-      expect(r.edit.slice(0, at).every((s) => s.take === "filmed")).toBe(true);
-      expect(r.edit.slice(at).every((s) => s.take === "slow")).toBe(true);        // and stays slow to the end
-      const slowFrom = r.edit[at].start - r.edit[0].start;
-      expect(slowFrom).toBeGreaterThanOrEqual(1.5); expect(r.len - slowFrom).toBeGreaterThanOrEqual(2);
+      expect(r.edit.every((s) => s.take !== "slow")).toBe(true);
       r.used.forEach((u, i) => {
-        const speed = (u.b - u.a) / u.time;
-        if (i < at) { expect(speed).toBeGreaterThan(0.84); expect(speed).toBeLessThan(1.02); } else { expect(speed).toBeGreaterThan(0.42); expect(speed).toBeLessThan(0.52); }
-        if (i) expect(Math.abs(u.a - r.used[i - 1].b)).toBeLessThan(0.02);        // one take: no moment left out, none twice
         expect(u.b).toBeLessThanOrEqual(dur + 0.001);
+        if (i && r.edit.every((s) => s.take === "filmed")) expect(Math.abs(u.a - r.used[i - 1].b)).toBeLessThan(0.02);   // one take: no moment left out, none twice
       });
-      expect(r.len).toBeGreaterThan(dur * 1.1);
+      expect(r.len).toBeLessThanOrEqual(dur + 0.3);
+      // the code slows nothing to fill the song: every shot plays at the style's own speed (a quiet part's slow is the beat's)
+      for (const e of r.edit) expect(e.scaleR || 1).toBeGreaterThan(0.94);
     });
   }
   it("a Reel one clip fills: the clip's length and its slow part's half speed", () => {

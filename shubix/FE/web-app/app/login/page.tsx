@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { StoreBadges } from "@/components/molecules/StoreBadges";
 import { emailOk } from "@/lib/validate";
-import { googleUrl, openGoogle, watchSignIn } from "@/lib/googlePopup";
+import { googleUrl, inInstalledApp, openGoogle, watchSignIn } from "@/lib/googlePopup";
 import { useMe, useText } from "@/hooks/useApi";
 import { keepNext, lastPage, takeNext } from "@/lib/returnTo";
 import { cn } from "@/lib/cn";
@@ -105,7 +105,7 @@ export default function LoginPage() {
                 const next = takeNext(); keepNext(next);
                 window.location.assign(googleUrl(next));
               }}
-              onGooglePopup={() => { const ok = openGoogle(); setBeside(ok); return ok; }}
+              onGooglePopup={() => { if (inInstalledApp()) return false; const ok = openGoogle(); setBeside(ok); return ok; }}   // in the installed app: Google in this same window (a window it opened went to the browser, and Google's answer to the app)
               onSignedIn={({ needsCode, adminCode }) => {
                 // a new account: the code from the email first; an administrator: the admin code (emailed now) first
                 if (needsCode) return router.replace("/verify?sent=1");
