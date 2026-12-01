@@ -41,9 +41,21 @@ export async function setAutopostSettings(v: z.infer<typeof SettingsIn>) {
 
 /** Is there work for a publish run now: an approved video whose time has come (not a day late), or a post a day or a
  * week old whose numbers are not collected yet. The schedulers start a publish run only then. */
+/** a posted or failed video with a platform to try again: Admin → Post again (retryNow), or a platform that failed
+ * fewer than 3 times within the day of its time (the box's publish run, run.mjs, does the same check) */
+export function retryDue(j: { jobId: string; status: string; postAt: number; retryNow?: unknown }, posts: { jobId: string; platform: string; remoteId?: string; error?: string }[], now = Date.now()) {
+  if (!["posted", "failed"].includes(j.status)) return false;
+  const mine = posts.filter((p) => p.jobId === j.jobId), names = [...new Set(mine.filter((p) => p.error).map((p) => p.platform))];
+  const open = names.filter((n) => !mine.some((p) => p.platform === n && p.remoteId));
+  if (!open.length) return false;
+  if (j.retryNow) return true;
+  return j.postAt <= now && j.postAt > now - DAY && open.some((n) => mine.filter((p) => p.platform === n && p.error).length < 3);
+}
+
 export async function autopostDue(now = Date.now()): Promise<boolean> {
   const { state } = await getAutopostState(null);
   if (state.jobs.some((j) => j.status === "approved" && j.postAt <= now && j.postAt > now - DAY)) return true;
+  if (state.jobs.some((j) => retryDue(j, state.posts, now))) return true;
   return state.posts.some((p) => p.remoteId && ((!p.day && now - p.at >= DAY) || (!p.week && now - p.at >= 7 * DAY)));
 }
 
