@@ -42,6 +42,8 @@ const Scene = z.object({
   move: z.enum(["push-in", "pull-out", "pan-left", "pan-right", "tilt-up", "tilt-down", "shake", "still"]),
   fx: z.enum(["none", "embers", "snow", "rain", "dust", "mist", "glow"]),
   grade: z.enum(["natural", "warm-gold", "cool-blue", "dark-red", "night", "sepia"]),
+  /** where it happens, without any person: a cartoon's background is drawn from it (the characters are put on it) */
+  place: T(300),
   /** a cartoon skit: what the speaker does while saying it (Marketing/autopost cartoon.mjs draws it) */
   action: z.enum(["talk", "walk-in", "walk-out", "walk-to", "jump", "turn-away", "nod"]),
 });
@@ -121,6 +123,8 @@ For each scene:
 - visual: what the picture shows, in English, for a picture maker: who (by look, not only by name), what they do, where, the light and the feeling; one clear moment, vertical 9:16, no text in it.${told ? " Shoot it like an epic film: vary the shots (a close-up of a face, a wide shot, a detail like hands or water), dramatic light, the main person's look exactly as in characters." : ""}
 - move, fx, grade: how this still picture comes alive, like a film editor would cut it: move = the camera (push-in on a face or a reveal, pull-out to show the place, pan or tilt across a wide shot, shake on shock, fights and the boom, still for a quiet moment; vary it from scene to scene); fx = what moves over it, only when it belongs in the moment (embers for war, fire and anger, rain for sorrow and storms, snow for cold, dust for desert and old times, mist for mystery and morning, glow for the divine and wonder, none most of the time); grade = the colour of the feeling (warm-gold, cool-blue, dark-red, night, sepia for the past, natural).
 - action: ${v.kind === "comedy" ? "what the speaker's body does while saying it (the cartoon is animated from it): talk (stand and talk), walk-in (walks into the scene; for one who was not there or walked out), walk-out (walks away: leaving, giving up, a huff), walk-to (walks up close to the other: confronting, a secret), jump (shock, joy, fear), turn-away (sulking, ignoring, shy), nod (agreeing); vary it like a real cartoon: a lot of movement, never only talk" : "talk"}.
+- place: in English, only the place of this scene with no person in it (like "a college exam hall, rows of desks, a wall clock, afternoon light"): ${v.kind === "comedy" ? "the cartoon's background, drawn empty" : "the setting"}.
+- say: ONLY the words said aloud: no stage directions, no names before them, nothing in brackets (never "Teacher (laughing): ..."); in Hindi or Marathi each speaker uses the verbs of their own gender (a girl: "मैं जाती हूँ", "मी जाते"; a boy: "मैं जाता हूँ", "मी जातो").
 - search: 2-4 English words to find a classic painting of this moment (like "Bhishma vow painting"), or "" when none would exist.
 - mood.
 characters: ${v.kind === "comedy" ? "a and b: name, look (cartoon look kept the same in every picture: age, face, hair, clothes, colours) and voice" : "the 1-2 main people of this video as a and b (only for the pictures: everything is still said by the narrator): name, look kept the same in every picture (age, face, hair, clothes, jewellery, colours; as the well-known version shows them) and voice"}.
