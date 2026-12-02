@@ -17,11 +17,14 @@ describe("story picture prompt", () => {
 
 describe("voices", () => {
   it("the narrator and the characters never share one", async () => {
-    const { otherVoice, isV4 } = await import("../../src/server/voice/sarvamVoices");
-    const v = otherVoice("male", ["sunny_hi_reels"]);
-    expect(v).not.toBe("sunny_hi_reels");
-    expect(isV4(v)).toBe(true);
-    expect(otherVoice("female", [], true)).toContain("_mr_");
+    const { otherVoice, voiceOrDefault, startingAiSettings } = await import("../../src/server/autopostAiSettings");
+    const s = startingAiSettings();
+    expect(otherVoice(s, "male", ["sunny_hi_reels"])).not.toBe("sunny_hi_reels");
+    expect(otherVoice(s, "female", [], true)).toContain("_mr_");
+    // a voice the admin turned off is never used: its gender's default instead
+    const off = { ...s, voices: s.voices.map((v) => (v.name === "rehan_hi_social" ? { ...v, on: false } : v)) };
+    expect(voiceOrDefault(off, "rehan_hi_social", "male")).toBe(s.maleVoice);
+    expect(voiceOrDefault(s, "made_up_voice", "female")).toBe(s.femaleVoice);
   });
 });
 

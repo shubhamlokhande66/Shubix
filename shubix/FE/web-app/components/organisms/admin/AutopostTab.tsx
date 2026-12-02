@@ -6,6 +6,7 @@ import { Badge, Button, Card, Heading, Input, Spinner, Toggle } from "@/componen
 import { EmptyState, ErrorBanner, Field } from "@/components/molecules";
 import { ProgressBar } from "@/components/molecules/ProgressBar";
 import { confirmAction } from "@/components/molecules/ConfirmDialog";
+import { AutopostAiSettings } from "./AutopostAiSettings";
 import { api, errorMessage, type AutopostJob, type AutopostPlanItem, type AutopostSong, type TrendDay } from "@/lib/api";
 
 /** Admin → Autopost: Shubix's own daily marketing video (shubix/Marketing/autopost). Songs: the songs those videos are made
@@ -16,8 +17,8 @@ import { api, errorMessage, type AutopostJob, type AutopostPlanItem, type Autopo
 const MOODS = ["energetic", "happy", "calm", "romantic", "emotional", "devotional", "cinematic", "festive"];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-type Part = "plan" | "videos" | "trends" | "people" | "results" | "songs" | "clips";
-const PARTS: { id: Part; label: string }[] = [{ id: "plan", label: "Month plan" }, { id: "videos", label: "Videos" }, { id: "trends", label: "Trends" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }];
+type Part = "plan" | "videos" | "trends" | "people" | "results" | "songs" | "clips" | "ai";
+const PARTS: { id: Part; label: string }[] = [{ id: "plan", label: "Month plan" }, { id: "videos", label: "Videos" }, { id: "trends", label: "Trends" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }, { id: "ai", label: "AI & limits" }];
 
 export function AutopostTab() {
   const [part, setPart] = useState<Part>("videos");
@@ -35,6 +36,7 @@ export function AutopostTab() {
       {part === "people" && <FromPeople />}
       {part === "songs" && <><FreeSongs /><AutopostSongs /></>}
       {part === "clips" && <AutopostClips />}
+      {part === "ai" && <AutopostAiSettings />}
     </div>
   );
 }

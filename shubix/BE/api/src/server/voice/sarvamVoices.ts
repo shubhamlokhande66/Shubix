@@ -29,12 +29,4 @@ export const SARVAM_V4_VOICES: readonly [string, string, "male" | "female"][] = 
   ["rupali_mr_stories", "Marathi female storyteller", "female"],
   ["ishita_mr_conversational", "Marathi woman, natural talk", "female"],
 ];
-export const V4_NAMES = SARVAM_V4_VOICES.map(([n]) => n) as [string, ...string[]];
-export const isV4 = (name: string) => SARVAM_V4_VOICES.some(([n]) => n === name);
-/** for the AI: the voices to choose from, one per line */
-export const V4_FOR_AI = SARVAM_V4_VOICES.map(([n, d, g]) => `${n} (${g}: ${d})`).join("; ");
-/** a voice of this gender not used yet (the narrator and each character always sound different) */
-export function otherVoice(gender: string, used: string[], marathi = false) {
-  const fits = SARVAM_V4_VOICES.filter(([n, , g]) => g === gender && !used.includes(n));
-  return (fits.find(([n]) => n.includes(marathi ? "_mr_" : "_hi_")) ?? fits[0] ?? SARVAM_V4_VOICES[0])[0];
-}
+export const isV4 = (name: string) => /^[a-z]+(_[a-z]+)+$/.test(name);

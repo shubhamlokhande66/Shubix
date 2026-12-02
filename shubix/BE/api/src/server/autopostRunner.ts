@@ -59,6 +59,13 @@ export async function autopostDue(now = Date.now()): Promise<boolean> {
   return state.posts.some((p) => p.remoteId && ((!p.day && now - p.at >= DAY) || (!p.week && now - p.at >= 7 * DAY)));
 }
 
+/** a video the owner rejected (Skip) or asked to change (Remake) still waiting to be made again: Cloudflare's checks
+ * (every 6 hours and at each posting time) start a make run for it when the one started at once could not run (busy) */
+export async function autopostRemakeWaiting(now = Date.now()): Promise<boolean> {
+  const { state } = await getAutopostState(null);
+  return state.jobs.some((j) => j.status === "remake" && j.postAt > now - DAY);
+}
+
 /** The coming moments a publish run has work: each video's posting time not passed yet (planned, waiting or approved:
  * an approval may come before it), and each post's day and week numbers not collected yet. Cloudflare sets its alarm
  * for the first one. */

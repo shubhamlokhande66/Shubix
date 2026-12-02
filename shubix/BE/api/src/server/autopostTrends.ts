@@ -91,12 +91,13 @@ Answer only with the JSON asked for. Never copy anyone's words or lyrics; write 
 export async function askOpenAI(text: string) {
   const key = settings.openaiApiKey || env("OPENAI_API_KEY", "");
   if (!key) throw new AppError("Trends need OPENAI_API_KEY on the server.", { code: "TRENDS_NO_AI", status: 503 });
-  const model = env("AUTOPOST_TRENDS_MODEL", "") || "gpt-5-mini";   // the small model (owner, 2026-12-02), thinking low
+  const ai = await (await import("./autopostAiSettings")).getAiSettings();
+  const model = ai.trendsModel;   // Admin → Autopost → AI, voices and daily limits
   const base = (settings.openaiBaseUrl || "https://api.openai.com/v1").replace(/\/+$/, "");
   // the answer's shape enforced; when the model refuses that schema, plain JSON (checked below all the same)
   const ask = (strict: boolean) => fetch(`${base}/responses`, {
     method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(280_000),
-    body: JSON.stringify({ model, store: false, ...(/^(gpt-5|o\d)/.test(model) ? { reasoning: { effort: "low" } } : {}), tools: [{ type: "web_search", user_location: { type: "approximate", country: "IN" } }],
+    body: JSON.stringify({ model, store: false, ...(/^(gpt-5|o\d)/.test(model) ? { reasoning: { effort: ai.effort } } : {}), tools: [{ type: "web_search", user_location: { type: "approximate", country: "IN" } }],
       input: strict ? text : `${text}\n\nReply with one JSON object only, with exactly these fields: ${JSON.stringify(jsonSchema(TrendReport)).slice(0, 6000)}`,
       ...(strict ? { text: { format: { type: "json_schema", name: "trends", schema: closedSchema(jsonSchema(TrendReport), true), strict: true } } } : {}) }),
   }).catch((e) => { throw new AppError(`The trends AI could not be reached (${(e as Error).name}).`, { code: "TRENDS_AI_DOWN", status: 502 }); });

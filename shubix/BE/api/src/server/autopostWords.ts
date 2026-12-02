@@ -4,7 +4,8 @@ import { aiBudgetCheck, aiSpent } from "./autopostBudget";
 import { mainDb } from "./core/db";
 import { AppError } from "./core/errors";
 import { closedSchema, jsonSchema } from "./ai/types";
-import { Look, LOOK_RULES } from "./autopostLook";
+import { Look, lookRules } from "./autopostLook";
+import { getAiSettings, voicesForAi, voiceOrDefault } from "./autopostAiSettings";
 import { getAutopostState } from "./autopostJobs";
 import { istDay, type TrendReportT } from "./autopostTrends";
 
@@ -65,7 +66,7 @@ const FACTS = `Shubix (shubix.in) is a free Indian app and website that makes Re
 - works in the browser and in the Android app; export without a watermark
 Never claim anything else (no user numbers, no awards, no "No.1", no prices beyond "free").`;
 
-export function wordsPrompt(v: z.infer<typeof WordsIn>, recent: { title?: string; caption?: string }[], trends: TrendReportT | null, lessons = "") {
+export function wordsPrompt(v: z.infer<typeof WordsIn>, recent: { title?: string; caption?: string }[], trends: TrendReportT | null, lessons = "", voices = "") {
   const p = v.plan, kind = KINDS[p.kind] ?? p.kind, lang = LANGS[p.lang] ?? LANGS.english;
   const t = trends ? { hookPatterns: trends.hookPatterns.slice(0, 8), whyTop: trends.whyTop.slice(0, 4), textStyle: trends.textStyle.slice(0, 400), hashtags: trends.hashtags.slice(0, 20), avoid: trends.avoid.slice(0, 5) } : null;
   return `You write the words for ONE short vertical video (Instagram Reel, Facebook Reel, YouTube Short) for Shubix.
@@ -81,7 +82,7 @@ Write:
 - hook.say: the same idea spoken by the voice (one short sentence, said like a friend, with energy).
 - caption: 2-4 short lines: a relatable first line, why Shubix helps, a soft call to try it (free). No hashtags and no links in it (they are added after).
 - hashtags: 6-10, relevant to this video and India (mix broad and niche), each starting with #.
-- ${LOOK_RULES}
+- ${lookRules(voices)}
 - points: ${POINTS[p.kind] ?? "an empty list (this video shows none)"}. Roman letters only, at most 6 words each.
 - steps: ${p.kind === "app-demo" ? `exactly 6, a tutorial the viewer can follow on their phone, in this order (the screen recording shows each):
   1. Shubix opened (shubix.in in the browser or the app): no separate editing app to learn, no timeline
@@ -106,6 +107,7 @@ Answer only with the JSON asked for. Write your own words; never copy anyone's l
 
 async function askOpenAIJson(text: string) {
   const r = await askAiJson(text, VideoWords, "video_words");
+  r.data.look.narrator = voiceOrDefault(await getAiSettings(), r.data.look.narrator, "male");   // only a voice that is on
   return { words: r.data, model: r.model };
 }
 
@@ -127,8 +129,9 @@ export async function askAiJson<S extends z.ZodTypeAny>(text: string, schema: S,
   const key = settings.openaiApiKey || env("OPENAI_API_KEY", "");
   if (!key) throw new AppError("Video words need OPENAI_API_KEY on the server.", { code: "WORDS_NO_AI", status: 503 });
   // the small model by default (the owner: never the big one for Autopost; about 5x cheaper); the app's own text model is not used here
-  const model = cost.model || env("AUTOPOST_WORDS_MODEL", "") || "gpt-5-mini";
-  const effort = cost.effort || (env("AUTOPOST_AI_EFFORT", "low") as NonNullable<AiCost["effort"]>), thinks = /^(gpt-5|o\d)/.test(model);
+  const ai = await getAiSettings();
+  const model = cost.model || ai.wordsModel;
+  const effort = cost.effort || ai.effort, thinks = /^(gpt-5|o\d)/.test(model);
   const base = (settings.openaiBaseUrl || "https://api.openai.com/v1").replace(/\/+$/, "");
   const ask = (strict: boolean) => fetch(`${base}/responses`, {
     method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(timeoutMs),
@@ -172,7 +175,8 @@ export async function videoWords(v: z.infer<typeof WordsIn>) {
   let trends: TrendReportT | null = null;
   try { trends = (await (await mainDb()).collection<{ _id: string; report: TrendReportT }>("autopost_trends").findOne({ _id: `${brand}:${istDay()}` }))?.report ?? null; } catch { /* without today's trends */ }
   const { lessonsText } = await import("./autopostPlan");
-  const text = wordsPrompt(v, recent, trends, await lessonsText(brand).catch(() => "")), seen = new Set(recent.map((r) => norm(r.title)));
+  const ai = await getAiSettings();
+  const text = wordsPrompt(v, recent, trends, await lessonsText(brand).catch(() => ""), voicesForAi(ai)), seen = new Set(recent.map((r) => norm(r.title)));
   let out = await askOpenAIJson(text);
   if (seen.has(norm(out.words.title))) out = await askOpenAIJson(`${text}\n\nYour title "${out.words.title}" was already used: write a different one.`);
   return out;

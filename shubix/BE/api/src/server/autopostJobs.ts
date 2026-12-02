@@ -34,8 +34,14 @@ export async function putAutopostState(brand: string | null | undefined, v: z.in
     const r = await c.updateOne({ _id }, { $setOnInsert: { _id, version: 1, state, updatedAt: new Date() } }, { upsert: true });
     if (r.upsertedCount) return { version: 1 };
   } else {
+    const before = (await c.findOne({ _id, version: v.version }, { projection: { state: 1 } }))?.state;
     const r = await c.updateOne({ _id, version: v.version }, { $set: { state, updatedAt: new Date() }, $inc: { version: 1 } });
-    if (r.modifiedCount) { void freePosted(_id, state); return { version: v.version + 1 }; }
+    if (r.modifiedCount) {
+      void freePosted(_id, state);
+      // the admins emailed: a video ready, not made, posted or not (autopostMail.ts)
+      if (before) void import("./autopostMail").then((m) => m.mailAutopostNotes(m.autopostNotes(before, state)));
+      return { version: v.version + 1 };
+    }
   }
   throw new AppError("The state changed meanwhile: read it again.", { code: "STATE_CHANGED", status: 409 });
 }
