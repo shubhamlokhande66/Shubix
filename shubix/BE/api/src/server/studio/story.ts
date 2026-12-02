@@ -15,7 +15,7 @@ export const ART_STYLES: ArtStyle[] = [
   { id: "classical", name: "Classical painting", prompt: "classical Indian oil painting in the style of Raja Ravi Varma, rich deep colours, soft golden light, fine detail", commons: "painting" },
   { id: "photo", name: "Real photos", prompt: "realistic photograph, natural light, sharp detail, documentary style", commons: "photo" },
   { id: "cinematic", name: "Cinematic", prompt: "cinematic realistic film still, dramatic lighting, epic scale, shallow depth of field, rich colour grade", commons: "" },
-  { id: "3d", name: "3D animated", prompt: "3D animated feature film still, cute expressive characters with big eyes and soft rounded features, warm cinematic lighting, vibrant colours, highly detailed Indian setting", commons: "" },
+  { id: "3d", name: "3D animated", prompt: "3D animated feature film still, expressive stylised characters with true adult proportions for adults (children only when the story has children), detailed costumes and jewellery, emotional faces, dramatic cinematic lighting, rich colours, highly detailed Indian setting", commons: "" },
   { id: "anime", name: "Anime", prompt: "detailed anime illustration, vibrant colours, soft cel shading, beautiful background art", commons: "" },
   { id: "watercolor", name: "Storybook", prompt: "soft storybook watercolour illustration, gentle colours, paper texture, warm and calm", commons: "" },
   { id: "comic", name: "Comic book", prompt: "classic Indian comic book illustration, clean ink lines, flat bright colours, expressive faces", commons: "" },
@@ -126,12 +126,14 @@ export async function commons(scene: Scene, kind: "painting" | "photo", skip: Se
   return { data: await bytes(best.url, { headers: { "User-Agent": agent() } }, 45_000, MAX_IMAGE_BYTES, "image/"), source: "commons", credit: best.credit, ref: best.title };
 }
 export function promptFor(scene: Scene, style: ArtStyle, characters: { name: string; look: string }[]) {
-  const looks = characters.filter((c) => c.look && scene.visual.toLowerCase().includes(c.name.toLowerCase())).map((c) => `${c.name}: ${c.look}`);
+  // a character is in the scene when any of its names is ("Devavrata (Bhishma)" is in "Devavrata raises his hand")
+  const v = scene.visual.toLowerCase(), named = (n: string) => n.toLowerCase().split(/[^p{L}]+/u).some((w) => w.length >= 4 && v.includes(w));
+  const looks = characters.filter((c) => c.look && named(c.name)).map((c) => `${c.name}: ${c.look}`);
   return [`${style.prompt}.`, scene.visual, looks.length ? `Characters: ${looks.join("; ")}.` : "", "Vertical 9:16 composition, subject in the centre. No text, no letters, no watermark."].filter(Boolean).join(" ").slice(0, 2000);
 }
 export async function flux(p: string): Promise<Picture> {
   const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfg.cloudflareAccountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`, { method: "POST",
-    headers: { Authorization: `Bearer ${cfg.cloudflareApiToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt: p.slice(0, 2000), steps: 6 }), signal: AbortSignal.timeout(90_000) });   // flux takes at most 2048 letters
+    headers: { Authorization: `Bearer ${cfg.cloudflareApiToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt: p.slice(0, 2000), steps: 8 }), signal: AbortSignal.timeout(90_000) });   // flux takes at most 2048 letters
   // Cloudflare's own reason kept (no key in it): "free AI pictures: 401 Authentication error" says what to fix
   if (!r.ok) throw new Error(`free AI pictures: ${r.status} ${(await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200)}`);
   const result = await providerJson<{ result?: { image?: string } }>(r);
