@@ -18,7 +18,7 @@ import { askAiJson } from "./autopostWords";
 
 const IST = 330 * 60_000, DAY = 86_400_000;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-export const PLAN_KINDS = ["reel", "before-after", "app-demo", "copy-style", "tip", "why-shubix", "story", "series", "comedy"] as const;
+export const PLAN_KINDS = ["reel", "before-after", "app-demo", "copy-style", "tip", "why-shubix", "story", "series", "comedy", "podcast"] as const;
 const KIND_WHAT: Record<string, string> = {
   reel: "a finished Reel Shubix made in one tap from clips and a song (shows the result)",
   "before-after": "raw clips first, then the Reel Shubix made from them",
@@ -28,7 +28,8 @@ const KIND_WHAT: Record<string, string> = {
   "why-shubix": "reasons to use Shubix shown over a Reel it made",
   story: "a narrated story with moving pictures (moral, true history, mythology, inspiring, a twist); 45 s - 5 min",
   series: "the next part of the running series (Mahabharat, then Ramayan, Chanakya, Shivaji Maharaj), always in order; 45 s - 3 min",
-  comedy: "a 2D cartoon comedy skit with two characters and voices (everyday Indian situations); 30 - 90 s",
+  comedy: "a 3D animated cartoon comedy skit with two characters and voices (everyday Indian situations); 30 - 90 s",
+  podcast: "a podcast clip: one host at a studio microphone says one strong idea to the viewer (money, career, habits, a true fact), trending yellow key-word captions; 30 - 60 s",
 };
 
 const Item = z.object({

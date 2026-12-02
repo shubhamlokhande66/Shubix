@@ -27,6 +27,9 @@ export async function loudness(wav, frames) {
 const dataUrl = (file) => `data:${file.endsWith(".png") ? "image/png" : "image/jpeg"};base64,${fs.readFileSync(file).toString("base64")}`;
 
 // the page: everything is drawn by draw(t); characters are cut out of their green once
+/** the cartoon's look: 3D animated (the Pixar-like look of the most-liked Indian AI comedy Reels on Instagram, 2026-12-02:
+ * a 3D snake-family skit at 895K likes in a day), no longer the flat comic one */
+export const CARTOON_STYLE = "3d";
 const PAGE = `<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="${W}" height="${H}"></canvas><script>
 const C = document.getElementById('c'), X = C.getContext('2d');
 const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
@@ -131,12 +134,12 @@ window.frames = (from, n) => { const out = []; for (let j = 0; j < n; j++) { dra
 export async function renderCartoon({ script, timeline, api, tmp, total, log = console.log }) {
   const chars = {};
   for (const c of script.characters || []) {
-    const p = await api.picture({ visual: `${c.name}: ${c.look}`, style: "comic", cutout: true }, path.join(tmp, `char-${c.id}.png`));
+    const p = await api.picture({ visual: `${c.name}: ${c.look}`, style: CARTOON_STYLE, cutout: true }, path.join(tmp, `char-${c.id}.png`));
     chars[c.id] = dataUrl(p.file);
   }
   const bgs = [];
   for (const [i, s] of script.scenes.entries()) {
-    const p = await api.picture({ visual: `${(s.place || s.visual).slice(0, 380)}. An empty place: NO people, no faces, no hands, no characters, no animals and no writing anywhere in it; open floor in the lower half for two cartoon characters to stand.`, style: "comic" }, path.join(tmp, `bg${i}.jpg`));
+    const p = await api.picture({ visual: `${(s.place || s.visual).slice(0, 380)}. ${script.world ? ` In ${script.world.split(":")[0]}.` : ""} An empty place: NO people, no faces, no hands, no characters, no animals and no writing anywhere in it; open floor in the lower half for two cartoon characters to stand.`, style: CARTOON_STYLE, empty: true, world: script.world || "" }, path.join(tmp, `bg${i}.jpg`));
     bgs.push(dataUrl(p.file));
   }
   log(`cartoon: ${Object.keys(chars).length} characters, ${bgs.length} places`);

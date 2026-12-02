@@ -10,6 +10,7 @@ import { AppError, NotFoundError, ValidationFailed } from "../core/errors";
 import { probe, renderFfmpeg } from "../core/ffmpeg";
 import { round } from "@shubix/core/engine/core/py";
 import { isV4 } from "./sarvamVoices";
+import { speakHindiNumbers } from "./spokenNumbers";
 import { getAiSettings } from "../autopostAiSettings";
 
 /** Voices and voice-over (were voice/*.py, ai/script.py, api/voice.py): offline Windows voices (SAPI) and natural AI
@@ -253,9 +254,11 @@ class SarvamVoice implements Engine {
     const [text, speed, pitch] = ssmlToText(ssml);
     if (!text) throw new VoiceUnavailable("Nothing to say on this line.");
     const lang = sarvamLanguage(text, /xml:lang="([^"]+)"/.exec(ssml)?.[1] ?? ""), pace = Math.min(2, Math.max(0.5, speed)), tone = Math.min(0.5, Math.max(-0.5, pitch / 60));
+    // numbers said in Hindi words, never digit by digit ("1980" was read "one nine eight zero", 2026-12-02)
+    const said = lang === "hi-IN" ? speakHindiNumbers(text) : text;
     const parts: string[] = [];
     let cur = "";
-    for (const s of text.replace(/।/g, "। ").split(/(?<=[.!?।])\s+/)) { if (cur.length + s.length + 1 > 2400 && cur) { parts.push(cur); cur = ""; } cur = `${cur} ${s}`.trim(); }
+    for (const s of said.replace(/।/g, "। ").split(/(?<=[.!?।])\s+/)) { if (cur.length + s.length + 1 > 2400 && cur) { parts.push(cur); cur = ""; } cur = `${cur} ${s}`.trim(); }
     if (cur) parts.push(cur);
     const wavs: Buffer[] = [];
     for (const p of parts) wavs.push(...(await this.request(p.slice(0, 2500), name, lang, pace, tone)));

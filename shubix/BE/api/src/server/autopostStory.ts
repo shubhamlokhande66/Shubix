@@ -21,7 +21,7 @@ const DEVANAGARI = /[ऀ-ॿ]/;
 const T = (max: number) => z.string().transform((s) => s.trim().slice(0, max));
 const Roman = (max: number) => T(max).refine((s) => s.length >= 2 && !DEVANAGARI.test(s), "Roman letters only");
 
-export const STORY_KINDS = ["story", "series", "comedy"] as const;
+export const STORY_KINDS = ["story", "series", "comedy", "podcast"] as const;
 export const SERIES: Record<string, { name: string; about: string; parts: number; style: string }> = {
   mahabharat: { name: "Mahabharat", parts: 60, style: "painting",
     about: "the Mahabharata as told in Vyasa's epic (its 18 parvas, in their order): from Shantanu and Bhishma's vow to the Pandavas' last journey; faithful to the epic, the well-known version Indians grew up with; no invented events" },
@@ -52,6 +52,8 @@ export const StoryScript = z.object({
   title: Roman(95),
   hook: z.object({ screen: Roman(60), say: T(240) }),
   characters: z.array(z.object({ id: z.enum(["a", "b"]), name: T(40), look: T(300), voice: z.enum(["male", "female"]), speaker: T(60) })).max(2),
+  /** where and when it happens and who the people are, for every picture ("rural Bihar, India, 1960s: Indian villagers") */
+  world: T(240).default(""),
   scenes: z.array(Scene).min(4).max(45),
   ending: z.object({ screen: Roman(70), say: T(240) }),
   caption: T(900),
@@ -97,9 +99,11 @@ function writePrompt(v: z.infer<typeof StoryIn>, extra: { voices?: string; episo
 This part tells ONLY these events (the outline, kept for every part): "${ep.title}": ${ep.events}
 ${ep.before ? `The part before ended with: ${ep.before}.` : "This is the first part: in one line, say what the series is."} ${ep.after ? `The next part is: ${ep.after} (tease it in the ending, do not tell it).` : "This is the last part: close the series."}
 Be faithful to the source: names, relations and events exactly as it tells them; no invented events.`
-    : v.kind === "comedy"
-      ? `A short funny 2D cartoon skit between two characters (a and b) in an everyday Indian situation${v.topic ? ` about ${v.topic}` : " (family, office, college, a shop, relatives, a wedding, cricket, exams, traffic, a WhatsApp group...)"}: relatable, clean (no insults to any group, no politics, no religion jokes), a quick build-up and a punchline that lands, ideally a second twist at the very end. Each scene is one moment of the skit; speakers a and b talk (narrator only for one short line if needed).`
-      : `A complete short story${v.topic ? ` about ${v.topic}` : " (pick ONE: a moral story, a true story from Indian history, a lesser-known tale from Indian mythology, an inspiring real-life story, a story with a shocking twist)"}. True stories must be true (real names, places, what really happened); say "it is said" where only tradition tells it.`;
+    : v.kind === "podcast"
+      ? `A podcast clip, the way today's trending Indian podcast Reels look: ONE host (character a) at a big studio microphone speaks straight to the viewer, in the first person, about ONE strong idea${v.topic ? ` on ${v.topic}` : " (money, career, discipline, habits, relationships, a surprising true fact, a life lesson)"}: a bold claim in the first line, then why, one real example, and a line people save and share. Every line is said by a (speaker a), never the narrator. Only true facts and numbers; no medical or money advice to buy anything. Shoot it like a podcast video: the same host in every picture, at the mic in a dark, warm studio with soft bokeh lights; vary the camera (a close-up of the face, a side angle, a wide shot with the mic, hands while talking, a reaction), one single picture each.`
+      : v.kind === "comedy"
+      ? `A short funny 3D animated cartoon skit (the Pixar-like look of today's most-liked Indian AI comedy Reels) between two characters (a and b) in an everyday Indian situation${v.topic ? ` about ${v.topic}` : " (family, office, college, a shop, relatives, a wedding, cricket, exams, traffic, a WhatsApp group...)"}: relatable, clean (no insults to any group, no politics, no religion jokes), a quick build-up and a punchline that lands, ideally a second twist at the very end. Each scene is one moment of the skit; speakers a and b talk (narrator only for one short line if needed).`
+      : `A complete short story${v.topic ? ` about ${v.topic}` : " (pick ONE: a moral story, a true story from Indian history, a lesser-known tale from Indian mythology, an inspiring real-life story, a story with a shocking twist)"}. True stories must be true (real names, places, what really happened); say "it is said" where only tradition tells it. A real person's family and others: by name ONLY when you are sure of the name; else "his wife", "the villagers" (a wrong name is worse than none).`;
   // a story or series part: a new picture every ~3 s (the way viral story Shorts cut), at most a minute; a skit: its moments
   const told = v.kind !== "comedy";
   const secs = v.seconds ?? (v.kind === "comedy" ? 45 : 50), words = Math.round(secs * 2.5), scenes = Math.max(5, Math.min(40, Math.round(secs / (told ? 3.2 : 6.5))));
@@ -110,7 +114,7 @@ ${v.idea ? `The plan for this video: ${v.idea}
 ` : ""}${v.note ? `IMPORTANT, the owner saw the earlier version${v.before ? ` ("${v.before}")` : ""} and asks: ${v.note}. Make it exactly so.
 ` : ""}
 Language: ${LANG[v.lang]}
-Spoken words in all: about ${words}, never more (the video is ${secs} seconds: a longer one loses people), in about ${scenes} scenes; ${told ? "a new picture with every scene: decide how many scenes and how long each is the way the most-watched story Reels do (they often change the picture every 2-4 seconds, so it never stands still)" : "each scene 1-2 short sentences"}.${secs > 90 ? " A longer video must still hold every second: a new turn or reveal at least every 20 seconds." : ""}
+Spoken words in all: about ${words}, never more (the video is ${secs} seconds: a longer one loses people), in about ${scenes} scenes; ${told ? "a new picture with every scene, each scene's say at most 8 words (about 3 seconds: a longer sentence is split into two scenes), so the picture changes every 2-4 seconds the way the most-watched story Reels do; hook.say at most 8 words too" : "each scene 1-2 short sentences"}.${secs > 90 ? " A longer video must still hold every second: a new turn or reveal at least every 20 seconds." : ""}
 
 What makes people watch to the end (follow it):
 - hook.say: the first sentence, said in the first 2 seconds: a shock, a question or a stake (never "once upon a time", never a greeting). hook.screen: the same idea in at most 7 words, Roman letters.
@@ -120,19 +124,22 @@ What makes people watch to the end (follow it):
 - ending.say: one short line: ${v.kind === "series" ? `"Part ${(ep?.part ?? 1) + 1} kal" style: follow Shubix so you do not miss it` : "follow Shubix for more such stories"}; ending.screen: Roman letters, like "Made with Shubix · Follow for Part ${(ep?.part ?? 1) + 1}"${v.kind === "series" ? "" : ' or "Made with Shubix · Follow for more"'}.
 
 For each scene:
-- say: the spoken words (speaker: narrator${v.kind === "comedy" ? ", a or b" : ""}).
-- visual: what the picture shows, in English, for a picture maker: who (by look, not only by name), what they do, where, the light and the feeling; one clear moment, vertical 9:16, no text in it.${told ? " Shoot it like an epic film: vary the shots (a close-up of a face, a wide shot, a detail like hands or water), dramatic light, the main person's look exactly as in characters." : ""}
+- say: the spoken words (speaker: ${v.kind === "podcast" ? "a, the host, for every line" : `narrator${v.kind === "comedy" ? ", a or b" : ""}`}).
+- visual: what the picture shows, in English, for a picture maker: who (by NAME whenever one of the characters is in it, so their look is kept, plus what they look like), what they do, where, the light and the feeling; one clear moment, one single picture (never a collage), vertical 9:16, no text in it: never a sign, board, plaque, poster, book page or screen with writing (the picture maker writes gibberish).${told && v.kind !== "podcast" ? " Shoot it like an epic film: vary the shots (a close-up of a face, a wide shot, a detail like hands or water), dramatic light, the main person's look exactly as in characters." : ""}
 - move, fx, grade: how this still picture comes alive, like a film editor would cut it: move = the camera (push-in on a face or a reveal, pull-out to show the place, pan or tilt across a wide shot, shake on shock, fights and the boom, still for a quiet moment; vary it from scene to scene); fx = what moves over it, only when it belongs in the moment (embers for war, fire and anger, rain for sorrow and storms, snow for cold, dust for desert and old times, mist for mystery and morning, glow for the divine and wonder, none most of the time); grade = the colour of the feeling (warm-gold, cool-blue, dark-red, night, sepia for the past, natural).
 - action: ${v.kind === "comedy" ? "what the speaker's body does while saying it (the cartoon is animated from it): talk (stand and talk), walk-in (walks into the scene; for one who was not there or walked out), walk-out (walks away: leaving, giving up, a huff), walk-to (walks up close to the other: confronting, a secret), jump (shock, joy, fear), turn-away (sulking, ignoring, shy), nod (agreeing); vary it like a real cartoon: a lot of movement, never only talk" : "talk"}.
 - place: in English, only the place of this scene with no person in it (like "a college exam hall, rows of desks, a wall clock, afternoon light"): ${v.kind === "comedy" ? "the cartoon's background, drawn empty" : "the setting"}.
+- say: numbers and years written as WORDS the way they are said (in Hindi "उन्नीस सौ अस्सी", "बाईस साल", "पचपन किलोमीटर"; never digits: the voice reads digits one by one).
 - say: ONLY the words said aloud: no stage directions, no names before them, nothing in brackets (never "Teacher (laughing): ..."); in Hindi or Marathi each speaker uses the verbs of their own gender (a girl: "मैं जाती हूँ", "मी जाते"; a boy: "मैं जाता हूँ", "मी जातो").
 - search: 2-4 English words to find a classic painting of this moment (like "Bhishma vow painting"), or "" when none would exist.
 - mood.
-characters: ${v.kind === "comedy" ? "a and b: name, look (cartoon look kept the same in every picture: age, face, hair, clothes, colours), voice (their gender) and speaker (the voice that fits them, never the narrator's or the other one's; from the narrator list in look)" : "the 1-2 main people of this video as a and b (only for the pictures: everything is still said by the narrator): name, look kept the same in every picture (age, face, hair, clothes, jewellery, colours; as the well-known version shows them) and voice"}.
+characters: ${v.kind === "podcast" ? "only a: the host (name, look kept the same in every picture: an Indian man or woman, age, face, hair, beard, clothes like a black t-shirt or a shirt, as real podcast hosts look; voice: their gender; speaker: the voice that fits them, from the narrator list in look)" : v.kind === "comedy" ? "a and b: name, look (cartoon look kept the same in every picture: age, face, hair, clothes, colours), voice (their gender) and speaker (the voice that fits them, never the narrator's or the other one's; from the narrator list in look)" : "the 1-2 main people of this video as a and b (only for the pictures: everything is still said by the narrator): name, look kept the same in every picture (age, face, hair, clothes, jewellery, colours; as the well-known version shows them) and voice"}.
+world: in English, for the picture maker: where and when this happens and who the people are, their skin, clothes and the look of the place (like "rural Bihar, India, 1960s: Indian villagers with brown skin, dhotis and cotton saris, mud houses, rocky hills"); every picture is drawn in it.
 title: YouTube title, 40-90 characters, curiosity, Roman letters, ends with #shorts${v.kind === "series" && ep ? `, starts with "${s?.name} Part ${ep.part}:"` : ""}.
 caption: 2-4 short lines: what the video is about (no spoilers), a question to make them comment, and that it was made with ${SHUBIX.split(" (")[0]} (free on shubix.in). No hashtags and no links in it.
 hashtags: 6-10, relevant, India.
-${lookRules(extra.voices ?? "")}
+${lookRules(extra.voices ?? "")}${v.kind === "podcast" ? `
+- for this podcast: captions "pop" or "kinetic" (two or three words at a time), key #FFD400 (the yellow key word of trending podcast Reels), text white, place lower, pictures "photo" or "cinematic"; narrator: the same voice as the host's speaker.` : ""}
 
 ${SHUBIX}
 Never reuse or lightly reword these earlier titles of ours: ${JSON.stringify(extra.recent).slice(0, 2500)}
@@ -140,7 +147,7 @@ ${extra.lessons}Answer only with the JSON asked for. Your own words; never copy 
 }
 
 function reviewPrompt(v: z.infer<typeof StoryIn>, script: StoryScriptT) {
-  return `You are a strict editor of viral Indian short videos. Score this ${v.kind} script 0-10 on each: hook (the first 2 seconds stop the scroll), conflict (stakes, tension that rises), emotion (a moment that hits), twist (a surprise or reveal; for a series part, the cliffhanger), ending (makes people follow, share or comment). 7 is average; 9-10 only for the best videos on YouTube Shorts. accurate: false if any name, relation, event or fact is wrong or invented${v.kind === "comedy" ? " or if any joke insults a group" : ""}. fixes: the concrete changes that would make it a 9 (say exactly what to change).
+  return `You are a strict editor of viral Indian short videos. Score this ${v.kind} script 0-10 on each: hook (the first 2 seconds stop the scroll), conflict (stakes, tension that rises), emotion (a moment that hits), twist (a surprise or reveal; for a series part, the cliffhanger), ending (makes people follow, share or comment). 7 is average; 9-10 only for the best videos on YouTube Shorts. accurate: false if any name, relation, date, number, distance, event or fact is wrong, invented or doubtful (check every real person's name and their family's names against what is well known: the wife, parents and children of a real person by their real names only)${v.kind === "comedy" ? " or if any joke insults a group, or if any line is said by the wrong character (one who speaks to or about themselves by their own name, or says what only the other knows)" : ""}. fixes: the concrete changes that would make it a 9 (say exactly what to change).
 
 The script: ${JSON.stringify(script).slice(0, 9000)}
 
@@ -167,6 +174,8 @@ export async function nextPart(brand: string, series: string): Promise<number> {
   return (posted.length ? Math.max(...posted) : 0) + 1;
 }
 
+/** the words said aloud in a script: its hook, scenes and ending */
+export const spokenWords = (s: Pick<StoryScriptT, "hook" | "scenes" | "ending">) => [s.hook.say, ...s.scenes.map((x) => x.say), s.ending.say].join(" ").split(/\s+/).filter(Boolean).length;
 const total = (r: z.output<typeof Review>) => (r.hook + r.conflict + r.emotion + r.twist + r.ending) / 5;
 
 /** one story's script: written, judged, written again when weak (at most twice), the best kept */
@@ -193,10 +202,14 @@ export async function storyScript(v: z.infer<typeof StoryIn>) {
   for (let round = 0; round < ai.scriptTries; round++) {
     const w = await askAiJson(text, StoryScript, "story_script", 300_000); model = w.model;
     const { data: review } = await askAiJson(reviewPrompt(v, w.data), Review, "story_review", 120_000, { model: ai.reviewModel });
-    const score = review.accurate ? total(review) : total(review) - 3;
+    // too long for its seconds (a 40 s video came out 69 s, qa 2026-12-02): weak, written again shorter
+    // Hindi and Marathi said in Devanagari (Roman Hindi sounds wrong to the Indian voice, 2026-12-02)
+    const roman = ["hindi", "marathi"].includes(v.lang) && w.data.scenes.filter((x) => !DEVANAGARI.test(x.say)).length > w.data.scenes.length / 4;
+    const said = spokenWords(w.data), most = Math.round((v.seconds ?? (v.kind === "comedy" ? 45 : 50)) * 2.5 * 1.15), long = said > most;
+    const score = (review.accurate ? total(review) : total(review) - 3) - (long ? 2 : 0) - (roman ? 3 : 0);
     if (!best || score > best.score) best = { script: w.data, score, review };
-    if (review.accurate && score >= ai.passScore) break;
-    text = `${prompt}\n\nYour last script scored ${score.toFixed(1)}/10${review.accurate ? "" : " and had a WRONG fact"}. Write it again, much stronger. The editor said: ${review.fixes.join(" | ")}\nThe last script: ${JSON.stringify(w.data).slice(0, 6000)}`;
+    if (review.accurate && !long && !roman && score >= ai.passScore) break;
+    text = `${prompt}\n\nYour last script scored ${score.toFixed(1)}/10${review.accurate ? "" : " and had a WRONG fact"}${long ? ` and was TOO LONG (${said} spoken words; at most ${most})` : ""}${roman ? " and its spoken lines (say) were in Roman letters: write every say in Devanagari" : ""}. Write it again, much stronger. The editor said: ${review.fixes.join(" | ")}\nThe last script: ${JSON.stringify(w.data).slice(0, 6000)}`;
   }
   // the narrator and each character always sound different (the AI may pick one voice twice)
   // only voices the admin has on
@@ -212,8 +225,13 @@ export const PictureIn = z.object({
   search: z.string().trim().max(80).default(""),
   style: z.enum(["classical", "cinematic", "comic", "anime", "watercolor", "3d", "photo"]),
   characters: z.array(z.object({ name: z.string().max(40), look: z.string().max(300) })).max(2).default([]),
+  /** the story's world (StoryScript.world): drawn in every picture */
+  world: z.string().trim().max(240).default(""),
   /** a cartoon character alone on a flat green background (the maker cuts it out and animates it) */
   cutout: z.boolean().default(false),
+  /** a cartoon's background: the place alone, drawn without the style's characters (people appeared behind the
+   * cartoon's own two, qa 2026-12-02) */
+  empty: z.boolean().default(false),
   skip: z.array(z.string().max(300)).max(40).default([]),
 });
 
@@ -234,7 +252,8 @@ export async function storyPicture(v: z.infer<typeof PictureIn>) {
     await spend("pictures", 1);
     const p = v.cutout
       ? `${style.prompt}. ${v.visual}. ONE character only, full body, standing, facing the viewer, centred, whole body inside the frame with space around it, on a plain flat pure green (#00ff00) background, no shadow, no ground, no other objects. No text.`
-      : promptFor(scene, style, v.characters);
+      : v.empty ? `${v.world ? `Setting: ${v.world}. ` : ""}${v.visual}. Style: ${style.name} animated film background art, an EMPTY set ready for characters to be put on it: no people, no characters, no animals, no faces, no hands, no text. Vertical 9:16, one single picture.`
+      : promptFor(scene, style, v.characters, v.world);
     // the reason shown in Admin (a plain error would be "An unexpected error occurred."); a classic painting tried
     // when the AI cannot draw it
     // flux's safety check sometimes refuses a harmless prompt ("NSFW": a cartoon "full body" on qa 2026-12-02): asked once

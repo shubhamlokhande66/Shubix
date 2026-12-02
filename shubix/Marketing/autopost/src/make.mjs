@@ -74,7 +74,7 @@ export async function makeVideo({ job, config, api, env = process.env, tmp, runM
   fs.mkdirSync(tmp, { recursive: true });
   // a story, a series part or a comedy cartoon: written by the server's AI, voiced, pictured and put together (story.mjs)
   let noPictures = false;
-  if (["story", "series", "comedy"].includes(job.plan?.kind) && api.story) {
+  if (["story", "series", "comedy", "podcast"].includes(job.plan?.kind) && api.story) {
     const [{ makeStory }, { renderCartoon }] = await Promise.all([import("./story.mjs"), import("./cartoon.mjs")]);
     try { return await makeStory({ job: { ...job, plan: { ...job.plan, note: job.remakeNote || undefined } }, config, api, tmp, log, rand, recentSongs, renderCartoon }); }
     catch (e) {

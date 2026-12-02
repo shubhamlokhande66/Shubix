@@ -125,14 +125,16 @@ export async function commons(scene: Scene, kind: "painting" | "photo", skip: Se
   if (!best) return null;
   return { data: await bytes(best.url, { headers: { "User-Agent": agent() } }, 45_000, MAX_IMAGE_BYTES, "image/"), source: "commons", credit: best.credit, ref: best.title };
 }
-export function promptFor(scene: Scene, style: ArtStyle, characters: { name: string; look: string }[]) {
+export function promptFor(scene: Scene, style: ArtStyle, characters: { name: string; look: string }[], world = "") {
   // a character is in the scene when any of its names is ("Devavrata (Bhishma)" is in "Devavrata raises his hand")
   const v = scene.visual.toLowerCase(), named = (n: string) => n.toLowerCase().split(/[^\p{L}]+/u).some((w) => w.length >= 4 && v.includes(w));
   const looks = characters.filter((c) => c.look && named(c.name)).map((c) => `${c.name} looks exactly like this: ${c.look}`);
   // the model reads the start of a prompt most carefully: the people's looks first (the same in every scene), then the
   // scene, then the style; nothing the scene does not ask for (a cat appeared in a lonely king's hall, qa 2026-12-02)
-  return [looks.length ? `${looks.join(". ")}.` : "", `${scene.visual}.`, `Style: ${style.prompt}.`,
-    "Only the people and things this scene names. Vertical 9:16, the main person large and in the centre. No text, no letters, no watermark."]
+  // the story's world (where, when and who the people are: "rural Bihar, 1960s, Indian villagers") in every picture, so
+  // a scene that names nobody still shows the right people (a Bihari villager drawn as a European man, qa 2026-12-02)
+  return [world ? `Setting: ${world}.` : "", looks.length ? `${looks.join(". ")}.` : "", `${scene.visual}.`, `Style: ${style.prompt}.`,
+    "Only the people and things this scene names. ONE single picture: no collage, no panels, no split screen. Vertical 9:16, the main person large and in the centre. No text, no letters, no watermark."]
     .filter(Boolean).join(" ").slice(0, 2000);
 }
 export async function flux(p: string): Promise<Picture> {
