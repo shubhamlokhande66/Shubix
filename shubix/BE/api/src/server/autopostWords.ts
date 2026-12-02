@@ -113,6 +113,15 @@ async function askOpenAIJson(text: string) {
 // what an answer costs: GPT-5's thinking is billed as output, its dearest part, so it thinks "low" unless a caller needs
 // more (a story script with GPT-5 at its default cost about Rs 8-10, up to Rs 20 with rewrites; owner, 2026-12-02)
 export type AiCost = { model?: string; effort?: "minimal" | "low" | "medium" | "high" };
+// a long dash (— or –) tells people at once that an AI wrote it (owner, 2026-12-02): never in anything the AI writes
+const HUMAN = "\n\nWrite like a person typing on a phone: never a long dash (— or –), use a comma or a full stop.";
+const dash = (s: string) => s.replace(/\s*[—–]\s*/g, ", ").replace(/ -- /g, ", ").replace(/,\s*,/g, ",").replace(/^\s*,\s*/, "").replace(/,\s*([.!?।])/g, "$1");
+export function dashless(v: unknown): unknown {
+  if (typeof v === "string") return dash(v);
+  if (Array.isArray(v)) return v.map(dashless);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dashless(x)]));
+  return v;
+}
 export async function askAiJson<S extends z.ZodTypeAny>(text: string, schema: S, name: string, timeoutMs = 120_000, cost: AiCost = {}): Promise<{ data: z.output<S>; model: string }> {
   const VideoWords = schema;
   const key = settings.openaiApiKey || env("OPENAI_API_KEY", "");
@@ -124,7 +133,7 @@ export async function askAiJson<S extends z.ZodTypeAny>(text: string, schema: S,
   const ask = (strict: boolean) => fetch(`${base}/responses`, {
     method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify({ model, store: false, ...(thinks ? { reasoning: { effort } } : {}),
-      input: strict ? text : `${text}\n\nReply with one JSON object only, with exactly these fields: ${JSON.stringify(jsonSchema(VideoWords))}`,
+      input: strict ? `${text}${HUMAN}` : `${text}${HUMAN}\n\nReply with one JSON object only, with exactly these fields: ${JSON.stringify(jsonSchema(VideoWords))}`,
       ...(strict ? { text: { format: { type: "json_schema", name, schema: closedSchema(jsonSchema(VideoWords), true), strict: true } } } : {}) }),
   }).catch((e) => { throw new AppError(`The words AI could not be reached (${(e as Error).name}).`, { code: "WORDS_AI_DOWN", status: 502 }); });
   const once = async (): Promise<{ parsed?: unknown; said: string; issues?: string }> => {
@@ -137,6 +146,7 @@ export async function askAiJson<S extends z.ZodTypeAny>(text: string, schema: S,
     const said = (resp.output ?? []).flatMap((o) => o.content ?? []).filter((c) => c.type === "output_text").map((c) => c.text ?? "").join("");
     let parsed: unknown;
     try { parsed = JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)); } catch { return { said, issues: "the answer was not one JSON object" }; }
+    parsed = dashless(parsed);
     const ok = VideoWords.safeParse(parsed);
     if (ok.success) return { parsed: ok.data, said };
     return { said, issues: ok.error.issues.slice(0, 5).map((i: z.ZodIssue) => `${i.path.join(".")}: ${i.message}`).join("; ") };

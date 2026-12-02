@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { run, seconds as durationOf } from "./finish.mjs";
 import { chooseSong } from "./make.mjs";
-import { STYLES, accentOf, captionEvents, lookCaptions, sentenceEvents, endEvents, followEvents, followAt } from "./overlay.mjs";
+import { STYLES, accentOf, captionEvents, popEvents, lookCaptions, sentenceEvents, endEvents, followEvents, followAt } from "./overlay.mjs";
 
 export const STORY_KINDS = ["story", "series", "comedy"];
 const VOICE_LANG = { hindi: "hi", hinglish: "hi", marathi: "mr", english: "en" };
@@ -19,7 +19,7 @@ const fontDir = () => FONT_DIRS.find((d) => fs.existsSync(d)) || "";
 
 /** the lines spoken, in order: the hook over the first picture, each scene, the ending over the last picture */
 // only the words said aloud: a stage direction the AI left in ("टीचर (हँसते हुए): ...") is never read out
-export const spoken = (s) => String(s || "").replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/^\s*[^\s:।]{1,24}\s*:\s*/, "").replace(/["“”]/g, "").replace(/\s+/g, " ").trim();
+export const spoken = (s) => String(s || "").replace(/\s*[—–]\s*/g, ", ").replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/^\s*[^\s:।]{1,24}\s*:\s*/, "").replace(/["“”]/g, "").replace(/\s+/g, " ").trim();
 export function linesOf(script) {
   const sc = script.scenes, last = sc.length - 1;
   return [
@@ -72,7 +72,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     }
     // a story: the sentence as said, white, 2 lines in the middle (the big Hindi story Reels); a skit: talking captions
     ev.push(...(look ? lookCaptions(l.say, l.start, l.dur - GAP, look, { y: capTop ? 560 : null })   // the AI's look for this video
-      : capTop ? captionEvents(l.say, l.start, l.dur - GAP, { y: 560, accent: accentOf(l.mood) }) : sentenceEvents(l.say, l.start, l.dur - GAP)));
+      : capTop ? popEvents(l.say, l.start, l.dur - GAP, { y: 560 }) : sentenceEvents(l.say, l.start, l.dur - GAP)));
   }
   const last = timeline[timeline.length - 1], total = last ? last.start + last.dur + 0.6 : 0, f = handle ? followAt(total) : null;
   if (f != null) ev.push(...followEvents(f, handle, { y: capTop ? 330 : 760 }));   // a cartoon: above its talking captions, never on the characters
@@ -83,10 +83,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 /** each line spoken (the narrator's or a character's voice), its length measured; a line without a voice fails the video */
 export async function voiceLines({ lines, script, lang, api, tmp, narrator = "male" }) {
   const gender = Object.fromEntries((script.characters || []).map((c) => [c.id, c.voice]));
+  // each speaker's own voice, as the AI chose it (the narrator's is the look's)
+  const own = { narrator: script.look?.narrator, ...Object.fromEntries((script.characters || []).map((c) => [c.id, c.speaker])) };
   let t = 0;
   const out = [];
   for (const [i, l] of lines.entries()) {
-    const wav = await api.voice(l.say, VOICE_LANG[lang] || "hi", path.join(tmp, `line${i}.wav`), { gender: l.speaker === "narrator" ? narrator : gender[l.speaker] || "male", mood: l.mood, pace: script.look?.pace, tone: script.look?.tone });
+    const wav = await api.voice(l.say, VOICE_LANG[lang] || "hi", path.join(tmp, `line${i}.wav`), { gender: l.speaker === "narrator" ? narrator : gender[l.speaker] || "male", mood: l.mood, voice: own[l.speaker] || undefined, pace: script.look?.pace, tone: script.look?.tone });
     const d = (await durationOf(wav)) + GAP;
     out.push({ ...l, wav, start: t, dur: d }); t += d;
   }

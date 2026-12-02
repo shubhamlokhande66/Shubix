@@ -9,6 +9,7 @@ import { db, parseId } from "../core/db";
 import { AppError, NotFoundError, ValidationFailed } from "../core/errors";
 import { probe, renderFfmpeg } from "../core/ffmpeg";
 import { round } from "@shubix/core/engine/core/py";
+import { SARVAM_V4_MODEL, SARVAM_V4_VOICES, isV4 } from "./sarvamVoices";
 
 /** Voices and voice-over (were voice/*.py, ai/script.py, api/voice.py): offline Windows voices (SAPI) and natural AI
  * voices (Gemini, OpenAI) behind one list, scripts the AI writes and the person edits, and the voice-over that re-times
@@ -215,14 +216,20 @@ export function sarvamLanguage(text: string, tag = "") {
 class SarvamVoice implements Engine {
   name = "sarvam"; prefix = "sarvam:";
   available() { return Boolean(settings.sarvamApiKey); }
-  async listVoices() { return this.available() ? SARVAM_VOICES.map(([n, c, g]) => ({ id: `${this.prefix}${n}`, name: `${n[0].toUpperCase()}${n.slice(1)} · ${c} (Indian, Hindi/Marathi)`, language: "multi", gender: g, provider: this.name })) : []; }
+  async listVoices() {
+    if (!this.available()) return [];
+    const old = SARVAM_VOICES.map(([n, c, g]) => ({ id: `${this.prefix}${n}`, name: `${n[0].toUpperCase()}${n.slice(1)} · ${c} (Indian, Hindi/Marathi)`, language: "multi", gender: g, provider: this.name }));
+    const human = SARVAM_V4_VOICES.map(([n, d, g]) => ({ id: `${this.prefix}${n}`, name: `${n.split("_")[0][0].toUpperCase()}${n.split("_")[0].slice(1)} · ${d}`, language: "multi", gender: g, provider: this.name }));
+    return [...old, ...human];
+  }
   async findVoice(_l: string, preferred: string | null = null) {
     const v = await this.listVoices();
     if (!v.length) throw new VoiceUnavailable("Indian AI voices need a Sarvam API key.");
     return v.find((x) => preferred && [x.id, x.name].includes(preferred)) ?? v[0];
   }
   private async request(text: string, speaker: string, language: string, pace: number, pitch: number): Promise<Buffer[]> {
-    const body = { text, language_code: language, speaker, model: settings.sarvamTtsModel, pace, pitch, speech_sample_rate: 24000, output_audio_codec: "wav", enable_preprocessing: true };
+    // the newer human-sounding voices (an underscore in the name) are on their own model
+    const body = { text, language_code: language, speaker, model: isV4(speaker) ? SARVAM_V4_MODEL : settings.sarvamTtsModel, pace, pitch, speech_sample_rate: 24000, output_audio_codec: "wav", enable_preprocessing: true };
     for (let attempt = 0; attempt < RATE_LIMIT_TRIES; attempt++) {
       let r: Response;
       try { r = await fetch("https://api.sarvam.ai/text-to-speech", { method: "POST", headers: { "api-subscription-key": settings.sarvamApiKey, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(120_000) }); }
@@ -240,7 +247,7 @@ class SarvamVoice implements Engine {
   }
   async synthesize(ssml: string, voiceId: string, out: string) {
     const name = voiceId.replace(this.prefix, "");
-    if (!SARVAM_VOICES.some(([n]) => n === name)) throw new VoiceUnavailable(`The voice '${voiceId.slice(0, 60)}' does not exist.`);
+    if (!SARVAM_VOICES.some(([n]) => n === name) && !isV4(name)) throw new VoiceUnavailable(`The voice '${voiceId.slice(0, 60)}' does not exist.`);
     const [text, speed, pitch] = ssmlToText(ssml);
     if (!text) throw new VoiceUnavailable("Nothing to say on this line.");
     const lang = sarvamLanguage(text, /xml:lang="([^"]+)"/.exec(ssml)?.[1] ?? ""), pace = Math.min(2, Math.max(0.5, speed)), tone = Math.min(0.5, Math.max(-0.5, pitch / 60));
