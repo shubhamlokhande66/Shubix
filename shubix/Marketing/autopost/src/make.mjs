@@ -1,6 +1,8 @@
 // Making the day's video: the plan's song (the brand's own, its mood suiting the topic, the least used), its clips (the
 // brand's own first, least used; then free stock for the topic), the brand's maker (for Shubix: its studio), then the
 // finish (hook, before/after) and the video kept at a public address, ready to approve. Nothing here knows the brand.
+const KIND_MOOD = { "app-demo": "tech", tip: "tip", "why-shubix": "tech", "before-after": "epic", reel: "travel", "copy-style": "funny" };   // the captions' key-word colour by what the video is
+import { accentOf } from "./overlay.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
@@ -63,7 +65,7 @@ export async function aiWords(api, plan, { seconds, clips, song, credit = "", lo
     log(`words by AI: "${w.title}"`);
     return { hook: w.hook.screen.slice(0, 90), say: (w.hook.say || w.hook.screen).slice(0, 200), voice, end, tips: (w.points || []).slice(0, 4), title: w.title.slice(0, 100),
       steps: plan.kind === "app-demo" ? demoSteps(plan.lang, w.steps || []) : [],
-      caption: w.caption, credit, hashtags: w.hashtags || [] };
+      caption: w.caption, credit, hashtags: w.hashtags || [], look: w.look || null };
   } catch (e) { log(`words: brand.json's (${e.message})`); return null; }
 }
 
@@ -124,14 +126,14 @@ export async function makeVideo({ job, config, api, env = process.env, tmp, runM
   const shaped = path.join(tmp, "shaped.mp4");
   // the hook spoken (an Indian voice in the plan's language): without a voice the video still goes, silent of it
   let voice = null;
-  if (api.voice && words.say) try { voice = await api.voice(words.say, words.voice, path.join(tmp, "voice.wav")); } catch (e) { log(`no voice: ${e.message}`); }
+  if (api.voice && words.say) try { voice = await api.voice(words.say, words.voice, path.join(tmp, "voice.wav"), { pace: words.look?.pace, tone: words.look?.tone }); } catch (e) { log(`no voice: ${e.message}`); }
   // an app demo's steps, each said (a step without its voice is still shown, as long as its words take to read)
   let demo = null;
   if (demoKind && made.recording && words.steps?.length) {
     const steps = [];
     for (const [i, s] of words.steps.entries()) {
       let wav = null;
-      if (api.voice) try { wav = await api.voice(s.say, words.voice, path.join(tmp, `step${i}.wav`)); } catch (e) { log(`step ${i + 1} not voiced: ${e.message}`); }
+      if (api.voice) try { wav = await api.voice(s.say, words.voice, path.join(tmp, `step${i}.wav`), { pace: words.look?.pace, tone: words.look?.tone }); } catch (e) { log(`step ${i + 1} not voiced: ${e.message}`); }
       steps.push({ ...s, wav, dur: wav ? await durOf(wav) : Math.max(1.6, s.say.split(/\s+/).length * 0.38) });
     }
     demo = { steps, introDur: voice ? await durOf(voice) : 2, taps: made.taps || {}, view: made.view };
@@ -139,7 +141,7 @@ export async function makeVideo({ job, config, api, env = process.env, tmp, runM
   await finish({ reel, out: shaped, hook: words.hook, kind: plan.kind, raw: files, tmp, recording: made.recording, marks: made.marks, song: cut, ref: refFile, tips: words.tips, demo });
   // on top (polish): the lines spoken with their talking captions, the FOLLOW pop-up, the steps, Like · Share · Follow
   const lines = [...(voice ? [{ wav: voice, at: 0.25, text: words.say }] : []), ...(demo?.timeline || []).filter((s) => s.wav).map((s) => ({ wav: s.wav, at: s.start + 0.15, text: s.say }))];
-  const top = { voices: lines, end: words.end, handle: config.handle || "", cta: config.cta?.[plan.lang], steps: demo?.timeline || [], best: demo?.best ?? null, capY: demo?.timeline ? 1820 : 1250, tmp };
+  const top = { voices: lines, end: words.end, handle: config.handle || "", cta: config.cta?.[plan.lang], steps: demo?.timeline || [], best: demo?.best ?? null, capY: demo?.timeline ? 1820 : 1250, accent: accentOf(KIND_MOOD[plan.kind] || plan.mood), look: words.look || null, tmp };
   const final = path.join(tmp, "final.mp4");
   const seconds = await polish({ video: shaped, out: final, ...top });
   const videoUrl = await api.uploadVideo(job.jobId, final);

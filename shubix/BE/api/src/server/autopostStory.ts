@@ -3,6 +3,7 @@ import { mainDb } from "./core/db";
 import { AppError } from "./core/errors";
 import { getAutopostState } from "./autopostJobs";
 import { askAiJson } from "./autopostWords";
+import { Look, LOOK_RULES } from "./autopostLook";
 
 /**
  * Autopost's stories (Marketing/autopost: kinds "story", "series", "comedy"): a 45-60 s vertical video told by a voice
@@ -45,6 +46,8 @@ export const StoryScript = z.object({
   ending: z.object({ screen: Roman(70), say: T(240) }),
   caption: T(900),
   hashtags: z.array(T(40)).transform((a) => a.map((h) => (h.startsWith("#") ? h : `#${h}`).replace(/\s+/g, "")).filter((h) => h.length > 2).slice(0, 12)),
+  /** how it looks and sounds: the AI decides for each video (autopostLook.ts) */
+  look: Look,
 });
 export type StoryScriptT = z.output<typeof StoryScript>;
 
@@ -89,7 +92,7 @@ Be faithful to the source: names, relations and events exactly as it tells them;
       : `A complete short story${v.topic ? ` about ${v.topic}` : " (pick ONE: a moral story, a true story from Indian history, a lesser-known tale from Indian mythology, an inspiring real-life story, a story with a shocking twist)"}. True stories must be true (real names, places, what really happened); say "it is said" where only tradition tells it.`;
   // a story or series part: a new picture every ~3 s (the way viral story Shorts cut), at most a minute; a skit: its moments
   const told = v.kind !== "comedy";
-  const secs = Math.min(told ? 60 : 300, v.seconds ?? (v.kind === "comedy" ? 45 : 50)), words = Math.round(secs * 2.5), scenes = Math.max(5, Math.min(40, Math.round(secs / (told ? 3.2 : 6.5))));
+  const secs = v.seconds ?? (v.kind === "comedy" ? 45 : 50), words = Math.round(secs * 2.5), scenes = Math.max(5, Math.min(40, Math.round(secs / (told ? 3.2 : 6.5))));
   return `You are India's best short-video storyteller. Write the script of ONE ${secs} second vertical video (Instagram Reel, YouTube Short).
 
 ${what}
@@ -97,7 +100,7 @@ ${v.idea ? `The plan for this video: ${v.idea}
 ` : ""}${v.note ? `IMPORTANT, the owner saw the earlier version${v.before ? ` ("${v.before}")` : ""} and asks: ${v.note}. Make it exactly so.
 ` : ""}
 Language: ${LANG[v.lang]}
-Spoken words in all: about ${words} (${secs} seconds), in about ${scenes} scenes; ${told ? "each scene ONE short, punchy sentence (6-9 words): a new picture comes with every sentence, so the video never stands still" : "each scene 1-2 short sentences"}.${secs > 90 ? " A longer video must still hold every second: a new turn or reveal at least every 20 seconds." : ""}
+Spoken words in all: about ${words} (${secs} seconds), in about ${scenes} scenes; ${told ? "a new picture with every scene: decide how many scenes and how long each is the way the most-watched story Reels do (they often change the picture every 2-4 seconds, so it never stands still)" : "each scene 1-2 short sentences"}.${secs > 90 ? " A longer video must still hold every second: a new turn or reveal at least every 20 seconds." : ""}
 
 What makes people watch to the end (follow it):
 - hook.say: the first sentence, said in the first 2 seconds: a shock, a question or a stake (never "once upon a time", never a greeting). hook.screen: the same idea in at most 7 words, Roman letters.
@@ -115,6 +118,7 @@ characters: ${v.kind === "comedy" ? "a and b: name, look (cartoon look kept the 
 title: YouTube title, 40-90 characters, curiosity, Roman letters, ends with #shorts${v.kind === "series" && ep ? `, starts with "${s?.name} Part ${ep.part}:"` : ""}.
 caption: 2-4 short lines: what the video is about (no spoilers), a question to make them comment, and that it was made with ${SHUBIX.split(" (")[0]} (free on shubix.in). No hashtags and no links in it.
 hashtags: 6-10, relevant, India.
+${LOOK_RULES}
 
 ${SHUBIX}
 Never reuse or lightly reword these earlier titles of ours: ${JSON.stringify(extra.recent).slice(0, 2500)}
@@ -183,7 +187,7 @@ export async function storyScript(v: z.infer<typeof StoryIn>) {
 export const PictureIn = z.object({
   visual: z.string().trim().min(3).max(600),
   search: z.string().trim().max(80).default(""),
-  style: z.enum(["classical", "cinematic", "comic", "anime", "watercolor", "3d"]),
+  style: z.enum(["classical", "cinematic", "comic", "anime", "watercolor", "3d", "photo"]),
   characters: z.array(z.object({ name: z.string().max(40), look: z.string().max(300) })).max(2).default([]),
   /** a cartoon character alone on a flat green background (the maker cuts it out and animates it) */
   cutout: z.boolean().default(false),

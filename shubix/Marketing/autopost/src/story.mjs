@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { run, seconds as durationOf } from "./finish.mjs";
 import { chooseSong } from "./make.mjs";
-import { STYLES, captionEvents, endEvents, followEvents, followAt } from "./overlay.mjs";
+import { STYLES, accentOf, captionEvents, lookCaptions, sentenceEvents, endEvents, followEvents, followAt } from "./overlay.mjs";
 
 export const STORY_KINDS = ["story", "series", "comedy"];
 const VOICE_LANG = { hindi: "hi", hinglish: "hi", marathi: "mr", english: "en" };
@@ -40,7 +40,7 @@ const ts = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60,
 const assText = (s) => String(s).replace(/[{}]/g, "").replace(/\n/g, "\\N");
 
 /** the captions, the hook and the end card as one ASS file (libass: right shaping for Devanagari, outlines, boxes) */
-export function assOf(timeline, { brandLine = "shubix.in", capTop = false, handle = "", cta } = {}) {
+export function assOf(timeline, { brandLine = "shubix.in", capTop = false, handle = "", cta, look = null } = {}) {
   const head = `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${W}
@@ -68,8 +68,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur + 0.6)},Brand,,0,0,0,,{\\fad(200,0)}${assText(brandLine)}`);
       continue;
     }
-    // the spoken words word by word, the word said in yellow (the talking-captions look; overlay.mjs)
-    ev.push(...captionEvents(l.say, l.start, l.dur - GAP, { y: capTop ? 560 : 1250 }));
+    // a story: the sentence as said, white, 2 lines in the middle (the big Hindi story Reels); a skit: talking captions
+    ev.push(...(look ? lookCaptions(l.say, l.start, l.dur - GAP, look, { y: capTop ? 560 : null })   // the AI's look for this video
+      : capTop ? captionEvents(l.say, l.start, l.dur - GAP, { y: 560, accent: accentOf(l.mood) }) : sentenceEvents(l.say, l.start, l.dur - GAP)));
   }
   const last = timeline[timeline.length - 1], total = last ? last.start + last.dur + 0.6 : 0, f = handle ? followAt(total) : null;
   if (f != null) ev.push(...followEvents(f, handle, { y: capTop ? 1300 : 760 }));
@@ -83,7 +84,7 @@ export async function voiceLines({ lines, script, lang, api, tmp, narrator = "ma
   let t = 0;
   const out = [];
   for (const [i, l] of lines.entries()) {
-    const wav = await api.voice(l.say, VOICE_LANG[lang] || "hi", path.join(tmp, `line${i}.wav`), { gender: l.speaker === "narrator" ? narrator : gender[l.speaker] || "male", mood: l.mood });
+    const wav = await api.voice(l.say, VOICE_LANG[lang] || "hi", path.join(tmp, `line${i}.wav`), { gender: l.speaker === "narrator" ? narrator : gender[l.speaker] || "male", mood: l.mood, pace: script.look?.pace, tone: script.look?.tone });
     const d = (await durationOf(wav)) + GAP;
     out.push({ ...l, wav, start: t, dur: d }); t += d;
   }
@@ -165,7 +166,8 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   log(`voice: ${timeline.length} lines, ${total.toFixed(1)} s`);
   const voice = await voiceTrack(timeline, path.join(tmp, "voice.wav"), tmp);
 
-  const style = plan.kind === "series" ? (S.seriesStyle || "classical") : plan.kind === "comedy" ? "comic" : (S.storyStyle || "cinematic");
+  // the pictures' look: the AI's choice for this video (a cartoon skit keeps its comic look: its characters are cut out)
+  const style = plan.kind === "comedy" ? "comic" : script.look?.pictures || (plan.kind === "series" ? (S.seriesStyle || "classical") : (S.storyStyle || "cinematic"));
   const credits = new Set();
   let silent;
   if (plan.kind === "comedy" && renderCartoon) {
@@ -196,7 +198,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   } catch (e) { log(`no song under the story: ${e.message}`); }
 
   const ass = path.join(tmp, "captions.ass");
-  fs.writeFileSync(ass, assOf(timeline, { brandLine: "Free on shubix.in", capTop: plan.kind === "comedy" && !!renderCartoon, handle: config.handle || "", cta: config.cta?.[plan.lang] }));   // a cartoon: above the characters
+  fs.writeFileSync(ass, assOf(timeline, { brandLine: "Free on shubix.in", capTop: plan.kind === "comedy" && !!renderCartoon, handle: config.handle || "", cta: config.cta?.[plan.lang], look: script.look || null }));   // a cartoon: above the characters
   const final = path.join(tmp, "final.mp4");
   // a whoosh where the picture changes (a story; a cartoon makes its own moves), a boom on the hook and the ending
   let sfx = null; try { sfx = await sfxFiles(tmp); } catch (e) { log(`no sound effects: ${e.message}`); }

@@ -29,8 +29,8 @@ describe("story videos", () => {
     assert.match(a, /,Hook,.*Ek vachan jo itihaas badal gaya/);
     assert.match(a, /,End,.*Made with Shubix · Follow for Part 2/);
     assert.match(a, /,Brand,.*Free on shubix\.in/);
-    assert.match(a, /,Talk,.*शांतनु/);   // the talking captions, word by word
-    assert.doesNotMatch(a, /,Talk,.*Shubix को फॉलो/);   // the ending is a card, not a caption
+    assert.match(a, /,Sub,.*शांतनु/);   // the story's subtitles, the sentence as said
+    assert.doesNotMatch(a, /,Sub,.*Shubix को फॉलो/);   // the ending is a card, not a caption
     const b = assOf(tl, { brandLine: "Free on shubix.in", handle: "@shubix_studio", cta: ["Like", "Share", "Follow"] });
     for (const x of ["FOLLOW", "@shubix_studio", ",Label,"]) assert.ok(b.includes(x), x);   // the FOLLOW pop-up and Like · Share · Follow
   });

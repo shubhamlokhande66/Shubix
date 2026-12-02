@@ -130,7 +130,9 @@ export async function finish({ reel, out, hook, kind, raw = [], tmp, recording =
  * their times with the song quieter under them, their words as captions word by word, a FOLLOW pop-up with a ringing
  * bell in the middle (just before `best`, the best moment, when it is known), an app demo's step labels and taps, and
  * the end: Like · Share · Follow, the handle and the free line (`end`). `voice` + `say`: one line at 0.25 s. */
-export async function polish({ video, out, voice = null, say = "", voices = null, end = "", tmp, handle = "", cta, steps = [], best = null, capY = 1560 }) {
+// an app demo: the captions stay under the phone (the phone fills the middle); everything else is the AI's look
+const demoLook = (look, steps) => (look && steps?.length ? { ...look, place: null } : look);
+export async function polish({ video, out, voice = null, say = "", voices = null, end = "", tmp, handle = "", cta, steps = [], best = null, capY = 1560, accent, look = null }) {
   fs.mkdirSync(tmp, { recursive: true });
   const { overlayAss, assFilter, followAt } = await import("./overlay.mjs");
   const len = await seconds(video);
@@ -138,7 +140,7 @@ export async function polish({ video, out, voice = null, say = "", voices = null
   for (const v of voices || (voice ? [{ wav: voice, at: 0.25, text: say }] : [])) if (v?.wav) list.push({ ...v, dur: await seconds(v.wav) });
   const ass = path.join(tmp, `overlay-${path.basename(out, ".mp4")}.ass`);
   fs.writeFileSync(ass, overlayAss({ len, lines: list.map((v) => ({ text: v.text || "", start: v.at, dur: v.dur })), follow: handle ? followAt(len, best) : null,
-    handle: handle || "", cta, free: end, steps, capY }));
+    handle: handle || "", cta, free: end, steps, capY, accent, look: demoLook(look, steps) }));
   const vf = `[0:v]${assFilter(ass)}[v]`;
   const duck = list.map((v) => `between(t,${v.at.toFixed(2)},${(v.at + v.dur + 0.2).toFixed(2)})`).join("+");
   const a = list.length

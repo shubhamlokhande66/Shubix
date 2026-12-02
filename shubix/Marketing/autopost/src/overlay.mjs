@@ -13,6 +13,10 @@ export const W = 1080, H = 1920;
 const DEVANAGARI = /[\u0900-\u097F]/;
 const YELLOW = "&H000AD6FF&", RED = "&H004030FF&", WHITE = "&H00FFFFFF&", DARK = "&H00141414&";
 
+/** the key word's colour, from what the video feels like (not one colour for all): ASS colours are &HBBGGRR& */
+const ACCENTS = { epic: "&H0030A0FF&", tense: "&H003C3CFF&", sad: WHITE, calm: WHITE, love: "&H00B469FF&", happy: "&H0066E07A&",
+  funny: "&H0000D7FF&", tech: "&H00FFE04A&", tip: "&H00FFE04A&", money: "&H0066E07A&", travel: "&H00FFC85A&", wedding: "&H0080C8FF&" };
+export const accentOf = (mood) => ACCENTS[String(mood || "").toLowerCase()] || WHITE;
 export const ts = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = (s % 60).toFixed(2).padStart(5, "0"); return `${h}:${String(m).padStart(2, "0")}:${x}`; };
 const clean = (s) => String(s).replace(/[{}\\]/g, "").replace(/\s+/g, " ").trim();
 const font = (s) => (DEVANAGARI.test(s) ? "Noto Sans Devanagari" : path.basename(FONT, path.extname(FONT)) === "poppins" ? "Poppins" : "DejaVu Sans");
@@ -36,21 +40,80 @@ export function groups(words, most = 2, letters = 14) {
   return out;
 }
 
-/** the caption events of one spoken line: one event per word, the group shown, the word said marked */
-export function captionEvents(text, start, dur, { y = 1250 } = {}) {
-  const ev = [];
-  for (const g of groups(wordTimes(text, start, dur))) {
+/** the caption events of one spoken line, the way podcast Reels show them ("kinetic" captions): a few words at a time,
+ * the small words in a line on top and the group's key word (its longest) very big and heavy under them, white with a
+ * soft shadow; the small words come in first and the key word pops in when it is said */
+export function captionEvents(text, start, dur, { y = 1250, accent = WHITE, colour = WHITE, keywords = [], scale = 1 } = {}) {
+  const ev = [], isKey = keyTest(keywords);
+  for (const g of groups(wordTimes(text, start, dur), 4, 26)) {
+    const all = g.map((x) => x.w).join(" "), f = font(all), deva = DEVANAGARI.test(all), end = g[g.length - 1].to;
+    let k = g.findIndex((x) => isKey(x.w));   // the AI's key word, else the longest
+    if (k < 0) { k = 0; g.forEach((x, i) => { if (bare(x.w).length >= bare(g[k].w).length) k = i; }); }
+    const key = g[k], small = g.filter((_, i) => i !== k).map((x) => x.w).join(" ");
+    const big = Math.round((key.w.length > 9 ? (deva ? 104 : 116) : (deva ? 124 : 150)) * scale);
+    const keyAt = Math.max(0, Math.round((key.from - g[0].from) * 1000));
+    const line1 = small ? `{\\fs${Math.round((deva ? 58 : 62) * scale)}\\fsp0\\c${colour}}${small}\\N` : "";
+    ev.push(`Dialogue: 2,${ts(g[0].from)},${ts(end)},Talk,,0,0,0,,{\\an2\\pos(${W / 2},${y})\\fn${f}\\fad(60,0)}${line1}{\\fs${big}\\fsp${deva ? 0 : -3}\\c${accent}\\alpha&HFF&\\fscx70\\fscy70\\t(${keyAt},${keyAt + 1},\\alpha&H00&)\\t(${keyAt},${keyAt + 110},\\fscx108\\fscy108)\\t(${keyAt + 110},${keyAt + 180},\\fscx100\\fscy100)}${key.w}`);
+  }
+  return ev;
+}
+
+const bare = (w) => String(w).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+const keyTest = (keywords) => { const k = new Set((keywords || []).map(bare).filter(Boolean)); return (w) => k.has(bare(w)); };
+/** "RRGGBB" (the AI's colour) -> an ASS colour (&H00BBGGRR&) */
+export const assColour = (hex, d = WHITE) => (/^[0-9A-Fa-f]{6}$/.test(String(hex || "")) ? `&H00${hex.slice(4, 6)}${hex.slice(2, 4)}${hex.slice(0, 2)}&`.toUpperCase() : d);
+
+/** karaoke captions: 2-3 words at a time, the word being said in the key colour and a little bigger */
+export function karaokeEvents(text, start, dur, { y = 1250, colour = WHITE, accent = YELLOW, scale = 1 } = {}) {
+  const ev = [], size = Math.round(112 * scale);
+  for (const g of groups(wordTimes(text, start, dur), 3, 18)) {
     const f = font(g.map((x) => x.w).join(" ")), end = g[g.length - 1].to;
     g.forEach((x, i) => {
-      const body = g.map((o, k) => (k === i ? `{\\c${YELLOW}\\fscx112\\fscy112}${o.w}{\\c${WHITE}\\fscx100\\fscy100}` : o.w)).join(" ");
-      const pop = i === 0 ? "\\fscx60\\fscy60\\t(0,80,\\fscx112\\fscy112)\\t(80,150,\\fscx100\\fscy100)" : "";   // a bounce in
-      ev.push(`Dialogue: 2,${ts(x.from)},${ts(i === g.length - 1 ? end : g[i + 1].from)},Talk,,0,0,0,,{\\an5\\pos(${W / 2},${y})\\fn${f}${pop}}${body}`);
+      const body = g.map((o, k) => (k === i ? `{\\c${accent}\\fscx112\\fscy112}${o.w}{\\c${colour}\\fscx100\\fscy100}` : o.w)).join(" ");
+      const pop = i === 0 ? "\\fscx60\\fscy60\\t(0,80,\\fscx112\\fscy112)\\t(80,150,\\fscx100\\fscy100)" : "";
+      ev.push(`Dialogue: 2,${ts(x.from)},${ts(i === g.length - 1 ? end : g[i + 1].from)},Talk,,0,0,0,,{\\an5\\pos(${W / 2},${y})\\fn${f}\\fs${size}\\c${colour}${pop}}${body}`);
     });
   }
   return ev;
 }
 
-const BELL = "m 0 -46 b 26 -46 34 -24 34 0 l 34 22 l 46 34 l -46 34 l -34 22 l -34 0 b -34 -24 -26 -46 0 -46 m 12 40 b 12 54 -12 54 -12 40";
+/** one spoken line's captions the way the AI's look for this video says (BE/api autopostLook.ts): its kind of captions,
+ * place, size, colours and key words; with no look, kinetic white captions */
+export function lookCaptions(text, start, dur, look = null, { y: y0 = null } = {}) {
+  const l = look || {}, scale = { small: 0.8, medium: 1, big: 1.2 }[l.size] || 1;
+  const y = y0 ?? { upper: 560, middle: 1080, lower: 1420 }[l.place] ?? 1250;
+  const colour = assColour(l.text), key = assColour(l.key), accent = assColour(l.accent, YELLOW), keywords = l.keywords || [];
+  const hi = key !== colour ? key : accent;   // the colour the key words stand out in
+  if (l.captions === "sentence") return sentenceEvents(text, start, dur, { y, colour, accent: hi, keywords, scale });
+  if (l.captions === "karaoke") return karaokeEvents(text, start, dur, { y, colour, accent: hi, scale });
+  return captionEvents(text, start, dur, { y, colour, accent: key, keywords, scale });
+}
+
+/** a story's subtitles, the way the big Hindi story Reels show them: the sentence as it is said (its own script:
+ * Devanagari for Hindi/Marathi), white with a thick black outline, at most 2 lines in the middle, a part at a time */
+export function sentenceEvents(text, start, dur, { y = 1120, line = 30, colour = WHITE, accent = null, keywords = [], scale = 1 } = {}) {
+  const isKey = keyTest(keywords), say = (o) => (accent && isKey(o.w) ? `{\\c${accent}}${o.w}{\\c${colour}}` : o.w);
+  const words = wordTimes(text, start, dur), parts = []; let p = [];
+  for (const x of words) {
+    if (p.length && [...p, x].map((o) => o.w).join(" ").length > line * 2) { parts.push(p); p = []; }
+    p.push(x);
+    if (/[.!?।]$/.test(x.w) && p.map((o) => o.w).join(" ").length > line) { parts.push(p); p = []; }
+  }
+  if (p.length) parts.push(p);
+  return parts.map((g) => {
+    const t = g.map((o) => o.w).join(" ");
+    let body = g.map(say).join(" ");
+    if (t.length > line) {   // two lines, broken at the word nearest the middle
+      let best = 1, gap = Infinity;
+      for (let k = 1; k < g.length; k++) { const a = g.slice(0, k).map((o) => o.w).join(" ").length, d = Math.abs(a - t.length / 2); if (d < gap) { gap = d; best = k; } }
+      body = `${g.slice(0, best).map(say).join(" ")}\\N${g.slice(best).map(say).join(" ")}`;
+    }
+    const sc = scale !== 1 ? `\\fscx${Math.round(scale * 100)}\\fscy${Math.round(scale * 100)}` : "";
+    return `Dialogue: 2,${ts(g[0].from)},${ts(g[g.length - 1].to)},Sub,,0,0,0,,{\\an5\\pos(${W / 2},${y})\\fn${font(t)}\\c${colour}${sc}\\fad(80,0)}${body}`;
+  });
+}
+
+const BELL ="m 0 -46 b 26 -46 34 -24 34 0 l 34 22 l 46 34 l -46 34 l -34 22 l -34 0 b -34 -24 -26 -46 0 -46 m 12 40 b 12 54 -12 54 -12 40";
 const HEART = "m 0 34 b -66 -8 -50 -60 0 -26 b 50 -60 66 -8 0 34";
 const SHARE = "m -44 34 l -44 6 b -44 -18 -26 -24 0 -24 l 0 -46 l 46 -8 l 0 30 l 0 8 b -22 8 -38 14 -44 34";
 const CIRCLE = (r) => `m 0 ${-r} b ${r * 0.55} ${-r} ${r} ${-r * 0.55} ${r} 0 b ${r} ${r * 0.55} ${r * 0.55} ${r} 0 ${r} b ${-r * 0.55} ${r} ${-r} ${r * 0.55} ${-r} 0 b ${-r} ${-r * 0.55} ${-r * 0.55} ${-r} 0 ${-r}`;
@@ -104,7 +167,8 @@ const style = (name, size, colour, { box = false, bord = 7, shad = 3, back = "&H
   `Style: ${name},Poppins,${size},${colour},${colour},${outline},${back},1,0,0,0,100,100,0,0,${box ? 3 : 1},${bord},${shad},5,40,40,40,1`;
 /** the styles these events use (a story's ASS file adds them to its own) */
 export const STYLES = [
-  style("Talk", 112, "&H00FFFFFF", { bord: 11, shad: 6, back: "&H80000000" }),
+  style("Talk", 150, "&H00FFFFFF", { bord: 2, shad: 5, back: "&H70000000", outline: "&H50000000" }),
+  style("Sub", 62, "&H00FFFFFF", { bord: 6, shad: 2, back: "&H80000000" }),
   style("Follow", 72, "&H00FFFFFF", { box: true, bord: 22, shad: 0, outline: "&H004030FF" }),
   style("Handle", 50, "&H00FFFFFF", { bord: 5, shad: 2 }),
   style("Label", 46, "&H00FFFFFF", { bord: 4, shad: 2 }),
@@ -114,7 +178,7 @@ export const STYLES = [
 ].join("\n");
 
 /** the whole ASS file: captions of every spoken line, the FOLLOW pop-up, the steps and the end */
-export function overlayAss({ len, lines = [], follow = null, handle = "@shubix", cta, free, steps = [], capY = 1250 }) {
+export function overlayAss({ len, lines = [], follow = null, handle = "@shubix", cta, free, steps = [], capY = 1250, accent, look = null }) {
   const head = `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${W}
@@ -130,7 +194,7 @@ ${STYLES}
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
   const ev = [];
-  for (const l of lines) if (clean(l.text)) ev.push(...captionEvents(l.text, l.start, l.dur, { y: capY }));
+  for (const l of lines) if (clean(l.text)) ev.push(...(look ? lookCaptions(l.text, l.start, l.dur, look, { y: look.place ? null : capY }) : captionEvents(l.text, l.start, l.dur, { y: capY, accent })));
   ev.push(...stepEvents(steps));
   if (follow != null && follow > 0.5 && follow < len - 5) ev.push(...followEvents(follow, handle));
   if (len >= 6) ev.push(...endEvents(len, { handle, cta, free }));
