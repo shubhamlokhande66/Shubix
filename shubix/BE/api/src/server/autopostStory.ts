@@ -228,6 +228,7 @@ export async function storyPicture(v: z.infer<typeof PictureIn>) {
       if (!pic) throw new AppError((e as Error).message.slice(0, 260), { code: "STORY_PICTURE_AI", status: 502 });
     }
   }
+  if (!pic) throw new AppError("No picture could be made.", { code: "STORY_PICTURE_AI", status: 502 });
   const img = sharp(pic.data, { limitInputPixels: 40_000_000 }).rotate();
   const out = v.cutout ? await img.resize(1024, 1024, { fit: "contain", background: "#00ff00" }).png().toBuffer()
     : await img.resize(1080, 1920, { fit: "cover", position: sharp.strategy.attention }).jpeg({ quality: 86 }).toBuffer();
