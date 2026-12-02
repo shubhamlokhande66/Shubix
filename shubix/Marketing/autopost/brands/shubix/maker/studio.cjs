@@ -4,7 +4,7 @@
 // (BASE, `pnpm start` in FE/web-app); no API is needed: nobody has to sign in and the model files come from BE/api.
 //   BASE=http://localhost:3001 PLAYWRIGHT=<playwright-core> CHANNEL=chrome node studio.cjs [--record=<dir>] [--ref=<reel>] <song> <out.mp4> <clip>...
 // --record: the screen is filmed while the studio works (a video showing Shubix itself: its path is given back).
-// --phone (with --record): filmed as on a phone (412x915, the phone's step-by-step screens tapped through like a person:
+// --phone (with --record): filmed as on a phone (540x1196, the phone's step-by-step screens tapped through like a person:
 // Let's Start, the song, Next, the clips); each step's time is in `marks` and where the finger went in `taps` (the
 // finish shows a tap ring there and says each step).
 // --ref: Copy a Reel: once the Reel is made, this Reel's style (cuts, moves, look) is copied onto the clips, and the copy
@@ -26,9 +26,11 @@ const say = (s) => console.log(`[maker] ${s}`);
     args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
     // in a container /dev/shm is small (64 MB): Chrome's shared memory goes to /tmp instead, or a big page crashes
     '--disable-dev-shm-usage'] });
-  const phone = !!(opt.record && opt.phone), view = phone ? { width: 412, height: 915 } : { width: 1300, height: 1000 };
-  const ctx = await browser.newContext({ viewport: view, acceptDownloads: true, ...(phone ? { deviceScaleFactor: 2 } : {}),
-    ...(opt.record ? { recordVideo: { dir: path.resolve(opt.record), size: phone ? { width: 824, height: 1830 } : view } } : {}) });
+  // the film is the page at its own size: a film bigger than the page left the page in its top-left corner and the rest
+  // grey (qa 2026-12-02); 540x1196 is still the phone layout (under 1023 px) and only a little enlarged in the video
+  const phone = !!(opt.record && opt.phone), view = phone ? { width: 540, height: 1196 } : { width: 1300, height: 1000 };
+  const ctx = await browser.newContext({ viewport: view, acceptDownloads: true,
+    ...(opt.record ? { recordVideo: { dir: path.resolve(opt.record), size: view } } : {}) });
   const marks = {}, taps = {}, t0 = Date.now(), mark = (k) => { if (marks[k] == null) marks[k] = +((Date.now() - t0) / 1000).toFixed(2); };
   const p = await ctx.newPage();
   p.on('pageerror', (e) => say('page error: ' + String(e.message).slice(0, 200)));
