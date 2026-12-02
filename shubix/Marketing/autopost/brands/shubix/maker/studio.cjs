@@ -108,14 +108,14 @@ const say = (s) => console.log(`[maker] ${s}`);
     await p.waitForSelector('#xgo', { state: 'visible', timeout: 30000 });
     await p.evaluate(() => { const b = [...document.querySelectorAll('#xres button')].find((x) => x.innerText.trim().startsWith('1080')); if (b && !b.disabled) b.click(); });
     await p.click('#xgo');
-    const until = Date.now() + 25 * 60000; let href = '';
+    const until = Date.now() + 40 * 60000; let href = '';   // a copy has many shots (22 in 11 s): its export is the longest
     while (Date.now() < until) {
       const s = await p.evaluate(() => { const a = document.getElementById('dlvid'), m = document.getElementById('xmsg'); return { href: a ? a.getAttribute('href') || '' : '', err: m && !m.hidden && m.classList.contains('err') ? m.textContent : '' }; });
       if (s.href.startsWith('blob:')) { href = s.href; break; }
       if (s.err) throw new Error('export: ' + s.err);
       await settle(2); await p.waitForTimeout(1000);
     }
-    if (!href) throw new Error('no exported file after 25 minutes');
+    if (!href) throw new Error('no exported file after 40 minutes');
     const b64 = await p.evaluate(async () => { const a = document.getElementById('dlvid'), buf = new Uint8Array(await (await (await fetch(a.href)).blob()).arrayBuffer());
       let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000)); return btoa(s); });
     fs.writeFileSync(outFile, Buffer.from(b64, 'base64'));
