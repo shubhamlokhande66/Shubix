@@ -247,7 +247,7 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
 }
 
 // ------------------------------------------------------------------ Month plan: the AI plans a month, the owner approves it
-const KIND_LABEL: Record<string, string> = { reel: "App Reel", "before-after": "Before/after", "app-demo": "App demo", "copy-style": "Copy a Reel", tip: "Tips", "why-shubix": "Why Shubix", story: "Story", series: "Series", comedy: "Comedy cartoon" };
+const KIND_LABEL: Record<string, string> = { reel: "App Reel", "before-after": "Before/after", "app-demo": "App demo", "copy-style": "Copy a Reel", tip: "Tips", "why-shubix": "Why Shubix", story: "Story", series: "Series", comedy: "Comedy cartoon", podcast: "Podcast" };
 const monthName = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 const istMonth = (add = 0) => { const d = new Date(Date.now() + 330 * 60_000); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + add); return d.toISOString().slice(0, 7); };
 const lengthText = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}` : `${s} s`);

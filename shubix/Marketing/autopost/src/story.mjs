@@ -10,7 +10,7 @@ import { run, seconds as durationOf } from "./finish.mjs";
 import { chooseSong } from "./make.mjs";
 import { STYLES, accentOf, captionEvents, popEvents, lookCaptions, sentenceEvents, endEvents, followEvents, followAt } from "./overlay.mjs";
 
-export const STORY_KINDS = ["story", "series", "comedy"];
+export const STORY_KINDS = ["story", "series", "comedy", "podcast"];
 const VOICE_LANG = { hindi: "hi", hinglish: "hi", marathi: "mr", english: "en" };
 const MOOD_SONG = { calm: "calm", tense: "cinematic", sad: "emotional", happy: "happy", funny: "happy", epic: "cinematic" };
 const FPS = 30, W = 1080, H = 1920, GAP = 0.25;
@@ -222,7 +222,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   const voice = await voiceTrack(timeline, path.join(tmp, "voice.wav"), tmp);
 
   // the pictures' look: the AI's choice for this video (a cartoon skit keeps its comic look: its characters are cut out)
-  const style = plan.kind === "comedy" ? "comic" : script.look?.pictures || (plan.kind === "series" ? (S.seriesStyle || "classical") : (S.storyStyle || "cinematic"));
+  const style = plan.kind === "comedy" ? "3d" : script.look?.pictures || (plan.kind === "series" ? (S.seriesStyle || "classical") : (S.storyStyle || "cinematic"));
   const credits = new Set();
   let silent;
   if (plan.kind === "comedy" && renderCartoon) {
@@ -230,7 +230,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   } else {
     const pics = [], skip = [];
     for (const [i, s] of script.scenes.entries()) {
-      const p = await api.picture({ visual: s.visual, search: s.search || "", style, characters: (script.characters || []).map((c) => ({ name: c.name, look: c.look })), skip }, path.join(tmp, `pic${i}.jpg`));
+      const p = await api.picture({ visual: s.visual, search: s.search || "", style, characters: (script.characters || []).map((c) => ({ name: c.name, look: c.look })), world: script.world || "", skip }, path.join(tmp, `pic${i}.jpg`));
       if (p.source === "commons" && p.credit) { credits.add(p.credit); skip.push(p.credit); }
       pics.push(p.file);
     }
