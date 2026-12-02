@@ -105,14 +105,65 @@ export async function voiceTrack(timeline, out, tmp) {
   return out;
 }
 
-/** a picture moving for `dur` seconds: in, out, or across (taking turns), at 30 fps */
-export async function moving(pic, dur, out, i) {
-  const n = Math.max(1, Math.round(dur * FPS)), k = (n - 1) || 1;
-  const z = i % 3 === 1 ? `1.16-0.16*on/${k}` : `1+0.16*on/${k}`;
-  const x = i % 3 === 2 ? `(iw-iw/zoom)*on/${k}` : "iw/2-(iw/zoom/2)", y = "ih/2-(ih/zoom/2)";
-  await run("ffmpeg", ["-y", "-v", "error", "-loop", "1", "-i", pic, "-vf",
-    `scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},zoompan=z='${z}':x='${x}':y='${y}':d=${n}:s=${W}x${H}:fps=${FPS},fade=t=in:st=0:d=0.2,setsar=1,format=yuv420p`,
-    "-frames:v", String(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", out]);
+// How a still picture is brought to life for free (FFmpeg only, no AI video): the AI chooses for each shot its camera
+// move, a moving effect over it and its colour grade (BE/api autopostStory.ts Scene: move, fx, grade).
+const MOVES = ["push-in", "pull-out", "pan-left", "pan-right", "tilt-up", "tilt-down", "shake", "still"];
+/** the zoompan of a move over n frames (the picture is 2x the frame, so it can move without showing an edge) */
+export function moveOf(move, n) {
+  const k = (n - 1) || 1, cx = "iw/2-(iw/zoom/2)", cy = "ih/2-(ih/zoom/2)", p = `on/${k}`;
+  switch (move) {
+    case "pull-out": return { z: `1.18-0.18*${p}`, x: cx, y: cy };
+    case "pan-left": return { z: "1.15", x: `(iw-iw/zoom)*(1-${p})`, y: cy };
+    case "pan-right": return { z: "1.15", x: `(iw-iw/zoom)*${p}`, y: cy };
+    case "tilt-up": return { z: "1.15", x: cx, y: `(ih-ih/zoom)*(1-${p})` };
+    case "tilt-down": return { z: "1.15", x: cx, y: `(ih-ih/zoom)*${p}` };
+    case "shake": return { z: "1.12", x: `${cx}+26*sin(on*2.1)`, y: `${cy}+18*cos(on*2.7)` };
+    case "still": return { z: `1+0.04*${p}`, x: cx, y: cy };
+    default: return { z: `1+0.18*${p}`, x: cx, y: cy };   // push-in
+  }
+}
+/** the colour grade of a mood (after the move, on the 1080x1920 frame) */
+export const GRADES = {
+  "warm-gold": "colorbalance=rs=.08:gs=.03:bs=-.08:rm=.05:bm=-.05,eq=saturation=1.12",
+  "cool-blue": "colorbalance=rs=-.08:bs=.1:rm=-.05:bm=.08,eq=saturation=0.9",
+  "dark-red": "colorbalance=rs=.12:gs=-.04:bs=-.04,eq=contrast=1.1:brightness=-0.03,vignette=PI/4",
+  night: "colorbalance=rs=-.06:bs=.12,eq=brightness=-0.06:saturation=0.8,vignette=PI/4",
+  sepia: "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131",
+};
+/** a moving effect over the picture: particles made from still noise, scrolled (falling snow and rain, rising embers,
+ * drifting dust and mist), or a soft glow; [b] is the moved picture, the result [v] */
+export function fxGraph(fx, dur) {
+  const d = (dur + 0.5).toFixed(2);
+  // one still frame of random dots (how many: `share` of the pixels), held for the whole shot and then scrolled
+  const dots = (w, h, share) => `color=c=black:s=${w}x${h}:r=${FPS}:d=0.04,format=gray,geq=lum='if(lt(random(1),${share}),255,0)',loop=loop=-1:size=1,trim=duration=${d},setpts=N/${FPS}/TB`;
+  const lift = (k) => `lutyuv=y='min(255,val*${k})'`, tint = (r, g, b) => `format=gbrp,colorchannelmixer=rr=${r}:rg=0:rb=0:gr=0:gg=${g}:gb=0:br=0:bg=0:bb=${b}`;
+  const screen = (layer, o) => `${layer},format=gbrp[p];[b]format=gbrp[bb];[bb][p]blend=all_mode=screen:all_opacity=${o},format=yuv420p[v]`;
+  switch (fx) {
+    case "snow": return screen(`${dots(540, 1920, 0.0016)},scale=${W}:${H * 2},gblur=sigma=3.2,${lift(4)},crop=${W}:${H}:0:'mod(${H}-t*170,${H})'`, 0.9);
+    case "embers": return screen(`${dots(540, 1920, 0.0012)},scale=${W}:${H * 2},gblur=sigma=2.6,${lift(4)},${tint(1, 0.5, 0.12)},crop=${W}:${H}:0:'mod(t*140,${H})'`, 0.95);
+    case "dust": return screen(`${dots(540, 1920, 0.001)},scale=${W}:${H * 2},gblur=sigma=2,${lift(3)},${tint(1, 0.9, 0.7)},crop=${W}:${H}:0:'mod(t*30,${H})'`, 0.7);
+    case "rain": return screen(`${dots(540, 960, 0.0025)},scale=${W}:${H * 4},gblur=sigma=1:sigmaV=10,${lift(5)},crop=${W}:${H}:0:'mod(${H * 3}-t*1900,${H * 3})'`, 0.45);
+    case "mist": return screen(`color=c=black:s=68x120:r=${FPS}:d=0.04,format=gray,geq=lum='random(1)*255',loop=loop=-1:size=1,trim=duration=${d},setpts=N/${FPS}/TB,scale=${W * 2}:${H},gblur=sigma=40,eq=contrast=1.6:brightness=-0.1,crop=${W}:${H}:'mod(t*45,${W})':0`, 0.35);
+    case "glow": case "light-rays": return `[b]format=gbrp,split[b1][b2];[b2]gblur=sigma=28[g];[b1][g]blend=all_mode=screen:all_opacity=0.35,format=yuv420p[v]`;
+    default: return "[b]null[v]";
+  }
+}
+
+/** a picture brought to life for `dur` seconds at 30 fps: the AI's camera move, effect and grade for the shot (with
+ * none given: in, out or across, taking turns) */
+export async function moving(pic, dur, out, i, shot = {}) {
+  const n = Math.max(1, Math.round(dur * FPS));
+  const move = MOVES.includes(shot.move) ? shot.move : ["push-in", "pull-out", "pan-right"][i % 3], m = moveOf(move, n);
+  const grade = GRADES[shot.grade] ? `,${GRADES[shot.grade]}` : "";
+  const base = `[0:v]scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},zoompan=z='${m.z}':x='${m.x}':y='${m.y}':d=${n}:s=${W}x${H}:fps=${FPS}${grade},fade=t=in:st=0:d=0.2,setsar=1,format=yuv420p[b]`;
+  const graph = `${base};${fxGraph(shot.fx, dur)}`;
+  try {
+    await run("ffmpeg", ["-y", "-v", "error", "-loop", "1", "-i", pic, "-filter_complex", graph, "-map", "[v]",
+      "-frames:v", String(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", out]);
+  } catch {   // an effect FFmpeg cannot make here: the move alone
+    await run("ffmpeg", ["-y", "-v", "error", "-loop", "1", "-i", pic, "-filter_complex", `${base};[b]null[v]`, "-map", "[v]",
+      "-frames:v", String(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", out]);
+  }
   return out;
 }
 
@@ -182,7 +233,11 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
     log(`pictures: ${pics.length} (${credits.size} paintings or photos from Wikimedia Commons)`);
     // one moving shot per line (the hook and the ending over their scene's picture), joined
     const parts = [];
-    for (const [i, l] of timeline.entries()) parts.push(await moving(pics[l.pic], l.dur + (i === timeline.length - 1 ? 0.6 : 0), path.join(tmp, `shot${i}.mp4`), i));
+    for (const [i, l] of timeline.entries()) {
+      // the AI's move, effect and grade for the shot; the hook pushes in fast on the first picture, the end pulls out
+      const sc = script.scenes[l.pic] || {}, shot = l.hook ? { move: "push-in", fx: sc.fx, grade: sc.grade } : l.end ? { move: "pull-out", fx: sc.fx, grade: sc.grade } : sc;
+      parts.push(await moving(pics[l.pic], l.dur + (i === timeline.length - 1 ? 0.6 : 0), path.join(tmp, `shot${i}.mp4`), i, shot));
+    }
     const list = path.join(tmp, "shots.txt");
     fs.writeFileSync(list, parts.map((p) => `file '${p.replace(/\\/g, "/")}'`).join("\n"));
     silent = path.join(tmp, "silent.mp4");

@@ -35,3 +35,15 @@ describe("story videos", () => {
     for (const x of ["FOLLOW", "@shubix_studio", ",Label,"]) assert.ok(b.includes(x), x);   // the FOLLOW pop-up and Like · Share · Follow
   });
 });
+
+import { moveOf, fxGraph, GRADES } from "../src/story.mjs";
+describe("a still picture brought to life (free)", () => {
+  it("each camera move pans, tilts, zooms or shakes; an unknown one pushes in", () => {
+    assert.match(moveOf("pan-right", 91).x, /iw-iw\/zoom/); assert.match(moveOf("tilt-up", 91).y, /ih-ih\/zoom/);
+    assert.match(moveOf("shake", 91).x, /sin/); assert.equal(moveOf("whatever", 91).z, "1+0.18*on/90");
+  });
+  it("an effect is a layer blended over the picture; none leaves it as it is", () => {
+    for (const fx of ["snow", "embers", "dust", "rain", "mist", "glow"]) assert.match(fxGraph(fx, 3), /blend=all_mode=screen.*\[v\]$/, fx);
+    assert.equal(fxGraph("none", 3), "[b]null[v]"); assert.ok(GRADES["warm-gold"]);
+  });
+});

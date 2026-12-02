@@ -37,6 +37,10 @@ const Scene = z.object({
   visual: T(500),
   search: T(80),
   mood: z.enum(["calm", "tense", "sad", "happy", "funny", "epic"]),
+  /** how the still picture comes alive (free, drawn by FFmpeg in the maker: Marketing/autopost story.mjs moving) */
+  move: z.enum(["push-in", "pull-out", "pan-left", "pan-right", "tilt-up", "tilt-down", "shake", "still"]),
+  fx: z.enum(["none", "embers", "snow", "rain", "dust", "mist", "glow"]),
+  grade: z.enum(["natural", "warm-gold", "cool-blue", "dark-red", "night", "sepia"]),
 });
 export const StoryScript = z.object({
   title: Roman(95),
@@ -112,6 +116,7 @@ What makes people watch to the end (follow it):
 For each scene:
 - say: the spoken words (speaker: narrator${v.kind === "comedy" ? ", a or b" : ""}).
 - visual: what the picture shows, in English, for a picture maker: who (by look, not only by name), what they do, where, the light and the feeling; one clear moment, vertical 9:16, no text in it.${told ? " Shoot it like an epic film: vary the shots (a close-up of a face, a wide shot, a detail like hands or water), dramatic light, the main person's look exactly as in characters." : ""}
+- move, fx, grade: how this still picture comes alive, like a film editor would cut it: move = the camera (push-in on a face or a reveal, pull-out to show the place, pan or tilt across a wide shot, shake on shock, fights and the boom, still for a quiet moment; vary it from scene to scene); fx = what moves over it, only when it belongs in the moment (embers for war, fire and anger, rain for sorrow and storms, snow for cold, dust for desert and old times, mist for mystery and morning, glow for the divine and wonder, none most of the time); grade = the colour of the feeling (warm-gold, cool-blue, dark-red, night, sepia for the past, natural).
 - search: 2-4 English words to find a classic painting of this moment (like "Bhishma vow painting"), or "" when none would exist.
 - mood.
 characters: ${v.kind === "comedy" ? "a and b: name, look (cartoon look kept the same in every picture: age, face, hair, clothes, colours) and voice" : "the 1-2 main people of this video as a and b (only for the pictures: everything is still said by the narrator): name, look kept the same in every picture (age, face, hair, clothes, jewellery, colours; as the well-known version shows them) and voice"}.
