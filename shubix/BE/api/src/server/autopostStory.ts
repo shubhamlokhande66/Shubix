@@ -4,8 +4,8 @@ import { AppError } from "./core/errors";
 import { env } from "./core/config";
 import { getAutopostState } from "./autopostJobs";
 import { askAiJson } from "./autopostWords";
-import { Look, LOOK_RULES } from "./autopostLook";
-import { V4_NAMES, otherVoice } from "./voice/sarvamVoices";
+import { Look, lookRules } from "./autopostLook";
+import { getAiSettings, otherVoice, voiceOrDefault, voicesForAi } from "./autopostAiSettings";
 
 /**
  * Autopost's stories (Marketing/autopost: kinds "story", "series", "comedy"): a 45-60 s vertical video told by a voice
@@ -51,7 +51,7 @@ const Scene = z.object({
 export const StoryScript = z.object({
   title: Roman(95),
   hook: z.object({ screen: Roman(60), say: T(240) }),
-  characters: z.array(z.object({ id: z.enum(["a", "b"]), name: T(40), look: T(300), voice: z.enum(["male", "female"]), speaker: z.enum(V4_NAMES) })).max(2),
+  characters: z.array(z.object({ id: z.enum(["a", "b"]), name: T(40), look: T(300), voice: z.enum(["male", "female"]), speaker: T(60) })).max(2),
   scenes: z.array(Scene).min(4).max(45),
   ending: z.object({ screen: Roman(70), say: T(240) }),
   caption: T(900),
@@ -90,7 +90,7 @@ const LANG: Record<string, string> = {
 };
 const SHUBIX = "Shubix (shubix.in) is a free Indian app and website that makes Reels and Story videos by itself, with Indian voices. Never claim anything else about it.";
 
-function writePrompt(v: z.infer<typeof StoryIn>, extra: { episode?: { part: number; total: number; title: string; events: string; before?: string; after?: string }; recent: string[]; lessons: string }) {
+function writePrompt(v: z.infer<typeof StoryIn>, extra: { voices?: string; episode?: { part: number; total: number; title: string; events: string; before?: string; after?: string }; recent: string[]; lessons: string }) {
   const ep = extra.episode, s = v.series ? SERIES[v.series] : null;
   const what = v.kind === "series" && ep && s
     ? `Part ${ep.part} of ${ep.total} of a series on ${s.about}.
@@ -132,7 +132,7 @@ characters: ${v.kind === "comedy" ? "a and b: name, look (cartoon look kept the 
 title: YouTube title, 40-90 characters, curiosity, Roman letters, ends with #shorts${v.kind === "series" && ep ? `, starts with "${s?.name} Part ${ep.part}:"` : ""}.
 caption: 2-4 short lines: what the video is about (no spoilers), a question to make them comment, and that it was made with ${SHUBIX.split(" (")[0]} (free on shubix.in). No hashtags and no links in it.
 hashtags: 6-10, relevant, India.
-${LOOK_RULES}
+${lookRules(extra.voices ?? "")}
 
 ${SHUBIX}
 Never reuse or lightly reword these earlier titles of ours: ${JSON.stringify(extra.recent).slice(0, 2500)}
@@ -185,21 +185,25 @@ export async function storyScript(v: z.infer<typeof StoryIn>) {
     episode = { part, total: eps.length, title: e.title, events: e.events, before: eps[part - 2]?.title, after: eps[part]?.title };
   }
   const { lessonsText } = await import("./autopostPlan");
-  const prompt = writePrompt(v, { episode, recent, lessons: await lessonsText(brand) });
+  const ai = await getAiSettings();
+  const prompt = writePrompt(v, { episode, recent, lessons: await lessonsText(brand), voices: voicesForAi(ai) });
   let best: { script: StoryScriptT; score: number; review: z.output<typeof Review> } | null = null, text = prompt, model = "";
   // at most two scripts, the second only when the first is weak or wrong; the editor is the small model (scoring needs
   // no big one): about Rs 2-3 a script instead of Rs 8-20 (owner, 2026-12-02)
-  for (let round = 0; round < 2; round++) {
+  for (let round = 0; round < ai.scriptTries; round++) {
     const w = await askAiJson(text, StoryScript, "story_script", 300_000); model = w.model;
-    const { data: review } = await askAiJson(reviewPrompt(v, w.data), Review, "story_review", 120_000, { model: env("AUTOPOST_REVIEW_MODEL", "gpt-5-mini") });
+    const { data: review } = await askAiJson(reviewPrompt(v, w.data), Review, "story_review", 120_000, { model: ai.reviewModel });
     const score = review.accurate ? total(review) : total(review) - 3;
     if (!best || score > best.score) best = { script: w.data, score, review };
-    if (review.accurate && score >= 7) break;
+    if (review.accurate && score >= ai.passScore) break;
     text = `${prompt}\n\nYour last script scored ${score.toFixed(1)}/10${review.accurate ? "" : " and had a WRONG fact"}. Write it again, much stronger. The editor said: ${review.fixes.join(" | ")}\nThe last script: ${JSON.stringify(w.data).slice(0, 6000)}`;
   }
   // the narrator and each character always sound different (the AI may pick one voice twice)
-  const used = [best!.script.look.narrator];
-  for (const c of best!.script.characters) { if (used.includes(c.speaker)) c.speaker = otherVoice(c.voice, used, v.lang === "marathi"); used.push(c.speaker); }
+  // only voices the admin has on
+  const look = best!.script.look, mr = v.lang === "marathi";
+  look.narrator = voiceOrDefault(ai, look.narrator, "male");
+  const used = [look.narrator];
+  for (const c of best!.script.characters) { c.speaker = voiceOrDefault(ai, c.speaker, c.voice); if (used.includes(c.speaker)) c.speaker = otherVoice(ai, c.voice, used, mr); used.push(c.speaker); }
   return { script: best!.script, score: +best!.score.toFixed(1), review: best!.review, part, series: v.series, model };
 }
 

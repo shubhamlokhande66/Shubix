@@ -207,7 +207,8 @@ const MOOD_SPEECH = { calm: ["calm", "medium"], tense: ["serious", "medium"], sa
  * all): Sarvam voice by characters (AUTOPOST_MAX_VOICE_CHARS, 6000 a day: about Rs 18 at Rs 3 per 1000 letters), Cloudflare pictures by count
  * (AUTOPOST_MAX_PICTURES, 150 a day: about Rs 15). Over it the call is refused and the video waits for the next day. */
 export async function spend(what: "voiceChars" | "pictures", n: number) {
-  const cap = what === "voiceChars" ? Number(env("AUTOPOST_MAX_VOICE_CHARS", "6000")) : Number(env("AUTOPOST_MAX_PICTURES", "150"));
+  const ai = await (await import("./autopostAiSettings")).getAiSettings();
+  const cap = what === "voiceChars" ? ai.maxVoiceLetters : ai.maxPictures;   // Admin → Autopost → AI, voices and daily limits
   const day = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
   const col = (await mainDb()).collection<{ _id: string; voiceChars?: number; pictures?: number }>("autopost_spend");
   const r = await col.findOneAndUpdate({ _id: day, $or: [{ [what]: { $exists: false } }, { [what]: { $lte: cap - n } }] }, { $inc: { [what]: n } }, { upsert: false, returnDocument: "after" }).catch(() => null);
@@ -223,7 +224,8 @@ export async function autopostVoice(v: z.infer<typeof VoiceIn>) {
   const all = (await voiceProvider().listVoices()).filter((x) => x.provider !== "local" && x.provider !== "sapi");
   const sarvam = all.filter((x) => x.provider === "sarvam"), same = (x: { gender: string }) => !v.gender || x.gender.toLowerCase() === v.gender;
   // the voice asked for; else Sarvam's human-sounding Reels voice of that gender (the owner's choice, 2026-12-02)
-  const human = sarvam.find((x) => x.id === `sarvam:${v.gender === "female" ? "ritu_hi_reels" : "sunny_hi_reels"}`);
+  const ai = await (await import("./autopostAiSettings")).getAiSettings();
+  const human = sarvam.find((x) => x.id === `sarvam:${v.gender === "female" ? ai.femaleVoice : ai.maleVoice}`);
   const pick = all.find((x) => x.id === v.voice || x.id === `sarvam:${v.voice}`) ?? human ?? sarvam.find(same) ?? sarvam[0] ?? all.find(same) ?? all[0];
   if (!pick) throw new VoiceUnavailable("No AI voice is set up on the server (SARVAM_API_KEY or another voice key).");
   await spend("voiceChars", v.text.length);

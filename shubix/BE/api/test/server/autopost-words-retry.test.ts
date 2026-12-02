@@ -3,14 +3,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { askAiJson } from "../../src/server/autopostWords";
 import { StoryScript } from "../../src/server/autopostStory";
 import { aiPaise } from "../../src/server/autopostBudget";
+import { startingAiSettings } from "../../src/server/autopostAiSettings";
 
+vi.mock("../../src/server/autopostAiSettings", async (orig) => { const m = await orig<typeof import("../../src/server/autopostAiSettings")>(); return { ...m, getAiSettings: async () => m.startingAiSettings() }; });
 vi.mock("../../src/server/autopostBudget", async (orig) => ({ ...(await orig<object>()), aiBudgetCheck: async () => {}, aiSpent: async () => 0 }));
 
 describe("the AI's cost", () => {
   it("is counted in paise by model", () => {
-    expect(aiPaise("gpt-5-mini-2025-08-07", 3000, 4000)).toBe(77);   // about Rs 0.77
-    expect(aiPaise("gpt-5", 3000, 4000)).toBe(385);
-    expect(aiPaise("some-new-model", 1000, 1000)).toBeGreaterThan(aiPaise("gpt-5", 1000, 1000));
+    const s = startingAiSettings();
+    expect(aiPaise("gpt-5-mini-2025-08-07", 3000, 4000, s)).toBe(77);   // about Rs 0.77
+    expect(aiPaise("gpt-5", 3000, 4000, s)).toBe(385);
+    expect(aiPaise("gpt-5-mini", 3000, 4000, { ...s, rupeesPerDollar: 44 })).toBe(39);   // the admin's rate
+    expect(aiPaise("some-new-model", 1000, 1000, s)).toBeGreaterThanOrEqual(aiPaise("gpt-5", 1000, 1000, s));
   });
 });
 

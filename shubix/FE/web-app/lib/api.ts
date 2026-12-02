@@ -243,6 +243,13 @@ export type FreeSong = { id: string; title: string; creator: string; licence: st
 export type AutopostClip = { id: string; name: string; topic: string; dur: number; width: number; height: number; on: boolean; uses: number; lastUsed: string | null; createdAt: string; url: string };
 /** a marketing video (shubix/Marketing/autopost): planned, made (waiting), approved, posted, skipped, missed, failed */
 export interface AutopostRunStatus { known: boolean; busy: boolean; what?: string; startedAt?: number; stage?: string; expectMin?: number; last?: { what: string; startedAt: number; endedAt: number; ok: boolean } }
+/** Admin → Autopost → AI & limits (BE autopostAiSettings.ts) */
+export interface AutopostAi {
+  wordsModel: string; reviewModel: string; trendsModel: string; effort: "minimal" | "low" | "medium" | "high";
+  scriptTries: number; passScore: number; maxAiRupees: number; maxVoiceLetters: number; maxPictures: number;
+  prices: { model: string; input: number; output: number }[]; rupeesPerDollar: number;
+  voiceModel: string; voices: { name: string; about: string; gender: "male" | "female"; on: boolean }[]; maleVoice: string; femaleVoice: string;
+}
 export interface AutopostSettings { runner: "github" | "cloudflare"; times: string[]; live: boolean; updatedAt: number | null }
 export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string | number | boolean>; remakeNote?: string; remakes?: { title?: string; comment?: string; at: number }[]; title?: string; caption?: string; hook?: string; videoUrl?: string; noMusicUrl?: string; say?: string; seconds?: number; error?: string; retryNow?: number;
   /** posted on every platform: its files were taken off the storage */
@@ -417,6 +424,8 @@ export const api = {
   /** Admin → Autopost: where it runs, GitHub Actions or Cloudflare (both are scheduled; only this one makes and posts),
    * and the posting times (India time, "13:00") */
   autopostSettings: () => request<AutopostSettings>("/api/admin/autopost/runner"),
+  autopostAi: () => request<AutopostAi>("/api/admin/autopost/ai"),
+  setAutopostAi: (v: Partial<AutopostAi>) => request<AutopostAi>("/api/admin/autopost/ai", { method: "PUT", body: JSON.stringify(v) }),
   /** Admin → Autopost → Make a video now / Post now: the scheduled run started at once, where Autopost runs */
   /** Admin → Autopost → Run now: what is running on Cloudflare now, its stage, and how the last run ended */
   autopostRunStatus: () => request<AutopostRunStatus>("/api/admin/autopost/run"),

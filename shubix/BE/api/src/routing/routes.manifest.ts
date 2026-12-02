@@ -9,6 +9,7 @@ export const ROUTES: [string, () => Record<string, unknown>][] = [
   ["api/admin/affiliates", () => require("../routes/api/admin/affiliates/route")],
   ["api/admin/affiliates/[id]", () => require("../routes/api/admin/affiliates/[id]/route")],
   ["api/admin/ai-director", () => require("../routes/api/admin/ai-director/route")],
+  ["api/admin/autopost/ai", () => require("../routes/api/admin/autopost/ai/route")],
   ["api/admin/autopost/clips", () => require("../routes/api/admin/autopost/clips/route")],
   ["api/admin/autopost/clips/[id]", () => require("../routes/api/admin/autopost/clips/[id]/route")],
   ["api/admin/autopost/clips/[id]/file", () => require("../routes/api/admin/autopost/clips/[id]/file/route")],

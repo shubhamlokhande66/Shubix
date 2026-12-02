@@ -64,7 +64,7 @@ async function run(env: Env, what: string): Promise<Response> {
   return c.fetch(new Request(`http://box/run/${what}`, { method: "POST" }));
 }
 
-interface Settings { runner?: string; due?: boolean; next?: number[] }
+interface Settings { runner?: string; due?: boolean; next?: number[]; remake?: boolean }
 /** Autopost's settings from the API (Admin → Autopost: where it runs, the posting times; is a publish due, when next).
  * GitHub's workflow asks the same, so only one of them makes and posts. The API may be asleep: asked for up to ~2 min. */
 async function settings(env: Env): Promise<Settings | null> {
@@ -99,9 +99,10 @@ async function check(env: Env, why: string) {
   const s = await settings(env);
   if (s?.runner !== "cloudflare") { console.log(`autopost ${why}: not run here (Admin → Autopost runs it on ${s?.runner ?? "? (the API did not answer)"})`); await clock(env).plan([]); return; }
   await clock(env).plan(s.next);
-  if (!s.due) { console.log(`autopost ${why}: nothing due`); return; }
-  const r = await run(env, "publish");
-  console.log(`autopost ${why}: publish ${r.status} ${await r.text()}`);
+  // posting first (a video's minute); else a rejected video waiting to be made again (its make could not start: busy)
+  if (!s.due && !s.remake) { console.log(`autopost ${why}: nothing due`); return; }
+  const what = s.due ? "publish" : "make", r = await run(env, what);
+  console.log(`autopost ${why}: ${what} ${r.status} ${await r.text()}`);
 }
 
 export default {

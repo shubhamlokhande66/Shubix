@@ -9,7 +9,8 @@ import { db, parseId } from "../core/db";
 import { AppError, NotFoundError, ValidationFailed } from "../core/errors";
 import { probe, renderFfmpeg } from "../core/ffmpeg";
 import { round } from "@shubix/core/engine/core/py";
-import { SARVAM_V4_MODEL, SARVAM_V4_VOICES, isV4 } from "./sarvamVoices";
+import { isV4 } from "./sarvamVoices";
+import { getAiSettings } from "../autopostAiSettings";
 
 /** Voices and voice-over (were voice/*.py, ai/script.py, api/voice.py): offline Windows voices (SAPI) and natural AI
  * voices (Gemini, OpenAI) behind one list, scripts the AI writes and the person edits, and the voice-over that re-times
@@ -219,7 +220,8 @@ class SarvamVoice implements Engine {
   async listVoices() {
     if (!this.available()) return [];
     const old = SARVAM_VOICES.map(([n, c, g]) => ({ id: `${this.prefix}${n}`, name: `${n[0].toUpperCase()}${n.slice(1)} · ${c} (Indian, Hindi/Marathi)`, language: "multi", gender: g, provider: this.name }));
-    const human = SARVAM_V4_VOICES.map(([n, d, g]) => ({ id: `${this.prefix}${n}`, name: `${n.split("_")[0][0].toUpperCase()}${n.split("_")[0].slice(1)} · ${d}`, language: "multi", gender: g, provider: this.name }));
+    // the newer voices the admin has on (Admin → Autopost → AI, voices and daily limits)
+    const human = (await getAiSettings()).voices.filter((v) => v.on).map(({ name: n, about: d, gender: g }) => ({ id: `${this.prefix}${n}`, name: `${n.split("_")[0][0].toUpperCase()}${n.split("_")[0].slice(1)} · ${d}`, language: "multi", gender: g, provider: this.name }));
     return [...old, ...human];
   }
   async findVoice(_l: string, preferred: string | null = null) {
@@ -229,7 +231,7 @@ class SarvamVoice implements Engine {
   }
   private async request(text: string, speaker: string, language: string, pace: number, pitch: number): Promise<Buffer[]> {
     // the newer human-sounding voices (an underscore in the name) are on their own model
-    const body = { text, language_code: language, speaker, model: isV4(speaker) ? SARVAM_V4_MODEL : settings.sarvamTtsModel, pace, pitch, speech_sample_rate: 24000, output_audio_codec: "wav", enable_preprocessing: true };
+    const body = { text, language_code: language, speaker, model: isV4(speaker) ? (await getAiSettings()).voiceModel : settings.sarvamTtsModel, pace, pitch, speech_sample_rate: 24000, output_audio_codec: "wav", enable_preprocessing: true };
     for (let attempt = 0; attempt < RATE_LIMIT_TRIES; attempt++) {
       let r: Response;
       try { r = await fetch("https://api.sarvam.ai/text-to-speech", { method: "POST", headers: { "api-subscription-key": settings.sarvamApiKey, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(120_000) }); }
