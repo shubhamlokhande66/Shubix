@@ -245,6 +245,8 @@ export type AutopostClip = { id: string; name: string; topic: string; dur: numbe
 export interface AutopostRunStatus { known: boolean; busy: boolean; what?: string; startedAt?: number; stage?: string; expectMin?: number; last?: { what: string; startedAt: number; endedAt: number; ok: boolean } }
 export interface AutopostSettings { runner: "github" | "cloudflare"; times: string[]; live: boolean; updatedAt: number | null }
 export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string | number | boolean>; remakeNote?: string; remakes?: { title?: string; comment?: string; at: number }[]; title?: string; caption?: string; hook?: string; videoUrl?: string; noMusicUrl?: string; say?: string; seconds?: number; error?: string; retryNow?: number;
+  /** posted on every platform: its files were taken off the storage */
+  videoGone?: boolean;
   noYoutube?: boolean; song?: { name: string; royaltyFree: boolean; credit: string }; posts: { platform: string; remoteId?: string; error?: string; at: number; day?: { views?: number; likes?: number }; score?: number }[] };
 /** Admin → Autopost → Month plan: the AI's plan for a month (a draft until approved) */
 export type AutopostPlanItem = { id: string; day: string; time: string; kind: string; lang: string; idea: string; hook: string; topic: string; seconds: number; why: string; change?: string; edited?: boolean };

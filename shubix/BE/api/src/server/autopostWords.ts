@@ -22,6 +22,8 @@ export const VideoWords = z.object({
   caption: T(900),
   points: z.array(Roman(44)).transform((a) => a.filter((s) => s.length >= 2).slice(0, 4)),
   hashtags: z.array(T(40)).transform((a) => a.map((h) => (h.startsWith("#") ? h : `#${h}`).replace(/\s+/g, "")).filter((h) => h.length > 2).slice(0, 12)),
+  /** an app demo's 6 steps, in the studio's order (Marketing/autopost words.mjs DEMO_KEYS): the label on screen and the line said */
+  steps: z.array(z.object({ label: Roman(26), say: T(220) })).transform((a) => a.slice(0, 6)),
 });
 export type VideoWordsT = z.output<typeof VideoWords>;
 
@@ -37,7 +39,7 @@ export const WordsIn = z.object({
 
 const KINDS: Record<string, string> = {
   "before-after": "a before/after: the raw clips first, then the finished Reel Shubix made from them in one tap",
-  "app-demo": "a screen recording of the Shubix app making the Reel (clips + song, one tap)",
+  "app-demo": "a step-by-step tutorial: a phone screen recording of Shubix making a Reel (open, song, clips, Generate, the Reel, Export), a voice saying each step and what happens, then the finished Reel",
   "copy-style": "Copy a Reel: an earlier Reel's style (cuts, moves, look) put on other clips",
   tip: "Reel editing tips shown on screen over a Reel Shubix made",
   "why-shubix": "why Shubix instead of editing by hand in a usual editing app: its reasons shown on screen one after another over a Reel Shubix made",
@@ -69,12 +71,21 @@ The video: ${kind}. ${v.seconds ? `${Math.round(v.seconds)} seconds long. ` : ""
 Language: ${lang}
 
 Write:
-- title: the YouTube Shorts title, 40-90 characters, curiosity or a clear benefit, ends with #shorts. Roman letters only.
-- hook.screen: the line shown in the first 2 seconds, at most 7 words, Roman letters only, makes people stop scrolling.
-- hook.say: the same idea spoken by the voice (one short sentence).
+- title: the YouTube Shorts title, 40-90 characters, ends with #shorts, Roman letters only. Specific, not generic: a number, a result or a real pain ("2 ghante ka Reel edit ab 1 tap mein: proof dekho #shorts"), never a vague line like "Editing ka time nahi? Shubix ne Reel bana di".
+- hook.screen: the line shown in the first 2 seconds, at most 7 words, Roman letters only. It must stop the scroll: name the viewer's pain or make a bold, true claim, and open a question the video answers (curiosity gap). Never give the answer away in the hook, never say only that Shubix made it.
+  Good: "Reel edit karne mein 2 ghante?", "Ye Reel maine 0 editing se banayi", "Beat pe cut khud? Proof dekho", "Wedding clips pade hain? 30 sec do". Bad: "Editing ka time nahi? Shubix ne Reel bana di" (no pain, no question, the answer given away).
+- hook.say: the same idea spoken by the voice (one short sentence, said like a friend, with energy).
 - caption: 2-4 short lines: a relatable first line, why Shubix helps, a soft call to try it (free). No hashtags and no links in it (they are added after).
 - hashtags: 6-10, relevant to this video and India (mix broad and niche), each starting with #.
 - points: ${POINTS[p.kind] ?? "an empty list (this video shows none)"}. Roman letters only, at most 6 words each.
+- steps: ${p.kind === "app-demo" ? `exactly 6, a tutorial the viewer can follow on their phone, in this order (the screen recording shows each):
+  1. Shubix opened (shubix.in in the browser or the app): no separate editing app to learn, no timeline
+  2. the song added: Shubix finds every beat by itself
+  3. the clips added: it watches every clip and keeps the best moments
+  4. Generate Reel tapped: every shot cut on the beat, by itself, in seconds
+  5. the Reel playing: change anything, or keep it
+  6. Export: HD, no watermark, free
+  label: what is tapped, 2-3 words, Roman letters ("Song daalo", "Generate dabao"). say: one short spoken sentence in the language above (what to tap AND what happens then), 6-12 words, like a friend showing it.` : "an empty list (this video has none)"}
 
 Every video must feel new, with its own angle (a pain, a POV, a surprise, a use: a wedding, a trip, a birthday, a creator's day, a small business...): never reuse or lightly reword these earlier titles or captions of ours:
 ${JSON.stringify(recent).slice(0, 4000)}
@@ -106,16 +117,27 @@ export async function askAiJson<S extends z.ZodTypeAny>(text: string, schema: S,
       input: strict ? text : `${text}\n\nReply with one JSON object only, with exactly these fields: ${JSON.stringify(jsonSchema(VideoWords))}`,
       ...(strict ? { text: { format: { type: "json_schema", name, schema: closedSchema(jsonSchema(VideoWords), true), strict: true } } } : {}) }),
   }).catch((e) => { throw new AppError(`The words AI could not be reached (${(e as Error).name}).`, { code: "WORDS_AI_DOWN", status: 502 }); });
-  let r = await ask(true);
-  if (r.status === 400) r = await ask(false);
-  if (!r.ok) throw new AppError(`The words AI refused (${r.status}).`, { code: "WORDS_AI_REFUSED", status: 502 });
-  const resp = await r.json() as { output?: { content?: { type: string; text?: string }[] }[] };
-  const said = (resp.output ?? []).flatMap((o) => o.content ?? []).filter((c) => c.type === "output_text").map((c) => c.text ?? "").join("");
-  let parsed: unknown;
-  try { parsed = JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)); } catch { throw new AppError("The words AI answered in a wrong shape.", { code: "WORDS_BAD_ANSWER", status: 502 }); }
-  const ok = VideoWords.safeParse(parsed);
-  if (!ok.success) throw new AppError(`The words AI's answer failed its checks: ${ok.error.issues.slice(0, 3).map((i: z.ZodIssue) => `${i.path.join(".")}: ${i.message}`).join("; ")}`, { code: "WORDS_BAD_ANSWER", status: 502 });
-  return { data: ok.data as z.output<S>, model };
+  const once = async (): Promise<{ parsed?: unknown; said: string; issues?: string }> => {
+    let r = await ask(true);
+    if (r.status === 400) r = await ask(false);
+    if (!r.ok) throw new AppError(`The words AI refused (${r.status}).`, { code: "WORDS_AI_REFUSED", status: 502 });
+    const resp = await r.json() as { output?: { content?: { type: string; text?: string }[] }[] };
+    const said = (resp.output ?? []).flatMap((o) => o.content ?? []).filter((c) => c.type === "output_text").map((c) => c.text ?? "").join("");
+    let parsed: unknown;
+    try { parsed = JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)); } catch { return { said, issues: "the answer was not one JSON object" }; }
+    const ok = VideoWords.safeParse(parsed);
+    if (ok.success) return { parsed: ok.data, said };
+    return { said, issues: ok.error.issues.slice(0, 5).map((i: z.ZodIssue) => `${i.path.join(".")}: ${i.message}`).join("; ") };
+  };
+  let got = await once();
+  if (got.issues) {
+    // one more try, told exactly what failed (a Hindi or Marathi story wrote its title or screen lines in Devanagari)
+    // (ask() reads `text`, so the second ask carries the correction)
+    text = `${text}\n\nYour last answer failed these checks: ${got.issues}. "Roman letters only" means the Latin alphabet (like "Ganga ne apne saat bete kyon diye?"), never Devanagari, even when the spoken lines are in Hindi or Marathi. Write the whole answer again with these fixed.\nYour last answer: ${got.said.slice(0, 8000)}`;
+    got = await once();
+    if (got.issues) throw new AppError(`The words AI's answer failed its checks: ${got.issues}`, { code: "WORDS_BAD_ANSWER", status: 502 });
+  }
+  return { data: got.parsed as z.output<S>, model };
 }
 
 const norm = (s?: string) => String(s ?? "").toLowerCase().replace(/#\w+/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();

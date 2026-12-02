@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { run, seconds as durationOf } from "./finish.mjs";
 import { chooseSong } from "./make.mjs";
+import { STYLES, captionEvents, endEvents, followEvents, followAt } from "./overlay.mjs";
 
 export const STORY_KINDS = ["story", "series", "comedy"];
 const VOICE_LANG = { hindi: "hi", hinglish: "hi", marathi: "mr", english: "en" };
@@ -39,7 +40,7 @@ const ts = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60,
 const assText = (s) => String(s).replace(/[{}]/g, "").replace(/\n/g, "\\N");
 
 /** the captions, the hook and the end card as one ASS file (libass: right shaping for Devanagari, outlines, boxes) */
-export function assOf(timeline, { brandLine = "shubix.in", capTop = false } = {}) {
+export function assOf(timeline, { brandLine = "shubix.in", capTop = false, handle = "", cta } = {}) {
   const head = `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${W}
@@ -52,6 +53,7 @@ Style: Cap,Noto Sans Devanagari,72,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1
 Style: Hook,Noto Sans Devanagari,84,&H0000D6FF,&H0000D6FF,&H00000000,&HB4000000,1,0,0,0,100,100,0,0,3,18,0,8,60,60,230,1
 Style: End,Noto Sans Devanagari,76,&H00FFFFFF,&H00FFFFFF,&H00000000,&HB4000000,1,0,0,0,100,100,0,0,3,20,0,${capTop ? "8,60,60,330" : "5,60,60,0"},1
 Style: Brand,Noto Sans Devanagari,60,&H0000D6FF,&H0000D6FF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,4,0,2,60,60,300,1
+${STYLES}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -59,13 +61,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   const ev = [];
   for (const l of timeline) {
     if (l.hook && l.screen) ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur)},Hook,,0,0,0,,{\\fad(120,200)}${assText(l.screen)}`);
+    // with the brand's handle: the end is Like · Share · Follow (endEvents, below) under the ending's own line
+    if (l.end && handle) { ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur + 0.6)},Hook,,0,0,0,,{\\fad(120,0)}${assText(l.screen || "Made with Shubix")}`); continue; }
     if (l.end) {
       ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur + 0.6)},End,,0,0,0,,{\\fad(200,0)}${assText(l.screen || "Made with Shubix")}`);
       ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur + 0.6)},Brand,,0,0,0,,{\\fad(200,0)}${assText(brandLine)}`);
       continue;
     }
-    for (const p of captionPieces(l.say, l.start, l.dur - GAP)) ev.push(`Dialogue: 0,${ts(p.from)},${ts(p.to)},Cap,,0,0,0,,${assText(p.text)}`);
+    // the spoken words word by word, the word said in yellow (the talking-captions look; overlay.mjs)
+    ev.push(...captionEvents(l.say, l.start, l.dur - GAP, { y: capTop ? 560 : H - 520 }));
   }
+  const last = timeline[timeline.length - 1], total = last ? last.start + last.dur + 0.6 : 0, f = handle ? followAt(total) : null;
+  if (f != null) ev.push(...followEvents(f, handle, { y: capTop ? 1300 : 760 }));
+  if (handle && total >= 6) ev.push(...endEvents(total, { handle, cta, free: brandLine }));
   return head + ev.join("\n") + "\n";
 }
 
@@ -168,7 +176,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   } catch (e) { log(`no song under the story: ${e.message}`); }
 
   const ass = path.join(tmp, "captions.ass");
-  fs.writeFileSync(ass, assOf(timeline, { brandLine: "Free on shubix.in", capTop: plan.kind === "comedy" && !!renderCartoon }));   // a cartoon: above the characters
+  fs.writeFileSync(ass, assOf(timeline, { brandLine: "Free on shubix.in", capTop: plan.kind === "comedy" && !!renderCartoon, handle: config.handle || "", cta: config.cta?.[plan.lang] }));   // a cartoon: above the characters
   const final = path.join(tmp, "final.mp4");
   await finishStory({ video: silent, voice, song: songFile, ass, out: final, total });
   const secs = await durationOf(final);
@@ -177,7 +185,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   const credit = [credits.size ? `Pictures: ${[...credits].slice(0, 4).join("; ")} (Wikimedia Commons)` : "", song?.credit || ""].filter(Boolean).join("\n");
   log(`made ${job.jobId}: ${secs.toFixed(1)} s, ${videoUrl}`);
   delete plan.note;
-  return { plan, videoUrl, noMusicUrl: "", seconds: Math.round(secs * 10) / 10, title: script.title, caption: [script.caption, credit].filter(Boolean).join("\n"),
+  return { plan, videoUrl, noMusicUrl: "", seconds: Math.round(secs * 10) / 10, title: script.title, caption: script.caption, credit,
     hashtags: script.hashtags || [], hook: script.hook.screen, say: script.hook.say,
     song: song ? { id: song.id, name: song.name, royaltyFree: !!song.royaltyFree, credit: song.credit || "" } : null, noYoutube: !!song && !song.royaltyFree,
     clips: { own: [], stock: [] }, maker: { ok: true, score, part: part || null } };

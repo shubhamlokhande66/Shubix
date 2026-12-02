@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { settings } from "./core/config";
 import { mainDb } from "./core/db";
 import { AppError, NotFoundError, ValidationFailed } from "./core/errors";
 import { readUpload } from "./media/upload";
@@ -34,9 +35,29 @@ export async function putAutopostState(brand: string | null | undefined, v: z.in
     if (r.upsertedCount) return { version: 1 };
   } else {
     const r = await c.updateOne({ _id, version: v.version }, { $set: { state, updatedAt: new Date() }, $inc: { version: 1 } });
-    if (r.modifiedCount) return { version: v.version + 1 };
+    if (r.modifiedCount) { void freePosted(_id, state); return { version: v.version + 1 }; }
   }
   throw new AppError("The state changed meanwhile: read it again.", { code: "STATE_CHANGED", status: 409 });
+}
+
+/** the platforms a video goes to (YouTube left out when its song may not go there) */
+const platformsOf = (j: Job) => ["instagram", "facebook", ...(j.noYoutube ? [] : ["youtube"])];
+/** posted on every platform it goes to: its files are no longer needed (the platforms keep their own copy, and the
+ * learning reads the numbers, not the video) */
+export function allPosted(j: Job, posts: Post[]) {
+  if (j.status !== "posted") return false;
+  const done = new Set(posts.filter((p) => p.jobId === j.jobId && p.remoteId).map((p) => p.platform));
+  return platformsOf(j).every((p) => done.has(p));
+}
+/** a video posted everywhere: its file and its copy without the song taken off the storage (and its local copy) */
+async function freePosted(brand: string, state: State) {
+  for (const j of state.jobs.filter((x) => JOB.test(x.jobId) && allPosted(x, state.posts))) {
+    for (const id of [j.jobId, `${j.jobId}-nomusic`]) {
+      const key = videoKey(brand, id);
+      await fs.promises.rm(localPath(key), { force: true }).catch(() => {});
+      await fs.promises.rm(path.resolve(settings.scratchPath, "media-cache", key), { force: true }).catch(() => {});
+    }
+  }
 }
 
 /** one change to a job (approve, skip, a new caption), made over the newest state */
@@ -101,7 +122,7 @@ export async function deleteAutopostJob(brand: string | null | undefined, jobId:
 /** Admin → Autopost → Videos: the newest jobs, each with its posts */
 export async function listAutopostJobs(brand?: string | null) {
   const { state } = await getAutopostState(brand);
-  return state.jobs.slice(-40).reverse().map((j) => ({ ...j, posts: state.posts.filter((p) => p.jobId === j.jobId) }));
+  return state.jobs.slice(-40).reverse().map((j) => ({ ...j, posts: state.posts.filter((p) => p.jobId === j.jobId), videoGone: allPosted(j, state.posts) || undefined }));
 }
 
 // ------------------------------------------------------------------ the finished videos

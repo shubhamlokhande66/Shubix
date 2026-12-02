@@ -68,10 +68,11 @@ export const StoryIn = z.object({
   before: z.string().max(200).optional(),
 });
 
+const ROMAN_READ = " Everything read on screen (title, hook.screen, ending.screen) is in ROMAN (Latin) letters, never Devanagari";
 const LANG: Record<string, string> = {
-  hindi: "Hindi. Everything spoken (say) in Devanagari Hindi, simple and gripping, the way a great storyteller speaks.",
-  hinglish: "Hinglish: spoken lines (say) in Devanagari Hindi with the everyday English words young Indians use.",
-  marathi: "Marathi. Everything spoken (say) in Devanagari Marathi, simple and gripping.",
+  hindi: `Hindi. Everything spoken (say) in Devanagari Hindi, simple and gripping, the way a great storyteller speaks.${ROMAN_READ} (Hindi words in Roman letters, like "Ganga ne apne saat bete kyon diye?").`,
+  hinglish: `Hinglish: spoken lines (say) in Devanagari Hindi with the everyday English words young Indians use.${ROMAN_READ} (like "Ye twist kisi ne socha nahi tha").`,
+  marathi: `Marathi. Everything spoken (say) in Devanagari Marathi, simple and gripping.${ROMAN_READ} (Marathi words in Roman letters, like "Navryane Reel banvayla ghetla ani...").`,
   english: "English (Indian audience, simple words).",
 };
 const SHUBIX = "Shubix (shubix.in) is a free Indian app and website that makes Reels and Story videos by itself, with Indian voices. Never claim anything else about it.";
