@@ -15,6 +15,7 @@ export const ART_STYLES: ArtStyle[] = [
   { id: "classical", name: "Classical painting", prompt: "classical Indian oil painting in the style of Raja Ravi Varma, rich deep colours, soft golden light, fine detail", commons: "painting" },
   { id: "photo", name: "Real photos", prompt: "realistic photograph, natural light, sharp detail, documentary style", commons: "photo" },
   { id: "cinematic", name: "Cinematic", prompt: "cinematic realistic film still, dramatic lighting, epic scale, shallow depth of field, rich colour grade", commons: "" },
+  { id: "3d", name: "3D animated", prompt: "3D animated feature film still, cute expressive characters with big eyes and soft rounded features, warm cinematic lighting, vibrant colours, highly detailed Indian setting", commons: "" },
   { id: "anime", name: "Anime", prompt: "detailed anime illustration, vibrant colours, soft cel shading, beautiful background art", commons: "" },
   { id: "watercolor", name: "Storybook", prompt: "soft storybook watercolour illustration, gentle colours, paper texture, warm and calm", commons: "" },
   { id: "comic", name: "Comic book", prompt: "classic Indian comic book illustration, clean ink lines, flat bright colours, expressive faces", commons: "" },

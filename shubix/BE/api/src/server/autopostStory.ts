@@ -183,7 +183,7 @@ export async function storyScript(v: z.infer<typeof StoryIn>) {
 export const PictureIn = z.object({
   visual: z.string().trim().min(3).max(600),
   search: z.string().trim().max(80).default(""),
-  style: z.enum(["classical", "cinematic", "comic", "anime", "watercolor"]),
+  style: z.enum(["classical", "cinematic", "comic", "anime", "watercolor", "3d"]),
   characters: z.array(z.object({ name: z.string().max(40), look: z.string().max(300) })).max(2).default([]),
   /** a cartoon character alone on a flat green background (the maker cuts it out and animates it) */
   cutout: z.boolean().default(false),
