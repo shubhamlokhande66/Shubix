@@ -38,7 +38,10 @@ export class ReelApp extends Container<Env> {
     const expired = lib.isActivityExpired.bind(this);
     lib.isActivityExpired = () => {
       if (lib.inflightRequests > 0) {
-        if (Date.now() - this.lastActivity > HUNG_AFTER) {
+        // the last resort only when the server cannot say it is busy: a long AI call (an Autopost story is written and
+        // reviewed in 3-8 min with no byte moving) is real while the server says so (qa 2026-12-02: the story request was
+        // cut, "Container suddenly disconnected")
+        if (Date.now() - this.lastActivity > HUNG_AFTER && Date.now() - this.serverBusyAt > 3 * PROBE_EVERY) {
           console.warn(`${lib.inflightRequests} request(s) counted in flight with nothing moving for ${HUNG_AFTER / 60_000} min: dropped, the container may sleep`);
           lib.inflightRequests = 0;
           return expired();
@@ -52,6 +55,8 @@ export class ReelApp extends Container<Env> {
     };
   }
   private nextProbe = 0;
+  // when the server last said it is answering a request (the probe, below)
+  private serverBusyAt = 0;
   // the last request, or the last bytes of an upload or a download through this object
   private lastActivity = Date.now();
   private meter() {
@@ -88,6 +93,7 @@ export class ReelApp extends Container<Env> {
     if (lib.inflightRequests > 0 && this.ctx.container?.running && idleFor >= sleepMs - 1000 && Date.now() >= this.nextProbe) {
       const active = await this.serverActive();
       this.nextProbe = Date.now() + PROBE_EVERY;
+      if (active > 0) this.serverBusyAt = Date.now();
       if (active === 0) {
         this.nextProbe = 0;
         console.warn(`${lib.inflightRequests} request(s) counted but none answered by the server: dropped, the container may sleep`);
