@@ -127,7 +127,7 @@ export async function makePlan(brand: string, month: string, ask?: string) {
   if (!slots.length) throw new ValidationFailed("No days left in this month to plan.", { code: "PLAN_EMPTY" });
   const { state } = await getAutopostState(brand);
   const ctx = { results: await results(brand), series: await seriesNow(brand), lessons: await lessonsText(brand), recent: state.jobs.filter((j) => j.title).slice(-30).map((j) => String(j.title)), ask };
-  const { data, model } = await askAiJson(planPrompt(month, slots, ctx), PlanAnswer, "month_plan", 600_000);
+  const { data, model } = await askAiJson(planPrompt(month, slots, ctx), PlanAnswer, "month_plan", 600_000, { effort: "medium" });
   // each time gets the AI's item for it (its order); a time it left out gets the nearest one's kind, so none is empty
   const items: PlanItem[] = slots.map((s, i) => {
     const a = data.items.find((x) => x.day === s.day && x.time === s.time) ?? data.items[Math.min(i, data.items.length - 1)];

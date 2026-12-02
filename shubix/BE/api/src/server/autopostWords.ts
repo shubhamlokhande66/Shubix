@@ -109,15 +109,20 @@ async function askOpenAIJson(text: string) {
 }
 
 /** one JSON answer from the server's text AI, checked against the schema (strict JSON first, plain asked when refused) */
-export async function askAiJson<S extends z.ZodTypeAny>(text: string, schema: S, name: string, timeoutMs = 120_000): Promise<{ data: z.output<S>; model: string }> {
+// what an answer costs: GPT-5's thinking is billed as output, its dearest part, so it thinks "low" unless a caller needs
+// more (a story script with GPT-5 at its default cost about Rs 8-10, up to Rs 20 with rewrites; owner, 2026-12-02)
+export type AiCost = { model?: string; effort?: "minimal" | "low" | "medium" | "high" };
+export async function askAiJson<S extends z.ZodTypeAny>(text: string, schema: S, name: string, timeoutMs = 120_000, cost: AiCost = {}): Promise<{ data: z.output<S>; model: string }> {
   const VideoWords = schema;
   const key = settings.openaiApiKey || env("OPENAI_API_KEY", "");
   if (!key) throw new AppError("Video words need OPENAI_API_KEY on the server.", { code: "WORDS_NO_AI", status: 503 });
-  const model = env("AUTOPOST_WORDS_MODEL", "") || settings.openaiTextModel || "gpt-5";
+  // the small model by default (the owner: never the big one for Autopost; about 5x cheaper); the app's own text model is not used here
+  const model = cost.model || env("AUTOPOST_WORDS_MODEL", "") || "gpt-5-mini";
+  const effort = cost.effort || (env("AUTOPOST_AI_EFFORT", "low") as NonNullable<AiCost["effort"]>), thinks = /^(gpt-5|o\d)/.test(model);
   const base = (settings.openaiBaseUrl || "https://api.openai.com/v1").replace(/\/+$/, "");
   const ask = (strict: boolean) => fetch(`${base}/responses`, {
     method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(timeoutMs),
-    body: JSON.stringify({ model, store: false,
+    body: JSON.stringify({ model, store: false, ...(thinks ? { reasoning: { effort } } : {}),
       input: strict ? text : `${text}\n\nReply with one JSON object only, with exactly these fields: ${JSON.stringify(jsonSchema(VideoWords))}`,
       ...(strict ? { text: { format: { type: "json_schema", name, schema: closedSchema(jsonSchema(VideoWords), true), strict: true } } } : {}) }),
   }).catch((e) => { throw new AppError(`The words AI could not be reached (${(e as Error).name}).`, { code: "WORDS_AI_DOWN", status: 502 }); });
