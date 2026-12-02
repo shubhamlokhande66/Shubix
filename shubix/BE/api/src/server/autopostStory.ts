@@ -210,7 +210,13 @@ export async function storyPicture(v: z.infer<typeof PictureIn>) {
     const p = v.cutout
       ? `${style.prompt}. ${v.visual}. ONE character only, full body, standing, facing the viewer, centred, whole body inside the frame with space around it, on a plain flat pure green (#00ff00) background, no shadow, no ground, no other objects. No text.`
       : promptFor(scene, style, v.characters);
-    pic = await flux(p);
+    // the reason shown in Admin (a plain error would be "An unexpected error occurred."); a classic painting tried
+    // when the AI cannot draw it
+    try { pic = await flux(p); }
+    catch (e) {
+      if (!v.cutout && scene.keywords.length) { try { pic = await commons(scene, "painting", new Set(v.skip)); } catch { /* the error below */ } }
+      if (!pic) throw new AppError((e as Error).message.slice(0, 260), { code: "STORY_PICTURE_AI", status: 502 });
+    }
   }
   const img = sharp(pic.data, { limitInputPixels: 40_000_000 }).rotate();
   const out = v.cutout ? await img.resize(1024, 1024, { fit: "contain", background: "#00ff00" }).png().toBuffer()

@@ -131,8 +131,9 @@ export function promptFor(scene: Scene, style: ArtStyle, characters: { name: str
 }
 export async function flux(p: string): Promise<Picture> {
   const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfg.cloudflareAccountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`, { method: "POST",
-    headers: { Authorization: `Bearer ${cfg.cloudflareApiToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt: p, steps: 6 }), signal: AbortSignal.timeout(90_000) });
-  if (!r.ok) throw new Error(`free AI pictures: ${r.status}`);
+    headers: { Authorization: `Bearer ${cfg.cloudflareApiToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt: p.slice(0, 2000), steps: 6 }), signal: AbortSignal.timeout(90_000) });   // flux takes at most 2048 letters
+  // Cloudflare's own reason kept (no key in it): "free AI pictures: 401 Authentication error" says what to fix
+  if (!r.ok) throw new Error(`free AI pictures: ${r.status} ${(await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200)}`);
   const result = await providerJson<{ result?: { image?: string } }>(r);
   if (!result.result?.image || result.result.image.length > Math.ceil(MAX_IMAGE_BYTES * 4 / 3)) throw new Error("AI image is missing or too large");
   return { data: Buffer.from(result.result.image, "base64"), source: "free_ai", credit: "Shubix picture", ref: "" };
