@@ -18,11 +18,13 @@ const FONT_DIRS = ["/usr/share/fonts/truetype/noto", "/usr/share/fonts/opentype/
 const fontDir = () => FONT_DIRS.find((d) => fs.existsSync(d)) || "";
 
 /** the lines spoken, in order: the hook over the first picture, each scene, the ending over the last picture */
+// only the words said aloud: a stage direction the AI left in ("टीचर (हँसते हुए): ...") is never read out
+export const spoken = (s) => String(s || "").replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/^\s*[^\s:।]{1,24}\s*:\s*/, "").replace(/["“”]/g, "").replace(/\s+/g, " ").trim();
 export function linesOf(script) {
   const sc = script.scenes, last = sc.length - 1;
   return [
     { say: script.hook.say, speaker: "narrator", mood: sc[0].mood, pic: 0, screen: script.hook.screen, hook: true },
-    ...sc.map((s, i) => ({ say: s.say, speaker: s.speaker, mood: s.mood, pic: i, action: s.action || "talk" })),
+    ...sc.map((s, i) => ({ say: spoken(s.say), speaker: s.speaker, mood: s.mood, pic: i, action: s.action || "talk" })),
     { say: script.ending.say, speaker: "narrator", mood: "epic", pic: last, screen: script.ending.screen, end: true },
   ].filter((l) => String(l.say || "").trim());
 }
@@ -73,7 +75,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       : capTop ? captionEvents(l.say, l.start, l.dur - GAP, { y: 560, accent: accentOf(l.mood) }) : sentenceEvents(l.say, l.start, l.dur - GAP)));
   }
   const last = timeline[timeline.length - 1], total = last ? last.start + last.dur + 0.6 : 0, f = handle ? followAt(total) : null;
-  if (f != null) ev.push(...followEvents(f, handle, { y: capTop ? 1300 : 760 }));
+  if (f != null) ev.push(...followEvents(f, handle, { y: capTop ? 330 : 760 }));   // a cartoon: above its talking captions, never on the characters
   if (handle && total >= 6) ev.push(...endEvents(total, { handle, cta, free: brandLine }));
   return head + ev.join("\n") + "\n";
 }

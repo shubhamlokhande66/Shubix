@@ -204,10 +204,10 @@ const TONE = { calm: "calm", warm: "friendly", serious: "serious", friendly: "fr
 const MOOD_SPEECH = { calm: ["calm", "medium"], tense: ["serious", "medium"], sad: ["calm", "medium"], happy: ["friendly", "medium"], funny: ["friendly", "medium"], epic: ["serious", "medium"] } as const;
 /** the hook spoken (a WAV): an Indian voice (Sarvam) first, else another AI voice; none: 503 and the video goes without */
 /** Autopost's own spending, counted per India day and stopped at a cap (the owner's budget: at most about Rs 50 a day in
- * all): Sarvam voice by characters (AUTOPOST_MAX_VOICE_CHARS, 15000 a day: about Rs 25-45), Cloudflare pictures by count
+ * all): Sarvam voice by characters (AUTOPOST_MAX_VOICE_CHARS, 6000 a day: about Rs 18 at Rs 3 per 1000 letters), Cloudflare pictures by count
  * (AUTOPOST_MAX_PICTURES, 150 a day: about Rs 15). Over it the call is refused and the video waits for the next day. */
 export async function spend(what: "voiceChars" | "pictures", n: number) {
-  const cap = what === "voiceChars" ? Number(env("AUTOPOST_MAX_VOICE_CHARS", "15000")) : Number(env("AUTOPOST_MAX_PICTURES", "150"));
+  const cap = what === "voiceChars" ? Number(env("AUTOPOST_MAX_VOICE_CHARS", "6000")) : Number(env("AUTOPOST_MAX_PICTURES", "150"));
   const day = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
   const col = (await mainDb()).collection<{ _id: string; voiceChars?: number; pictures?: number }>("autopost_spend");
   const r = await col.findOneAndUpdate({ _id: day, $or: [{ [what]: { $exists: false } }, { [what]: { $lte: cap - n } }] }, { $inc: { [what]: n } }, { upsert: false, returnDocument: "after" }).catch(() => null);

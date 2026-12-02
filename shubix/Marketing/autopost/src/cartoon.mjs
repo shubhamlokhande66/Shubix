@@ -45,7 +45,7 @@ let S;
 // where each character stands over time, from the lines' actions: walks as pieces {t0, t1, x0, x1} (both walk in at
 // the start; a new place puts them back on their spots; they come back for the ending)
 function track(L, n) {
-  const side = n === 0 ? -1 : 1, id = n === 0 ? 'a' : 'b', spot = ${W / 2} + side * 250, off = ${W / 2} + side * ${W / 2 + 420}, near = ${W / 2} + side * 95;
+  const side = n === 0 ? -1 : 1, id = n === 0 ? 'a' : 'b', spot = ${W / 2} + side * 265, off = ${W / 2} + side * ${W / 2 + 420}, near = ${W / 2} + side * 95;
   const seg = [{ t0: 0, t1: 1.3, x0: off, x1: spot }]; let cur = spot;
   const go = (t0, d, to) => { seg.push({ t0, t1: t0 + d, x0: cur, x1: to }); cur = to; };
   L.forEach((l, j) => {
@@ -90,7 +90,8 @@ window.draw = (t) => {
   ['a', 'b'].forEach((id, n) => {
     const img = S.ch[id]; if (!img) return;
     const talks = l.speaker === id, act = talks ? l.action : 'talk', since = t - l.start;
-    const h = 860, w = img.width * h / img.height, side = n === 0 ? -1 : 1, base = ${H} - 150;
+    let h = 1060, w = img.width * h / img.height; if (w > 560) { h = h * 560 / w; w = 560; }   // big (the stars of the video), a wide one smaller
+    const side = n === 0 ? -1 : 1, base = ${H} - 110;   // big: the stars of the video
     const m = at_(S.track[id], t), x = m.x, walking = m.walking;
     if (Math.abs(x - ${W / 2}) > ${W / 2} + w) return;                        // walked off
     const ph = walking ? (t - m.t0) * Math.PI * 2 * 2.1 : 0;
@@ -135,7 +136,7 @@ export async function renderCartoon({ script, timeline, api, tmp, total, log = c
   }
   const bgs = [];
   for (const [i, s] of script.scenes.entries()) {
-    const p = await api.picture({ visual: `${s.visual}. Only the place, empty: no people, no characters, no animals in it; room in the lower half for two cartoon characters to stand.`, style: "comic" }, path.join(tmp, `bg${i}.jpg`));
+    const p = await api.picture({ visual: `${(s.place || s.visual).slice(0, 380)}. An empty place: NO people, no faces, no hands, no characters, no animals and no writing anywhere in it; open floor in the lower half for two cartoon characters to stand.`, style: "comic" }, path.join(tmp, `bg${i}.jpg`));
     bgs.push(dataUrl(p.file));
   }
   log(`cartoon: ${Object.keys(chars).length} characters, ${bgs.length} places`);
