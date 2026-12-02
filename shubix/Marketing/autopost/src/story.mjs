@@ -69,7 +69,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       continue;
     }
     // the spoken words word by word, the word said in yellow (the talking-captions look; overlay.mjs)
-    ev.push(...captionEvents(l.say, l.start, l.dur - GAP, { y: capTop ? 560 : H - 520 }));
+    ev.push(...captionEvents(l.say, l.start, l.dur - GAP, { y: capTop ? 560 : 1250 }));
   }
   const last = timeline[timeline.length - 1], total = last ? last.start + last.dur + 0.6 : 0, f = handle ? followAt(total) : null;
   if (f != null) ev.push(...followEvents(f, handle, { y: capTop ? 1300 : 760 }));
@@ -115,14 +115,34 @@ export async function moving(pic, dur, out, i) {
   return out;
 }
 
-/** the song under the voice, quiet, faded out at the end; the captions and cards burnt in */
-export async function finishStory({ video, voice, song, ass, out, total }) {
+/** the sound effects of a cut and of a reveal, made here (no files needed): a soft whoosh (filtered noise swelling and
+ * falling) and a deep boom (a low sine with a quick hit, ringing out) */
+export async function sfxFiles(tmp) {
+  const whoosh = path.join(tmp, "whoosh.wav"), boom = path.join(tmp, "boom.wav");
+  await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "anoisesrc=d=0.5:c=pink:a=0.7", "-af", "highpass=f=500,lowpass=f=6000,afade=t=in:d=0.28,afade=t=out:st=0.28:d=0.22,volume=0.45,aformat=channel_layouts=stereo", "-ar", "44100", whoosh]);
+  await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=f=46:d=1.6", "-f", "lavfi", "-i", "anoisesrc=d=0.12:c=brown:a=0.9", "-filter_complex",
+    "[0:a]afade=t=out:st=0.05:d=1.5,volume=2.4[s];[1:a]lowpass=f=300,volume=1.5[n];[s][n]amix=inputs=2:duration=longest:normalize=0,aformat=channel_layouts=stereo", "-ar", "44100", boom]);
+  return { whoosh, boom };
+}
+
+/** the song under the voice (epic, clearly heard), faded out at the end; a whoosh on every cut and a boom on the hook
+ * and the cliffhanger (the sound viral story Shorts have); the captions and cards burnt in */
+export async function finishStory({ video, voice, song, ass, out, total, cuts = [], booms = [], sfx = null }) {
   const fd = fontDir(), subs = `subtitles='${ass.replace(/\\/g, "/").replace(/:/g, "\\:")}'${fd ? `:fontsdir='${fd.replace(/:/g, "\\:")}'` : ""}`;
   const args = ["-y", "-v", "error", "-i", video, "-i", voice];
-  if (song) args.push("-stream_loop", "-1", "-i", song);
-  const mix = song
-    ? `[1:a]volume=1.0[v];[2:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.11,afade=t=out:st=${Math.max(0, total - 2).toFixed(2)}:d=2[m];[v][m]amix=inputs=2:duration=first:normalize=0[a]`
-    : "[1:a]anull[a]";
+  let n = 2;
+  const songAt = song ? n++ : -1; if (song) args.push("-stream_loop", "-1", "-i", song);
+  const W_ = sfx && cuts.length ? n++ : -1; if (W_ > 0) args.push("-i", sfx.whoosh);
+  const B_ = sfx && booms.length ? n++ : -1; if (B_ > 0) args.push("-i", sfx.boom);
+  const parts = ["[1:a]aresample=44100,aformat=channel_layouts=stereo,volume=1.0[v]"], mixIn = ["[v]"];
+  if (songAt > 0) { parts.push(`[${songAt}:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.2,afade=t=out:st=${Math.max(0, total - 2).toFixed(2)}:d=2[m]`); mixIn.push("[m]"); }
+  const place = (input, times, tag) => {
+    if (input < 0) return;
+    parts.push(`[${input}:a]asplit=${times.length}${times.map((_, i) => `[${tag}${i}]`).join("")}`);
+    times.forEach((t, i) => { const ms = Math.max(0, Math.round(t * 1000)); parts.push(`[${tag}${i}]adelay=${ms}|${ms}[${tag}d${i}]`); mixIn.push(`[${tag}d${i}]`); });
+  };
+  place(W_, cuts, "w"); place(B_, booms, "b");
+  const mix = mixIn.length > 1 ? `${parts.join(";")};${mixIn.join("")}amix=inputs=${mixIn.length}:duration=first:normalize=0[a]` : `${parts[0]};[v]anull[a]`;
   args.push("-filter_complex", `[0:v]${subs}[vv];${mix}`, "-map", "[vv]", "-map", "[a]", "-t", total.toFixed(2),
     "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out);
   await run("ffmpeg", args);
@@ -178,7 +198,11 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   const ass = path.join(tmp, "captions.ass");
   fs.writeFileSync(ass, assOf(timeline, { brandLine: "Free on shubix.in", capTop: plan.kind === "comedy" && !!renderCartoon, handle: config.handle || "", cta: config.cta?.[plan.lang] }));   // a cartoon: above the characters
   const final = path.join(tmp, "final.mp4");
-  await finishStory({ video: silent, voice, song: songFile, ass, out: final, total });
+  // a whoosh where the picture changes (a story; a cartoon makes its own moves), a boom on the hook and the ending
+  let sfx = null; try { sfx = await sfxFiles(tmp); } catch (e) { log(`no sound effects: ${e.message}`); }
+  const cartoon = plan.kind === "comedy" && !!renderCartoon, endLine = timeline.find((l) => l.end);
+  await finishStory({ video: silent, voice, song: songFile, ass, out: final, total, sfx,
+    cuts: cartoon ? [] : timeline.slice(1).filter((l) => !l.end).map((l) => Math.max(0, l.start - 0.15)), booms: [0.02, ...(endLine ? [endLine.start] : [])] });
   const secs = await durationOf(final);
   const videoUrl = await api.uploadVideo(job.jobId, final);
   if (song) await api.usedSong(song.id).catch(() => {});

@@ -139,7 +139,7 @@ export async function makeVideo({ job, config, api, env = process.env, tmp, runM
   await finish({ reel, out: shaped, hook: words.hook, kind: plan.kind, raw: files, tmp, recording: made.recording, marks: made.marks, song: cut, ref: refFile, tips: words.tips, demo });
   // on top (polish): the lines spoken with their talking captions, the FOLLOW pop-up, the steps, Like · Share · Follow
   const lines = [...(voice ? [{ wav: voice, at: 0.25, text: words.say }] : []), ...(demo?.timeline || []).filter((s) => s.wav).map((s) => ({ wav: s.wav, at: s.start + 0.15, text: s.say }))];
-  const top = { voices: lines, end: words.end, handle: config.handle || "", cta: config.cta?.[plan.lang], steps: demo?.timeline || [], best: demo?.best ?? null, capY: demo?.timeline ? 1820 : 1560, tmp };
+  const top = { voices: lines, end: words.end, handle: config.handle || "", cta: config.cta?.[plan.lang], steps: demo?.timeline || [], best: demo?.best ?? null, capY: demo?.timeline ? 1820 : 1250, tmp };
   const final = path.join(tmp, "final.mp4");
   const seconds = await polish({ video: shaped, out: final, ...top });
   const videoUrl = await api.uploadVideo(job.jobId, final);

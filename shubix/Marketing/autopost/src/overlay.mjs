@@ -25,7 +25,7 @@ export function wordTimes(text, start, dur) {
 }
 
 /** words grouped into what is shown at once: up to 3 words and 18 letters, a new group after a full stop */
-export function groups(words, most = 3, letters = 18) {
+export function groups(words, most = 2, letters = 14) {
   const out = []; let g = [];
   for (const x of words) {
     if (g.length && (g.length >= most || [...g, x].map((y) => y.w).join(" ").length > letters)) { out.push(g); g = []; }
@@ -37,13 +37,13 @@ export function groups(words, most = 3, letters = 18) {
 }
 
 /** the caption events of one spoken line: one event per word, the group shown, the word said marked */
-export function captionEvents(text, start, dur, { y = 1480 } = {}) {
+export function captionEvents(text, start, dur, { y = 1250 } = {}) {
   const ev = [];
   for (const g of groups(wordTimes(text, start, dur))) {
     const f = font(g.map((x) => x.w).join(" ")), end = g[g.length - 1].to;
     g.forEach((x, i) => {
       const body = g.map((o, k) => (k === i ? `{\\c${YELLOW}\\fscx112\\fscy112}${o.w}{\\c${WHITE}\\fscx100\\fscy100}` : o.w)).join(" ");
-      const pop = i === 0 ? "\\fscx70\\fscy70\\t(0,90,\\fscx100\\fscy100)" : "";
+      const pop = i === 0 ? "\\fscx60\\fscy60\\t(0,80,\\fscx112\\fscy112)\\t(80,150,\\fscx100\\fscy100)" : "";   // a bounce in
       ev.push(`Dialogue: 2,${ts(x.from)},${ts(i === g.length - 1 ? end : g[i + 1].from)},Talk,,0,0,0,,{\\an5\\pos(${W / 2},${y})\\fn${f}${pop}}${body}`);
     });
   }
@@ -104,7 +104,7 @@ const style = (name, size, colour, { box = false, bord = 7, shad = 3, back = "&H
   `Style: ${name},Poppins,${size},${colour},${colour},${outline},${back},1,0,0,0,100,100,0,0,${box ? 3 : 1},${bord},${shad},5,40,40,40,1`;
 /** the styles these events use (a story's ASS file adds them to its own) */
 export const STYLES = [
-  style("Talk", 86, "&H00FFFFFF", { bord: 8, shad: 4 }),
+  style("Talk", 112, "&H00FFFFFF", { bord: 11, shad: 6, back: "&H80000000" }),
   style("Follow", 72, "&H00FFFFFF", { box: true, bord: 22, shad: 0, outline: "&H004030FF" }),
   style("Handle", 50, "&H00FFFFFF", { bord: 5, shad: 2 }),
   style("Label", 46, "&H00FFFFFF", { bord: 4, shad: 2 }),
@@ -114,7 +114,7 @@ export const STYLES = [
 ].join("\n");
 
 /** the whole ASS file: captions of every spoken line, the FOLLOW pop-up, the steps and the end */
-export function overlayAss({ len, lines = [], follow = null, handle = "@shubix", cta, free, steps = [], capY = 1480 }) {
+export function overlayAss({ len, lines = [], follow = null, handle = "@shubix", cta, free, steps = [], capY = 1250 }) {
   const head = `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${W}
