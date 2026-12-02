@@ -219,7 +219,10 @@ export async function storyPicture(v: z.infer<typeof PictureIn>) {
       : promptFor(scene, style, v.characters);
     // the reason shown in Admin (a plain error would be "An unexpected error occurred."); a classic painting tried
     // when the AI cannot draw it
-    try { pic = await flux(p); }
+    // flux's safety check sometimes refuses a harmless prompt ("NSFW": a cartoon "full body" on qa 2026-12-02): asked once
+    // more in plainly safe words
+    const safe = (s: string) => `${s.replace(/\b(full[- ]body|whole body|body|bare|skin)\b/gi, "figure")} Fully clothed, modest, family-friendly, wholesome.`;
+    try { pic = await flux(p).catch((e) => (/nsfw/i.test((e as Error).message) ? flux(safe(p)) : Promise.reject(e))); }
     catch (e) {
       if (!v.cutout && scene.keywords.length) { try { pic = await commons(scene, "painting", new Set(v.skip)); } catch { /* the error below */ } }
       if (!pic) throw new AppError((e as Error).message.slice(0, 260), { code: "STORY_PICTURE_AI", status: 502 });
