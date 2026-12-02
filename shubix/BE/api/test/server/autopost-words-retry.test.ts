@@ -9,6 +9,7 @@ const scene = { say: "गंगा ने...", speaker: "narrator", visual: "Gan
 const script = (title: string, screen: string) => ({
   title, hook: { screen, say: "गंगा ने अपने बेटे क्यों बहा दिए?" }, characters: [], scenes: [scene, scene, scene, scene],
   ending: { screen: "Made with Shubix · Follow for Part 3", say: "अगला भाग कल" }, caption: "c", hashtags: ["#mahabharat"],
+  look: { captions: "sentence", place: "middle", size: "medium", text: "#ffffff", key: "F4B400", accent: "nope", keywords: ["गंगा"], pace: 3, pictures: "classical", tone: "serious" },
 });
 const answer = (o: unknown) => new Response(JSON.stringify({ output: [{ content: [{ type: "output_text", text: JSON.stringify(o) }] }] }), { status: 200 });
 
@@ -30,5 +31,13 @@ describe("askAiJson: a failed check is asked again once", () => {
     process.env.OPENAI_API_KEY = "test";
     vi.stubGlobal("fetch", vi.fn(async () => answer(script("महाभारत भाग 2 #shorts", "Ganga ka raaz"))));
     await expect(askAiJson("write", StoryScript, "story_script")).rejects.toThrow(/title: Roman letters only/);
+  });
+});
+
+import { Look } from "../../src/server/autopostLook";
+describe("the AI's look", () => {
+  it("is kept as the AI gave it, only made safe (a bad colour falls back, the pace is held in range)", () => {
+    const l = Look.parse({ captions: "kinetic", place: "lower", size: "big", text: "#ffffff", key: "F4B400", accent: "nope", keywords: [" Ganga ", ""], pace: 3, pictures: "3d", tone: "warm" });
+    expect(l).toMatchObject({ text: "FFFFFF", key: "F4B400", accent: "FFD60A", keywords: ["Ganga"], pace: 1.5, pictures: "3d" });
   });
 });

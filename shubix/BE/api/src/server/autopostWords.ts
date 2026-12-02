@@ -3,6 +3,7 @@ import { env, settings } from "./core/config";
 import { mainDb } from "./core/db";
 import { AppError } from "./core/errors";
 import { closedSchema, jsonSchema } from "./ai/types";
+import { Look, LOOK_RULES } from "./autopostLook";
 import { getAutopostState } from "./autopostJobs";
 import { istDay, type TrendReportT } from "./autopostTrends";
 
@@ -24,6 +25,8 @@ export const VideoWords = z.object({
   hashtags: z.array(T(40)).transform((a) => a.map((h) => (h.startsWith("#") ? h : `#${h}`).replace(/\s+/g, "")).filter((h) => h.length > 2).slice(0, 12)),
   /** an app demo's 6 steps, in the studio's order (Marketing/autopost words.mjs DEMO_KEYS): the label on screen and the line said */
   steps: z.array(z.object({ label: Roman(26), say: T(220) })).transform((a) => a.slice(0, 6)),
+  /** how it looks and sounds: the AI decides for each video (autopostLook.ts) */
+  look: Look,
 });
 export type VideoWordsT = z.output<typeof VideoWords>;
 
@@ -77,6 +80,7 @@ Write:
 - hook.say: the same idea spoken by the voice (one short sentence, said like a friend, with energy).
 - caption: 2-4 short lines: a relatable first line, why Shubix helps, a soft call to try it (free). No hashtags and no links in it (they are added after).
 - hashtags: 6-10, relevant to this video and India (mix broad and niche), each starting with #.
+- ${LOOK_RULES}
 - points: ${POINTS[p.kind] ?? "an empty list (this video shows none)"}. Roman letters only, at most 6 words each.
 - steps: ${p.kind === "app-demo" ? `exactly 6, a tutorial the viewer can follow on their phone, in this order (the screen recording shows each):
   1. Shubix opened (shubix.in in the browser or the app): no separate editing app to learn, no timeline

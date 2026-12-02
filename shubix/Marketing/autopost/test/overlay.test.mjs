@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { captionEvents, endEvents, followAt, followEvents, groups, overlayAss, wordTimes } from "../src/overlay.mjs";
+import { accentOf, captionEvents, sentenceEvents, endEvents, followAt, followEvents, groups, overlayAss, wordTimes } from "../src/overlay.mjs";
 import { demoSteps, DEMO_KEYS } from "../src/words.mjs";
 
 describe("talking captions, FOLLOW and the end", () => {
@@ -12,9 +12,15 @@ describe("talking captions, FOLLOW and the end", () => {
     const g = groups(wordTimes("Song daalo. Shubix khud har beat dhoondta hai", 0, 4));
     assert.deepEqual(g.map((x) => x.map((y) => y.w).join(" ")), ["Song daalo.", "Shubix khud", "har beat", "dhoondta hai"]);
   });
-  it("one event per word, the word said in yellow; Devanagari in its own font", () => {
-    const ev = captionEvents("गाना चुनो", 0, 3);
-    assert.equal(ev.length, 2); assert.match(ev[1], /\\c&H000AD6FF&\\fscx112\\fscy112}चुनो/); assert.match(ev[0], /Noto Sans Devanagari/);
+  it("kinetic captions: small words on top, the key word big in the video's colour; Devanagari in its own font", () => {
+    const ev = captionEvents("Give me a scenario", 0, 2, { accent: accentOf("epic") });
+    assert.equal(ev.length, 1); assert.match(ev[0], /Give me a\\N/); assert.match(ev[0], /\\fs150[^}]*\\c&H0030A0FF&[^}]*}scenario$/);
+    assert.match(captionEvents("गाना चुनो", 0, 3)[0], /Noto Sans Devanagari/);
+    assert.notEqual(accentOf("love"), accentOf("tech"));
+  });
+  it("story subtitles: the whole sentence, 2 lines at most, in the middle", () => {
+    const ev = sentenceEvents("एक राजा को जब पता चला कि मेरे राज्य में एक ऐसा आदमी रहता है", 0, 5);
+    assert.equal(ev.length, 1); assert.match(ev[0], /,Sub,/); assert.match(ev[0], /\\N/);
   });
   it("FOLLOW just before the best moment, else 40% in; none on a short video", () => {
     assert.equal(followAt(30, 20), 17.4); assert.equal(followAt(20), 8); assert.equal(followAt(8), null);
