@@ -104,7 +104,7 @@ ${v.idea ? `The plan for this video: ${v.idea}
 ` : ""}${v.note ? `IMPORTANT, the owner saw the earlier version${v.before ? ` ("${v.before}")` : ""} and asks: ${v.note}. Make it exactly so.
 ` : ""}
 Language: ${LANG[v.lang]}
-Spoken words in all: about ${words} (${secs} seconds), in about ${scenes} scenes; ${told ? "a new picture with every scene: decide how many scenes and how long each is the way the most-watched story Reels do (they often change the picture every 2-4 seconds, so it never stands still)" : "each scene 1-2 short sentences"}.${secs > 90 ? " A longer video must still hold every second: a new turn or reveal at least every 20 seconds." : ""}
+Spoken words in all: about ${words}, never more (the video is ${secs} seconds: a longer one loses people), in about ${scenes} scenes; ${told ? "a new picture with every scene: decide how many scenes and how long each is the way the most-watched story Reels do (they often change the picture every 2-4 seconds, so it never stands still)" : "each scene 1-2 short sentences"}.${secs > 90 ? " A longer video must still hold every second: a new turn or reveal at least every 20 seconds." : ""}
 
 What makes people watch to the end (follow it):
 - hook.say: the first sentence, said in the first 2 seconds: a shock, a question or a stake (never "once upon a time", never a greeting). hook.screen: the same idea in at most 7 words, Roman letters.
@@ -207,7 +207,9 @@ export async function storyPicture(v: z.infer<typeof PictureIn>) {
   const sharp = (await import("sharp")).default;
   const style = styleOf(v.style), scene = { text: "", visual: v.visual, keywords: v.search.split(/\s+/).filter(Boolean) };
   let pic: { data: Buffer; credit: string; ref: string; source: string } | null = null;
-  if (!v.cutout && style.commons && scene.keywords.length) { try { pic = await commons(scene, style.commons as "painting" | "photo", new Set(v.skip)); } catch { /* drawn below */ } }
+  // the AI draws exactly the scene (its characters kept the same); a Wikimedia painting only when the AI is not
+  // connected or fails (found by a few words, it was often wrong: pyramids, a European Venus, a scanned book page; qa 2026-12-02)
+  if (!freeAi() && !v.cutout && style.commons && scene.keywords.length) { try { pic = await commons(scene, style.commons as "painting" | "photo", new Set(v.skip)); } catch { /* drawn below */ } }
   if (!pic) {
     if (!freeAi()) throw new AppError("AI pictures need CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN on the server.", { code: "STORY_NO_AI", status: 503 });
     const { spend } = await import("./autopostSongs");
