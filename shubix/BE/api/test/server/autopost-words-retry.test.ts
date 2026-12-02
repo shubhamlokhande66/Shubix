@@ -5,7 +5,7 @@ import { StoryScript } from "../../src/server/autopostStory";
 
 /** A Hindi or Marathi story whose title or screen lines came back in Devanagari failed the whole video (WORDS_BAD_ANSWER
  * on qa, 3 Dec): the AI is now asked once more, told which checks failed. */
-const scene = { say: "गंगा ने...", speaker: "narrator", visual: "Ganga by the river", search: "", mood: "sad", move: "push-in", fx: "mist", grade: "cool-blue" };
+const scene = { say: "गंगा ने...", speaker: "narrator", visual: "Ganga by the river", search: "", mood: "sad", move: "push-in", fx: "mist", grade: "cool-blue", action: "talk" };
 const script = (title: string, screen: string) => ({
   title, hook: { screen, say: "गंगा ने अपने बेटे क्यों बहा दिए?" }, characters: [], scenes: [scene, scene, scene, scene],
   ending: { screen: "Made with Shubix · Follow for Part 3", say: "अगला भाग कल" }, caption: "c", hashtags: ["#mahabharat"],

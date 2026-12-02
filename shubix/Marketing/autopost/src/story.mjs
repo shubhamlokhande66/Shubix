@@ -22,7 +22,7 @@ export function linesOf(script) {
   const sc = script.scenes, last = sc.length - 1;
   return [
     { say: script.hook.say, speaker: "narrator", mood: sc[0].mood, pic: 0, screen: script.hook.screen, hook: true },
-    ...sc.map((s, i) => ({ say: s.say, speaker: s.speaker, mood: s.mood, pic: i })),
+    ...sc.map((s, i) => ({ say: s.say, speaker: s.speaker, mood: s.mood, pic: i, action: s.action || "talk" })),
     { say: script.ending.say, speaker: "narrator", mood: "epic", pic: last, screen: script.ending.screen, end: true },
   ].filter((l) => String(l.say || "").trim());
 }
