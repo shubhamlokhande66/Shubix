@@ -108,11 +108,13 @@ export async function finish({ reel, out, hook, kind, raw = [], tmp, recording =
       `[0:v]${FIT},${text(result, { until: 1.5 })}[rv];[2:a]${AUD},atrim=0:${demo.toFixed(3)},asetpts=PTS-STARTPTS[da];[0:a]${AUD}[ra];[dv][da][rv][ra]concat=n=2:v=1:a=1[v][a]`;
     await run("ffmpeg", ["-y", "-v", "error", "-i", reel, "-i", recording, "-i", song, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", ...enc, out]);
   } else if (kind === "copy-style" && ref) {
-    const L = words(tmp, "orig.txt", "ORIGINAL"), R = words(tmp, "copy.txt", "SHUBIX COPY"), side = "scale=540:960:force_original_aspect_ratio=increase,crop=540:960,fps=30,setsar=1";
-    const len = Math.min(await seconds(reel), await seconds(ref), 40);
-    const fc = `[1:v]${side},trim=0:${len},setpts=PTS-STARTPTS[l];[0:v]${side},trim=0:${len},setpts=PTS-STARTPTS[r];[l][r]hstack=2,pad=1080:1920:0:480:black,` +
-      `${text(hookFile, { ...HOOK, y: "h*0.08" })},drawtext=fontfile='${esc(FONT)}':textfile='${esc(L)}':fontsize=40:fontcolor=white:x=270-text_w/2:y=420,drawtext=fontfile='${esc(FONT)}':textfile='${esc(R)}':fontsize=40:fontcolor=0xE8B04A:x=810-text_w/2:y=420[v];` +
-      `[0:a]${AUD},atrim=0:${len}[a]`;
+    // full screen, one after the other (two halves side by side were too small on a phone): the Reel copied for 3 s
+    // ("ORIGINAL"), then Shubix's copy of it ("SHUBIX COPY") to the end
+    const L = words(tmp, "orig.txt", "ORIGINAL"), R = words(tmp, "copy.txt", "SHUBIX COPY");
+    const first = Math.min(3, await seconds(ref)), len = Math.min(await seconds(reel), 40);
+    const tag = (file, color) => `drawtext=fontfile='${esc(FONT)}':textfile='${esc(file)}':fontsize=52:fontcolor=${color}:box=1:boxcolor=black@0.55:boxborderw=18:x=(w-text_w)/2:y=h*0.78`;
+    const fc = `[1:v]${FIT},trim=0:${first},setpts=PTS-STARTPTS,${text(hookFile, HOOK)},${tag(L, "white")}[l];[0:v]${FIT},trim=0:${len},setpts=PTS-STARTPTS,${tag(R, "0xE8B04A")}[r];` +
+      `[1:a]${AUD},atrim=0:${first},asetpts=PTS-STARTPTS[la];[0:a]${AUD},atrim=0:${len},asetpts=PTS-STARTPTS[ra];[l][la][r][ra]concat=n=2:v=1:a=1[v][a]`;
     await run("ffmpeg", ["-y", "-v", "error", "-i", reel, "-i", ref, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", ...enc, out]);
   } else if ((kind === "tip" || kind === "why-shubix") && tips.length) {
     // "why-shubix": its reasons shown like tips

@@ -79,9 +79,11 @@ export function karaokeEvents(text, start, dur, { y = 1250, colour = WHITE, acce
 
 /** one spoken line's captions the way the AI's look for this video says (BE/api autopostLook.ts): its kind of captions,
  * place, size, colours and key words; with no look, kinetic white captions */
+/** where captions sit (their baseline): "upper" stays below the title band at the top (to y 460) */
+export const PLACE_Y = { upper: 760, middle: 1080, lower: 1420 };
 export function lookCaptions(text, start, dur, look = null, { y: y0 = null } = {}) {
   const l = look || {}, scale = { small: 0.8, medium: 1, big: 1.2 }[l.size] || 1;
-  const y = y0 ?? { upper: 560, middle: 1080, lower: 1420 }[l.place] ?? 1250;
+  const y = y0 ?? PLACE_Y[l.place] ?? 1250;
   const colour = assColour(l.text), key = assColour(l.key), accent = assColour(l.accent, YELLOW), keywords = l.keywords || [];
   const hi = key !== colour ? key : accent;   // the colour the key words stand out in
   if (l.captions === "sentence") return sentenceEvents(text, start, dur, { y, colour, accent: hi, keywords, scale });
@@ -196,7 +198,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   const ev = [];
   for (const l of lines) if (clean(l.text)) ev.push(...(look ? lookCaptions(l.text, l.start, l.dur, look, { y: look.place ? null : capY }) : captionEvents(l.text, l.start, l.dur, { y: capY, accent })));
   ev.push(...stepEvents(steps));
-  if (follow != null && follow > 0.5 && follow < len - 5) ev.push(...followEvents(follow, handle));
+  // the FOLLOW pop-up where nothing else is: the middle (tips, a demo's phone) unless the captions are there, then low
+  const capAt = look?.place && !steps.length ? PLACE_Y[look.place] ?? capY : capY, followY = capAt > 600 && capAt < 1300 ? 1560 : 760;
+  if (follow != null && follow > 0.5 && follow < len - 5) ev.push(...followEvents(follow, handle, { y: followY }));
   if (len >= 6) ev.push(...endEvents(len, { handle, cta, free }));
   return head + ev.join("\n") + "\n";
 }
