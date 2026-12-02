@@ -17,9 +17,10 @@
       "class_name": "AutopostBox",
       "image": "../docker/autopost.Dockerfile",
       "image_build_context": "../..",
-      // standard-4 = 4 vCPU, 12 GiB: Chrome exports without a GPU, the more CPU the shorter (and the bill is per second
-      // while up, about 25 min a day)
-      "instance_type": "standard-4",
+      // standard-3 = 2 vCPU, 8 GiB. Cloudflare bills the memory it reserves for every second the box is up: standard-4
+      // (12 GiB) used at most 1.6 GiB and about 2 of its 4 CPUs (metrics, 2026-12-02), so a third of the bill was memory
+      // nobody used
+      "instance_type": "standard-3",
       "max_instances": 1
     }
   ],
