@@ -126,14 +126,14 @@ export async function makeVideo({ job, config, api, env = process.env, tmp, runM
   const shaped = path.join(tmp, "shaped.mp4");
   // the hook spoken (an Indian voice in the plan's language): without a voice the video still goes, silent of it
   let voice = null;
-  if (api.voice && words.say) try { voice = await api.voice(words.say, words.voice, path.join(tmp, "voice.wav"), { pace: words.look?.pace, tone: words.look?.tone }); } catch (e) { log(`no voice: ${e.message}`); }
+  if (api.voice && words.say) try { voice = await api.voice(words.say, words.voice, path.join(tmp, "voice.wav"), { pace: words.look?.pace, tone: words.look?.tone, voice: words.look?.narrator }); } catch (e) { log(`no voice: ${e.message}`); }
   // an app demo's steps, each said (a step without its voice is still shown, as long as its words take to read)
   let demo = null;
   if (demoKind && made.recording && words.steps?.length) {
     const steps = [];
     for (const [i, s] of words.steps.entries()) {
       let wav = null;
-      if (api.voice) try { wav = await api.voice(s.say, words.voice, path.join(tmp, `step${i}.wav`), { pace: words.look?.pace, tone: words.look?.tone }); } catch (e) { log(`step ${i + 1} not voiced: ${e.message}`); }
+      if (api.voice) try { wav = await api.voice(s.say, words.voice, path.join(tmp, `step${i}.wav`), { pace: words.look?.pace, tone: words.look?.tone, voice: words.look?.narrator }); } catch (e) { log(`step ${i + 1} not voiced: ${e.message}`); }
       steps.push({ ...s, wav, dur: wav ? await durOf(wav) : Math.max(1.6, s.say.split(/\s+/).length * 0.38) });
     }
     demo = { steps, introDur: voice ? await durOf(voice) : 2, taps: made.taps || {}, view: made.view };

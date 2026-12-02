@@ -58,6 +58,22 @@ export function captionEvents(text, start, dur, { y = 1250, accent = WHITE, colo
   return ev;
 }
 
+/** trending "pop" captions (what comedy, talking, tips and youth Reels use now): one or two words at a time, big, each
+ * bouncing in with a little tilt; a key word in a box of the key colour (dark letters on a light box) */
+export function popEvents(text, start, dur, { y = 1250, colour = WHITE, key = YELLOW, keywords = [], scale = 1 } = {}) {
+  const ev = [], isKey = keyTest(keywords), ink = luminance(key) > 0.55 ? DARK : WHITE;
+  groups(wordTimes(text, start, dur), 2, 12).forEach((g, n) => {
+    const words = g.map((x) => x.w).join(" "), f = font(words), deva = DEVANAGARI.test(words), end = g[g.length - 1].to;
+    const size = Math.round((deva ? 116 : 128) * scale), tilt = n % 3 === 0 ? 0 : n % 3 === 1 ? -3 : 3;
+    const bounce = "\\fscx55\\fscy55\\t(0,90,\\fscx118\\fscy118)\\t(90,170,\\fscx100\\fscy100)";
+    ev.push(g.some((x) => isKey(x.w))
+      ? `Dialogue: 3,${ts(g[0].from)},${ts(end)},PopBox,,0,0,0,,{\\an5\\pos(${W / 2},${y})\\fn${f}\\fs${Math.round(size * 1.08)}\\c${ink}\\3c${key}\\frz${tilt - 2}${bounce}}${words}`
+      : `Dialogue: 3,${ts(g[0].from)},${ts(end)},Pop,,0,0,0,,{\\an5\\pos(${W / 2},${y})\\fn${f}\\fs${size}\\c${colour}\\frz${tilt}${bounce}}${words}`);
+  });
+  return ev;
+}
+const luminance = (ass) => { const m = /&H00(..)(..)(..)&/i.exec(ass); if (!m) return 1; const [b, g, r] = m.slice(1).map((h) => parseInt(h, 16) / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+
 const bare = (w) => String(w).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 const keyTest = (keywords) => { const k = new Set((keywords || []).map(bare).filter(Boolean)); return (w) => k.has(bare(w)); };
 /** "RRGGBB" (the AI's colour) -> an ASS colour (&H00BBGGRR&) */
@@ -87,6 +103,7 @@ export function lookCaptions(text, start, dur, look = null, { y: y0 = null } = {
   const colour = assColour(l.text), key = assColour(l.key), accent = assColour(l.accent, YELLOW), keywords = l.keywords || [];
   const hi = key !== colour ? key : accent;   // the colour the key words stand out in
   if (l.captions === "sentence") return sentenceEvents(text, start, dur, { y, colour, accent: hi, keywords, scale });
+  if (l.captions === "pop") return popEvents(text, start, dur, { y, colour, key: hi === WHITE ? YELLOW : hi, keywords, scale });
   if (l.captions === "karaoke") return karaokeEvents(text, start, dur, { y, colour, accent: hi, scale });
   return captionEvents(text, start, dur, { y, colour, accent: key, keywords, scale });
 }
@@ -170,6 +187,8 @@ const style = (name, size, colour, { box = false, bord = 7, shad = 3, back = "&H
 /** the styles these events use (a story's ASS file adds them to its own) */
 export const STYLES = [
   style("Talk", 150, "&H00FFFFFF", { bord: 2, shad: 5, back: "&H70000000", outline: "&H50000000" }),
+  style("Pop", 112, "&H00FFFFFF", { bord: 8, shad: 4, back: "&H90000000" }),
+  style("PopBox", 112, "&H00141414", { box: true, bord: 16, shad: 0, outline: "&H000AD6FF" }),
   style("Sub", 62, "&H00FFFFFF", { bord: 6, shad: 2, back: "&H80000000" }),
   style("Follow", 72, "&H00FFFFFF", { box: true, bord: 22, shad: 0, outline: "&H004030FF" }),
   style("Handle", 50, "&H00FFFFFF", { bord: 5, shad: 2 }),

@@ -14,3 +14,20 @@ describe("story picture prompt", () => {
     expect(promptFor({ text: "", visual: "Old Bhishma on a bed of arrows", keywords: [] }, style, chars)).toContain("gold armour");
   });
 });
+
+describe("voices", () => {
+  it("the narrator and the characters never share one", async () => {
+    const { otherVoice, isV4 } = await import("../../src/server/voice/sarvamVoices");
+    const v = otherVoice("male", ["sunny_hi_reels"]);
+    expect(v).not.toBe("sunny_hi_reels");
+    expect(isV4(v)).toBe(true);
+    expect(otherVoice("female", [], true)).toContain("_mr_");
+  });
+});
+
+describe("no long dash in what the AI writes", () => {
+  it("becomes a comma, everywhere in the answer", async () => {
+    const { dashless } = await import("../../src/server/autopostWords");
+    expect(dashless({ a: ["मैं खिसकता हूँ—बॉस, जल्दी", "Art hai — 10 marks!"], b: 3 })).toEqual({ a: ["मैं खिसकता हूँ, बॉस, जल्दी", "Art hai, 10 marks!"], b: 3 });
+  });
+});

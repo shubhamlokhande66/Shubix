@@ -222,7 +222,9 @@ export async function autopostVoice(v: z.infer<typeof VoiceIn>) {
   const said = (x: typeof v, E: typeof EMOTIONS) => { const emotion = x.tone ? TONE[x.tone] : x.mood ? MOOD_SPEECH[x.mood][0] : "friendly"; return speech({ emotion, energy: "medium", ...(x.pace ? { speed: x.pace / (E[emotion]?.[0] ?? 1) } : {}) }); };
   const all = (await voiceProvider().listVoices()).filter((x) => x.provider !== "local" && x.provider !== "sapi");
   const sarvam = all.filter((x) => x.provider === "sarvam"), same = (x: { gender: string }) => !v.gender || x.gender.toLowerCase() === v.gender;
-  const pick = all.find((x) => x.id === v.voice) ?? sarvam.find(same) ?? sarvam[0] ?? all.find(same) ?? all[0];
+  // the voice asked for; else Sarvam's human-sounding Reels voice of that gender (the owner's choice, 2026-12-02)
+  const human = sarvam.find((x) => x.id === `sarvam:${v.gender === "female" ? "ritu_hi_reels" : "sunny_hi_reels"}`);
+  const pick = all.find((x) => x.id === v.voice || x.id === `sarvam:${v.voice}`) ?? human ?? sarvam.find(same) ?? sarvam[0] ?? all.find(same) ?? all[0];
   if (!pick) throw new VoiceUnavailable("No AI voice is set up on the server (SARVAM_API_KEY or another voice key).");
   await spend("voiceChars", v.text.length);
   const out = path.join(os.tmpdir(), `ap-voice-${crypto.randomUUID()}.wav`);

@@ -5,6 +5,7 @@ import { env } from "./core/config";
 import { getAutopostState } from "./autopostJobs";
 import { askAiJson } from "./autopostWords";
 import { Look, LOOK_RULES } from "./autopostLook";
+import { V4_NAMES, otherVoice } from "./voice/sarvamVoices";
 
 /**
  * Autopost's stories (Marketing/autopost: kinds "story", "series", "comedy"): a 45-60 s vertical video told by a voice
@@ -50,7 +51,7 @@ const Scene = z.object({
 export const StoryScript = z.object({
   title: Roman(95),
   hook: z.object({ screen: Roman(60), say: T(240) }),
-  characters: z.array(z.object({ id: z.enum(["a", "b"]), name: T(40), look: T(300), voice: z.enum(["male", "female"]) })).max(2),
+  characters: z.array(z.object({ id: z.enum(["a", "b"]), name: T(40), look: T(300), voice: z.enum(["male", "female"]), speaker: z.enum(V4_NAMES) })).max(2),
   scenes: z.array(Scene).min(4).max(45),
   ending: z.object({ screen: Roman(70), say: T(240) }),
   caption: T(900),
@@ -127,7 +128,7 @@ For each scene:
 - say: ONLY the words said aloud: no stage directions, no names before them, nothing in brackets (never "Teacher (laughing): ..."); in Hindi or Marathi each speaker uses the verbs of their own gender (a girl: "मैं जाती हूँ", "मी जाते"; a boy: "मैं जाता हूँ", "मी जातो").
 - search: 2-4 English words to find a classic painting of this moment (like "Bhishma vow painting"), or "" when none would exist.
 - mood.
-characters: ${v.kind === "comedy" ? "a and b: name, look (cartoon look kept the same in every picture: age, face, hair, clothes, colours) and voice" : "the 1-2 main people of this video as a and b (only for the pictures: everything is still said by the narrator): name, look kept the same in every picture (age, face, hair, clothes, jewellery, colours; as the well-known version shows them) and voice"}.
+characters: ${v.kind === "comedy" ? "a and b: name, look (cartoon look kept the same in every picture: age, face, hair, clothes, colours), voice (their gender) and speaker (the voice that fits them, never the narrator's or the other one's; from the narrator list in look)" : "the 1-2 main people of this video as a and b (only for the pictures: everything is still said by the narrator): name, look kept the same in every picture (age, face, hair, clothes, jewellery, colours; as the well-known version shows them) and voice"}.
 title: YouTube title, 40-90 characters, curiosity, Roman letters, ends with #shorts${v.kind === "series" && ep ? `, starts with "${s?.name} Part ${ep.part}:"` : ""}.
 caption: 2-4 short lines: what the video is about (no spoilers), a question to make them comment, and that it was made with ${SHUBIX.split(" (")[0]} (free on shubix.in). No hashtags and no links in it.
 hashtags: 6-10, relevant, India.
@@ -196,6 +197,9 @@ export async function storyScript(v: z.infer<typeof StoryIn>) {
     if (review.accurate && score >= 7) break;
     text = `${prompt}\n\nYour last script scored ${score.toFixed(1)}/10${review.accurate ? "" : " and had a WRONG fact"}. Write it again, much stronger. The editor said: ${review.fixes.join(" | ")}\nThe last script: ${JSON.stringify(w.data).slice(0, 6000)}`;
   }
+  // the narrator and each character always sound different (the AI may pick one voice twice)
+  const used = [best!.script.look.narrator];
+  for (const c of best!.script.characters) { if (used.includes(c.speaker)) c.speaker = otherVoice(c.voice, used, v.lang === "marathi"); used.push(c.speaker); }
   return { script: best!.script, score: +best!.score.toFixed(1), review: best!.review, part, series: v.series, model };
 }
 
