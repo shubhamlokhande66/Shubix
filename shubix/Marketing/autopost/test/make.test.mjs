@@ -236,3 +236,17 @@ describe("every video its own words, mix and hashtags", () => {
     assert.equal(j.caption, "Cap\n\n#Reels #weddingreels #shubix");
   });
 });
+
+describe("a story without AI pictures", async () => {
+  const { makeVideo } = await import("../src/make.mjs");
+  const os = await import("node:os"), path = await import("node:path");
+  const tmp = path.join(os.tmpdir(), "autopost-nopic-test");
+  const job = { jobId: "t1", plan: { kind: "comedy", hook: "number", length: "8-12s", topic: "gym", lang: "english" } };
+  const api = (err) => ({ story: async () => { throw new Error(err); }, clips: async () => [], songs: async () => [] });
+  it("is made as a reel of the clips when the server cannot draw pictures", async () => {
+    await assert.rejects(makeVideo({ job, config: {}, api: api('server: /api/autopost/picture refused (503) {"error":{"code":"STORY_NO_AI"}}'), tmp, runMaker: null, log: () => {} }), /no songs/);
+  });
+  it("still fails on any other story error", async () => {
+    await assert.rejects(makeVideo({ job, config: {}, api: api("server: /api/autopost/story refused (500)"), tmp, runMaker: null, log: () => {} }), /story refused/);
+  });
+});

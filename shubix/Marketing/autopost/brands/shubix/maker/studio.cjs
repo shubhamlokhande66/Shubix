@@ -64,17 +64,23 @@ const say = (s) => console.log(`[maker] ${s}`);
     await p.setInputFiles('#vfile', clips.map((c) => path.resolve(c)));
     await p.waitForFunction(() => { const g = document.getElementById('fgen'), r = g && g.getBoundingClientRect(); return g && !g.disabled && r.width > 0; }, null, { timeout: 900000 });
     say('clips read'); mark('clips');
-    await p.evaluate(() => document.getElementById('fgen').click());
-    let opened = false;
-    for (let k = 0; k < 300 && !opened; k++) {
-      await p.waitForTimeout(2000); await settle();
-      opened = await p.evaluate(() => { const pl = document.getElementById('play'), r = pl && pl.getBoundingClientRect(), busy = [...document.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open]')].some((d) => d.getBoundingClientRect().width > 0 && !/Crafting your Reel/.test(d.innerText));
-        return !!pl && !pl.disabled && r.width > 0 && !busy; });
-    }
-    if (!opened) throw new Error('the Reel did not open within 10 minutes of Generate');
-    let gen = -1, same = 0;   // the edit can be remade once more (the beat check, the clips' reading): wait until it stops
-    for (let k = 0; k < 80 && same < 4; k++) { const g = await p.evaluate(() => document.querySelector('.brs').__studio.editGen); same = g === gen ? same + 1 : 0; gen = g; await p.waitForTimeout(500); }
-    await settle();
+    // Generate Reel pressed and the editor waited for (open, nothing over it), then the edit left to settle: it can be
+    // remade once more (the beat check, the clips' reading)
+    const generate = async () => {
+      await p.evaluate(() => { const g = document.getElementById('fgen'); g.disabled = false; g.click(); });
+      let opened = false;
+      for (let k = 0; k < 300 && !opened; k++) {
+        await p.waitForTimeout(2000); await settle();
+        opened = await p.evaluate(() => { const pl = document.getElementById('play'), r = pl && pl.getBoundingClientRect(), busy = [...document.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open]')].some((d) => d.getBoundingClientRect().width > 0 && !/Crafting your Reel/.test(d.innerText));
+          return !!pl && !pl.disabled && r.width > 0 && !busy; });
+      }
+      if (!opened) throw new Error('the Reel did not open within 10 minutes of Generate');
+      let gen = -1, same = 0;
+      for (let k = 0; k < 80 && same < 4; k++) { const g = await p.evaluate(() => document.querySelector('.brs').__studio.editGen); same = g === gen ? same + 1 : 0; gen = g; await p.waitForTimeout(500); }
+      await settle();
+    };
+    const exportable = () => p.evaluate(() => ['topexport', 'export'].find((id) => { const el = document.getElementById(id), r = el && el.getBoundingClientRect(); return el && !el.disabled && r.width > 0 && r.height > 0; }) || null);
+    await generate();
     const made = await p.evaluate(() => { const e = document.querySelector('.brs').__studio.edit || []; return { shots: e.length, seconds: e.length ? +(e[e.length - 1].end - e[0].start).toFixed(2) : 0, clipsUsed: new Set(e.map((s) => s.src)).size }; });
     say(`made: ${made.shots} shots, ${made.seconds} s, ${made.clipsUsed} clips`); mark('made');
     // Copy a Reel: the reference read, the copy made over the same clips (as FE/web-app/scripts/studio-e2e/run.cjs ROUNDTRIP)
@@ -86,6 +92,9 @@ const say = (s) => console.log(`[maker] ${s}`);
       let g2 = -1, same2 = 0;
       for (let k = 0; k < 240 && same2 < 6; k++) { await settle(2); const g = await p.evaluate(() => document.querySelector('.brs').__studio.editGen); same2 = g === g2 ? same2 + 1 : 0; g2 = g; await p.waitForTimeout(500); }
       await p.waitForTimeout(4000);   // the copied look is tuned on the edit's own frames after it is made
+      // the reference chosen takes the studio back to its Create page ("Press Generate Reel to open it again"): the
+      // copy is made but Export is not on screen, so the editor is opened again (the copy stays: it is the edit)
+      if (!await exportable()) { say('editor closed by the reference: opened again'); await generate(); await p.waitForTimeout(2000); }
       made.copied = await p.evaluate(() => { const S = document.querySelector('.brs').__studio, e = S.edit || []; return { mode: S.mode, shots: e.length, seconds: e.length ? +(e[e.length - 1].end - e[0].start).toFixed(2) : 0 }; });
       if (made.copied.mode !== 'copy') throw new Error('Copy a Reel did not take the reference');
       say(`copied: ${made.copied.shots} shots, ${made.copied.seconds} s`); mark('copied');
@@ -93,7 +102,7 @@ const say = (s) => console.log(`[maker] ${s}`);
     // a filmed studio: the Reel played once in the editor, so the film shows it too
     if (opt.record) { await p.click('#play', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(Math.min(12000, (made.copied || made).seconds * 1000)); await p.evaluate(() => { const S = document.querySelector('.brs').__studio; if (S.stopPreview) S.stopPreview(); }).catch(() => {}); mark('played'); }
 
-    const which = await p.evaluate(() => ['topexport', 'export'].find((id) => { const el = document.getElementById(id), r = el && el.getBoundingClientRect(); return el && !el.disabled && r.width > 0; }) || null);
+    const which = await exportable();
     if (!which) throw new Error('no Export button can be pressed');
     await p.click('#' + which, { timeout: 15000 });
     await p.waitForSelector('#xgo', { state: 'visible', timeout: 30000 });

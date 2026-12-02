@@ -70,11 +70,17 @@ export async function aiWords(api, plan, { seconds, clips, song, credit = "", lo
 export async function makeVideo({ job, config, api, env = process.env, tmp, runMaker, rand = Math.random, log = console.log, stockUsed = new Set(), fetchImpl, refUrl = null, recentSongs = [] }) {
   fs.mkdirSync(tmp, { recursive: true });
   // a story, a series part or a comedy cartoon: written by the server's AI, voiced, pictured and put together (story.mjs)
+  let noPictures = false;
   if (["story", "series", "comedy"].includes(job.plan?.kind) && api.story) {
     const [{ makeStory }, { renderCartoon }] = await Promise.all([import("./story.mjs"), import("./cartoon.mjs")]);
-    return makeStory({ job: { ...job, plan: { ...job.plan, note: job.remakeNote || undefined } }, config, api, tmp, log, rand, recentSongs, renderCartoon });
+    try { return await makeStory({ job: { ...job, plan: { ...job.plan, note: job.remakeNote || undefined } }, config, api, tmp, log, rand, recentSongs, renderCartoon }); }
+    catch (e) {
+      // the server cannot draw pictures (no AI keys there): the day still gets a video, a reel of the clips
+      if (!/STORY_NO_AI/.test(String(e?.message || e))) throw e;
+      log(`${job.plan.kind} needs AI pictures the server cannot draw: made as a reel instead`); noPictures = true;
+    }
   }
-  const plan = { ...job.plan, note: job.remakeNote || undefined };
+  const plan = { ...job.plan, ...(noPictures ? { kind: "reel" } : {}), note: job.remakeNote || undefined };
   // the "trend" hook says the day's researched words; on a day without them the video says a question (and is learnt so)
   if (plan.hook === "trend" && !config.trendWords?.[plan.lang]) plan.hook = "question";
   // copy-style copies one of the brand's own earlier videos (never someone else's Reel: it is shown in the post)
