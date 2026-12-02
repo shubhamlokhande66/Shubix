@@ -81,17 +81,26 @@ const say = (s) => console.log(`[maker] ${s}`);
     if (phone) for (let k = 0; k < 4 && !await p.evaluate(() => { const r = document.getElementById('dropzone')?.getBoundingClientRect(); return !!r && r.width > 0; }); k++) { await settle(2); await next(); }
     await tapAt('clips', '#dropzone', '#vfile'); mark('clipsAdd');
     await p.setInputFiles('#vfile', clips.map((c) => path.resolve(c)));
-    await p.waitForFunction(() => { const g = document.getElementById('fgen'), r = g && g.getBoundingClientRect(); return g && !g.disabled && r.width > 0; }, null, { timeout: 900000 });
+    // the clips read: Generate Reel can be pressed (computers), or the phone's Make Reel at the bottom
+    await p.waitForFunction(() => ['fgen', 'fclipsnext'].some((id) => { const g = document.getElementById(id), r = g && g.getBoundingClientRect(); return g && !g.disabled && r.width > 0; }), null, { timeout: 900000 });
     say('clips read'); mark('clips');
     // Generate Reel pressed and the editor waited for (open, nothing over it), then the edit left to settle: it can be
     // remade once more (the beat check, the clips' reading)
     const generate = async () => {
-      await p.evaluate(() => { const g = document.getElementById('fgen'); g.disabled = false; g.click(); });
+      // a phone: its Make Reel tapped like a person (Generate is hidden there); else Generate Reel
+      const mk = phone ? await p.evaluate(() => { const g = document.getElementById('fclipsnext'), r = g && g.getBoundingClientRect(); return g && !g.disabled && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }) : null;
+      if (mk) await p.mouse.click(mk.x, mk.y);
+      else await p.evaluate(() => { const g = document.getElementById('fgen'); g.disabled = false; g.click(); });
       let opened = false;
       for (let k = 0; k < 300 && !opened; k++) {
         await p.waitForTimeout(2000); await settle();
-        opened = await p.evaluate(() => { const pl = document.getElementById('play'), r = pl && pl.getBoundingClientRect(), busy = [...document.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open]')].some((d) => d.getBoundingClientRect().width > 0 && !/Crafting your Reel/.test(d.innerText));
-          return !!pl && !pl.disabled && r.width > 0 && !busy; });
+        // a popup counts only when it is really on screen (a phone keeps some sheets in the page, sized but moved off it)
+        const st = await p.evaluate(() => { const pl = document.getElementById('play'), r = pl && pl.getBoundingClientRect();
+          const shown = (d) => { const b = d.getBoundingClientRect(), cs = getComputedStyle(d); return b.width > 0 && b.height > 0 && b.bottom > 0 && b.right > 0 && b.top < innerHeight && b.left < innerWidth && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05 && !d.closest('[aria-hidden=true],[hidden],.hidden'); };
+          const busy = [...document.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open]')].find((d) => shown(d) && !/Crafting your Reel/.test(d.innerText));
+          return { opened: !!pl && !pl.disabled && r.width > 0 && !busy, busy: busy ? (busy.id || busy.className || 'dialog') + ': ' + busy.innerText.replace(/\s+/g, ' ').slice(0, 80) : '' }; });
+        opened = st.opened;
+        if (!opened && st.busy && k % 15 === 14) say('waiting on: ' + st.busy);
       }
       if (!opened) throw new Error('the Reel did not open within 10 minutes of Generate');
       let gen = -1, same = 0;
@@ -99,7 +108,7 @@ const say = (s) => console.log(`[maker] ${s}`);
       await settle();
     };
     const exportable = () => p.evaluate(() => ['topexport', 'export'].find((id) => { const el = document.getElementById(id), r = el && el.getBoundingClientRect(); return el && !el.disabled && r.width > 0 && r.height > 0; }) || null);
-    await tapAt('generate', '#fgen', '#fclipsnext'); mark('generate');
+    await tapAt('generate', ...(phone ? ['#fclipsnext', '#fgen'] : ['#fgen', '#fclipsnext'])); mark('generate');
     await generate();
     const made = await p.evaluate(() => { const e = document.querySelector('.brs').__studio.edit || []; return { shots: e.length, seconds: e.length ? +(e[e.length - 1].end - e[0].start).toFixed(2) : 0, clipsUsed: new Set(e.map((s) => s.src)).size }; });
     say(`made: ${made.shots} shots, ${made.seconds} s, ${made.clipsUsed} clips`); mark('made');
