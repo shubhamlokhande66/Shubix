@@ -127,9 +127,13 @@ export async function commons(scene: Scene, kind: "painting" | "photo", skip: Se
 }
 export function promptFor(scene: Scene, style: ArtStyle, characters: { name: string; look: string }[]) {
   // a character is in the scene when any of its names is ("Devavrata (Bhishma)" is in "Devavrata raises his hand")
-  const v = scene.visual.toLowerCase(), named = (n: string) => n.toLowerCase().split(/[^p{L}]+/u).some((w) => w.length >= 4 && v.includes(w));
-  const looks = characters.filter((c) => c.look && named(c.name)).map((c) => `${c.name}: ${c.look}`);
-  return [`${style.prompt}.`, scene.visual, looks.length ? `Characters: ${looks.join("; ")}.` : "", "Vertical 9:16 composition, subject in the centre. No text, no letters, no watermark."].filter(Boolean).join(" ").slice(0, 2000);
+  const v = scene.visual.toLowerCase(), named = (n: string) => n.toLowerCase().split(/[^\p{L}]+/u).some((w) => w.length >= 4 && v.includes(w));
+  const looks = characters.filter((c) => c.look && named(c.name)).map((c) => `${c.name} looks exactly like this: ${c.look}`);
+  // the model reads the start of a prompt most carefully: the people's looks first (the same in every scene), then the
+  // scene, then the style; nothing the scene does not ask for (a cat appeared in a lonely king's hall, qa 2026-12-02)
+  return [looks.length ? `${looks.join(". ")}.` : "", `${scene.visual}.`, `Style: ${style.prompt}.`,
+    "Only the people and things this scene names. Vertical 9:16, the main person large and in the centre. No text, no letters, no watermark."]
+    .filter(Boolean).join(" ").slice(0, 2000);
 }
 export async function flux(p: string): Promise<Picture> {
   const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfg.cloudflareAccountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`, { method: "POST",
