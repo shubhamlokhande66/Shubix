@@ -63,7 +63,7 @@ describe("words", () => {
   it("the brand's lines filled in, the song's credit under the caption", () => {
     const w = wordsFor(config, { hook: "number", kind: "reel", topic: "gym" }, { clips: 7, credit: "Music: X by Y (CC BY 3.0)", rand: still });
     assert.equal(w.hook, "7 clips → 1 Reel"); assert.equal(w.title, w.hook);
-    assert.equal(w.caption, "A gym Reel.\nMusic: X by Y (CC BY 3.0)");
+    assert.equal(w.caption, "A gym Reel."); assert.equal(w.credit, "Music: X by Y (CC BY 3.0)");   // the credit goes last (ready)
   });
   it("a length inside the range; a line wrapped for the screen", () => {
     assert.equal(lengthOf("13-20s", () => 0), 13); assert.equal(lengthOf("13-20s", () => 0.999), 20); assert.equal(lengthOf("?"), 15);
@@ -171,6 +171,16 @@ describe("links, languages and two videos a day", async () => {
     assert.equal(captionFor(cap, C, "youtube", "2026-11-30-ab"), "A Reel.\nFree: https://shubix.in/?src=ap-yt-2026-11-30-ab\n\n#x");
     assert.equal(captionFor(cap, C, "instagram", "2026-11-30-ab"), "A Reel.\nFree: link in bio\n\n#x");
   });
+  it("a caption kept without its link gets the platform's own before the hashtags; the song credit last and short", async () => {
+    const { ready } = await import("../src/run.mjs");
+    const st = { config: { mode: "approve", hashtags: ["#x"], ...C }, jobs: [{ jobId: "j", plan: {} }] };
+    const j = ready(st, "j", "https://v", 10, "T", "A Reel.", [], 'Music: "Track III" by A. Cooper (CC BY 3.0)');
+    assert.equal(j.caption, "A Reel.\n\n#x\n\n🎵 Track III · A. Cooper · CC BY 3.0");
+    assert.ok(!j.caption.includes("{src}"));
+    assert.equal(captionFor(j.caption, C, "youtube", "j"), "A Reel.\nFree: https://shubix.in/?src=ap-yt-j\n\n#x\n\n🎵 Track III · A. Cooper · CC BY 3.0");
+    assert.equal(captionFor(j.caption, C, "instagram", "j"), "A Reel.\nFree: link in bio\n\n#x\n\n🎵 Track III · A. Cooper · CC BY 3.0");
+    assert.equal(captionFor("Only words", C, "facebook", "j"), "Only words\nFree: https://shubix.in/?src=ap-fb-j");
+  });
   it("two videos planned together go to the two hours, not the same one a day apart", () => {
     const s = { posts: [], jobs: [], config: { choices: { kind: ["a"], hour: ["13", "19"] }, explore: 0, hours: [13, 19], utcOffsetMinutes: 330 } };
     const now = Date.UTC(2026, 10, 30, 0, 30);   // 06:00 IST
@@ -217,7 +227,7 @@ describe("every video its own words, mix and hashtags", () => {
     const w = await aiWords(api, plan, { seconds: 14, clips: 5, song: "Hola", credit: "Song: X (CC BY)" });
     assert.equal(asked.plan.kind, "why-shubix");
     assert.deepEqual([w.title, w.hook, w.voice, w.tips.length, w.hashtags], ["Reel edit mein ghante? Ab nahi #shorts", "Reel abhi bhi haath se?", "hi", 3, ["#reels", "#hinglish"]]);
-    assert.equal(w.caption, "Ek tap, beat pe cuts.\nSong: X (CC BY)");
+    assert.equal(w.caption, "Ek tap, beat pe cuts."); assert.equal(w.credit, "Song: X (CC BY)");
   });
   it("no AI (refused, or no server): null, so brand.json's words are used; its why-shubix shows reasons", async () => {
     assert.equal(await aiWords({ words: async () => { throw new Error("503"); } }, plan, {}), null);

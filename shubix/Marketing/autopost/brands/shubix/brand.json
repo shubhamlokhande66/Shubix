@@ -416,6 +416,12 @@
     }
   },
   "videosPerRun": 2,
+  "handle": "@shubix_studio",
+  "cta": {
+    "english": ["Like", "Share", "Follow"],
+    "hinglish": ["Like karo", "Share karo", "Follow karo"],
+    "marathi": ["Like kara", "Share kara", "Follow kara"]
+  },
   "linkFor": {
     "instagram": "Free on Shubix: link in bio"
   }

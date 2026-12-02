@@ -185,7 +185,7 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
   const canRetry = (j.status === "posted" || j.status === "failed") && !!j.videoUrl && failedOn.length > 0;
   return (
     <Card className="grid gap-3 md:grid-cols-[220px_1fr]">
-      {j.videoUrl ? <video src={j.videoUrl} controls preload="metadata" playsInline className="aspect-[9/16] w-full rounded-xl bg-black" /> : <div className="grid aspect-[9/16] w-full place-items-center rounded-xl bg-surface-2 text-[12.5px] text-muted">{j.status === "failed" ? "Not made" : "Being made…"}</div>}
+      {j.videoGone ? <div className="grid aspect-[9/16] w-full place-items-center rounded-xl bg-surface-2 p-3 text-center text-[12.5px] text-muted">Posted on every platform: the file was deleted to free the storage</div> : j.videoUrl ? <video src={j.videoUrl} controls preload="metadata" playsInline className="aspect-[9/16] w-full rounded-xl bg-black" /> : <div className="grid aspect-[9/16] w-full place-items-center rounded-xl bg-surface-2 text-[12.5px] text-muted">{j.status === "failed" ? "Not made" : "Being made…"}</div>}
       <div className="grid content-start gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={st.tone}>{st.text}</Badge>
@@ -199,6 +199,7 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
           <>
             <Field label="Title (YouTube) and the words on screen are made from it"><Input value={title} maxLength={100} disabled={!open} onChange={(e) => setTitle(e.target.value)} /></Field>
             <Field label="Caption"><textarea className="min-h-[110px] w-full rounded-xl border border-border bg-surface p-2 text-[13px]" value={caption} maxLength={2200} disabled={!open} onChange={(e) => setCaption(e.target.value)} /></Field>
+            <small className="text-[12px] text-muted">The link to shubix.in is added when it is posted, each platform its own (so Results knows which post brought a visit); Instagram says &quot;link in bio&quot;.</small>
           </>
         )}
         {open && (
@@ -227,12 +228,12 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
         {j.status !== "posted" && !j.posts.some((p) => p.remoteId) && <div><Button size="sm" variant="danger" icon="trash" disabled={busy} onClick={onDelete}>Delete</Button></div>}
         {j.videoUrl && (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" icon="download" href={j.videoUrl}>Download</Button>
-            {j.noMusicUrl && <Button size="sm" variant="secondary" icon="music" href={j.noMusicUrl}>Without the song</Button>}
+            {!j.videoGone && <Button size="sm" variant="secondary" icon="download" href={j.videoUrl}>Download</Button>}
+            {j.noMusicUrl && !j.videoGone && <Button size="sm" variant="secondary" icon="music" href={j.noMusicUrl}>Without the song</Button>}
             {j.caption && <Button size="sm" variant="secondary" icon="copy" onClick={() => void navigator.clipboard?.writeText(j.caption ?? "")}>Copy caption</Button>}
           </div>
         )}
-        {j.noMusicUrl && <span className="text-[12px] text-muted">For a trending sound on Instagram: download it without the song, post it from the Instagram app and add the sound there.</span>}
+        {j.noMusicUrl && !j.videoGone && <span className="text-[12px] text-muted">For a trending sound on Instagram: download it without the song, post it from the Instagram app and add the sound there.</span>}
         {j.posts.length > 0 && (
           <ul className="m-0 grid gap-1 p-0 text-[12.5px]">
             {j.posts.map((p, i) => <li key={i} className="list-none">{p.platform}: {p.remoteId ? `posted${p.day ? ` · ${p.day.views ?? 0} views after a day` : ""}` : `failed (${p.error ?? "?"})`}</li>)}

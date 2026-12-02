@@ -4,9 +4,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
-import { cutSong, finish, muted, polish } from "./finish.mjs";
+import { cutSong, finish, muted, polish, seconds as durOf } from "./finish.mjs";
 import { downloadTo, stockClips } from "./stock.mjs";
-import { lengthOf, wordsFor } from "./words.mjs";
+import { demoSteps, lengthOf, wordsFor } from "./words.mjs";
 
 /** the song for this video: royalty-free first when YouTube is posted to, then the freshest (the least used: every use
  * counts against it, so all the songs take turns), its mood a small push only (a strong one made two "happy" songs
@@ -62,7 +62,8 @@ export async function aiWords(api, plan, { seconds, clips, song, credit = "", lo
     const voice = plan.lang === "hinglish" ? "hi" : plan.lang === "marathi" ? "mr" : "en", end = plan.lang === "english" ? "Free on shubix.in" : "Free: shubix.in";
     log(`words by AI: "${w.title}"`);
     return { hook: w.hook.screen.slice(0, 90), say: (w.hook.say || w.hook.screen).slice(0, 200), voice, end, tips: (w.points || []).slice(0, 4), title: w.title.slice(0, 100),
-      caption: [w.caption, credit].filter(Boolean).join("\n"), hashtags: w.hashtags || [] };
+      steps: plan.kind === "app-demo" ? demoSteps(plan.lang, w.steps || []) : [],
+      caption: w.caption, credit, hashtags: w.hashtags || [] };
   } catch (e) { log(`words: brand.json's (${e.message})`); return null; }
 }
 
@@ -112,26 +113,44 @@ export async function makeVideo({ job, config, api, env = process.env, tmp, runM
   if (files.length < 3) throw new Error(`only ${files.length} clips (own ${used.own.length}, stock ${used.stock.length}): add clips, or set PIXABAY_API_KEY / PEXELS_API_KEY`);
   log(`clips: ${used.own.length} own, ${used.stock.length} stock`);
 
-  const reel = path.join(tmp, "reel.mp4"), made = await runMaker(cut, reel, files, { record: plan.kind === "app-demo" ? path.join(tmp, "film") : null, ref: refFile });
+  const reel = path.join(tmp, "reel.mp4"), demoKind = plan.kind === "app-demo";
+  // an app demo is filmed as on a phone (a tutorial people follow on their own phone); when the phone's screens fail
+  // the studio is filmed again as on a computer, so the day still gets its demo
+  let made = await runMaker(cut, reel, files, { record: demoKind ? path.join(tmp, "film") : null, phone: demoKind ? 1 : null, ref: refFile });
+  if (!made.ok && demoKind) { log(`phone demo failed (${made.failure}): filmed as on a computer`); made = await runMaker(cut, reel, files, { record: path.join(tmp, "film2"), ref: refFile }); }
   if (!made.ok) throw new Error(`the maker failed: ${made.failure}`);
   // the words: the AI's, written for this video (and unlike our earlier ones); brand.json's when it cannot answer
   const words = await aiWords(api, plan, { seconds: songSec, clips: files.length, song: song.name, credit: song.credit || "", log }) || wordsFor(config, plan, { clips: files.length, credit: song.credit || "", rand });
   const shaped = path.join(tmp, "shaped.mp4");
-  await finish({ reel, out: shaped, hook: words.hook, kind: plan.kind, raw: files, tmp, recording: made.recording, marks: made.marks, song: cut, ref: refFile, tips: words.tips });
   // the hook spoken (an Indian voice in the plan's language): without a voice the video still goes, silent of it
   let voice = null;
   if (api.voice && words.say) try { voice = await api.voice(words.say, words.voice, path.join(tmp, "voice.wav")); } catch (e) { log(`no voice: ${e.message}`); }
+  // an app demo's steps, each said (a step without its voice is still shown, as long as its words take to read)
+  let demo = null;
+  if (demoKind && made.recording && words.steps?.length) {
+    const steps = [];
+    for (const [i, s] of words.steps.entries()) {
+      let wav = null;
+      if (api.voice) try { wav = await api.voice(s.say, words.voice, path.join(tmp, `step${i}.wav`)); } catch (e) { log(`step ${i + 1} not voiced: ${e.message}`); }
+      steps.push({ ...s, wav, dur: wav ? await durOf(wav) : Math.max(1.6, s.say.split(/\s+/).length * 0.38) });
+    }
+    demo = { steps, introDur: voice ? await durOf(voice) : 2, taps: made.taps || {}, view: made.view };
+  }
+  await finish({ reel, out: shaped, hook: words.hook, kind: plan.kind, raw: files, tmp, recording: made.recording, marks: made.marks, song: cut, ref: refFile, tips: words.tips, demo });
+  // on top (polish): the lines spoken with their talking captions, the FOLLOW pop-up, the steps, Like · Share · Follow
+  const lines = [...(voice ? [{ wav: voice, at: 0.25, text: words.say }] : []), ...(demo?.timeline || []).filter((s) => s.wav).map((s) => ({ wav: s.wav, at: s.start + 0.15, text: s.say }))];
+  const top = { voices: lines, end: words.end, handle: config.handle || "", cta: config.cta?.[plan.lang], steps: demo?.timeline || [], best: demo?.best ?? null, capY: demo?.timeline ? 1820 : 1560, tmp };
   const final = path.join(tmp, "final.mp4");
-  const seconds = await polish({ video: shaped, out: final, voice, end: words.end, tmp });
+  const seconds = await polish({ video: shaped, out: final, ...top });
   const videoUrl = await api.uploadVideo(job.jobId, final);
   // the copy without the song (the voice and end card kept): posted by hand on Instagram with a trending sound
   let noMusicUrl = "";
-  try { const q = path.join(tmp, "quiet.mp4"), nm = path.join(tmp, "nomusic.mp4"); await muted(shaped, q); await polish({ video: q, out: nm, voice, end: words.end, tmp }); noMusicUrl = await api.uploadVideo(`${job.jobId}-nomusic`, nm); }
+  try { const q = path.join(tmp, "quiet.mp4"), nm = path.join(tmp, "nomusic.mp4"); await muted(shaped, q); await polish({ video: q, out: nm, ...top }); noMusicUrl = await api.uploadVideo(`${job.jobId}-nomusic`, nm); }
   catch (e) { log(`no copy without the song: ${e.message}`); }
   await api.usedSong(song.id).catch(() => {});
   for (const id of used.own) await api.usedClip(id).catch(() => {});
   log(`made ${job.jobId}: ${seconds.toFixed(1)} s, ${videoUrl}`);
   delete plan.note;
-  return { plan, videoUrl, noMusicUrl, seconds: Math.round(seconds * 10) / 10, title: words.title, caption: words.caption, hashtags: words.hashtags || [], hook: words.hook,
+  return { plan, videoUrl, noMusicUrl, seconds: Math.round(seconds * 10) / 10, title: words.title, caption: words.caption, credit: words.credit || "", hashtags: words.hashtags || [], hook: words.hook,
     say: voice ? words.say : "", song: { id: song.id, name: song.name, royaltyFree: !!song.royaltyFree, credit: song.credit || "" }, noYoutube: !song.royaltyFree, clips: used, maker: made };
 }
