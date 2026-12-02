@@ -80,8 +80,8 @@
   },
   "stories": {
     "narrator": "male",
-    "seriesStyle": "cinematic",
-    "storyStyle": "cinematic",
+    "seriesStyle": "3d",
+    "storyStyle": "3d",
     "devotional": true
   },
   "moodOf": {
