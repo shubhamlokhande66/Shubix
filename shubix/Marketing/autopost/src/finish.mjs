@@ -118,7 +118,7 @@ export async function finish({ reel, out, hook, kind, raw = [], tmp, recording =
     // "why-shubix": its reasons shown like tips
     // the tips end before the end card (its last 1.8 s)
     const len = await seconds(reel), each = Math.max(1.6, Math.min(4, (len - 2.5 - 2) / tips.length));
-    const chain = tips.map((t, i) => text(words(tmp, `tip${i}.txt`, t), { y: "h*0.60", from: (2.5 + i * each).toFixed(2), until: (2.5 + (i + 1) * each - 0.15).toFixed(2), size: 70 })).join(",");
+    const chain = tips.map((t, i) => text(words(tmp, `tip${i}.txt`, t), { from: (2.5 + i * each).toFixed(2), until: (2.5 + (i + 1) * each - 0.15).toFixed(2), size: 70, y: "h*0.40" })).join(",");
     await run("ffmpeg", ["-y", "-v", "error", "-i", reel, "-filter_complex", `[0:v]${FIT},${text(hookFile, HOOK)},${chain}[v]`, "-map", "[v]", "-map", "0:a?", ...enc, out]);
   } else {
     await run("ffmpeg", ["-y", "-v", "error", "-i", reel, "-filter_complex", `[0:v]${FIT},${text(hookFile, HOOK)}[v]`, "-map", "[v]", "-map", "0:a?", ...enc, out]);

@@ -8,13 +8,13 @@ describe("talking captions, FOLLOW and the end", () => {
     const w = wordTimes("ek do teen", 1, 3);
     assert.equal(w.length, 3); assert.equal(w[0].from, 1); assert.ok(Math.abs(w[2].to - 4) < 1e-9);
   });
-  it("up to 3 words a group, a new one after a full stop", () => {
+  it("up to 2 words a group, a new one after a full stop", () => {
     const g = groups(wordTimes("Song daalo. Shubix khud har beat dhoondta hai", 0, 4));
-    assert.deepEqual(g.map((x) => x.map((y) => y.w).join(" ")), ["Song daalo.", "Shubix khud har", "beat dhoondta hai"]);
+    assert.deepEqual(g.map((x) => x.map((y) => y.w).join(" ")), ["Song daalo.", "Shubix khud", "har beat", "dhoondta hai"]);
   });
   it("one event per word, the word said in yellow; Devanagari in its own font", () => {
-    const ev = captionEvents("गाना चुनो अभी", 0, 3);
-    assert.equal(ev.length, 3); assert.match(ev[1], /\\c&H000AD6FF&\\fscx112\\fscy112}चुनो/); assert.match(ev[0], /Noto Sans Devanagari/);
+    const ev = captionEvents("गाना चुनो", 0, 3);
+    assert.equal(ev.length, 2); assert.match(ev[1], /\\c&H000AD6FF&\\fscx112\\fscy112}चुनो/); assert.match(ev[0], /Noto Sans Devanagari/);
   });
   it("FOLLOW just before the best moment, else 40% in; none on a short video", () => {
     assert.equal(followAt(30, 20), 17.4); assert.equal(followAt(20), 8); assert.equal(followAt(8), null);

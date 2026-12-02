@@ -87,7 +87,9 @@ Be faithful to the source: names, relations and events exactly as it tells them;
     : v.kind === "comedy"
       ? `A short funny 2D cartoon skit between two characters (a and b) in an everyday Indian situation${v.topic ? ` about ${v.topic}` : " (family, office, college, a shop, relatives, a wedding, cricket, exams, traffic, a WhatsApp group...)"}: relatable, clean (no insults to any group, no politics, no religion jokes), a quick build-up and a punchline that lands, ideally a second twist at the very end. Each scene is one moment of the skit; speakers a and b talk (narrator only for one short line if needed).`
       : `A complete short story${v.topic ? ` about ${v.topic}` : " (pick ONE: a moral story, a true story from Indian history, a lesser-known tale from Indian mythology, an inspiring real-life story, a story with a shocking twist)"}. True stories must be true (real names, places, what really happened); say "it is said" where only tradition tells it.`;
-  const secs = v.seconds ?? (v.kind === "comedy" ? 45 : 55), words = Math.round(secs * 2.4), scenes = Math.max(5, Math.min(40, Math.round(secs / 6.5)));
+  // a story or series part: a new picture every ~3 s (the way viral story Shorts cut), at most a minute; a skit: its moments
+  const told = v.kind !== "comedy";
+  const secs = Math.min(told ? 60 : 300, v.seconds ?? (v.kind === "comedy" ? 45 : 50)), words = Math.round(secs * 2.5), scenes = Math.max(5, Math.min(40, Math.round(secs / (told ? 3.2 : 6.5))));
   return `You are India's best short-video storyteller. Write the script of ONE ${secs} second vertical video (Instagram Reel, YouTube Short).
 
 ${what}
@@ -95,7 +97,7 @@ ${v.idea ? `The plan for this video: ${v.idea}
 ` : ""}${v.note ? `IMPORTANT, the owner saw the earlier version${v.before ? ` ("${v.before}")` : ""} and asks: ${v.note}. Make it exactly so.
 ` : ""}
 Language: ${LANG[v.lang]}
-Spoken words in all: about ${words} (${secs} seconds), in about ${scenes} scenes; each scene 1-2 short sentences.${secs > 90 ? " A longer video must still hold every second: a new turn or reveal at least every 20 seconds." : ""}
+Spoken words in all: about ${words} (${secs} seconds), in about ${scenes} scenes; ${told ? "each scene ONE short, punchy sentence (6-9 words): a new picture comes with every sentence, so the video never stands still" : "each scene 1-2 short sentences"}.${secs > 90 ? " A longer video must still hold every second: a new turn or reveal at least every 20 seconds." : ""}
 
 What makes people watch to the end (follow it):
 - hook.say: the first sentence, said in the first 2 seconds: a shock, a question or a stake (never "once upon a time", never a greeting). hook.screen: the same idea in at most 7 words, Roman letters.
@@ -106,10 +108,10 @@ What makes people watch to the end (follow it):
 
 For each scene:
 - say: the spoken words (speaker: narrator${v.kind === "comedy" ? ", a or b" : ""}).
-- visual: what the picture shows, in English, for a picture maker: who (by look, not only by name), what they do, where, the light and the feeling; one clear moment, vertical 9:16, no text in it.
+- visual: what the picture shows, in English, for a picture maker: who (by look, not only by name), what they do, where, the light and the feeling; one clear moment, vertical 9:16, no text in it.${told ? " Shoot it like an epic film: vary the shots (a close-up of a face, a wide shot, a detail like hands or water), dramatic light, the main person's look exactly as in characters." : ""}
 - search: 2-4 English words to find a classic painting of this moment (like "Bhishma vow painting"), or "" when none would exist.
 - mood.
-characters: ${v.kind === "comedy" ? "a and b: name, look (cartoon look kept the same in every picture: age, face, hair, clothes, colours) and voice" : "[] (an empty list)"}.
+characters: ${v.kind === "comedy" ? "a and b: name, look (cartoon look kept the same in every picture: age, face, hair, clothes, colours) and voice" : "the 1-2 main people of this video as a and b (only for the pictures: everything is still said by the narrator): name, look kept the same in every picture (age, face, hair, clothes, jewellery, colours; as the well-known version shows them) and voice"}.
 title: YouTube title, 40-90 characters, curiosity, Roman letters, ends with #shorts${v.kind === "series" && ep ? `, starts with "${s?.name} Part ${ep.part}:"` : ""}.
 caption: 2-4 short lines: what the video is about (no spoilers), a question to make them comment, and that it was made with ${SHUBIX.split(" (")[0]} (free on shubix.in). No hashtags and no links in it.
 hashtags: 6-10, relevant, India.
