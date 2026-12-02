@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { env, settings } from "./core/config";
+import { aiBudgetCheck, aiSpent } from "./autopostBudget";
 import { mainDb } from "./core/db";
 import { AppError } from "./core/errors";
 import { closedSchema, jsonSchema } from "./ai/types";
@@ -127,10 +128,12 @@ export async function askAiJson<S extends z.ZodTypeAny>(text: string, schema: S,
       ...(strict ? { text: { format: { type: "json_schema", name, schema: closedSchema(jsonSchema(VideoWords), true), strict: true } } } : {}) }),
   }).catch((e) => { throw new AppError(`The words AI could not be reached (${(e as Error).name}).`, { code: "WORDS_AI_DOWN", status: 502 }); });
   const once = async (): Promise<{ parsed?: unknown; said: string; issues?: string }> => {
+    await aiBudgetCheck();
     let r = await ask(true);
     if (r.status === 400) r = await ask(false);
     if (!r.ok) throw new AppError(`The words AI refused (${r.status}).`, { code: "WORDS_AI_REFUSED", status: 502 });
-    const resp = await r.json() as { output?: { content?: { type: string; text?: string }[] }[] };
+    const resp = await r.json() as { output?: { content?: { type: string; text?: string }[] }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+    await aiSpent(model, resp.usage).catch(() => {});
     const said = (resp.output ?? []).flatMap((o) => o.content ?? []).filter((c) => c.type === "output_text").map((c) => c.text ?? "").join("");
     let parsed: unknown;
     try { parsed = JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)); } catch { return { said, issues: "the answer was not one JSON object" }; }
