@@ -327,7 +327,7 @@ function CreateFlowScreen() {
         tasks.start("flow", "ai", words("Shubix at work"), words("Getting your Reel ready…"));
         await engine.choose({ aspect: settings.aspect });
         if (again) await engine.newReel();
-        await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0 });
+        await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0, captions: settings.captions !== false, lang: settings.capLang ?? "", words: !!settings.broll });
         const went = await engine.ai();
         if (!went && again && making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return void keepOldReel(old); }
         if (!went || !making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return; }
@@ -355,7 +355,7 @@ function CreateFlowScreen() {
       void AsyncStorage.removeItem(DRAFT);
       await queryClient.invalidateQueries({ queryKey: ["drafts"] }); making.current = false; tasks.clear("flow"); tasks.unlock();
       notifyAway(words("Your Reel is ready"), words("Open Shubix to see it"), "/");
-      setStep("clips"); router.push({ pathname: "/editor", params: { id, made: "1" } }); // back from the editor: the clips again (made: Shubix just made it)
+      setStep("clips"); router.push({ pathname: "/editor", params: { id, made: "1", ...(talkAudio && settings.broll ? { broll: "1" } : {}) } }); // back from the editor: the clips again (made: Shubix just made it)
     } catch (e) {
       const gone = !making.current; making.current = false; tasks.clear("flow"); tasks.unlock(); setStep("clips");
       // a popup with Retry (Make Reel again, from where it is) and Close (the clips, nothing lost)

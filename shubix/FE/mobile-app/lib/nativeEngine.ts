@@ -765,8 +765,11 @@ export function createNativeEngine(io: NativeIo) {
         if (ES.nomake || !ES.edit.length) throw new Error(ES.nomake || "We could not hear anyone talking in these clips.");
         io.task?.("done", "talk", "Pauses cut");
       } catch (e) { io.task?.("fail", "talk", safeMessage(e instanceof Error ? e.message : "", "The talk could not be read")); throw e; }
-      // its captions by themselves (the website's autoCaptions): most people watch with the sound off
-      if (a.captions !== false && !ES.capsOn) await host.setCaptions(true, undefined, undefined).catch(() => { ES.capsOn = false; });
+      // its captions by themselves (the website's autoCaptions): most people watch with the sound off; in the language
+      // chosen before (lang). Captions off but its words wanted (words: pictures for what is said): read, then not shown
+      const lang = a.lang === undefined ? undefined : String(a.lang);
+      if ((a.captions !== false || a.words) && !ES.capsOn) await host.setCaptions(true, lang, undefined).catch(() => { ES.capsOn = false; });
+      if (a.captions === false && ES.capsOn) await host.setCaptions(false, undefined, undefined);
       const t = ES.talk as { parts: unknown[]; retakes: number; mute: number } | null;
       return { duration: ES.buf?.duration ?? 0, shots: ES.edit.length, parts: t?.parts.length ?? 0, retakes: t?.retakes ?? 0, mute: t?.mute ?? 0, captions: !!ES.capsOn };
     },

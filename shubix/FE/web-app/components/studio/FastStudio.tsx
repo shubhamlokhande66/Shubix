@@ -109,9 +109,12 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
         // the clips sent from Vlog / Talking video (/create/talking?from=clips): a moment cut out of a long video, or the
         // creator's own talking clips; they wait in this browser and are put in as the clips
         if (!engine && new URLSearchParams(location.search).get("from") === "clips") {
-          const clips = await import("@/lib/clips/media").then((m) => m.takeForStudio());
+          const media = await import("@/lib/clips/media"), clips = await media.takeForStudio();
           const input = root.current?.querySelector<HTMLInputElement>("#vfile");
           if (clips.length && input && !cancelled) {
+            // the choices made on the Vlog page (captions, language, pictures, dub): the studio does them by itself
+            const prefs = media.takeTalkPrefs();
+            if (prefs) (root.current as unknown as { __studio?: { setTalkPrefs?: (p: unknown) => void } }).__studio?.setTalkPrefs?.(prefs);
             const dt = new DataTransfer(); for (const c of clips) dt.items.add(c); input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true }));
             // one tap: the Reel is made as soon as the clip is read (the Generate button presses itself, once)
             const gen = root.current?.querySelector<HTMLButtonElement>("#fgen");

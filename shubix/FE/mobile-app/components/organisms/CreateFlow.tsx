@@ -270,7 +270,11 @@ export function FlowAdjust({ song, music, length, start, onLength, onStart, lock
 export type ClipOrder = "mix" | "order";
 export type Aspect = "9:16" | "4:5" | "1:1" | "16:9" | "3:4" | "4:3" | "2:1" | "2.35:1";
 export type TalkPace = "tight" | "natural" | "relaxed" | "off";
-export type ClipSettings = { order: ClipOrder; aspect: Aspect; pace: TalkPace; under: string; fit: boolean; text?: "auto" | "none" };
+export type ClipSettings = { order: ClipOrder; aspect: Aspect; pace: TalkPace; under: string; fit: boolean; text?: "auto" | "none";
+  /** a Talking Reel's choices before it is made (the website's Vlog page): captions, the language spoken, pictures for what is said */
+  captions?: boolean; capLang?: string; broll?: boolean };
+/** the language spoken (the website's Captions language): "" lets the server hear it */
+const CAP_LANGS = [["", "Auto"], ["en", "English"], ["hi", "Hindi"], ["mr", "Marathi"], ["gu", "Gujarati"], ["pa", "Punjabi"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"]] as const;
 
 /** Add Your Clips: Videos / Photos, the tap-to-add area, the clips as squares (their length, remove), the clip order,
  * a Talking Reel's pauses and music, and the format. */
@@ -344,6 +348,29 @@ export function FlowClips({ kind, pick, onTab, media, states, bests, onAdd, onRe
         <>
           <Row label={words("Pauses")}><Segmented small value={settings.pace} onChange={(pace) => onSettings({ pace })} options={(["tight", "natural", "relaxed", "off"] as TalkPace[]).map((v) => ({ value: v, label: words({ tight: "Tight", natural: "Natural", relaxed: "Relaxed", off: "Keep all" }[v]) }))} /></Row>
           <Row label={words("Music under voice")}><Segmented small value={settings.under} onChange={(under) => onSettings({ under })} options={[["0", "Off"], ["0.05", "Soft"], ["0.09", "Medium"], ["0.16", "Loud"]].map(([v, l]) => ({ value: v, label: words(l) }))} /></Row>
+          {/* chosen before the Reel is made, not looked for after it (the owner, 2026-12-03); all still in the editor */}
+          <View className="flex-row items-center gap-3">
+            <View className="min-w-0 flex-1">
+              <Text className="text-[13px] font-semibold text-foreground">{words("Captions")}</Text>
+              <Text className="text-[12px] text-muted">{words("What you say, word by word")}</Text>
+            </View>
+            <Switch value={settings.captions !== false} onValueChange={(captions) => onSettings({ captions })} trackColor={{ true: look.accent }} />
+          </View>
+          <Row label={words("Language spoken")}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {CAP_LANGS.map(([v, l]) => { const on = (settings.capLang ?? "") === v; return (
+                <Pressable key={v} onPress={() => onSettings({ capLang: v })} accessibilityRole="button" accessibilityState={{ selected: on }} className={`rounded-full border px-3 py-1.5 ${on ? "border-accent bg-accent" : "border-border"}`}>
+                  <Text className={`text-[12px] font-semibold ${on ? "text-black" : "text-foreground"}`}>{words(l)}</Text>
+                </Pressable>); })}
+            </ScrollView>
+          </Row>
+          <View className="flex-row items-center gap-3">
+            <View className="min-w-0 flex-1">
+              <Text className="text-[13px] font-semibold text-foreground">{words("Pictures for what you say")}</Text>
+              <Text className="text-[12px] text-muted">{words("Shubix AI puts a picture over you where it fits what you say. Credits per picture.")}</Text>
+            </View>
+            <Switch value={!!settings.broll} onValueChange={(broll) => onSettings({ broll })} trackColor={{ true: look.accent }} />
+          </View>
         </>
       ) : (
         <Row label={words("Clip order")} note={words(settings.order === "mix" ? "Shubix picks and arranges the best moments from all your clips" : "Your clips stay in your order. Shubix cuts them on the beat")}>

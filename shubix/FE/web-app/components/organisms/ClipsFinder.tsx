@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Card, Icon, IconButton, Spinner } from "@/components/atoms";
+import { Badge, Button, Card, Icon, IconButton, Spinner, Toggle } from "@/components/atoms";
 import { Dropzone } from "@/components/molecules/Dropzone";
 import { ProgressBar } from "@/components/molecules/ProgressBar";
 import { EmptyState, ErrorBanner, PageHeader, Segmented } from "@/components/molecules";
 import { toast } from "@/lib/toast";
 import { signInHere } from "@/lib/returnTo";
-import { cutClip, fmt, keepForStudio, PART_SECONDS, probe, voiceParts } from "@/lib/clips/media";
+import { cutClip, fmt, keepForStudio, keepTalkPrefs, PART_SECONDS, probe, voiceParts } from "@/lib/clips/media";
 
 /**
  * Vlog / Talking video (also Clips from a Video): one entry for talking videos. Up to 3 minutes of talking (one video,
@@ -29,6 +29,8 @@ type Length = "short" | "medium" | "long";
 type Stage = { label: string; pct: number } | null;
 
 const LENGTHS: { value: Length; label: string }[] = [{ value: "short", label: "15–35 s" }, { value: "medium", label: "30–60 s" }, { value: "long", label: "55–90 s" }];
+/** AI dub: the talk said again in another language by an AI voice (the studio's own list) */
+const DUBS = [["", "Off: my own voice"], ["hi", "Hindi"], ["mr", "Marathi"], ["en", "English"], ["hinglish", "Hinglish"], ["gu", "Gujarati"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"], ["pa", "Punjabi"]] as const;
 const LANGS = [["", "Auto"], ["en", "English"], ["hi", "Hindi"], ["mr", "Marathi"], ["gu", "Gujarati"], ["ta", "Tamil"], ["te", "Telugu"], ["bn", "Bengali"]] as const;
 const MAX_MINUTES = 120, ONE_REEL_MAX = 180;   // one Reel: up to 3 minutes of talking (its captions are read in one part)
 type Way = "one" | "many";
@@ -61,6 +63,9 @@ export function ClipsFinder() {
   const [length, setLength] = useState<Length>("medium");
   const [count, setCount] = useState(6);
   const [lang, setLang] = useState("");
+  // the Reel's settings, chosen here before it is made (the studio does them by itself): captions on, no pictures, no dub
+  const [caps, setCaps] = useState(true), [broll, setBroll] = useState(false), [dub, setDub] = useState("");
+  const keepPrefs = () => keepTalkPrefs({ captions: caps, lang, broll, dub });
   const [stage, setStage] = useState<Stage>(null);
   const [error, setError] = useState<string | null>(null);
   const [clips, setClips] = useState<Moment[] | null>(null);
@@ -95,7 +100,7 @@ export function ClipsFinder() {
     if (!files.length) return;
     setBusy(-1);
     try {
-      await keepForStudio(files);
+      await keepForStudio(files); keepPrefs();
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the studio needs a full load (isolated page)
       location.assign("/create/talking?from=clips");
     } catch (e) { setError((e as Error).message || "The videos could not be handed to the studio. Please try again."); setBusy(null); }
@@ -168,7 +173,7 @@ export function ClipsFinder() {
         setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
         toast.success("Clip saved");
       } else {
-        await keepForStudio(out);
+        await keepForStudio(out); keepPrefs();
         // the studio is a full page load (its own isolated page); the clip waits for it in this browser
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the studio needs a full load (isolated page)
         location.assign("/create/talking?from=clips");
@@ -232,6 +237,25 @@ export function ClipsFinder() {
         </Card>
       )}
 
+      {file && meta?.audio && (canOne || canMany) && (
+        <Card className="grid gap-3" aria-label="Your Reel's settings">
+          <b className="text-[14px]">Your Reel</b>
+          <Toggle on={caps} onChange={setCaps} label="Captions: what you say, word by word" />
+          <label className="grid gap-1.5 text-[13px] font-semibold">Language spoken
+            <select className="rounded-lg border border-border bg-surface px-3 py-2 font-normal" value={lang} onChange={(e) => setLang(e.target.value)} disabled={working}>
+              {LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+          <Toggle on={broll} onChange={setBroll} label="Pictures for what you say (B-roll)" hint="Shubix AI puts a picture over you for a few seconds where it fits what you say. Credits per picture." />
+          <label className="grid gap-1.5 text-[13px] font-semibold">AI dub: your talk in another language
+            <select className="rounded-lg border border-border bg-surface px-3 py-2 font-normal" value={dub} onChange={(e) => setDub(e.target.value)} disabled={working}>
+              {DUBS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+          <p className="m-0 text-[12px] text-muted">All of these can still be changed in the studio, under Captions.</p>
+        </Card>
+      )}
+
       {file && meta?.audio && canOne && canMany && (
         <Segmented label="What to make" options={[{ value: "one", label: "One Reel of it all" }, { value: "many", label: "Several Reels from it" }]} value={way} onChange={(v: Way) => setWay(v)} />
       )}
@@ -253,11 +277,6 @@ export function ClipsFinder() {
             <label className="grid gap-1.5 text-[13px] font-semibold">How many
               <select className="rounded-lg border border-border bg-surface px-3 py-2 font-normal" value={count} onChange={(e) => setCount(Number(e.target.value))} disabled={working}>
                 {[3, 4, 5, 6, 8, 10].map((n) => <option key={n} value={n}>{n} clips</option>)}
-              </select>
-            </label>
-            <label className="grid gap-1.5 text-[13px] font-semibold">Language spoken
-              <select className="rounded-lg border border-border bg-surface px-3 py-2 font-normal" value={lang} onChange={(e) => setLang(e.target.value)} disabled={working}>
-                {LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </label>
           </div>
