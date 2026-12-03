@@ -17,6 +17,7 @@ export const ROUTES: [string, () => Record<string, unknown>][] = [
   ["api/admin/autopost/jobs", () => require("../routes/api/admin/autopost/jobs/route")],
   ["api/admin/autopost/jobs/[id]", () => require("../routes/api/admin/autopost/jobs/[id]/route")],
   ["api/admin/autopost/lessons", () => require("../routes/api/admin/autopost/lessons/route")],
+  ["api/admin/autopost/motion-styles", () => require("../routes/api/admin/autopost/motion-styles/route")],
   ["api/admin/autopost/plan", () => require("../routes/api/admin/autopost/plan/route")],
   ["api/admin/autopost/plan/approve", () => require("../routes/api/admin/autopost/plan/approve/route")],
   ["api/admin/autopost/plan/improve", () => require("../routes/api/admin/autopost/plan/improve/route")],

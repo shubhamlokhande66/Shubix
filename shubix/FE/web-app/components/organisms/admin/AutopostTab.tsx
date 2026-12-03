@@ -7,7 +7,7 @@ import { EmptyState, ErrorBanner, Field } from "@/components/molecules";
 import { ProgressBar } from "@/components/molecules/ProgressBar";
 import { confirmAction } from "@/components/molecules/ConfirmDialog";
 import { AutopostAiSettings } from "./AutopostAiSettings";
-import { api, errorMessage, type AutopostJob, type AutopostPlanItem, type AutopostSong, type TrendDay } from "@/lib/api";
+import { api, errorMessage, type AutopostJob, type AutopostPlanItem, type AutopostSong, type MotionStyle, type TrendDay } from "@/lib/api";
 
 /** Admin → Autopost: Shubix's own daily marketing video (shubix/Marketing/autopost). Songs: the songs those videos are made
  * with, only for marketing (never in the studio, never shown to people). A video can be given, a Reel saved from
@@ -17,8 +17,8 @@ import { api, errorMessage, type AutopostJob, type AutopostPlanItem, type Autopo
 const MOODS = ["energetic", "happy", "calm", "romantic", "emotional", "devotional", "cinematic", "festive"];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-type Part = "plan" | "videos" | "trends" | "people" | "results" | "songs" | "clips" | "ai";
-const PARTS: { id: Part; label: string }[] = [{ id: "plan", label: "Month plan" }, { id: "videos", label: "Videos" }, { id: "trends", label: "Trends" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }, { id: "ai", label: "AI & limits" }];
+type Part = "plan" | "videos" | "trends" | "motion" | "people" | "results" | "songs" | "clips" | "ai";
+const PARTS: { id: Part; label: string }[] = [{ id: "plan", label: "Month plan" }, { id: "videos", label: "Videos" }, { id: "trends", label: "Trends" }, { id: "motion", label: "Motion styles" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }, { id: "ai", label: "AI & limits" }];
 
 export function AutopostTab() {
   const [part, setPart] = useState<Part>("videos");
@@ -32,6 +32,7 @@ export function AutopostTab() {
       {part === "plan" && <AutopostMonthPlan />}
       {part === "videos" && <AutopostVideos />}
       {part === "trends" && <AutopostTrends />}
+      {part === "motion" && <MotionStyles />}
       {part === "results" && <AutopostResults />}
       {part === "people" && <FromPeople />}
       {part === "songs" && <><FreeSongs /><AutopostSongs /></>}
@@ -542,6 +543,90 @@ function FilePick({ accept, files, what, onPick }: { accept: string; files: File
 }
 
 const MAX_CLIP = 95 * 1024 * 1024;
+
+// ------------------------------------------------------------------ Motion styles: learnt from the owner's trend videos
+/** a video's frames taken in the browser (about one a second, at most 16, 432 px wide JPEGs): only these are sent, never
+ * the video */
+async function framesOf(file: File, most = 16): Promise<{ frames: string[]; times: number[]; seconds: number }> {
+  const url = URL.createObjectURL(file), v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+  try {
+    await new Promise<void>((ok, bad) => { v.onloadeddata = () => ok(); v.onerror = () => bad(new Error("This video could not be opened here.")); });
+    const seconds = v.duration || 0, n = Math.max(3, Math.min(most, Math.round(seconds)));
+    const c = document.createElement("canvas"); c.width = 432; c.height = Math.round(432 * (v.videoHeight / v.videoWidth || 16 / 9));
+    const g = c.getContext("2d"); if (!g) throw new Error("This browser cannot read video frames.");
+    const frames: string[] = [], times: number[] = [];
+    for (let k = 0; k < n; k++) {
+      const t = Math.min(seconds - 0.05, (k + 0.5) * seconds / n);
+      await new Promise<void>((ok) => { v.onseeked = () => ok(); v.currentTime = Math.max(0, t); });
+      g.drawImage(v, 0, 0, c.width, c.height); frames.push(c.toDataURL("image/jpeg", 0.78)); times.push(+t.toFixed(2));
+    }
+    return { frames, times, seconds };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function MotionStyles() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["admin", "motion-styles"], queryFn: api.motionStyles });
+  const [files, setFiles] = useState<File[]>([]), [step, setStep] = useState(""), [note, setNote] = useState("");
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["admin", "motion-styles"] });
+  const learn = useMutation({ meta: { errorShown: true }, mutationFn: async () => {
+      const failed: string[] = []; let done = 0;
+      for (const [i, f] of files.entries()) {
+        try { setStep(`Reading ${f.name} (${i + 1} of ${files.length})…`); const fr = await framesOf(f);
+          setStep(`The AI is studying ${f.name}…`); await api.learnMotionStyle({ name: f.name.replace(/\.[^.]+$/, "").slice(0, 80), ...fr }); done++; refresh(); }
+        catch { failed.push(f.name); }
+      }
+      return { done, failed };
+    },
+    onSuccess: (r) => { setNote(`${r.done} learnt${r.failed.length ? `; not learnt: ${r.failed.join(", ")}` : ""}.`); setFiles([]); setStep(""); } });
+  const change = useMutation({ mutationFn: api.changeMotionStyle, onSuccess: refresh });
+  const del = useMutation({ meta: { success: "Deleted" }, mutationFn: api.deleteMotionStyle, onSuccess: refresh });
+  const styles = list.data?.styles ?? [];
+  return (
+    <div className="grid gap-4">
+      <Card className="grid gap-3">
+        <Heading as="h3">Learn from trend videos</Heading>
+        <p className="m-0 text-[13px] text-muted">Give motion-graphics Reels you like. The AI studies each one like a motion designer: its colours, what its cards are made of (checkboxes, labels, boxes, arrows, shapes, numbers), where they sit, how they come in and how fast. Every motion video then designs its own cards in the manner of the styles that are on. Only frames are sent, not the video.</p>
+        <Field label="Trend videos (as many as you like)"><FilePick accept="video/*" files={files} what="videos" onPick={(f) => { setFiles(f); setNote(""); }} /></Field>
+        {learn.isPending ? <p className="m-0 flex items-center gap-2 text-[13px]"><Spinner /> {step}</p>
+          : <Button icon="upload" disabled={!files.length} onClick={() => learn.mutate()}>{files.length ? `Learn from ${files.length} video${files.length > 1 ? "s" : ""}` : "Learn"}</Button>}
+        {note && <p className="m-0 text-[13px]">{note}</p>}
+      </Card>
+      {list.isError && <ErrorBanner message={errorMessage(list.error)} onRetry={() => void list.refetch()} />}
+      {list.isLoading && <Spinner />}
+      {list.data && !styles.length && <EmptyState icon="video" title="No styles learnt yet" hint="Until then motion videos are designed from what the AI knows of trending motion Reels." />}
+      {styles.map((m) => <MotionStyleCard key={m.id} m={m} onOn={(on) => change.mutate({ id: m.id, on })} onDelete={async () => { if (await confirmAction({ title: `Delete ${m.name}?`, body: "Motion videos stop following it.", ok: "Delete", danger: true })) del.mutate(m.id); }} />)}
+    </div>
+  );
+}
+
+function MotionStyleCard({ m, onOn, onDelete }: { m: MotionStyle; onOn: (on: boolean) => void; onDelete: () => void }) {
+  const [open, setOpen] = useState(false), s = m.style;
+  return (
+    <Card className="grid gap-2">
+      <div className="flex items-start gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={m.thumb} alt="" className="w-20 shrink-0 rounded-lg" />
+        <div className="grid min-w-0 flex-1 gap-1">
+          <b className="text-[14px]">{m.name}</b>
+          <span className="flex gap-1">{[...s.palette.bg, s.palette.accent, s.palette.soft].filter(Boolean).map((h, i) => <span key={i} title={`#${h}`} className="inline-block h-4 w-4 rounded-full border border-[var(--border)]" style={{ background: `#${h}` }} />)}</span>
+          <p className="m-0 text-[13px]">{s.summary}</p>
+          <span className="text-[12px] text-muted">{new Date(m.at).toLocaleDateString()} · {m.frames} frames · {s.examples.length} cards rebuilt</span>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Toggle on={m.on} onChange={onOn} label="Followed" />
+        <Button size="sm" variant="secondary" onClick={() => setOpen(!open)}>{open ? "Less" : "What it learnt"}</Button>
+        <Button size="sm" variant="secondary" onClick={onDelete}>Delete</Button>
+      </div>
+      {open && <div className="grid gap-1 text-[13px]">
+        <p className="m-0"><b>Cards:</b> {s.parts}</p><p className="m-0"><b>Motion:</b> {s.motion}</p><p className="m-0"><b>Text:</b> {s.text}</p>
+        {s.rules.length > 0 && <ul className="m-0 pl-5">{s.rules.map((r, i) => <li key={i}>{r}</li>)}</ul>}
+      </div>}
+    </Card>
+  );
+}
 function AutopostClips() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["admin", "autopost-clips"], queryFn: api.autopostClips });

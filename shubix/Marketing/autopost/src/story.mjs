@@ -34,11 +34,11 @@ export function linesOf(script, lang = "") {
   const cta = lang ? SHUBIX_CTA[lang] || SHUBIX_CTA[lang === "hinglish" ? "hindi" : "english"] : "";
   return [
     // the hook over its own picture (the video's most gripping moment, shown first) when the script has one
-    { say: script.hook.say, speaker: "narrator", mood: sc[0].mood, pic: script.hook.visual ? sc.length : 0, screen: script.hook.screen, hook: true, caption: script.hook.caption },
+    { say: script.hook.say, speaker: "narrator", mood: sc[0].mood, pic: script.hook.visual ? sc.length : 0, screen: script.hook.screen, hook: true, caption: script.hook.caption, card: script.hook.card },
     // the caption shown is the line's English one when the script has it (captions in English, voice Hindi/Marathi),
     // placed and styled as the AI chose for that scene
     ...sc.map((s, i) => ({ say: spoken(s.say), speaker: s.speaker, mood: s.mood, pic: i, action: s.action || "talk", caption: s.caption, capPlace: s.capPlace, capStyle: s.capStyle, card: s.card })),
-    { say: script.ending.say, speaker: "narrator", mood: "epic", pic: last, screen: script.ending.screen, end: !cta, caption: script.ending.caption },
+    { say: script.ending.say, speaker: "narrator", mood: "epic", pic: last, screen: script.ending.screen, end: !cta, caption: script.ending.caption, card: script.ending.card },
     // then "made on Shubix, make yours today" in the voice, the end card over it
     ...(cta ? [{ say: cta, speaker: "narrator", mood: "happy", pic: last, screen: SHUBIX_CTA_SCREEN, end: true }] : []),
   ].filter((l) => String(l.say || "").trim());
@@ -68,6 +68,12 @@ export function captionPieces(text, start, dur, words = 4) {
 
 const ts = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = (s % 60).toFixed(2).padStart(5, "0"); return `${h}:${String(m).padStart(2, "0")}:${x}`; };
 const assText = (s) => String(s).replace(/[{}]/g, "").replace(/\n/g, "\\N");
+/** an on-screen line's parts: "Made with Shubix · Follow for more" is two lines, never one wrapped with a "·" starting
+ * the second (2026-12-03) */
+export const screenParts = (s) => String(s || "").split(/\s*(?:[·•|]|\n)\s*/).map((x) => x.trim()).filter(Boolean);
+const screenText = (s) => assText(screenParts(s).join("\n"));
+/** a motion video's colours: the AI's own palette for it (learned from the trend videos), on its named theme */
+export const motionTheme = (script) => (script.palette?.bg?.length ? { ...script.palette, name: script.theme } : script.theme || "violet");
 
 /** the captions, the hook and the end card as one ASS file (libass: right shaping for Devanagari, outlines, boxes) */
 export function assOf(timeline, { brandLine = "shubix.in", capTop = false, handle = "", cta, look = null, motion = null } = {}) {
@@ -95,22 +101,30 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     // the hook big in the middle of the screen, popping in (what stops the scroll in the first second)
     if (l.hook && l.screen && !motion) ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur)},HookBig,,0,0,0,,{\\fad(60,200)\\fscx30\\fscy30\\t(0,220,\\fscx108\\fscy108)\\t(220,340,\\fscx100\\fscy100)}${assText(l.screen)}`);
     // with the brand's handle: the end is Like · Share · Follow (endEvents, below) under the ending's own line
-    if (l.end && handle) { ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur + 0.6)},Hook,,0,0,0,,{\\fad(120,0)}${assText(l.screen || "Made with Shubix")}`); continue; }
+    if (l.end && handle) { ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur + 0.6)},Hook,,0,0,0,,{\\fad(120,0)}${screenText(l.screen || "Made with Shubix")}`); continue; }
     if (l.end) {
-      ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur + 0.6)},End,,0,0,0,,{\\fad(200,0)}${assText(l.screen || "Made with Shubix")}`);
+      ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur + 0.6)},End,,0,0,0,,{\\fad(200,0)}${screenText(l.screen || "Made with Shubix")}`);
       ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur + 0.6)},Brand,,0,0,0,,{\\fad(200,0)}${assText(brandLine)}`);
       continue;
     }
     // a story: the sentence as said, white, 2 lines in the middle (the big Hindi story Reels); a skit: talking captions
     // a motion-graphics video: the line's animated card is its text (motion.mjs), no captions over it
-    if (motion && !l.end) { ev.push(...cardEvents(l.hook || (l.screen && !l.card) ? { layout: "big", top: "", main: l.screen || l.caption, bottom: "" } : l.card || { layout: "statement", main: l.caption || l.say }, l.start, l.start + l.dur, { theme: motion.theme, keyword: (look?.keywords || [])[0] })); continue; }
+    if (motion && !l.end) {
+      // the AI's own design of the card first; else the hook or a screen line big (its parts on two lines), else the layout card
+      const sp = screenParts(l.screen || l.caption);
+      // a designed card with no words on it still shows its line (the hook came as an empty panel, laptop 2026-12-03)
+      const worded = (l.card?.parts || []).some((p) => String(p.text || "").trim() && ["text", "pill", "checkbox", "check", "number", "icon"].includes(p.kind));
+      const own = l.card?.parts?.length ? (worded ? l.card : { ...l.card, parts: [...l.card.parts, { kind: "text", text: sp[0] || l.caption || "", x: 50, y: 48, size: l.hook ? 150 : 110, enter: "pop", at: 0 }] }) : null;
+      const card = own ? own : l.hook || (l.screen && !l.card) ? { layout: "big", top: "", main: sp[0] || "", bottom: sp.slice(1).join(", ") } : l.card || { layout: "statement", main: l.caption || l.say };
+      ev.push(...cardEvents(card, l.start, l.start + l.dur, { theme: motion.theme, keyword: (look?.keywords || [])[0] })); continue;
+    }
     if (l.hook && l.screen) continue;   // the hook's big text is its caption (a caption over it overlapped, 2026-12-03)
     const text = l.caption || l.say, lk = look ? { ...look, place: l.capPlace || look.place, captions: l.capStyle || look.captions } : null;
     ev.push(...(lk ? lookCaptions(text, l.start, l.dur - GAP, lk, { y: capTop ? 560 : null })   // the AI's look for this line
       : capTop ? popEvents(text, l.start, l.dur - GAP, { y: 560 }) : sentenceEvents(text, l.start, l.dur - GAP)));
   }
   const last = timeline[timeline.length - 1], total = last ? last.start + last.dur + 0.6 : 0, f = handle && !motion ? followAt(total) : null;
-  if (motion) ev.push(...decorEvents(timeline, total, { theme: motion.theme, handle }));
+  if (motion) ev.push(...decorEvents(timeline, total, { theme: motion.theme, handle, ...(motion.decor?.length ? { decor: motion.decor } : {}) }));
   if (f != null) ev.push(...followEvents(f, handle, { y: capTop ? 330 : 760 }));   // a cartoon: above its talking captions, never on the characters
   if (handle && total >= 6) ev.push(...endEvents(total, { handle, cta, free: brandLine }));
   return head + ev.join("\n") + "\n";
@@ -255,7 +269,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   const lang = plan.lang === "marathi" ? "marathi" : plan.lang === "english" ? "english" : plan.lang === "hinglish" ? "hinglish" : "hindi";
   if (plan.kind === "series" && !plan.series && S.series) plan.series = S.series;   // else the server: the series not finished yet
   const { script, score, part, series } = await api.story({ kind: plan.kind, lang, series: plan.series, topic: plan.storyTopic,
-    idea: plan.idea, seconds: plan.seconds ? Math.max(20, Math.min(300, plan.seconds)) : undefined, note: plan.note, before: job.remakes?.slice(-1)[0]?.title });
+    idea: plan.idea, seconds: plan.seconds ? Math.max(20, Math.min(300, plan.seconds)) : undefined, note: plan.note, before: job.remakes?.slice(-1)[0]?.title, ...(plan.script ? { script: plan.script } : {}) });
   if (part) plan.part = part; if (series) plan.series = series;
   log(`story: "${script.title}" (${plan.kind}${part ? ` part ${part}` : ""}), scored ${score}/10`);
 
@@ -273,7 +287,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   let silent;
   if (plan.kind === "motion") {
     // a motion-graphics video: a moving gradient; its cards are drawn with the captions (assOf)
-    silent = await motionBackground(total + 0.6, path.join(tmp, "silent.mp4"), script.theme || "violet");
+    silent = await motionBackground(total + 0.6, path.join(tmp, "silent.mp4"), motionTheme(script));
   } else if (plan.kind === "comedy" && renderCartoon) {
     silent = await renderCartoon({ script, timeline, api, tmp, total, log, credits });
   } else {
@@ -323,13 +337,13 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   } catch (e) { log(`no song under the story: ${e.message}`); }
 
   const ass = path.join(tmp, "captions.ass");
-  fs.writeFileSync(ass, assOf(timeline, { brandLine: "Free on shubix.in", capTop: plan.kind === "comedy" && !!renderCartoon, handle: config.handle || "", cta: config.cta?.[plan.lang], look: script.look || null, motion: plan.kind === "motion" ? { theme: script.theme || "violet" } : null }));   // a cartoon: above the characters
+  fs.writeFileSync(ass, assOf(timeline, { brandLine: "Free on shubix.in", capTop: plan.kind === "comedy" && !!renderCartoon, handle: config.handle || "", cta: config.cta?.[plan.lang], look: script.look || null, motion: plan.kind === "motion" ? { theme: motionTheme(script), decor: script.decor } : null }));   // a cartoon: above the characters
   const final = path.join(tmp, "final.mp4");
   // a whoosh where the picture changes (a story; a cartoon makes its own moves), a boom on the hook and the ending
   let sfx = null; try { sfx = await sfxFiles(tmp); } catch (e) { log(`no sound effects: ${e.message}`); }
   const cartoon = plan.kind === "comedy" && !!renderCartoon, endLine = timeline.find((l) => l.end);
   await finishStory({ video: silent, voice, song: songFile, ass, out: final, total, sfx,
-    pops: plan.kind === "motion" ? timeline.filter((l) => l.card && !l.end && !l.hook).flatMap((l) => cardPops(l.card).map((t) => l.start + t)).slice(0, 60) : [],
+    pops: plan.kind === "motion" ? timeline.filter((l) => l.card && !l.end && (!l.hook || l.card.parts?.length)).flatMap((l) => cardPops(l.card).map((t) => l.start + t)).slice(0, 60) : [],
     cuts: cartoon ? [] : [...timeline.slice(1).filter((l) => !l.end).map((l) => Math.max(0, l.start - 0.15)), ...cutAt.map((t) => Math.max(0, t - 0.15))].sort((a, b) => a - b), booms: [0.02, ...(endLine ? [endLine.start] : [])] });
   const secs = await durationOf(final);
   const videoUrl = await api.uploadVideo(job.jobId, final);

@@ -38,7 +38,7 @@ describe("story videos", () => {
     const a = assOf(tl, { brandLine: "Free on shubix.in" });
     assert.match(a, /Style: Cap,Noto Sans Devanagari/);
     assert.match(a, /,HookBig,.*Ek vachan jo itihaas badal gaya/);
-    assert.match(a, /,End,.*Made with Shubix · Follow for Part 2/);
+    assert.match(a, /,End,.*Made with Shubix\\NFollow for Part 2/);   // two lines, never a "·" starting the second
     assert.match(a, /,Brand,.*Free on shubix\.in/);
     assert.match(a, /,Sub,.*शांतनु/);   // the story's subtitles, the sentence as said
     assert.doesNotMatch(a, /,Sub,.*Shubix को फॉलो/);   // the ending is a card, not a caption

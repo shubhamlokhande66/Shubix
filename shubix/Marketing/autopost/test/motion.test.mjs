@@ -41,3 +41,49 @@ describe("motion graphics", () => {
     assert.ok(decorEvents(tl, t, {}).length > 20);
   });
 });
+
+/** the AI's own card designs (the owner, 2026-12-03: "AI decide karega kaha pe check box, konse shape, fix code mat rakhana") */
+import { partsEvents, partPops, normPart, PART_KINDS, themeOf, unlap, contrast } from "../src/motion.mjs";
+import { screenParts, motionTheme } from "../src/story.mjs";
+describe("designed motion cards", () => {
+  const t = (x) => { const [h, m, sec] = x.split(":"); return +h * 3600 + +m * 60 + +sec; };
+  it("draws every kind of part inside the card's time and the screen", () => {
+    for (const kind of PART_KINDS) {
+      const ev = partsEvents([{ kind, text: kind === "number" ? "250" : "Save it", x: 50, y: 50, w: 60, h: 10, size: 120, enter: kind === "number" ? "count" : "pop", at: 200 }], 1, 3.5);
+      assert.ok(ev.length >= 1, kind);
+      assert.ok(ev.every((e) => { const [, a, b] = e.split(","); return t(a) >= 1 - 1e-6 && t(b) <= 3.5 + 1e-6; }), kind);
+    }
+    const p = normPart({ kind: "nope", x: -40, y: 140, size: 9999 });
+    assert.equal(p.kind, "text"); assert.equal(p.x, 4); assert.equal(p.y, 88); assert.equal(p.size, 320);
+  });
+  it("ticks a checkbox when asked, pops on it, and a part can leave early", () => {
+    const ev = partsEvents([{ kind: "checkbox", text: "Drink water", x: 20, y: 40, align: "left", at: 100, tick: 900 }], 0, 3);
+    assert.ok(ev.some((e) => e.includes("\\t(900,")));
+    assert.deepEqual(partPops([{ kind: "checkbox", at: 100, tick: 900 }, { kind: "pill", text: "A", at: 300 }]), [0.9, 0.3]);
+    const gone = partsEvents([{ kind: "text", text: "Wait", x: 50, y: 50, at: 0, until: 1200 }], 2, 5);
+    assert.ok(gone.every((e) => e.split(",")[2] === "0:00:03.20"));
+  });
+  it("uses the AI's own palette, else a named theme", () => {
+    const own = themeOf({ name: "violet", bg: ["101010", "202020"], accent: "ff3366", soft: "zzzzzz", background: "solid", pattern: "grid" });
+    assert.deepEqual(own.c, ["0x101010", "0x202020", "0x101010"]); assert.equal(own.accent, "FF3366"); assert.equal(own.soft, THEMES.violet.soft); assert.equal(own.pattern, "grid");
+    assert.equal(themeOf("ocean").accent, THEMES.ocean.accent);
+    assert.equal(motionTheme({ theme: "gold" }), "gold"); assert.equal(motionTheme({ theme: "gold", palette: { bg: ["111111"] } }).name, "gold");
+    assert.ok(decorEvents([], 10, { theme: own, decor: ["progress"] }).length === 19);   // the grid and the progress bar only
+    assert.equal(decorEvents([{ start: 0, dur: 2 }], 10, { decor: [] }).length, 0);
+  });
+  it("a before/after card shows its main line and its follow-up; an end line never starts with a dot", () => {
+    const ev = cardEvents({ layout: "split", top: "Cosmic fact", main: "No immediate danger", bottom: "to Earth", items: ["Slowly", "Not now"] }, 0, 3);
+    assert.ok(ev.some((e) => e.endsWith("No immediate danger"))); assert.ok(ev.some((e) => e.endsWith("to Earth")));
+    assert.deepEqual(screenParts("Made with Shubix · Follow for more"), ["Made with Shubix", "Follow for more"]);
+  });
+});
+
+describe("designed cards stay readable", () => {
+  it("moves parts with words apart and keeps faint words readable", () => {
+    const ps = unlap([{ kind: "checkbox", text: "Tip one", x: 30, y: 60, align: "left" }, { kind: "checkbox", text: "Tip two", x: 30, y: 60, align: "left" }, { kind: "shape", x: 30, y: 60 }]);
+    assert.ok(ps[1].y > ps[0].y + 3); assert.equal(ps[2].y, 60);
+    assert.ok(contrast("FFFFFF", "2A1060") > 10 && contrast("C4B5FD", "C4B5FD") === 1);
+    const ev = partsEvents([{ kind: "text", text: "Faint", colour: "2B1055", x: 50, y: 50 }], 0, 2, { theme: { bg: ["2B1055", "120A33"] } });
+    assert.ok(ev[0].includes("\c&H00FFFFFF&"));
+  });
+});

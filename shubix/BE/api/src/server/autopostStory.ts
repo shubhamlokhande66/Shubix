@@ -33,6 +33,51 @@ export const SERIES: Record<string, { name: string; about: string; parts: number
     about: "the life of Chhatrapati Shivaji Maharaj, as history tells it (dates and places as historians give them), told with respect" },
 };
 
+/** one part of a motion card, placed and timed by the AI (Marketing/autopost motion.mjs partsEvents draws it; it keeps
+ * every part on the screen and in limits): nothing about a card's look is fixed in code, the AI designs each card the way
+ * the trend videos it studied do (the owner, 2026-12-03: "AI decide karega kaha pe check box, konse shape, fix code mat
+ * rakhana") */
+export const MotionPart = z.object({
+  kind: z.enum(["text", "pill", "checkbox", "check", "box", "line", "arrow", "number", "icon", "shape", "progress"]),
+  text: T(80).default(""),
+  /** the centre (left edge when align is left), in % of the screen's width and height */
+  x: z.number(), y: z.number(),
+  /** a box, line or progress bar's width and a box's height, in % of the screen (0: its own) */
+  w: z.number().default(0), h: z.number().default(0),
+  /** px on a 1080x1920 screen: a text's letters, a shape's or an icon's size */
+  size: z.number().default(80),
+  /** accent, soft, text, white, dark, black or a hex like FF3366 */
+  colour: T(12).default("text"),
+  fill: z.boolean().default(true),
+  style: z.enum(["bold", "regular", "outline", "highlight", "underline"]).default("bold"),
+  align: z.enum(["left", "center", "right"]).default("center"),
+  /** when it appears, ms from the line's start; until: when it goes (0: at the card's end); tick: a checkbox's tick */
+  at: z.number().default(0), until: z.number().default(0), tick: z.number().default(0),
+  enter: z.enum(["pop", "zoom", "fade", "slide-up", "slide-down", "slide-left", "slide-right", "type", "draw", "count", "spin", "none"]).default("pop"),
+  shape: z.enum(["circle", "ring", "dot", "plus", "triangle", "sparkle", "star", "heart", "square", "cross"]).default("circle"),
+  icon: z.enum(["money", "time", "voice", "star", "heart", "growth", "idea", "fire", "phone", "check"]).default("star"),
+  rotate: z.number().default(0),
+  /** a progress bar's fill, 0-100 */
+  value: z.number().default(100),
+});
+export type MotionPartT = z.output<typeof MotionPart>;
+const Card = z.object({
+  /** the card as the AI designed it, part by part (drawn when there is any) */
+  parts: z.array(MotionPart).max(14).default([]),
+  /** a ready layout, only when parts is empty */
+  layout: z.enum(["big", "number", "pills", "list", "question", "statement", "split"]),
+  icon: z.enum(["none", "money", "time", "voice", "star", "heart", "growth", "idea", "fire", "phone", "check"]).default("none"),
+  top: T(70).default(""), main: T(90).default(""), bottom: T(90).default(""), items: z.array(T(32)).max(4).default([]),
+});
+const Hex = z.string().transform((x) => { const h = x.trim().replace(/^#/, "").toUpperCase(); return /^[0-9A-F]{6}$/.test(h) ? h : ""; });
+/** a motion video's colours and background, chosen by the AI (from the trend videos it studied) */
+export const MotionPalette = z.object({
+  bg: z.array(Hex).max(3).transform((a) => a.filter(Boolean)), accent: Hex, soft: Hex, text: Hex,
+  background: z.enum(["radial", "linear", "solid"]).default("radial"),
+  pattern: z.enum(["none", "grid", "dots"]).default("none"),
+});
+export const MOTION_DECOR = ["progress", "handle", "corners", "floats", "waveform"] as const;
+
 const Scene = z.object({
   say: T(400),
   speaker: z.enum(["narrator", "a", "b"]),
@@ -55,23 +100,22 @@ const Scene = z.object({
   /** pictures of what the line names, shown the moment the word is said ("ghante" -> a clock, "sher" -> a lion: the
    * owner, 2026-12-03, the picture follows the words, never one picture for everything) */
   cutaways: z.array(z.object({ word: T(60), visual: T(400) })).max(2).default([]),
-  /** a motion-graphics video: the animated text card of this line (Marketing/autopost motion.mjs draws it) */
-  card: z.object({
-    layout: z.enum(["big", "number", "pills", "list", "question", "statement", "split"]),
-    icon: z.enum(["none", "money", "time", "voice", "star", "heart", "growth", "idea", "fire", "phone", "check"]).default("none"),
-    top: T(70).default(""), main: T(90).default(""), bottom: T(90).default(""), items: z.array(T(32)).max(4).default([]),
-  }).optional(),
+  /** a motion-graphics video: the animated card of this line (Marketing/autopost motion.mjs draws it) */
+  card: Card.optional(),
 });
 export const StoryScript = z.object({
   title: Roman(95),
-  hook: z.object({ screen: Roman(60), say: T(240), visual: T(500).default(""), caption: T(240).default("") }),
+  hook: z.object({ screen: Roman(60), say: T(240), visual: T(500).default(""), caption: T(240).default(""), card: Card.optional() }),
   characters: z.array(z.object({ id: z.enum(["a", "b"]), name: T(40), look: T(300), voice: z.enum(["male", "female"]), speaker: T(60) })).max(2),
   /** where and when it happens and who the people are, for every picture ("rural Bihar, India, 1960s: Indian villagers") */
   world: T(240).default(""),
   /** a motion-graphics video: its colours */
   theme: z.enum(["violet", "sunset", "ocean", "forest", "gold", "mono", "shubix"]).optional(),
+  /** a motion-graphics video: its own colours and background, and what is over the whole video */
+  palette: MotionPalette.optional(),
+  decor: z.array(z.enum(MOTION_DECOR)).max(5).optional(),
   scenes: z.array(Scene).min(4).max(45),
-  ending: z.object({ screen: Roman(70), say: T(240), caption: T(240).default("") }),
+  ending: z.object({ screen: Roman(70), say: T(240), caption: T(240).default(""), card: Card.optional() }),
   caption: T(900),
   hashtags: z.array(T(40)).transform((a) => a.map((h) => (h.startsWith("#") ? h : `#${h}`).replace(/\s+/g, "")).filter((h) => h.length > 2).slice(0, 12)),
   /** how it looks and sounds: the AI decides for each video (autopostLook.ts) */
@@ -97,6 +141,8 @@ export const StoryIn = z.object({
   note: z.string().max(1000).optional(),
   /** the earlier version's title (a remake: not the same video again) */
   before: z.string().max(200).optional(),
+  /** the owner's (or a user's) own script: its words are kept, the AI splits it into scenes and designs the video */
+  script: z.string().max(6000).optional(),
 });
 
 const ROMAN_READ = " Everything READ on screen (title, hook.screen, ending.screen, every caption) is in simple, natural Indian ENGLISH (for now all captions are English, whatever language is spoken: the owner, 2026-12-03)";
@@ -108,7 +154,22 @@ const LANG: Record<string, string> = {
 };
 const SHUBIX = "Shubix (shubix.in) is a free Indian app and website that makes Reels and Story videos by itself, with Indian voices. Never claim anything else about it.";
 
-function writePrompt(v: z.infer<typeof StoryIn>, extra: { voices?: string; episode?: { part: number; total: number; title: string; events: string; before?: string; after?: string }; recent: string[]; lessons: string }) {
+/** a motion video: the AI is its motion designer, every card its own design (motion.mjs draws the parts), in the manner
+ * of the trend videos it studied (autopostMotion.ts) */
+export const motionRules = (learned: string) => `- card (THIS video is motion graphics: every scene has one, and hook.card and ending.card too): YOU are this video's motion designer. Design each card yourself as parts on a 1080x1920 screen (x and y in % of it: 50,50 is the centre; keep everything between y 10 and 86 and x 5 and 95, clear of the app's buttons):
+  text (style: bold, regular, outline, highlight = the words on a coloured box, underline; enter "type" reveals it word by word), pill (a rounded label, filled or outlined), checkbox (an empty box whose tick lands at "tick" ms, the moment the voice says it, its words beside it), check (a ticked circle with words), box (a panel behind other parts; w and h in %), line, arrow (rotate in degrees: 0 points right, 90 down, -90 up), number (digits as said; enter "count" counts up to it), icon, shape (circle, ring, dot, plus, triangle, sparkle, star, heart, square, cross: for meaning or decoration), progress (a bar filled to value %).
+  Each part: at (when it appears, ms from the line's start: parts come in one after another IN TIME WITH THE WORDS, the key part landing on its word), enter (how it comes in), colour (accent, soft, text, white, dark or a hex), size (px: main words 90-220, labels 44-70, shapes 30-160), until (ms, when it goes; 0 = stays to the card's end).
+  Decide for each card what fits what the voice says, like a top motion designer would: things to do or know: checkboxes ticking one by one; a comparison: two boxes or pills with an arrow between; a number: counting up, a ring round it; a warning: a cross; a question: big, with sparkles; one key word: huge with a highlight. Never the same design twice in a row; 3-9 parts on a card; at most about 8 words on a card, big and easy to read; the card shows exactly what ITS line says (the same meaning, never another thought).
+  layout and top/main/bottom/items: the closest ready card (big, number, pills, list, question, statement, split), drawn only if parts is empty.
+- hook.card: the scroll-stopper, the biggest and boldest card. ending.card: ending.screen designed (made with Shubix, follow). The last scene is the last fact or the line to save, never "Made with Shubix" or "follow" (the ending says that). visual, place and search: "" for this video; cutaways: none; caption: the card's main idea.
+- theme: the nearest named colours (shubix: Shubix's own gold, for every video about Shubix or its features; violet: tech and AI; sunset: emotion and life; ocean: facts and science; forest: money and growth; gold: success and premium; mono: serious). palette: YOUR colours for this video (bg: 2-3 hex for the background, accent, soft, text; background radial, linear or solid; pattern none, grid or dots)${learned ? ", as the trend video you follow uses them" : ", the colours of its mood, easy to read"}; for a video about Shubix keep Shubix's gold (accent D8BD7B). decor: what is over the whole video, only what fits its style: progress (a bar at the top), handle, corners (corner frames), floats (slow floating shapes), waveform (bars moving with the voice).
+${learned}`;
+
+/** a video's seconds: as asked, else as long as the owner's script takes to say (about 2.3 words a second), else the kind's */
+export const secondsOf = (v: { seconds?: number; script?: string; kind: string }) => v.seconds
+  ?? (v.script?.trim() ? Math.max(20, Math.min(300, Math.round(v.script.trim().split(/\s+/).length / 2.3))) : v.kind === "comedy" ? 45 : 50);
+
+function writePrompt(v: z.infer<typeof StoryIn>, extra: { motionStyles?: string; voices?: string; episode?: { part: number; total: number; title: string; events: string; before?: string; after?: string }; recent: string[]; lessons: string }) {
   const ep = extra.episode, s = v.series ? SERIES[v.series] : null;
   const what = v.kind === "series" && ep && s
     ? `Part ${ep.part} of ${ep.total} of a series on ${s.about}.
@@ -124,11 +185,13 @@ Be faithful to the source: names, relations and events exactly as it tells them;
       : `A complete short story${v.topic ? ` about ${v.topic}` : " (pick ONE that a stranger would stop scrolling for: a real, little-known, shocking or moving true story with a named person, place and year; a tale from Indian mythology most people do not know; or a fiction story with a twist nobody sees coming. NEVER a generic moral story like 'someone works hard and wins')"}. True stories must be true (real names, places, what really happened); say "it is said" where only tradition tells it. A real person's family and others: by name ONLY when you are sure of the name; else "his wife", "the villagers" (a wrong name is worse than none).`;
   // a story or series part: a new picture every ~3 s (the way viral story Shorts cut), at most a minute; a skit: its moments
   const told = v.kind !== "comedy";
-  const secs = v.seconds ?? (v.kind === "comedy" ? 45 : 50), words = Math.round(secs * 2.5), scenes = Math.max(5, Math.min(40, Math.round(secs / (told ? 3.2 : 4))));
+  const secs = secondsOf(v), words = Math.round(secs * 2.5), scenes = Math.max(5, Math.min(40, Math.round(secs / (told ? 3.2 : 4))));
   return `You are India's best short-video storyteller. Write the script of ONE ${secs} second vertical video (Instagram Reel, YouTube Short).
 
 ${what}
 ${v.idea ? `The plan for this video: ${v.idea}
+` : ""}${v.script ? `The owner's own script for this video. Keep its words, facts and order (say them in the language below, in short spoken lines); split it into scenes and design every scene; add nothing that changes its meaning:
+"""${v.script}"""
 ` : ""}${v.note ? `IMPORTANT, the owner saw the earlier version${v.before ? ` ("${v.before}")` : ""} and asks: ${v.note}. Make it exactly so.
 ` : ""}
 Language: ${LANG[v.lang]}
@@ -154,10 +217,7 @@ For each scene:
 - Never say the same line or fact twice: the first scene goes ON from the hook (it never repeats hook.say), and each scene adds something new.
 - Pictures fit the real place: Indian people (doctors, police, crowds) in an Indian story, no foreign flags, logos, brand names or writing on clothes.
 - cutaways: up to 2 per scene (about every other scene has one): a thing, animal, place or number the line NAMES that the viewer should SEE the moment it is said (ghante: a big clock; sher: a lion; paise: money; train: a train; dus saal: a calendar). word: that word exactly as written in say; visual: in English, one clear realistic close-up of it, no people unless the word is a person, no text.
-${v.kind === "motion" ? `- card (THIS video is motion graphics: every scene has one): the animated text on screen while the line is said, in simple Indian English, few words, punchy: layout = big (main: 1-3 huge words; top: a small lead-in like "Did you know"; bottom: a short follow-up), number (main: the number or price as digits, like "23" or "₹1,499"; top and bottom: what it means), pills (items: 2-4 short labels appearing one by one, like Emotion, Pause, Indian Tone; top: their title), list (items: 2-4 short points; top: the list's title), question (main: the question), statement (main: one short sentence, revealed word by word), split (items: two labels like Before and After; top: the first side; bottom: the second). VARY the layout every scene (never the same twice in a row, at least 5 different ones), and the card says what the voice says. Fill the fields the layout uses (number: digits in main; pills and list: 2-4 items). The last scene is the last fact or the line to save, never "Made with Shubix" or "follow" (the ending says that). visual, place and search: "" for this video; cutaways: none; caption: the card's main idea.
-- icon (big, statement and question cards): a small icon in a badge above the words when one fits the line (money, time, voice, star, heart, growth, idea, fire, phone, check), else none; about every other such card.
-- theme: the colours that fit (shubix: Shubix's own gold, for every video about Shubix or its features; violet: tech and AI; sunset: emotion and life; ocean: facts and science; forest: money and growth; gold: success and premium; mono: serious).
-` : ""}- say: numbers and years written as WORDS the way they are said (in Hindi "उन्नीस सौ अस्सी", "बाईस साल", "पचपन किलोमीटर"; never digits: the voice reads digits one by one).
+${v.kind === "motion" ? motionRules(extra.motionStyles ?? "") : ""}- say: numbers and years written as WORDS the way they are said (in Hindi "उन्नीस सौ अस्सी", "बाईस साल", "पचपन किलोमीटर"; never digits: the voice reads digits one by one).
 - say: ONLY the words said aloud: no stage directions, no names before them, nothing in brackets (never "Teacher (laughing): ..."); in Hindi or Marathi each speaker uses the verbs of their own gender (a girl: "मैं जाती हूँ", "मी जाते"; a boy: "मैं जाता हूँ", "मी जातो").
 - search: 2-4 English words to find a classic painting of this moment (like "Bhishma vow painting"), or "" when none would exist.
 - mood.
@@ -175,7 +235,7 @@ ${extra.lessons}Answer only with the JSON asked for. Your own words; never copy 
 }
 
 function reviewPrompt(v: z.infer<typeof StoryIn>, script: StoryScriptT) {
-  return `You are a strict editor of viral Indian short videos. Score this ${v.kind} script 0-10 on each: hook (the first 2 seconds stop the scroll), conflict (stakes, tension that rises), emotion (a moment that hits), twist (a surprise or reveal; for a series part, the cliffhanger), ending (makes people follow, share or comment). 7 is average; 9-10 only for the best videos on YouTube Shorts. accurate: false if any name, relation, date, number, distance, event or fact is wrong, invented or doubtful (check every real person's name and their family's names against what is well known: the wife, parents and children of a real person by their real names only)${v.kind === "comedy" ? " or if any joke insults a group, or if any line is said by the wrong character (one who speaks to or about themselves by their own name, or says what only the other knows)" : ""}. fixes: the concrete changes that would make it a 9 (say exactly what to change).
+  return `You are a strict editor of viral Indian short videos. Score this ${v.kind} script 0-10 on each: hook (the first 2 seconds stop the scroll), conflict (stakes, tension that rises), emotion (a moment that hits), twist (a surprise or reveal; for a series part, the cliffhanger), ending (makes people follow, share or comment). 7 is average; 9-10 only for the best videos on YouTube Shorts. accurate: false if any name, relation, date, number, distance, event or fact is wrong, invented or doubtful (check every real person's name and their family's names against what is well known: the wife, parents and children of a real person by their real names only)${" or if any scene's on-screen words (caption or card) say something different from its spoken line (say): the screen must show what the voice says, line by line"}${v.kind === "comedy" ? " or if any joke insults a group, or if any line is said by the wrong character (one who speaks to or about themselves by their own name, or says what only the other knows)" : ""}. fixes: the concrete changes that would make it a 9 (say exactly what to change).
 
 The script: ${JSON.stringify(script).slice(0, 9000)}
 
@@ -206,6 +266,13 @@ export async function nextPart(brand: string, series: string): Promise<number> {
 export const spokenWords = (s: Pick<StoryScriptT, "hook" | "scenes" | "ending">) => [s.hook.say, ...s.scenes.map((x) => x.say), s.ending.say].join(" ").split(/\s+/).filter(Boolean).length;
 const total = (r: z.output<typeof Review>) => (r.hook + r.conflict + r.emotion + r.twist + r.ending) / 5;
 
+/** how many of a motion script's cards are plain (under 3 parts, or only text), when more than a third are; else 0 */
+export function plainCards(s: StoryScriptT) {
+  const cards = [s.hook.card, ...s.scenes.map((x) => x.card), s.ending.card];
+  const n = cards.filter((c) => !c || c.parts.length < 3 || c.parts.every((p) => p.kind === "text")).length;
+  return n > cards.length / 3 ? n : 0;
+}
+
 /** one story's script: written, judged, written again when weak (at most twice), the best kept */
 export async function storyScript(v: z.infer<typeof StoryIn>) {
   const brand = (v.brand || "shubix").toLowerCase();
@@ -223,7 +290,8 @@ export async function storyScript(v: z.infer<typeof StoryIn>) {
   }
   const { lessonsText } = await import("./autopostPlan");
   const ai = await getAiSettings();
-  const prompt = writePrompt(v, { episode, recent, lessons: await lessonsText(brand), voices: voicesForAi(ai) });
+  const motionStyles = v.kind === "motion" ? await (await import("./autopostMotion")).motionStylesText(brand).catch(() => "") : "";
+  const prompt = writePrompt(v, { episode, recent, lessons: await lessonsText(brand), voices: voicesForAi(ai), motionStyles });
   let best: { script: StoryScriptT; score: number; review: z.output<typeof Review> } | null = null, text = prompt, model = "";
   // at most two scripts, the second only when the first is weak or wrong; the editor is the small model (scoring needs
   // no big one): about Rs 2-3 a script instead of Rs 8-20 (owner, 2026-12-02)
@@ -233,15 +301,20 @@ export async function storyScript(v: z.infer<typeof StoryIn>) {
     // too long for its seconds (a 40 s video came out 69 s, qa 2026-12-02): weak, written again shorter
     // Hindi and Marathi said in Devanagari (Roman Hindi sounds wrong to the Indian voice, 2026-12-02)
     const roman = ["hindi", "hinglish", "marathi"].includes(v.lang) && w.data.scenes.filter((x) => !DEVANAGARI.test(x.say)).length > w.data.scenes.length / 4;
-    const said = spokenWords(w.data), most = Math.round((v.seconds ?? (v.kind === "comedy" ? 45 : 50)) * 2.5 * 1.15), long = said > most;
-    const score = (review.accurate ? total(review) : total(review) - 3) - (long ? 2 : 0) - (roman ? 3 : 0);
+    const said = spokenWords(w.data), most = Math.round(secondsOf(v) * 2.5 * 1.15), long = said > most;
+    // a motion video's cards must be designed, not two lines of text (the first ones came as plain text, laptop 2026-12-03)
+    const plain = v.kind === "motion" ? plainCards(w.data) : 0;
+    const score = (review.accurate ? total(review) : total(review) - 3) - (long ? 2 : 0) - (roman ? 3 : 0) - (plain ? 2 : 0);
     if (!best || score > best.score) best = { script: w.data, score, review };
-    if (review.accurate && !long && !roman && score >= ai.passScore) break;
-    text = `${prompt}\n\nYour last script scored ${score.toFixed(1)}/10${review.accurate ? "" : " and had a WRONG fact"}${long ? ` and was TOO LONG (${said} spoken words; at most ${most})` : ""}${roman ? " and its spoken lines (say) were in Roman letters: write every say in Devanagari" : ""}. Write it again, much stronger. The editor said: ${review.fixes.join(" | ")}\nThe last script: ${JSON.stringify(w.data).slice(0, 6000)}`;
+    if (review.accurate && !long && !roman && !plain && score >= ai.passScore) break;
+    text = `${prompt}\n\nYour last script scored ${score.toFixed(1)}/10${review.accurate ? "" : " and had a WRONG fact"}${long ? ` and was TOO LONG (${said} spoken words; at most ${most})` : ""}${roman ? " and its spoken lines (say) were in Roman letters: write every say in Devanagari" : ""}${plain ? ` and ${plain} of its cards were plain (fewer than 3 parts, or only text): design every card with real parts (checkboxes, pills, boxes, arrows, numbers, icons, shapes), big and in time with the words` : ""}. Write it again, much stronger. The editor said: ${review.fixes.join(" | ")}\nThe last script: ${JSON.stringify(w.data).slice(0, 6000)}`;
   }
   // still in Roman letters after the rewrites: the spoken lines put into Devanagari, word for word (the voice reads
   // Devanagari naturally; Roman Hindi sounded wrong, 2026-12-03)
   const sc = best!.script;
+  // a scene that only says the ending again (the ending came twice, laptop 2026-12-03)
+  const same = (x: string) => x.replace(/[\s.,!?।]+/g, "");
+  sc.scenes = sc.scenes.filter((x, i) => i < 3 || (same(x.say) !== same(sc.ending.say) && same(x.say) !== same(sc.hook.say)));
   if (["hindi", "hinglish", "marathi"].includes(v.lang) && sc.scenes.some((x) => !DEVANAGARI.test(x.say))) {
     try {
       const all = [sc.hook.say, ...sc.scenes.map((x) => x.say), sc.ending.say];

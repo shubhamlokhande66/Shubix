@@ -240,6 +240,8 @@ export type AutopostSong = { id: string; name: string; royaltyFree: boolean; sou
 /** a free song found on Openverse (CC0 / CC BY), not added yet or already */
 export type FreeSong = { id: string; title: string; creator: string; licence: string; credit: string; dur: number; preview: string; source: string; added: boolean };
 /** the brand's own raw clip for the marketing videos */
+/** a motion style learnt from one of the owner's trend videos (Admin → Autopost → Motion styles) */
+export type MotionStyle = { id: string; name: string; on: boolean; at: number; seconds: number; frames: number; thumb: string; style: { summary: string; parts: string; motion: string; text: string; rules: string[]; palette: { bg: string[]; accent: string; soft: string; text: string }; decor: string[]; examples: { about: string }[] } };
 export type AutopostClip = { id: string; name: string; topic: string; dur: number; width: number; height: number; on: boolean; uses: number; lastUsed: string | null; createdAt: string; url: string };
 /** a marketing video (shubix/Marketing/autopost): planned, made (waiting), approved, posted, skipped, missed, failed */
 export interface AutopostRunStatus { known: boolean; busy: boolean; what?: string; startedAt?: number; stage?: string; expectMin?: number; last?: { what: string; startedAt: number; endedAt: number; ok: boolean } }
@@ -417,6 +419,10 @@ export const api = {
   autopostTraffic: (days = 30) => request<{ days: number; total: AutopostTraffic; sources: (AutopostTraffic & { src: string })[] }>(`/api/admin/autopost/traffic?days=${days}`),
   /** Admin → Autopost → From people: Reels people shared to be featured; approve (queued) or reject */
   showcase: () => request<{ items: ShowcaseItem[] }>("/api/admin/autopost/showcase"),
+  motionStyles: () => request<{ styles: MotionStyle[] }>("/api/admin/autopost/motion-styles"),
+  learnMotionStyle: (v: { name: string; frames: string[]; times: number[]; seconds: number }) => request<MotionStyle>("/api/admin/autopost/motion-styles", { method: "POST", body: JSON.stringify(v) }, 300_000),
+  changeMotionStyle: (v: { id: string; on?: boolean; name?: string }) => request<{ ok: boolean }>("/api/admin/autopost/motion-styles", { method: "PATCH", body: JSON.stringify(v) }),
+  deleteMotionStyle: (id: string) => request<{ ok: boolean }>("/api/admin/autopost/motion-styles", { method: "DELETE", body: JSON.stringify({ id }) }),
   trends: (days = 60) => request<{ days: TrendDay[] }>(`/api/admin/autopost/trends?days=${days}`),
   researchTrends: () => request<TrendDay>("/api/admin/autopost/trends", { method: "POST", body: JSON.stringify({ force: true }) }, 330_000),
   decideShowcase: (id: string, action: "approve" | "reject") => request<{ ok: boolean; jobId?: string }>(`/api/admin/autopost/showcase/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ action }) }, 300_000),
