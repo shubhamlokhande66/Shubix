@@ -26,7 +26,7 @@ describe("story videos", () => {
     let t = 0; const tl = linesOf(script).map((l) => { const o = { ...l, start: t, dur: 2.5 }; t += 2.5; return o; });
     const a = assOf(tl, { brandLine: "Free on shubix.in" });
     assert.match(a, /Style: Cap,Noto Sans Devanagari/);
-    assert.match(a, /,Hook,.*Ek vachan jo itihaas badal gaya/);
+    assert.match(a, /,HookBig,.*Ek vachan jo itihaas badal gaya/);
     assert.match(a, /,End,.*Made with Shubix · Follow for Part 2/);
     assert.match(a, /,Brand,.*Free on shubix\.in/);
     assert.match(a, /,Sub,.*शांतनु/);   // the story's subtitles, the sentence as said

@@ -48,7 +48,7 @@ export function startingAiSettings(): AiSettingsT {
     reviewModel: env("AUTOPOST_REVIEW_MODEL", "") || "gpt-5-mini",
     trendsModel: env("AUTOPOST_TRENDS_MODEL", "") || "gpt-5-mini",
     effort: Effort.catch("low").parse(env("AUTOPOST_AI_EFFORT", "low")),
-    scriptTries: 2, passScore: 7,
+    scriptTries: 2, passScore: 8,
     maxAiRupees: num("AUTOPOST_MAX_AI_RUPEES", 30),
     maxVoiceLetters: num("AUTOPOST_MAX_VOICE_CHARS", 6000),
     maxPictures: num("AUTOPOST_MAX_PICTURES", 150),

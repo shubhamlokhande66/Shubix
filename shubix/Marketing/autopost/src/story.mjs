@@ -23,9 +23,12 @@ export const spoken = (s) => String(s || "").replace(/\s*[—–]\s*/g, ", ").re
 export function linesOf(script) {
   const sc = script.scenes, last = sc.length - 1;
   return [
-    { say: script.hook.say, speaker: "narrator", mood: sc[0].mood, pic: 0, screen: script.hook.screen, hook: true },
-    ...sc.map((s, i) => ({ say: spoken(s.say), speaker: s.speaker, mood: s.mood, pic: i, action: s.action || "talk" })),
-    { say: script.ending.say, speaker: "narrator", mood: "epic", pic: last, screen: script.ending.screen, end: true },
+    // the hook over its own picture (the video's most gripping moment, shown first) when the script has one
+    { say: script.hook.say, speaker: "narrator", mood: sc[0].mood, pic: script.hook.visual ? sc.length : 0, screen: script.hook.screen, hook: true, caption: script.hook.caption },
+    // the caption shown is the line's English one when the script has it (captions in English, voice Hindi/Marathi),
+    // placed and styled as the AI chose for that scene
+    ...sc.map((s, i) => ({ say: spoken(s.say), speaker: s.speaker, mood: s.mood, pic: i, action: s.action || "talk", caption: s.caption, capPlace: s.capPlace, capStyle: s.capStyle })),
+    { say: script.ending.say, speaker: "narrator", mood: "epic", pic: last, screen: script.ending.screen, end: true, caption: script.ending.caption },
   ].filter((l) => String(l.say || "").trim());
 }
 
@@ -53,6 +56,7 @@ WrapStyle: 0
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Cap,Noto Sans Devanagari,72,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,6,2,${capTop ? "8,70,70,520" : "2,70,70,470"},1
 Style: Hook,Noto Sans Devanagari,84,&H0000D6FF,&H0000D6FF,&H00000000,&HB4000000,1,0,0,0,100,100,0,0,3,18,0,8,60,60,230,1
+Style: HookBig,Noto Sans Devanagari,112,&H0000D6FF,&H0000D6FF,&H00000000,&HC8000000,1,0,0,0,100,100,0,0,3,22,0,5,70,70,0,1
 Style: End,Noto Sans Devanagari,76,&H00FFFFFF,&H00FFFFFF,&H00000000,&HB4000000,1,0,0,0,100,100,0,0,3,20,0,${capTop ? "8,60,60,330" : "5,60,60,0"},1
 Style: Brand,Noto Sans Devanagari,60,&H0000D6FF,&H0000D6FF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,4,0,2,60,60,300,1
 ${STYLES}
@@ -62,7 +66,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
   const ev = [];
   for (const l of timeline) {
-    if (l.hook && l.screen) ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur)},Hook,,0,0,0,,{\\fad(120,200)}${assText(l.screen)}`);
+    // the hook big in the middle of the screen, popping in (what stops the scroll in the first second)
+    if (l.hook && l.screen) ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur)},HookBig,,0,0,0,,{\\fad(60,200)\\fscx30\\fscy30\\t(0,220,\\fscx108\\fscy108)\\t(220,340,\\fscx100\\fscy100)}${assText(l.screen)}`);
     // with the brand's handle: the end is Like · Share · Follow (endEvents, below) under the ending's own line
     if (l.end && handle) { ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur + 0.6)},Hook,,0,0,0,,{\\fad(120,0)}${assText(l.screen || "Made with Shubix")}`); continue; }
     if (l.end) {
@@ -71,8 +76,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       continue;
     }
     // a story: the sentence as said, white, 2 lines in the middle (the big Hindi story Reels); a skit: talking captions
-    ev.push(...(look ? lookCaptions(l.say, l.start, l.dur - GAP, look, { y: capTop ? 560 : null })   // the AI's look for this video
-      : capTop ? popEvents(l.say, l.start, l.dur - GAP, { y: 560 }) : sentenceEvents(l.say, l.start, l.dur - GAP)));
+    const text = l.caption || l.say, lk = look ? { ...look, place: l.capPlace || look.place, captions: l.capStyle || look.captions } : null;
+    ev.push(...(lk ? lookCaptions(text, l.start, l.dur - GAP, lk, { y: capTop ? 560 : null })   // the AI's look for this line
+      : capTop ? popEvents(text, l.start, l.dur - GAP, { y: 560 }) : sentenceEvents(text, l.start, l.dur - GAP)));
   }
   const last = timeline[timeline.length - 1], total = last ? last.start + last.dur + 0.6 : 0, f = handle ? followAt(total) : null;
   if (f != null) ev.push(...followEvents(f, handle, { y: capTop ? 330 : 760 }));   // a cartoon: above its talking captions, never on the characters
@@ -209,6 +215,10 @@ export async function finishStory({ video, voice, song, ass, out, total, cuts = 
 export async function makeStory({ job, config, api, tmp, log = console.log, rand = Math.random, recentSongs = [], renderCartoon = null }) {
   fs.mkdirSync(tmp, { recursive: true });
   const plan = { ...job.plan }, S = config.stories || {};
+  // a comedy skit is drawn as full 3D film frames with its characters in them, the way the most-liked Indian AI comedy
+  // Reels are (cut-out characters moved over empty places looked amateur, laptop check 2026-12-03); the cut-out
+  // cartoon only when the brand asks for it (stories.cutoutCartoon)
+  if (!S.cutoutCartoon) renderCartoon = null;
   const lang = plan.lang === "marathi" ? "marathi" : plan.lang === "english" ? "english" : plan.lang === "hinglish" ? "hinglish" : "hindi";
   if (plan.kind === "series" && !plan.series && S.series) plan.series = S.series;   // else the server: the series not finished yet
   const { script, score, part, series } = await api.story({ kind: plan.kind, lang, series: plan.series, topic: plan.storyTopic,
@@ -222,7 +232,10 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   const voice = await voiceTrack(timeline, path.join(tmp, "voice.wav"), tmp);
 
   // the pictures' look: the AI's choice for this video (a cartoon skit keeps its comic look: its characters are cut out)
-  const style = plan.kind === "comedy" ? "3d" : script.look?.pictures || (plan.kind === "series" ? (S.seriesStyle || "classical") : (S.storyStyle || "cinematic"));
+  // a story and a podcast look REAL (a film still or a photo: the owner, 2026-12-03, "story real lagani chahiye, user ko
+  // samajh mein aani chahiye"); a comedy is 3D animated; a series keeps the AI's choice
+  const real = ["photo", "cinematic"].includes(script.look?.pictures) ? script.look.pictures : "cinematic";
+  const style = plan.kind === "comedy" ? "3d" : plan.kind === "story" || plan.kind === "podcast" ? real : script.look?.pictures || (plan.kind === "series" ? (S.seriesStyle || "classical") : (S.storyStyle || "cinematic"));
   const credits = new Set();
   let silent;
   if (plan.kind === "comedy" && renderCartoon) {
@@ -234,12 +247,14 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
       if (p.source === "commons" && p.credit) { credits.add(p.credit); skip.push(p.credit); }
       pics.push(p.file);
     }
+    // the hook's own picture: the most gripping moment, shown first (index after the scenes, as linesOf gives it)
+    if (script.hook.visual) pics.push((await api.picture({ visual: script.hook.visual, search: "", style, characters: (script.characters || []).map((c) => ({ name: c.name, look: c.look })), world: script.world || "", skip }, path.join(tmp, "pic-hook.jpg"))).file);
     log(`pictures: ${pics.length} (${credits.size} paintings or photos from Wikimedia Commons)`);
     // one moving shot per line (the hook and the ending over their scene's picture), joined
     const parts = [];
     for (const [i, l] of timeline.entries()) {
       // the AI's move, effect and grade for the shot; the hook pushes in fast on the first picture, the end pulls out
-      const sc = script.scenes[l.pic] || {}, shot = l.hook ? { move: "push-in", fx: sc.fx, grade: sc.grade } : l.end ? { move: "pull-out", fx: sc.fx, grade: sc.grade } : sc;
+      const sc = script.scenes[l.pic] || script.scenes[0] || {}, shot = l.hook ? { move: "push-in", fx: sc.fx, grade: sc.grade } : l.end ? { move: "pull-out", fx: sc.fx, grade: sc.grade } : sc;
       parts.push(await moving(pics[l.pic], l.dur + (i === timeline.length - 1 ? 0.6 : 0), path.join(tmp, `shot${i}.mp4`), i, shot));
     }
     const list = path.join(tmp, "shots.txt");
