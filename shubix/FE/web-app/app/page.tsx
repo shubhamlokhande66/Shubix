@@ -1,24 +1,22 @@
 "use client";
 
 import { AdSlot } from "@/components/organisms/AdSlot";
-import { GetAppSection } from "@/components/molecules/StoreBadges";
 import { RichText } from "@/components/molecules/RichText";
 import Link from "next/link";
 import { useState } from "react";
 import { DurationTag, Photo, Skeleton } from "@/components/atoms";
-import { ProBanner, Scroller, SectionHeader, TipsBanner } from "@/components/molecules";
-import { HomeHero } from "@/components/organisms/home/HomeHero";
-import { ContinueSection, CreateSection, TemplatesSection, TipsSection } from "@/components/organisms/home/HomeSections";
+import { ProBanner, Scroller, SectionHeader } from "@/components/molecules";
+import { ContinueSection, TemplatesSection, TipsSection } from "@/components/organisms/home/HomeSections";
 import { ReviewsSection } from "@/components/organisms/home/ReviewsSection";
-import { FaqSection, FeaturesSection, FinalCta, HomeLangBar, HowSection, MoreSection, ProblemSection, StudioSection, WhoSection, WhySection } from "@/components/organisms/home/HomeStory";
+import { AppBand, Band, FaqSection, FeaturesSection, FinalCta, HomeFooter, HomeHeader, HomeHero, HowSection, MoreSection, ProblemSection, ReelMarquee, StudioSection, WaysSection, WhoSection, WhySection } from "@/components/organisms/home/HomeStory";
 import { useCredits, useFeatures, useMe, useText } from "@/hooks/useApi";
 import { useSafeQuery as useQuery } from "@/lib/useSafeQuery";
 import { listCloudReels, type CloudReel } from "@/lib/cloudReels";
 import { clock, useDrafts } from "@/lib/drafts";
 
-// Home (2026 design): the hero and the ways to make a Reel, the person's own drafts and saved Reels, then the long
-// story of Shubix (the problem, every feature, the studio, why Shubix, how it works, who it is for, the rest of the
-// app), tips, reviews, the app, questions and a last call.
+// Home (2026 design, the mockup "Home · computer"): its own top bar, the hero, Reels going by, the ways to make a Reel,
+// the person's drafts and saved Reels, then the story of Shubix (the problem, every feature, the studio, why Shubix,
+// how it works, who it is for, the rest of the app), tips, reviews, the app, questions, a last call and the footer.
 
 function useSaved(on: boolean) {
   // the same list (and request) as the notification bell's: one read for the page, kept a minute
@@ -60,35 +58,38 @@ export default function Home() {
   const drafts = useDrafts(reload);
   const signedIn = !me.data?.authEnabled || !!me.data?.user;
   const saved = useSaved(signedIn);
-  const create = { href: "/create/music", reload: true };
   const paid = credits.data?.enabled && credits.data.plan !== "free";
+  const balance = credits.data?.enabled ? credits.data.balance : null;
 
+  // the mockup's page (app/sx.css): its own top bar, full width; the shell keeps the phone's tab bar and menu
   return (
-    <div className="flex flex-col gap-9 md:gap-14">
-      <HomeLangBar />
-      <HomeHero {...create} />
-      <CreateSection features={features} />
-      <ContinueSection drafts={drafts} onChange={() => setReload((n) => n + 1)} />
-      {/* the shortcut to the tips, when Saved Reels stand between (else the tips are further down) */}
-      {saved && saved.length > 0 && <TipsBanner />}
-      <SavedSection reels={saved} />
-      <AdSlot place="home" />
+    <div className="sx-root -mb-10 overflow-hidden">
+      <div className="sx-aurora"><i /><i /><i /></div>
+      <div className="sx-grain" />
+      <HomeHeader signedIn={!!me.data?.user} credits={balance} onMenu={() => window.dispatchEvent(new Event("shubix-menu"))} />
+      <HomeHero />
+      <ReelMarquee />
+      <WaysSection features={features} />
+      {drafts && drafts.length > 0 && <Band><ContinueSection drafts={drafts} onChange={() => setReload((n) => n + 1)} /></Band>}
+      {saved && saved.length > 0 && <Band><SavedSection reels={saved} /></Band>}
       <ProblemSection />
+      <Band><AdSlot place="home" /></Band>
       <FeaturesSection features={features} />
-      <TemplatesSection />
+      <Band><TemplatesSection /></Band>
       <StudioSection />
       <WhySection />
       <HowSection />
-      <AdSlot place="homeEnd" />
+      <Band><AdSlot place="homeEnd" /></Band>
       <WhoSection />
       <MoreSection features={features} />
-      <TipsSection />
-      <ReviewsSection />
-      <GetAppSection />
+      <Band><TipsSection /></Band>
+      <Band><ReviewsSection /></Band>
+      <AppBand />
+      {!paid && <Band><ProBanner /></Band>}
       <FaqSection />
-      <FinalCta href={create.href} />
-      <section aria-label="About Shubix" className="max-w-3xl text-[14px] leading-relaxed text-muted"><RichText text={text("home.aboutBody")} /><p className="mt-3 mb-0">{text("home.softwareNote")}</p></section>
-      {!paid && <ProBanner />}
+      <FinalCta />
+      <Band className="pb-8"><section aria-label="About Shubix" className="sx-muted max-w-3xl text-[14px] leading-relaxed"><RichText text={text("home.aboutBody")} /><p className="mt-3 mb-0">{text("home.softwareNote")}</p></section></Band>
+      <HomeFooter features={features} />
     </div>
   );
 }

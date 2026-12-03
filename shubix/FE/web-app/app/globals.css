@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./sx.css";
 @config "../tailwind.config.ts";
 @source "../../../Shared/ui-web/src";
 
