@@ -18,6 +18,12 @@ describe("story videos", () => {
     assert.ok(l[0].hook); assert.equal(l[0].pic, 0); assert.equal(l[0].screen, script.hook.screen);
     assert.equal(l[2].pic, 1); assert.ok(l[3].end); assert.equal(l[3].pic, 1);
   });
+  it("ends every Autopost video saying it was made on Shubix, in the video's language", () => {
+    const l = linesOf(script, "marathi");
+    assert.equal(l.length, 5); assert.ok(!l[3].end); assert.ok(l[4].end);
+    assert.match(l[4].say, /शुबिक्स/); assert.match(l[4].say, /आजच बनवा/); assert.match(l[4].screen, /shubix\.in/);
+    assert.match(linesOf(script, "hinglish")[4].say, /आज ही बनाइए/);
+  });
   it("cuts a line into caption pieces that fill its time in order", () => {
     const p = captionPieces("एक दो तीन चार पांच छह सात", 2, 3);
     assert.equal(p.length, 2); assert.equal(p[0].from, 2); assert.ok(Math.abs(p[1].to - 5) < 1e-9); assert.ok(p[0].to <= p[1].from + 1e-9);
