@@ -52,6 +52,9 @@ const Scene = z.object({
   caption: T(300).default(""),
   capPlace: z.enum(["upper", "middle", "lower"]).optional(),
   capStyle: z.enum(["pop", "sentence", "kinetic", "karaoke"]).optional(),
+  /** pictures of what the line names, shown the moment the word is said ("ghante" -> a clock, "sher" -> a lion: the
+   * owner, 2026-12-03, the picture follows the words, never one picture for everything) */
+  cutaways: z.array(z.object({ word: T(60), visual: T(400) })).max(2).default([]),
 });
 export const StoryScript = z.object({
   title: Roman(95),
@@ -140,6 +143,7 @@ For each scene:
 - say: spoken the way a lively young Indian creator talks TO the viewer on Reels ("क्या आपको पता है...", "और सबसे बड़ी बात..."): short sentences, a comma or full stop where a person would pause, real feeling, never like reading a book.
 - Never say the same line or fact twice: the first scene goes ON from the hook (it never repeats hook.say), and each scene adds something new.
 - Pictures fit the real place: Indian people (doctors, police, crowds) in an Indian story, no foreign flags, logos, brand names or writing on clothes.
+- cutaways: up to 2 per scene (about every other scene has one): a thing, animal, place or number the line NAMES that the viewer should SEE the moment it is said (ghante: a big clock; sher: a lion; paise: money; train: a train; dus saal: a calendar). word: that word exactly as written in say; visual: in English, one clear realistic close-up of it, no people unless the word is a person, no text.
 - say: numbers and years written as WORDS the way they are said (in Hindi "उन्नीस सौ अस्सी", "बाईस साल", "पचपन किलोमीटर"; never digits: the voice reads digits one by one).
 - say: ONLY the words said aloud: no stage directions, no names before them, nothing in brackets (never "Teacher (laughing): ..."); in Hindi or Marathi each speaker uses the verbs of their own gender (a girl: "मैं जाती हूँ", "मी जाते"; a boy: "मैं जाता हूँ", "मी जातो").
 - search: 2-4 English words to find a classic painting of this moment (like "Bhishma vow painting"), or "" when none would exist.

@@ -43,6 +43,19 @@ export function linesOf(script, lang = "") {
   ].filter((l) => String(l.say || "").trim());
 }
 
+/** when each cutaway's word is said in a line (by its share of the letters before it, as the captions time words):
+ * at least 0.8 s of the scene's own picture first and 0.9 s for each cutaway; a word not found sits in the middle */
+export function cutawayTimes(say, cutaways, dur) {
+  const text = String(say || ""), len = text.length || 1, out = [];
+  for (const [k, c] of cutaways.entries()) {
+    const at0 = text.indexOf(String(c.word || "").trim());
+    let at = (at0 >= 0 ? at0 / len : 0.5) * dur;
+    at = Math.max(at, 0.8, out.length ? out[out.length - 1].at + 0.9 : 0);
+    if (at <= dur - 0.9) out.push({ k, at: Math.round(at * 100) / 100 });
+  }
+  return out;
+}
+
 /** a line cut into caption pieces of a few words, each timed by its share of the letters */
 export function captionPieces(text, start, dur, words = 4) {
   const w = String(text).trim().split(/\s+/).filter(Boolean), parts = [];
@@ -248,7 +261,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   // samajh mein aani chahiye"); a comedy is 3D animated; a series keeps the AI's choice
   const real = ["photo", "cinematic"].includes(script.look?.pictures) ? script.look.pictures : "cinematic";
   const style = plan.kind === "comedy" ? "3d" : plan.kind === "story" || plan.kind === "podcast" ? real : script.look?.pictures || (plan.kind === "series" ? (S.seriesStyle || "classical") : (S.storyStyle || "cinematic"));
-  const credits = new Set();
+  const credits = new Set(), cutAt = [];
   let silent;
   if (plan.kind === "comedy" && renderCartoon) {
     silent = await renderCartoon({ script, timeline, api, tmp, total, log, credits });
@@ -261,13 +274,28 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
     }
     // the hook's own picture: the most gripping moment, shown first (index after the scenes, as linesOf gives it)
     if (script.hook.visual) pics.push((await api.picture({ visual: script.hook.visual, search: "", style, characters: (script.characters || []).map((c) => ({ name: c.name, look: c.look })), world: script.world || "", skip }, path.join(tmp, "pic-hook.jpg"))).file);
-    log(`pictures: ${pics.length} (${credits.size} paintings or photos from Wikimedia Commons)`);
+    // the cutaways: a picture of what a line names, shown when the word is said (a clock on "ghante", a lion on "sher")
+    const cut = new Map();
+    for (const [i, s] of script.scenes.entries()) {
+      for (const [k, c] of (s.cutaways || []).slice(0, 2).entries()) {
+        try { cut.set(`${i}-${k}`, (await api.picture({ visual: c.visual, search: "", style, characters: [], world: script.world || "", skip }, path.join(tmp, `cut${i}-${k}.jpg`))).file); } catch (e) { log(`no cutaway: ${e.message}`); }
+      }
+    }
+    log(`pictures: ${pics.length} + ${cut.size} cutaways (${credits.size} paintings or photos from Wikimedia Commons)`);
     // one moving shot per line (the hook and the ending over their scene's picture), joined
     const parts = [];
     for (const [i, l] of timeline.entries()) {
       // the AI's move, effect and grade for the shot; the hook pushes in fast on the first picture, the end pulls out
       const sc = script.scenes[l.pic] || script.scenes[0] || {}, shot = l.hook ? { move: "push-in", fx: sc.fx, grade: sc.grade } : l.end ? { move: "pull-out", fx: sc.fx, grade: sc.grade } : sc;
-      parts.push(await moving(pics[l.pic], l.dur + (i === timeline.length - 1 ? 0.6 : 0), path.join(tmp, `shot${i}.mp4`), i, shot));
+      const dur = l.dur + (i === timeline.length - 1 ? 0.6 : 0);
+      const segs = l.hook || l.end ? [] : cutawayTimes(l.say, (script.scenes[l.pic]?.cutaways || []).slice(0, 2), l.dur - GAP).filter((x) => cut.has(`${l.pic}-${x.k}`));
+      if (!segs.length) { parts.push(await moving(pics[l.pic], dur, path.join(tmp, `shot${i}.mp4`), i, shot)); continue; }
+      // the scene's picture, then each cutaway from its word on (the cuts sum to the line's time: the voice stays in sync)
+      const marks = [0, ...segs.map((x) => x.at), dur], files = [pics[l.pic], ...segs.map((x) => cut.get(`${l.pic}-${x.k}`))];
+      for (let j = 0; j < files.length; j++) {
+        parts.push(await moving(files[j], marks[j + 1] - marks[j], path.join(tmp, `shot${i}-${j}.mp4`), i + j, j ? { move: "push-in", grade: sc.grade } : shot));
+        if (j) cutAt.push(l.start + marks[j]);
+      }
     }
     const list = path.join(tmp, "shots.txt");
     fs.writeFileSync(list, parts.map((p) => `file '${p.replace(/\\/g, "/")}'`).join("\n"));
@@ -290,7 +318,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   let sfx = null; try { sfx = await sfxFiles(tmp); } catch (e) { log(`no sound effects: ${e.message}`); }
   const cartoon = plan.kind === "comedy" && !!renderCartoon, endLine = timeline.find((l) => l.end);
   await finishStory({ video: silent, voice, song: songFile, ass, out: final, total, sfx,
-    cuts: cartoon ? [] : timeline.slice(1).filter((l) => !l.end).map((l) => Math.max(0, l.start - 0.15)), booms: [0.02, ...(endLine ? [endLine.start] : [])] });
+    cuts: cartoon ? [] : [...timeline.slice(1).filter((l) => !l.end).map((l) => Math.max(0, l.start - 0.15)), ...cutAt.map((t) => Math.max(0, t - 0.15))].sort((a, b) => a - b), booms: [0.02, ...(endLine ? [endLine.start] : [])] });
   const secs = await durationOf(final);
   const videoUrl = await api.uploadVideo(job.jobId, final);
   if (song) await api.usedSong(song.id).catch(() => {});

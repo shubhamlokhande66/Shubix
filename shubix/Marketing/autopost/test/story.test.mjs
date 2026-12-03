@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { assOf, captionPieces, linesOf } from "../src/story.mjs";
+import { assOf, captionPieces, cutawayTimes, linesOf } from "../src/story.mjs";
 
 const script = {
   title: "Mahabharat Part 1: Bhishma ki pratigya #shorts", hook: { screen: "Ek vachan jo itihaas badal gaya", say: "एक वचन, जिसने पूरा इतिहास बदल दिया।" },
@@ -23,6 +23,11 @@ describe("story videos", () => {
     assert.equal(l.length, 5); assert.ok(!l[3].end); assert.ok(l[4].end);
     assert.match(l[4].say, /शुबिक्स/); assert.match(l[4].say, /आजच बनवा/); assert.match(l[4].screen, /shubix\.in/);
     assert.match(linesOf(script, "hinglish")[4].say, /आज ही बनाइए/);
+  });
+  it("shows a cutaway when its word is said: a clock on ghante, a lion on sher", () => {
+    const c = cutawayTimes("वो रोज़ आठ घंटे पढ़ता था, जैसे जंगल में शेर शिकार करता है", [{ word: "घंटे", visual: "clock" }, { word: "शेर", visual: "lion" }], 6);
+    assert.equal(c.length, 2); assert.ok(c[0].at >= 0.8 && c[0].at < 1.5); assert.ok(c[1].at > 3 && c[1].at <= 5.1);
+    assert.equal(cutawayTimes("छोटी लाइन", [{ word: "लाइन", visual: "x" }], 1.2).length, 0);   // too short for one
   });
   it("cuts a line into caption pieces that fill its time in order", () => {
     const p = captionPieces("एक दो तीन चार पांच छह सात", 2, 3);
