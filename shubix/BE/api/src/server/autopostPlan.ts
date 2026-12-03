@@ -94,9 +94,14 @@ Kinds you can use:
 ${Object.entries(KIND_WHAT).map(([k, w]) => `- ${k}: ${w}`).join("\n")}
 
 Rules:
-- A mix that keeps people coming back: the series every day or every other day (one part each time, in order: people follow it), stories and comedy often (they bring views and followers), an app video (reel, before-after, app-demo, copy-style, tip, why-shubix) at least once every 2 days (they bring app users). Never the same kind three times in a row.
+- A mix that keeps people coming back, in every 7 days: the series 3 times (every other day, one part each time, in order), 3-4 stories, 3 comedy skits, 1-2 podcasts, 3-4 app videos (reel, before-after, app-demo, copy-style, tip, why-shubix: they bring app users). Never the same kind twice in a row.
+- THE BAR for every story, comedy, podcast and series idea (the owner found the plan's stories average, 2026-12-03): a stranger must stop scrolling in 2 seconds and watch to the end. Each idea names something SPECIFIC and gripping and says its payoff:
+  - story: a real, little-known, shocking or moving true story with a named person, place and year (like "Dashrath Manjhi cut a road through a mountain for 22 years with a hammer after his wife died for lack of a road"), a mythology tale most people do not know, or a fiction story whose twist is written in the idea. NEVER generic moral stories ("someone saves money", "a child helps", "hard work pays").
+  - comedy: the most-liked Indian AI comedy Reels now are 3D animated skits where animals or kids play Indian everyday roles (a snake family whose son became an IPS officer, a kid cop in a jail): a fresh situation, a punchline nobody guesses from the first line, written in the idea. Never the obvious joke.
+  - podcast: one bold, surprising, useful claim (money, career, habits, a true fact) a viewer would save and share, with the line that proves it.
+  - series: each part must end on a cliffhanger written in the idea; tell the story's big moments, skip slow background.
 - Use India's calendar for ${month}: festivals, holidays, cricket, exams, seasons, weddings; plan the fitting video on the right day.
-- Lengths (seconds): app videos 20-60; comedy 30-90; story 45-300 (a long story only when the story needs it, at most 2 a week over 90 s); series 60-180. Facebook takes up to 90 s and YouTube Shorts up to 180 s: longer ones go to Instagram and YouTube only.
+- Lengths (seconds): app videos 20-60; comedy 25-60; podcast 30-60; story 35-90 (short and gripping wins); series 60-90. Facebook takes up to 90 s and YouTube Shorts up to 180 s: longer ones go to Instagram and YouTube only.
 - Languages: mostly hindi or hinglish, marathi about one in five, english rarely.
 - idea: what exactly this video is (the story or the skit in one or two sentences, the app video's angle); different every day, never a repeat of these earlier titles: ${JSON.stringify(ctx.recent).slice(0, 2000)}
 - hook: the line for its first 2 seconds. topic: for app videos one of travel, friends, food, gym, wedding, city night, beach, festival, dance, nature; else a short word. why: why this video on this day (in a few words).
@@ -104,6 +109,23 @@ What worked so far: ${ctx.results}
 The series: ${ctx.series}
 ${ctx.lessons}${ctx.ask ? `The owner asks: ${ctx.ask}\n` : ""}summary: 3-6 lines on the month's plan (the series' parts, the big days, the mix), for the owner.
 Answer only with the JSON asked for.`;
+}
+
+const IdeaReview = z.object({ ideas: z.array(z.object({ n: z.number().int().min(0), score: z.number().min(0).max(10), idea: z.string().trim().max(400), hook: z.string().trim().max(120) })).max(130) });
+/** every story, comedy, podcast and series idea scored as a strict editor would; one under 8 is replaced by the editor's
+ * stronger one (the owner found the plan's stories average, 2026-12-03). Kept as planned when the check fails. */
+export async function improveIdeas(items: { kind: string; idea: string; hook: string; lang: string }[]) {
+  const told = items.map((it, n) => ({ n, ...it })).filter((it) => ["story", "comedy", "podcast", "series"].includes(it.kind));
+  if (!told.length) return 0;
+  try {
+    const { data } = await askAiJson(`You are the strictest editor of viral Indian Reels. Score each idea 0-10: would a stranger stop scrolling in 2 seconds and watch to the end? 7 is average; 8+ only for ideas as strong as the most-watched Reels (a specific shocking true story with a named person, place and year; a fresh 3D comedy situation with a punchline nobody guesses; a bold useful podcast claim; a series part ending on a cliffhanger). Generic moral stories and obvious jokes score 5 or less.
+For each idea under 8, write a much stronger one of the same kind and language (series: the same part and events, sharper, with its cliffhanger) and its hook (the first 2 seconds); for 8 and above, repeat the idea and hook unchanged. True stories must be true.
+The ideas: ${JSON.stringify(told.map(({ n, kind, lang, idea, hook }) => ({ n, kind, lang, idea, hook }))).slice(0, 20000)}
+Answer only with the JSON asked for.`, IdeaReview, "plan_ideas", 600_000, { effort: "medium" });
+    let changed = 0;
+    for (const r of data.ideas) { const it = items[r.n]; if (it && r.score < 8 && r.idea && told.some((t) => t.n === r.n)) { it.idea = r.idea; if (r.hook) it.hook = r.hook; changed++; } }
+    return changed;
+  } catch { return 0; }
 }
 
 /** the posting times of a month from a given day on (Admin → Autopost's times) */
@@ -129,6 +151,7 @@ export async function makePlan(brand: string, month: string, ask?: string) {
   const { state } = await getAutopostState(brand);
   const ctx = { results: await results(brand), series: await seriesNow(brand), lessons: await lessonsText(brand), recent: state.jobs.filter((j) => j.title).slice(-30).map((j) => String(j.title)), ask };
   const { data, model } = await askAiJson(planPrompt(month, slots, ctx), PlanAnswer, "month_plan", 600_000, { effort: "medium" });
+  await improveIdeas(data.items);
   // each time gets the AI's item for it (its order); a time it left out gets the nearest one's kind, so none is empty
   const items: PlanItem[] = slots.map((s, i) => {
     const a = data.items.find((x) => x.day === s.day && x.time === s.time) ?? data.items[Math.min(i, data.items.length - 1)];
@@ -168,6 +191,17 @@ Answer only with the JSON asked for.`, Item, "plan_item");
   d.items[i] = it;
   await col.updateOne({ _id: d._id }, { $set: { items: d.items } });
   return it;
+}
+
+/** Admin → Month plan → Make ideas stronger: the coming days' story, comedy, podcast and series ideas checked again
+ * and the weak ones rewritten (a draft or an approved plan; a day the owner changed is kept as they set it) */
+export async function improvePlan(brand: string, month: string) {
+  const col = await plans(), d = await col.findOne({ _id: `${brand}:${month}` });
+  if (!d) throw new NotFoundError("No plan for this month yet.", { code: "PLAN_NONE" });
+  const tomorrow = ist(Date.now() + DAY).toISOString().slice(0, 10), open = d.items.filter((x) => x.day >= tomorrow && !x.edited);
+  const changed = await improveIdeas(open);
+  await col.updateOne({ _id: d._id }, { $set: { items: d.items } });
+  return { plan: view(d), changed };
 }
 
 export async function approvePlan(brand: string, month: string) {
