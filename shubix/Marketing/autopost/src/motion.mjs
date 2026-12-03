@@ -19,6 +19,18 @@ export const THEMES = {
   mono: { c: ["0x2a2a2e", "0x0a0a0c", "0x1a1a1e"], accent: "FFFFFF", soft: "BBBBBB" },
   shubix: { c: ["0x2e2817", "0x0c0b07", "0x1d1a10"], accent: "D8BD7B", soft: "F1E3B8" },
 };
+/** a theme by name, or the AI's own palette for this video ({ bg: [3 hex], accent, soft, text, background, pattern }):
+ * the colours are never fixed in code, the named themes are only a fallback (the owner, 2026-12-03: "fix code mat rakhana") */
+const HEX = /^[0-9A-F]{6}$/i;
+export function themeOf(theme) {
+  if (theme && typeof theme === "object") {
+    const base = THEMES[theme.name] || THEMES.violet, bg = (theme.bg || []).filter((h) => HEX.test(h));
+    const c = bg.length >= 2 ? [bg[0], bg[1], bg[2] || bg[0]].map((h) => `0x${h}`) : base.c;
+    const pick = (h, d) => (HEX.test(h || "") ? h.toUpperCase() : d);
+    return { c, accent: pick(theme.accent, base.accent), soft: pick(theme.soft, base.soft), text: pick(theme.text, "FFFFFF"), background: theme.background || "radial", pattern: theme.pattern || "none" };
+  }
+  return { text: "FFFFFF", background: "radial", pattern: "none", ...(THEMES[theme] || THEMES.violet) };
+}
 export const LAYOUTS = ["big", "number", "pills", "list", "question", "statement", "split"];
 export const ICONS = ["money", "time", "voice", "star", "heart", "growth", "idea", "fire", "phone", "check"];
 
@@ -29,9 +41,11 @@ const ms = (s) => Math.round(s * 1000);
 
 /** the moving background: a slow radial gradient of the theme's colours with a vignette, for the whole video */
 export async function motionBackground(total, out, theme = "violet") {
-  const t = THEMES[theme] || THEMES.violet;
-  const g = `gradients=s=${W}x${H}:c0=${t.c[0]}:c1=${t.c[1]}:c2=${t.c[2]}:nb_colors=3:type=radial:speed=0.006:seed=7:duration=${total.toFixed(2)}:rate=30`;
-  await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", g, "-vf", "vignette=PI/4.5,format=yuv420p",
+  const t = themeOf(theme);
+  // a plain colour, a straight or a round gradient: as the AI chose from the trend videos
+  const g = t.background === "solid" ? `color=c=${t.c[0]}:s=${W}x${H}:r=30:d=${total.toFixed(2)}`
+    : `gradients=s=${W}x${H}:c0=${t.c[0]}:c1=${t.c[1]}:c2=${t.c[2]}:nb_colors=3:type=${t.background === "linear" ? "linear" : "radial"}:speed=0.006:seed=7:duration=${total.toFixed(2)}:rate=30`;
+  await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", g, "-vf", t.background === "solid" ? "format=yuv420p" : "vignette=PI/4.5,format=yuv420p",
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-t", total.toFixed(2), out]);
   return out;
 }
@@ -90,6 +104,7 @@ export function countSteps(main, steps = 14) {
 
 /** the moments a card's parts appear (seconds from its start): a soft pop is heard on each */
 export function cardPops(card) {
+  if (card?.parts?.length) return partPops(card.parts);
   const c = normCard(card);
   if (c.layout === "pills") return c.items.map((_, k) => (200 + k * 280) / 1000);
   if (c.layout === "list") return c.items.map((_, k) => (200 + k * 320) / 1000);
@@ -120,7 +135,9 @@ function iconParts(name) {
 }
 
 export function cardEvents(card, from, to, { theme = "violet", keyword = "" } = {}) {
-  const t = THEMES[theme] || THEMES.violet, A = bgr(t.accent), S = bgr(t.soft), out = [], cx = W / 2;
+  // the AI's own design of this card first (its parts, where and when); the layouts below only when it gave none
+  if (card?.parts?.length) return partsEvents(card.parts, from, to, { theme });
+  const t = themeOf(theme), A = bgr(t.accent), S = bgr(t.soft), out = [], cx = W / 2;
   const c = normCard(card);
   const fade = "\\fad(0,160)", txt = (y, size, colour, text, extra = "", layer = 5) => text && out.push(ev(layer, from, to, `\\an5\\pos(${cx},${y})\\fn${FONT}\\b1\\fs${size}\\c${colour}${fade}${extra}`, text));
   // the card's icon in a round badge of the accent, above its words (money, time, voice...)
@@ -198,7 +215,11 @@ export function cardEvents(card, from, to, { theme = "violet", keyword = "" } = 
     out.push(ev(5, from, to, `\\an5${slideUp(cx, 780, 150)}\\fn${FONT}\\b1\\fs${fit(c.top, 960, 100, 56)}\\c&H00BBBBBB&\\bord0\\shad0${fade}`, c.top));
     out.push(shape(4, from, to, 240, 958, S, roundRect(600, 4, 2), `\\fscx0\\t(300,700,\\fscx100)${fade}`));
     label(1080, l2, A, 600);
-    out.push(ev(5, from, to, `\\an5${slideUp(cx, 1220, 700)}\\fn${FONT}\\b1\\fs${fit(c.bottom || c.main, 980, 116, 60)}\\c${WHITE}\\bord0\\shad0${fade}`, c.bottom || c.main));
+    // the second side: its main line, and the follow-up under it (main was lost when bottom was set: "No immediate
+    // danger" not shown, 2026-12-03)
+    const second = c.main || c.bottom, after = c.main ? c.bottom : "";
+    out.push(ev(5, from, to, `\\an5${slideUp(cx, 1220, 700)}\\fn${FONT}\\b1\\fs${fit(second, 980, 116, 60)}\\c${WHITE}\\bord0\\shad0${fade}`, second));
+    if (after) out.push(ev(5, from, to, `\\an5${slideUp(cx, 1350, 850)}\\fn${FONT}\\b1\\fs${fit(after, 960, 70, 46)}\\c${S}\\bord0\\shad0${fade}`, after));
   } else {   // statement: the sentence revealed word by word over the line's time, its key word in the accent
     badge(c.top ? 600 : 700);
     topLine(760);
@@ -211,27 +232,196 @@ export function cardEvents(card, from, to, { theme = "violet", keyword = "" } = 
   return out;
 }
 
+// ------------------------------------------------------------------ the AI's own card design
+/** what a card can be made of. The AI designs each card itself from these (where a checkbox goes, which shape, what
+ * comes when), the way it saw the trend videos do it; nothing about a card's look is fixed here (the owner,
+ * 2026-12-03: "AI decide karega kaha pe check box dena hai, konse shape dene, fix code mat rakhana") */
+export const PART_KINDS = ["text", "pill", "checkbox", "check", "box", "line", "arrow", "number", "icon", "shape", "progress"];
+export const PART_SHAPES = ["circle", "ring", "dot", "plus", "triangle", "sparkle", "star", "heart", "square", "cross"];
+export const ENTERS = ["pop", "zoom", "fade", "slide-up", "slide-down", "slide-left", "slide-right", "type", "draw", "count", "spin", "none"];
+const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+/** a part made safe: known kind, inside the screen (clear of the app's buttons), sizes in limits */
+export function normPart(p) {
+  const kind = PART_KINDS.includes(p?.kind) ? p.kind : "text";
+  // never too small to read on a phone (the AI wrote 44 px labels and 56 px icons: dots on a phone, laptop 2026-12-03)
+  const least = { text: 56, pill: 56, checkbox: 60, check: 60, number: 96, icon: 120, arrow: 60, shape: 24 }[kind] || 20;
+  return { kind, text: clean(p?.text).slice(0, 80), x: num(p?.x, 4, 96, 50), y: num(p?.y, 9, 88, 50), w: num(p?.w, 2, 92, 0), h: num(p?.h, 0.2, 60, 0),
+    size: Math.max(least, num(p?.size, 20, 320, kind === "text" ? 84 : 70)), colour: String(p?.colour || "text").trim().replace(/^#/, ""), fill: p?.fill !== false, style: ["bold", "regular", "outline", "highlight", "underline"].includes(p?.style) ? p.style : "bold",
+    align: ["left", "center", "right"].includes(p?.align) ? p.align : "center", at: num(p?.at, 0, 6000, 0), until: num(p?.until, 0, 60000, 0), tick: num(p?.tick, 0, 6000, 0),
+    enter: ENTERS.includes(p?.enter) ? p.enter : "pop", shape: PART_SHAPES.includes(p?.shape) ? p.shape : "circle", icon: ICONS.includes(p?.icon) ? p.icon : "star",
+    rotate: num(p?.rotate, -180, 180, 0), value: num(p?.value, 0, 100, 100) };
+}
+/** a path's numbers times k (a shape at any size, still drawn round its centre) */
+const scaled = (d, k) => d.replace(/-?\d+(\.\d+)?/g, (n) => String(Math.round(Number(n) * k * 10) / 10));
+const heart = (s) => scaled("m 0 34 b -66 -8 -50 -60 0 -26 b 50 -60 66 -8 0 34", s / 40);
+const cross = (s) => { const w = s / 4; return `m ${-s} ${-s + w} l ${-s + w} ${-s} l 0 ${-w} l ${s - w} ${-s} l ${s} ${-s + w} l ${w} 0 l ${s} ${s - w} l ${s - w} ${s} l 0 ${w} l ${-s + w} ${s} l ${-s} ${s - w} l ${-w} 0`; };
+const arrowPath = (s) => scaled("m -44 -9 l 12 -9 l 12 -26 l 46 0 l 12 26 l 12 9 l -44 9", s / 46);
+function shapePath(name, s) {
+  switch (name) {
+    case "dot": return circle(s / 3);
+    case "plus": return plus(s * 0.8);
+    case "triangle": return tri(s * 0.9);
+    case "sparkle": return sparkle(s);
+    case "star": return star5(s);
+    case "heart": return heart(s);
+    case "square": return shift(roundRect(s * 1.6, s * 1.6, s * 0.25), -s * 0.8);
+    case "cross": return cross(s * 0.7);
+    default: return circle(s);
+  }
+}
+
+/** the moments a designed card's parts land (seconds from its start): a soft pop on each */
+export function partPops(parts) {
+  return (parts || []).map(normPart).flatMap((p) => p.kind === "checkbox" ? [(p.tick || p.at + 450) / 1000]
+    : ["pill", "check", "icon"].includes(p.kind) ? [p.at / 1000] : p.kind === "number" ? [(p.at + (p.enter === "count" ? 720 : 0)) / 1000] : []).slice(0, 8);
+}
+
+/** a designed card's events: each part drawn where, when and how the AI chose */
+/** a colour's lightness (0 dark, 1 light) and two colours' contrast ratio (WCAG) */
+const lum = (hex) => { const v = [0, 2, 4].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+/** about how much room a part with words takes (px): to keep two from lying on each other */
+function room(p) {
+  const len = Math.max(1, p.text.length), s = p.size;
+  if (p.kind === "text") { const size = Math.min(s, (p.w ? p.w / 100 * W : 950) * (len > 22 ? 2 : 1) / (len * 0.58)); return { w: Math.min(W * 0.9, len * size * 0.6 / (len > 22 ? 2 : 1)), h: size * (len > 22 ? 2.5 : 1.3) }; }
+  if (p.kind === "pill") return { w: len * Math.min(s, 90) * 0.6 + 90, h: Math.min(s, 90) * 2.05 };
+  if (p.kind === "checkbox" || p.kind === "check") return { w: len * Math.min(s, 96) * 0.6 + Math.min(s, 110) + 30, h: Math.min(s, 110) * 1.15 };
+  if (p.kind === "icon") return { w: Math.max(s, p.text ? len * 40 : 0), h: s + (p.text ? 90 : 0) };
+  if (p.kind === "number") return { w: Math.min(W * 0.9, len * s * 0.6), h: s * 1.2 };
+  return null;
+}
+/** the parts with words moved apart where the AI put two on each other (it places by numbers, it cannot see the card:
+ * an icon on its own word, two checkboxes in one place, laptop 2026-12-03); top to bottom, each under the one above
+ * it with a gap, then all lifted if they ran off the bottom */
+export function unlap(parts) {
+  const ps = parts.map(normPart), boxes = [];
+  const order = ps.map((p, i) => i).filter((i) => room(ps[i])).sort((i, j) => ps[i].y - ps[j].y);
+  for (const i of order) {
+    const p = ps[i], r = room(p), x0 = p.align === "left" ? p.x / 100 * W : p.align === "right" ? p.x / 100 * W - r.w : p.x / 100 * W - r.w / 2;
+    let y = p.y / 100 * H;
+    for (const b of boxes) if (x0 < b.x1 && x0 + r.w > b.x0 && y - r.h / 2 < b.y1 + 24 && y + r.h / 2 > b.y0 - 24) y = Math.max(y, b.y1 + 34 + r.h / 2);
+    p.y = y / H * 100; boxes.push({ x0, x1: x0 + r.w, y0: y - r.h / 2, y1: y + r.h / 2, i });
+  }
+  const low = Math.max(0, ...boxes.map((b) => b.y1)), over = low - 0.88 * H;
+  if (over > 0) { const top = Math.min(...boxes.map((b) => b.y0)), lift = Math.min(over, Math.max(0, top - 0.1 * H)); for (const b of boxes) ps[b.i].y -= lift / H * 100; }
+  return ps;
+}
+
+export function partsEvents(parts, from, to, { theme = "violet" } = {}) {
+  const t = themeOf(theme), out = [], dur = ms(to - from);
+  const named = { accent: t.accent, soft: t.soft, text: t.text, white: "FFFFFF", dark: "141414", black: "000000" };
+  const hexOf = (c) => named[c] || (HEX.test(c) ? c.toUpperCase() : t.text);
+  const colour = (c) => bgr(hexOf(c));
+  // words must read on the background: a colour too close to it (lilac on purple, laptop 2026-12-03) is drawn white
+  const bgHex = t.c[0].replace(/^0x/, ""), readable = (c) => (contrast(hexOf(c), bgHex) >= 3.2 ? colour(c) : contrast("FFFFFF", bgHex) >= contrast("141414", bgHex) ? WHITE : "&H00141414&");
+  const DARK = "&H00141414&";
+  for (const p of unlap((parts || []).slice(0, 16))) {
+    const X = Math.round(p.x / 100 * W), Y = Math.round(p.y / 100 * H), C = ["text", "number"].includes(p.kind) && p.style !== "highlight" ? readable(p.colour) : colour(p.colour);
+    const a = from, b = p.until > p.at ? Math.min(to, from + p.until / 1000) : to, at = Math.min(p.at, Math.max(0, dur - 200));
+    const fade = "\\fad(0,160)", rot = p.rotate ? `\\frz${-p.rotate}` : "";
+    // where it comes from: a slide moves 70 px in, the rest stay in place
+    const off = { "slide-up": [0, 70], "slide-down": [0, -70], "slide-left": [70, 0], "slide-right": [-70, 0] }[p.enter];
+    const place = (x, y) => (off ? `\\move(${x + off[0]},${y + off[1]},${x},${y},${at},${at + 320})` : `\\pos(${x},${y})`);
+    const show = p.enter === "none" ? `\\alpha&HFF&\\t(${at},${at + 1},\\alpha&H00&)` : p.enter === "zoom" ? `\\fscx140\\fscy140\\alpha&HFF&\\t(${at},${at + 300},0.5,\\fscx100\\fscy100\\alpha&H00&)`
+      : p.enter === "pop" ? pop(at) : p.enter === "spin" ? `\\frz${-90 - p.rotate}\\alpha&HFF&\\t(${at},${at + 360},0.5,\\frz${-p.rotate}\\alpha&H00&)` : fadeIn(at);
+    const textTags = (x, y, size, col, an = 5) => `\\an${an}${place(x, y)}\\fn${FONT}${p.style === "regular" ? "\\b0" : "\\b1"}\\fs${size}\\c${col}${p.style === "outline" ? `\\bord5\\3c${col}\\1a&HFF&` : "\\bord0"}\\shad0${p.enter === "draw" ? fadeIn(at) : show}${p.enter === "spin" ? "" : rot}${fade}`;
+    // a drawing round its centre (X, Y) with the part's entrance (a pop or a zoom on a drawing: a fade, a drawing
+    // scales from its corner)
+    // a drawing comes in to its own see-through-ness: an outlined box stays empty, a soft panel stays soft (\alpha would
+    // make both solid: the hook's panel came out a white wall, laptop 2026-12-03)
+    const appear = (when, extra, long = 220) => { const fa = (/\\1a(&H[0-9A-F]{2}&)/i.exec(extra) || [])[1] || "&H00&";
+      return `\\1a&HFF&\\3a&HFF&\\t(${when},${when + long},\\1a${fa}\\3a&H00&)`; };
+    const draw = (layer, d, col, extra = "", x = X, y = Y, when = at) => { const r = reach(d);
+      const enter = p.enter === "none" ? appear(when, extra, 1) : p.enter === "spin" ? `\\frz-90${appear(when, extra, 360)}\\t(${when},${when + 360},\\frz0)` : appear(when, extra);
+      const pos = off ? `\\move(${x - r + off[0]},${y - r + off[1]},${x - r},${y - r},${when},${when + 320})` : `\\pos(${x - r},${y - r})`;
+      out.push(`Dialogue: ${layer},${ts(a)},${ts(b)},MShape,,0,0,0,,{\\an7${pos}\\org(${x},${y})\\bord0\\shad0\\1c${col}${extra}${enter}${rot}${fade}\\p1}${shift(d, r)}{\\p0}`); };
+    // a rectangle from its top-left corner, drawn in from the left with "draw"
+    const rect = (layer, x, y, w, h, r, col, extra = "", when = at) => {
+      const enter = p.enter === "draw" ? `\\fscx0\\t(${when},${when + 420},0.5,\\fscx100)` : appear(when, extra, p.enter === "none" ? 1 : 220);
+      out.push(`Dialogue: ${layer},${ts(a)},${ts(b)},MShape,,0,0,0,,{\\an7${off ? `\\move(${x + off[0]},${y + off[1]},${x},${y},${when},${when + 320})` : `\\pos(${x},${y})`}\\bord0\\shad0\\1c${col}${extra}${enter}${fade}\\p1}${roundRect(w, h, r)}{\\p0}`); };
+    const left = (w) => (p.align === "left" ? X : p.align === "right" ? X - w : X - w / 2);
+    const an = p.align === "left" ? 4 : p.align === "right" ? 6 : 5;
+    const textW = (s, size) => Math.round(s.length * size * 0.6);
+    const maxW = Math.round((p.w || (p.align === "center" ? 88 : 92 - p.x)) / 100 * W);
+    if (p.kind === "text" && p.text) {
+      const size = fit(p.text, maxW * (p.text.length > 22 ? 2 : 1), p.size, 30);
+      if (p.style === "highlight") { const w = Math.min(W - 40, textW(p.text, size) + 70), h = Math.round(size * 1.4); rect(4, left(w), Y - h / 2, w, h, h * 0.22, C); }
+      if (p.style === "underline") { const w = Math.min(maxW, textW(p.text, size)); rect(4, left(w), Y + Math.round(size * 0.62), w, Math.max(6, size / 12), 4, colour("accent"), "", at + 200); }
+      const col = p.style === "highlight" ? DARK : C;
+      if (p.enter === "type") {   // revealed word by word over the line
+        const words = p.text.split(/\s+/), step = Math.min(240, (dur - at) * 0.6 / Math.max(1, words.length));
+        out.push(ev(5, a, b, `\\an${an}\\pos(${X},${Y})\\q0\\fn${FONT}\\b1\\fs${size}\\c${col}\\bord0\\shad0${rot}${fade}`, words.map((w, k) => `{\\alpha&HFF&\\t(${Math.round(at + k * step)},${Math.round(at + k * step + 140)},\\alpha&H00&)}${w}`).join(" ")));
+      } else out.push(ev(5, a, b, `${textTags(X, Y, size, col, an)}\\q0`, p.text));
+    } else if (p.kind === "pill" && p.text) {
+      const size = fit(p.text, maxW - 80, Math.min(p.size, 90), 30), w = Math.min(W - 40, textW(p.text, size) + 90), h = Math.round(size * 2.05), x = left(w);
+      rect(4, x, Y - h / 2, w, h, h / 2, C, p.fill ? "" : `\\bord5\\3c${C}\\1a&HFF&`);
+      out.push(ev(5, a, b, textTags(x + w / 2, Y, size, p.fill ? DARK : C), p.text));
+    } else if (p.kind === "checkbox") {
+      // an empty box, then its tick lands (when the voice says it); the words beside it
+      const s = Math.round(Math.min(p.size, 110) * 1.05), size = fit(p.text, maxW - s - 30, Math.min(p.size, 96), 30), w = s + 30 + textW(p.text, size), x = left(w), tick = Math.max(at, p.tick || at + 450);
+      rect(4, x, Y - s / 2, s, s, s * 0.22, C, `\\bord6\\3c${C}\\1a&HFF&`);
+      draw(5, scaled(check, s / 50), colour("accent"), "", x + s / 2, Y, tick);
+      if (p.text) out.push(ev(5, a, b, textTags(x + s + 30, Y, size, readable("text"), 4), p.text));
+    } else if (p.kind === "check") {
+      const r = Math.round(Math.min(p.size, 120) / 2.2), size = fit(p.text, maxW - 2 * r - 30, Math.min(p.size, 96), 30), w = 2 * r + 30 + textW(p.text, size), x = left(w);
+      draw(4, circle(r), C, "", x + r, Y); draw(5, scaled(check, r / 33), DARK, "", x + r, Y, at + 120);
+      if (p.text) out.push(ev(5, a, b, textTags(x + 2 * r + 30, Y, size, readable("text"), 4), p.text));
+    } else if (p.kind === "box") {
+      const w = Math.round((p.w || 80) / 100 * W), h = Math.round((p.h || 12) / 100 * H);
+      // a filled panel is soft (about a third), so the words on it read; an outlined one only its edge
+      rect(3, left(w), Y - h / 2, w, h, Math.min(48, h / 4), C, p.fill ? "\\1a&HB0&" : `\\bord5\\3c${C}\\1a&HFF&`);
+    } else if (p.kind === "line" || p.kind === "progress") {
+      const w = Math.round((p.w || 60) / 100 * W), h = Math.max(4, Math.round(p.size / 10)), x = left(w);
+      if (p.kind === "progress") { rect(3, x, Y - h / 2, w, h, h / 2, WHITE, "\\1a&HC8&"); rect(4, x, Y - h / 2, Math.max(h, Math.round(w * p.value / 100)), h, h / 2, C, "", at); }
+      else rect(4, x, Y - h / 2, w, h, h / 2, C);
+    } else if (p.kind === "arrow") draw(4, arrowPath(p.size / 2), C);
+    else if (p.kind === "shape") draw(4, shapePath(p.shape, p.size / 2), C, p.shape === "ring" ? `\\bord${Math.max(3, Math.round(p.size / 22))}\\3c${C}\\1a&HFF&` : p.fill ? "" : `\\bord4\\3c${C}\\1a&HFF&`);
+    else if (p.kind === "icon") {
+      const r = Math.round(p.size / 2), k = r / 66;
+      draw(4, circle(r), C);
+      if (p.icon === "money") out.push(ev(5, a, b, `\\an5\\pos(${X},${Y})\\fnNoto Sans Devanagari\\b1\\fs${Math.round(84 * k)}\\c${DARK}\\bord0\\shad0${fadeIn(at + 120)}${fade}`, "₹"));
+      else for (const [d, extra] of iconParts(p.icon)) draw(5, scaled(d, k), DARK, `\\3c${DARK}${extra.replace(/\\bord(\d+)/, (_, n) => `\\bord${Math.max(2, Math.round(n * k))}`)}`, X, Y, at + 120);
+      // its label under it ("Save", "Share")
+      if (p.text) out.push(ev(5, a, b, `\\an8${place(X, Y + r + 24)}\\fn${FONT}\\b1\\fs${fit(p.text, 400, 64, 44)}\\c${readable("text")}\\bord0\\shad0${fadeIn(at + 150)}${fade}`, p.text));
+    } else if (p.kind === "number" && p.text) {
+      const size = fit(p.text, maxW, p.size, 60), steps = p.enter === "count" ? countSteps(p.text) : null;
+      if (!steps) out.push(ev(5, a, b, textTags(X, Y, size, C, an), p.text));
+      else steps.forEach((v, k) => { const s1 = a + at / 1000 + k * 0.05, s2 = k === steps.length - 1 ? b : s1 + 0.05;
+        if (s1 < b) out.push(ev(5, s1, Math.min(s2, b), `\\an${an}\\pos(${X},${Y})\\fn${FONT}\\b1\\fs${size}\\c${C}\\bord0\\shad0${k === steps.length - 1 ? fade : ""}`, v)); });
+    }
+  }
+  return out;
+}
+
 /** what is over the whole video: a progress bar and the handle at the top, sharp shapes drifting, and a voice waveform
  * that moves while someone speaks (timeline: the spoken lines, with start and dur) */
-export function decorEvents(timeline, total, { theme = "violet", handle = "" } = {}) {
-  const t = THEMES[theme] || THEMES.violet, A = bgr(t.accent), S = bgr(t.soft), out = [];
-  out.push(shape(1, 0, total, 60, 110, "&H00FFFFFF&", roundRect(960, 10, 5), "\\1a&HC8&"));
-  out.push(shape(2, 0, total, 60, 110, A, roundRect(960, 10, 5), `\\fscx0\\t(0,${ms(total)},\\fscx100)`));
-  if (handle) out.push(ev(2, 0, total, `\\an5\\pos(${W / 2},170)\\fn${FONT}\\b1\\fs46\\c${S}\\bord0\\shad0\\alpha&H40&`, clean(handle)));
+export const DECOR = ["progress", "handle", "corners", "floats", "waveform"];
+export function decorEvents(timeline, total, { theme = "violet", handle = "", decor = DECOR } = {}) {
+  const t = themeOf(theme), A = bgr(t.accent), S = bgr(t.soft), out = [], has = (k) => decor.includes(k);
+  // a background pattern seen in the trend videos: a faint grid or dots over the whole video
+  if (t.pattern === "grid") for (let k = 1; k < 12; k++) { out.push(shape(0, 0, total, 0, k * 160, S, roundRect(W, 2, 0), "\\1a&HE6&")); if (k < 7) out.push(shape(0, 0, total, k * 154, 0, S, roundRect(2, H, 0), "\\1a&HE6&")); }
+  if (t.pattern === "dots") for (let y = 80; y < H; y += 120) for (let x = 60; x < W; x += 120) out.push(at5(0, 0, total, x, y, S, circle(4), "\\1a&HD8&"));
+  if (has("progress")) {
+    out.push(shape(1, 0, total, 60, 110, "&H00FFFFFF&", roundRect(960, 10, 5), "\\1a&HC8&"));
+    out.push(shape(2, 0, total, 60, 110, A, roundRect(960, 10, 5), `\\fscx0\\t(0,${ms(total)},\\fscx100)`));
+  }
+  if (handle && has("handle")) out.push(ev(2, 0, total, `\\an5\\pos(${W / 2},170)\\fn${FONT}\\b1\\fs46\\c${S}\\bord0\\shad0\\alpha&H40&`, clean(handle)));
   // no blurred lights: everything sharp (the owner, 2026-12-03: "blur nahi hona chahiye")
   // corner frames (top left, bottom right) and slow floating shapes: rings, plus signs, triangles, sparkles
   const L = (x, y, sx, sy) => `m ${x} ${y} l ${x + sx * 110} ${y} l ${x + sx * 110} ${y + sy * 8} l ${x + sx * 8} ${y + sy * 8} l ${x + sx * 8} ${y + sy * 110} l ${x} ${y + sy * 110}`;
-  out.push(`Dialogue: 1,${ts(0)},${ts(total)},MShape,,0,0,0,,{\\an7\\pos(0,0)\\bord0\\shad0\\1c${A}\\1a&H70&\\p1}${L(60, 240, 1, 1)}{\\p0}`);
-  out.push(`Dialogue: 1,${ts(0)},${ts(total)},MShape,,0,0,0,,{\\an7\\pos(0,0)\\bord0\\shad0\\1c${A}\\1a&H70&\\p1}${L(1020, 1700, -1, -1)}{\\p0}`);
+  if (has("corners")) {
+    out.push(`Dialogue: 1,${ts(0)},${ts(total)},MShape,,0,0,0,,{\\an7\\pos(0,0)\\bord0\\shad0\\1c${A}\\1a&H70&\\p1}${L(60, 240, 1, 1)}{\\p0}`);
+    out.push(`Dialogue: 1,${ts(0)},${ts(total)},MShape,,0,0,0,,{\\an7\\pos(0,0)\\bord0\\shad0\\1c${A}\\1a&H70&\\p1}${L(1020, 1700, -1, -1)}{\\p0}`);
+  }
   const T = ms(total), floats = [
     [circle(46), 180, 420, 230, 360, "\\bord4\\1a&HFF&\\3a&HA0&", A], [plus(20), 920, 360, 880, 430, "\\1a&HA0&", S], [tri(26), 880, 1420, 930, 1340, "\\1a&HB0&", A],
     [sparkle(22), 150, 1300, 190, 1240, "\\1a&H90&", S], [circle(28), 760, 1720, 700, 1660, "\\bord3\\1a&HFF&\\3a&HA0&", S], [plus(14), 330, 1700, 380, 1640, "\\1a&HB0&", A],
   ];
-  for (const [d, x1, y1, x2, y2, look, colour] of floats) { const r = reach(d);
+  if (has("floats")) for (const [d, x1, y1, x2, y2, look, colour] of floats) { const r = reach(d);
     out.push(`Dialogue: 1,${ts(0)},${ts(total)},MShape,,0,0,0,,{\\an7\\move(${x1 - r},${y1 - r},${x2 - r},${y2 - r},0,${T})\\bord0\\shad0\\1c${colour}\\3c${colour}${look}\\p1}${shift(d, r)}{\\p0}`); }
   // the waveform: 17 bars under the cards, each bar's height changing every 0.16 s while a line is said
   let seed = 3; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  for (const l of timeline) {
+  if (has("waveform")) for (const l of timeline) {
     if (l.end) continue;
     const n = Math.max(1, Math.floor(l.dur / 0.16));
     for (let b = 0; b < 17; b++) {

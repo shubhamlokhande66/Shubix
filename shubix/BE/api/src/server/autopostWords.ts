@@ -114,7 +114,10 @@ async function askOpenAIJson(text: string) {
 /** one JSON answer from the server's text AI, checked against the schema (strict JSON first, plain asked when refused) */
 // what an answer costs: GPT-5's thinking is billed as output, its dearest part, so it thinks "low" unless a caller needs
 // more (a story script with GPT-5 at its default cost about Rs 8-10, up to Rs 20 with rewrites; owner, 2026-12-02)
-export type AiCost = { model?: string; effort?: "minimal" | "low" | "medium" | "high" };
+export type AiCost = { model?: string; effort?: "minimal" | "low" | "medium" | "high"; /** pictures it looks at (JPEG data URLs: frames of a trend video) */ images?: string[] };
+/** the question as text, or with pictures (the Responses API reads them in the same message) */
+const withImages = (text: string, images?: string[]) => (images?.length
+  ? [{ role: "user", content: [{ type: "input_text", text }, ...images.map((url) => ({ type: "input_image", image_url: url, detail: "high" }))] }] : text);
 // a long dash (— or –) tells people at once that an AI wrote it (owner, 2026-12-02): never in anything the AI writes
 const HUMAN = "\n\nWrite like a person typing on a phone: never a long dash (— or –), use a comma or a full stop.";
 const dash = (s: string) => s.replace(/\s*[—–]\s*/g, ", ").replace(/ -- /g, ", ").replace(/,\s*,/g, ",").replace(/^\s*,\s*/, "").replace(/,\s*([.!?।])/g, "$1");
@@ -136,7 +139,7 @@ export async function askAiJson<S extends z.ZodTypeAny>(text: string, schema: S,
   const ask = (strict: boolean) => fetch(`${base}/responses`, {
     method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify({ model, store: false, ...(thinks ? { reasoning: { effort } } : {}),
-      input: strict ? `${text}${HUMAN}` : `${text}${HUMAN}\n\nReply with one JSON object only, with exactly these fields: ${JSON.stringify(jsonSchema(VideoWords))}`,
+      input: withImages(strict ? `${text}${HUMAN}` : `${text}${HUMAN}\n\nReply with one JSON object only, with exactly these fields: ${JSON.stringify(jsonSchema(VideoWords))}`, cost.images),
       ...(strict ? { text: { format: { type: "json_schema", name, schema: closedSchema(jsonSchema(VideoWords), true), strict: true } } } : {}) }),
   }).catch((e) => { throw new AppError(`The words AI could not be reached (${(e as Error).name}).`, { code: "WORDS_AI_DOWN", status: 502 }); });
   const once = async (): Promise<{ parsed?: unknown; said: string; issues?: string }> => {
