@@ -6691,9 +6691,28 @@ async function loadCaptions(){
 // a Talking Reel gets its captions by itself (what is said, on screen: most people watch with the sound off), once the
 // server can make them for this person; a creator who turns them off is not given them again
 let capsTouched = false;
+// what the creator chose on the Vlog page before the Reel was made (captions on or off, the language spoken, pictures
+// for what you say, an AI dub): done by itself once, as soon as the talk is in, so nothing is asked after the Reel
+// (the owner, 2026-12-03: "ye sab before dikhana chahiye, na ki after reels user kuch kare")
+let talkPrefs = null, talkPrefsDone = false;
+function setTalkPrefs(p){
+  talkPrefs = p && typeof p === 'object' ? p : null; talkPrefsDone = false;
+  if(talkPrefs && typeof talkPrefs.lang === 'string' && [...$('caplang').options].some(o => o.value === talkPrefs.lang)) $('caplang').value = talkPrefs.lang;
+}
+async function applyTalkPrefs(){
+  if(!talkPrefs || talkPrefsDone || kind !== 'talk' || !talk) return;
+  talkPrefsDone = true; const p = talkPrefs;
+  try{
+    if(p.broll && aiPicture) await brollAuto();   // it needs the words: captions are read for it
+    if(p.captions === false && capsOn) await setCaptions(false);
+    if(p.dub && tts && tts.voices.length && [...$('dublang').options].some(o => o.value === p.dub)){ dubLang = p.dub; $('dublang').value = p.dub; await makeDub(); }
+  }catch(e){ /* each one is still in Captions, to do by hand */ }
+}
 function autoCaptions(){
-  if(capsTouched || capsOn || kind !== 'talk' || !talk || keepSaved || $('capwrap').hidden || $('caps').disabled) return;
-  setCaptions(true);
+  if(kind !== 'talk' || !talk || keepSaved || $('capwrap').hidden) return;
+  if(talkPrefs && talkPrefs.captions === false) capsTouched = true;   // asked for none: never put on by itself
+  if(capsTouched || capsOn || $('caps').disabled){ applyTalkPrefs(); return; }
+  setCaptions(true).then(applyTalkPrefs, applyTalkPrefs);
 }
 $('caps').addEventListener('change', e=>{ if(e.isTrusted) capsTouched = true; capsOn = e.target.checked; $('caprow').hidden = !capsOn; if(capsOn) loadCaptions(); else { capStat(''); redraw(); } });
 $('caplang').addEventListener('change', ()=>{ if(capsOn) loadCaptions(); });
@@ -9625,7 +9644,7 @@ root.__studio = { get previewStats(){ return previewStats; }, aiPrice, askShort,
   wantPaint: clipWantPaint,
   get work(){ return { song: !!song || kind === 'talk', songReady: kind === 'talk' || !!(song && buf && song.r), beats: beatsBusy, pending, clips: sources.length, shots: edit.length, ai: aiBusy, dir: dirBusy, pace: paceBusy,
     // Shubix AI is on for this Reel and its plan has not come yet (nor failed): the Reel is not final (the phone app waits)
-    aiWait: !!(aiOn && !planIsFinal() && !aiHeldBack() && aiReelOk() && aiGaveUp !== reelIdNow() && edit.length && !(director && director.key === dirKey() && !director.interim) && dirFailedKey !== dirKey()), speech: speechBusy, exporting: exportBusy, exportP }; }, shotExtract: () => edit.length && extractAudio(edit[segAt(pos)].src), get au(){ return au; }, setAudioMix: async patch => { auSet(patch); clipMixKey = ''; await ensureMix(); return au; }, remix: remixNow, ensureMix, get canUndo(){ return hist.u.length > 0; }, get layers(){ return layers; }, get lmedia(){ return lmedia; }, layerAdd, subjectPop, layerSelect: lySelect, layerSet: lySet, layerDelete: lyDelete, get ttsVoices(){ return tts ? tts.voices : []; }, addTts: addTtsAtPlayhead, clearTts, setCaptions, setCaptionStyle, get canRedo(){ return hist.r.length > 0; },
+    aiWait: !!(aiOn && !planIsFinal() && !aiHeldBack() && aiReelOk() && aiGaveUp !== reelIdNow() && edit.length && !(director && director.key === dirKey() && !director.interim) && dirFailedKey !== dirKey()), speech: speechBusy, exporting: exportBusy, exportP }; }, shotExtract: () => edit.length && extractAudio(edit[segAt(pos)].src), get au(){ return au; }, setAudioMix: async patch => { auSet(patch); clipMixKey = ''; await ensureMix(); return au; }, remix: remixNow, ensureMix, get canUndo(){ return hist.u.length > 0; }, get layers(){ return layers; }, get lmedia(){ return lmedia; }, layerAdd, subjectPop, layerSelect: lySelect, layerSet: lySet, layerDelete: lyDelete, get ttsVoices(){ return tts ? tts.voices : []; }, addTts: addTtsAtPlayhead, clearTts, setCaptions, setCaptionStyle, setTalkPrefs, get canRedo(){ return hist.r.length > 0; },
   frameAt: async t => { const i = segAt(t); await prepare(i, t); drawFrame(t); return i; }, camAt,
   // the phone app (bridge.ts): the account known after the start, Ask Shubix, the clips' smooth copies
   account, chatApp, get aiOn(){ return aiOn; },
