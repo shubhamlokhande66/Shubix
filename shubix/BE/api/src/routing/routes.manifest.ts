@@ -164,6 +164,7 @@ export const ROUTES: [string, () => Record<string, unknown>][] = [
   ["api/songs/pick", () => require("../routes/api/songs/pick/route")],
   ["api/studio/broll", () => require("../routes/api/studio/broll/route")],
   ["api/studio/broll/plan", () => require("../routes/api/studio/broll/plan/route")],
+  ["api/studio/broll/stock", () => require("../routes/api/studio/broll/stock/route")],
   ["api/studio/compare-shots", () => require("../routes/api/studio/compare-shots/route")],
   ["api/studio/convert", () => require("../routes/api/studio/convert/route")],
   ["api/studio/convert/[id]", () => require("../routes/api/studio/convert/[id]/route")],

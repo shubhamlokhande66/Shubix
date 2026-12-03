@@ -710,6 +710,19 @@ export function createNativeEngine(io: NativeIo) {
     layerSelect: async (a) => ({ ok: !!(await host.brain.lySelect(Number(a.index))), selected: Number(a.index) }),
     layerSet: (a) => { host.brain.lySet(String(a.key), a.value); return { ok: true }; },
     layerDelete: () => ({ ok: host.brain.lyDelete() }),
+    /** a Talking Reel's words with their times (for its B-roll: lib/brollAuto.ts) */
+    talkWords: () => ({ talk: host.ES.kind === "talk" && !!host.ES.talk, aspect: String(host.ES.aspect || "9:16"), len: Number(host.brain.reelLen?.() ?? 0) || 0,
+      words: (host.ES.capWords || []).map((w: { text?: string; t?: string; start: number; end: number }) => ({ text: String(w.text ?? w.t ?? ""), start: w.start, end: w.end })) }),
+    /** a B-roll picture over the speaker from t0 to t1, full frame, fading in and out */
+    brollPlace: async (a) => {
+      const t0 = Math.max(0, Number(a.t0) || 0), t1 = Math.max(t0 + 0.5, Number(a.t1) || t0 + 2.5), before = host.ES.layers.length;
+      host.ES.pos = t0;
+      await host.brain.layerAdd([{ kind: "photo", path: String(a.path), name: String(a.name || "B-roll.jpg"), dur: 0, w: 1080, h: 1920 }]);
+      if (host.ES.layers.length <= before) return { ok: false };
+      await host.brain.lySelect(host.ES.layers.length - 1);
+      for (const [k, v] of [["x", 0.5], ["y", 0.5], ["s", 1], ["fin", 0.2], ["fout", 0.2], ["t0", +t0.toFixed(2)], ["t1", +t1.toFixed(2)], ["broll", true], ["credit", String(a.credit || "")]] as const) host.brain.lySet(k, v);
+      return { ok: true, count: host.ES.layers.length };
+    },
     ttsVoices: () => voicesNow(),
     ttsAdd: (a) => host.addTtsAtPlayhead(String(a.text || ""), String(a.voice || "")),
     ttsClear: () => ({ ok: host.brain.clearTts() }),

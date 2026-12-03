@@ -41,11 +41,11 @@ describe("pictures for what is said (a Talking Reel's B-roll)", () => {
     const r = await planBroll(BrollPlanIn.parse({ lines, count: 2 }), fake([
       { i: 0, prompt: "a person waving" }, { i: 1, prompt: "a cup of masala chai, steam" }, { i: 2, prompt: "ginger in boiling water" },
       { i: 9, prompt: "unknown" }, { i: 4, prompt: "an old Pune house", style: "watercolor" }, { i: 5, prompt: "more" }]));
-    expect(r.picks).toEqual([{ i: 1, prompt: "a cup of masala chai, steam", style: "photo" }, { i: 4, prompt: "an old Pune house", style: "watercolor" }]);
+    expect(r.picks).toEqual([{ i: 1, prompt: "a cup of masala chai, steam", style: "photo", word: "", search: "a cup of masala" }, { i: 4, prompt: "an old Pune house", style: "watercolor", word: "", search: "an old Pune house" }]);
   });
   it("an unknown style becomes photo; empty prompts are dropped", async () => {
     const { planBroll, BrollPlanIn } = await import("../../src/server/studio/broll");
     const r = await planBroll(BrollPlanIn.parse({ lines, count: 3 }), fake([{ i: 2, prompt: "  " }, { i: 3, prompt: "milk poured into tea", style: "vaporwave" }]));
-    expect(r.picks).toEqual([{ i: 3, prompt: "milk poured into tea", style: "photo" }]);
+    expect(r.picks).toEqual([{ i: 3, prompt: "milk poured into tea", style: "photo", word: "", search: "milk poured into tea" }]);
   });
 });

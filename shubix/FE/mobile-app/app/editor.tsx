@@ -12,6 +12,7 @@ import { getProject, keepPickedAssets, keepPickedFile, saveProject, setNewReelSe
 import * as FileSystem from "expo-file-system/legacy";
 import { pickSong } from "../lib/songs";
 import { mobileApi } from "../lib/api";
+import { picturesFor, sentences, shownUntil, wordAt, type Word } from "../lib/brollAuto";
 import { useLocked } from "../lib/data";
 import { AskShubix, styleFromWords } from "../components/organisms/AskShubix";
 import { ExportScreen } from "../components/organisms/ExportScreen";
@@ -419,6 +420,37 @@ export default function EditorScreen() {
     } catch (e) { tell(errorMessage(e), "danger"); }
     setPicBusy(false);
   };
+  // a Talking Reel's pictures for what is said (the website's "Pictures for what you say"): free stock photos first, an
+  // AI picture only when none fits, each in the moment its word is said (lib/brollAuto.ts)
+  const [autoPicBusy, setAutoPicBusy] = useState(false);
+  const autoPictures = async () => {
+    if (!p || !p.studio || !engine.holds(p.id)) return tell(words("Overlay layers need a Reel made by Shubix Studio."), "info");
+    setAutoPicBusy(true);
+    try {
+      const info = await engine.tool("talkWords") as { talk: boolean; aspect: string; len: number; words: Word[] };
+      if (!info.talk) throw new Error(words("Pictures for what you say are for Talking Reels."));
+      if (!info.words.length) throw new Error(words("Turn on captions first, then the pictures."));
+      const segs = sentences(info.words).filter((s) => s.end - s.start >= 1);
+      if (segs.length < 2) throw new Error(words("This talk is too short for pictures."));
+      const plan = await mobileApi.brollPlan(segs.slice(0, 80).map((s) => ({ i: s.i, text: s.text.slice(0, 200) })), picturesFor(info.len || segs[segs.length - 1].end));
+      const used: string[] = []; let done = 0, free = 0;
+      for (const pick of plan.picks) {
+        const s = segs.find((x) => x.i === pick.i); if (!s) continue;
+        let image = "", credit = "";
+        if (pick.search) { try { const st = await mobileApi.brollStock(pick.search, info.aspect, used); image = st.image; credit = st.credit; used.push(st.id); free++; } catch { /* an AI picture instead */ } }
+        if (!image) image = (await mobileApi.aiPicture(pick.prompt, info.aspect)).image;
+        const uri = `${FileSystem.documentDirectory}broll-${Date.now()}-${done}.jpg`;
+        await FileSystem.writeAsStringAsync(uri, image.split(",")[1] ?? "", { encoding: FileSystem.EncodingType.Base64 });
+        const at = wordAt(pick.word, s, info.words);
+        const r = await engine.tool("brollPlace", { path: uri.replace(/^file:\/\//, ""), name: "B-roll.jpg", t0: at, t1: shownUntil(at, s, info.len || s.end + 3), credit }) as { ok: boolean };
+        if (r.ok) done++;
+      }
+      await refreshStudioLayers();
+      if (!done) throw new Error(words("The pictures could not be made. Please try again."));
+      tell(`${done} ${words(done > 1 ? "pictures added over what you say" : "picture added over what you say")}${free ? ` (${free} ${words("free")})` : ""}`, "success");
+    } catch (e) { tell(errorMessage(e), "danger"); }
+    setAutoPicBusy(false);
+  };
   // My brand (the @handle and logo on every Reel: a logo in the corner, an end card) and the finish toggles
   const [myBrand, setMyBrand] = useState<MyBrand>({ handle: "", logoPath: null, mark: true, end: true });
   const [fin, setFin] = useState<{ bars: boolean; tint: boolean; bw: boolean }>({ bars: false, tint: false, bw: false });
@@ -754,6 +786,8 @@ export default function EditorScreen() {
         <TextInput value={picDraft} onChangeText={setPicDraft} maxLength={400} multiline placeholder={words("AI picture: describe it (a chai stall in the rain at night…)")} placeholderTextColor={look.muted}
           className="min-h-[64px] rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-foreground" />
         <Button full variant="secondary" icon="sparkle" loading={picBusy} disabled={picBusy} title={words("Make AI picture and add it here")} onPress={() => void addAiPicture()} />
+        <Button full variant="secondary" icon="sparkle" loading={autoPicBusy} disabled={autoPicBusy} title={words("Pictures for what you say")} onPress={() => void autoPictures()} />
+        <Text className="text-[11px] leading-[16px] text-muted">{words("Talking Reels: Shubix AI finds the moments a picture helps and shows it as the word is said. Free photos first.")}</Text>
         <Text className="text-[11px] leading-[16px] text-muted">{words("Layers are composited by the Studio renderer for export. The Android preview currently shows the base shot and text overlays; complex layer blends and masks are visible in the final Studio render.")}</Text>
         {studioLayers.length > 0 && <>
           <Label>Overlay layers</Label>

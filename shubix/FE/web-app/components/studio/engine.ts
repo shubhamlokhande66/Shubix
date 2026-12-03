@@ -5867,6 +5867,14 @@ function finishUI(){ for(const [id, what] of [['fxbars', 'bars'], ['fxtint', 'ti
 // A Talking Reel's B-roll: what is said (its captions) in sentences; Shubix AI picks the moments a picture helps and
 // writes each picture (/api/studio/broll/plan), each is made (aiPicture) and laid over the speaker for up to 3 s with a
 // fade, as an editor cuts away to what is talked about. One tap; credits for the plan and each picture.
+// when a B-roll picture's word is said in its sentence (the caption words' own times); the sentence's start when the
+// word is not found. Lower case, without punctuation, a word that starts with it counts ("ghante" in "ghanton").
+function brollWordAt(word, s){
+  const key = String(word || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  if(!key || !capWords) return s.start;
+  const w = capWords.find(x => x.start >= s.start - 0.05 && x.start <= s.end && String(x.text || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').startsWith(key.slice(0, Math.max(3, key.length - 2))));
+  return w ? Math.max(s.start, w.start - 0.1) : s.start;
+}
 async function brollAuto(){
   if(!aiPicture){ notify('AI pictures are not available here.', 'err'); return; }
   if(kind !== 'talk' || !talk){ notify('Pictures for what you say are for Talking Reels.'); return; }
@@ -5878,19 +5886,23 @@ async function brollAuto(){
     const r = await apiFetch('/api/studio/broll/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines: segs.slice(0, 80).map(s => ({ i: s.i, text: s.text.slice(0, 200) })), count: n }), signal: ac.signal });
     const j = await r.json().catch(() => ({}));
     if(!r.ok) throw new Error((j.error && j.error.message) || ('The moments could not be chosen (' + r.status + ').'));
-    const picks = (j.picks || []).slice(0, n); let done = 0;
+    const picks = (j.picks || []).slice(0, n); let done = 0, free = 0; const used = [];
     if(!picks.length) throw new Error('Shubix AI found no moment where a picture helps. Try again, or add one by hand (Layers).');
     for(const [k, p] of picks.entries()){
       const s = segs.find(x => x.i === p.i); if(!s) continue;
-      tasks.update('brollauto', 0.1 + 0.85*k/picks.length, 'Making picture ' + (k + 1) + ' of ' + picks.length + '…');
-      const made = await aiPicture.make(p.prompt, { style: p.style || 'photo', aspect, hd: false });
-      const before = layers.length; pos = Math.max(0, s.start); await layerAdd([made.file]);
+      tasks.update('brollauto', 0.1 + 0.85*k/picks.length, 'Finding picture ' + (k + 1) + ' of ' + picks.length + '…');
+      // a free stock photo first (Pexels, Pixabay, Unsplash), an AI picture only when none fits
+      const st = p.search && aiPicture.stock ? await aiPicture.stock(p.search, { aspect, skip: used }) : null;
+      if(st) { used.push(st.id); free++; }
+      const made = st || await aiPicture.make(p.prompt, { style: p.style || 'photo', aspect, hd: false });
+      // in the moment its word is said ("ghante": a clock), else from the sentence's start
+      const at = brollWordAt(p.word, s), before = layers.length; pos = Math.max(0, at); await layerAdd([made.file]);
       if(layers.length <= before) continue;
-      const L = layers[layers.length - 1]; Object.assign(L, { x: 0.5, y: 0.5, s: 1, fin: 0.25, fout: 0.25, t0: +s.start.toFixed(2), t1: +Math.min(s.end, s.start + 3, reelLen()).toFixed(2), broll: true }); done++;
+      const L = layers[layers.length - 1]; Object.assign(L, { x: 0.5, y: 0.5, s: 1, fin: 0.2, fout: 0.2, t0: +at.toFixed(2), t1: +Math.min(Math.max(s.end, at + 1.5), at + 2.6, reelLen()).toFixed(2), broll: true, ...(st ? { credit: st.credit } : {}) }); done++;
     }
     lyUI(); await prepLayers(pos); redrawFrame(); saveNow();
     if(!done) throw new Error('The pictures could not be made. Please try again.');
-    tasks.done('brollauto', done + ' picture' + (done > 1 ? 's' : '') + ' added over what you say · each one in Layers');
+    tasks.done('brollauto', done + ' picture' + (done > 1 ? 's' : '') + ' added over what you say' + (free ? ' (' + free + ' free photo' + (free > 1 ? 's' : '') + ')' : '') + ' · each one in Layers');
   }catch(err){ if(err && err.name === 'AbortError') return; tasks.fail('brollauto', (err && err.message) || 'The pictures could not be made. Please try again.'); }
 }
 $('popout').addEventListener('click', async () => { const b = $('popout'); b.disabled = true; b.setAttribute('aria-busy', 'true'); try{ await subjectPop(false); } finally{ b.disabled = false; b.removeAttribute('aria-busy'); } }, SIG);
