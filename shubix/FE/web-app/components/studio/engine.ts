@@ -6705,7 +6705,11 @@ async function applyTalkPrefs(){
   try{
     if(p.broll && aiPicture) await brollAuto();   // it needs the words: captions are read for it
     if(p.captions === false && capsOn) await setCaptions(false);
-    if(p.dub && tts && tts.voices.length && [...$('dublang').options].some(o => o.value === p.dub)){ dubLang = p.dub; $('dublang').value = p.dub; await makeDub(); }
+    if(p.dub && tts && tts.voices.length && [...$('dublang').options].some(o => o.value === p.dub)){
+      // the voice chosen with it on the Vlog page, when the studio has it (else its first)
+      if(p.dubVoice && tts.voices.some(v => v.key === p.dubVoice)){ dubVoice = p.dubVoice; $('dubvoice').value = p.dubVoice; }
+      dubLang = p.dub; $('dublang').value = p.dub; await makeDub();
+    }
   }catch(e){ /* each one is still in Captions, to do by hand */ }
 }
 function autoCaptions(){
