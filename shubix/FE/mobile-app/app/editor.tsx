@@ -173,7 +173,7 @@ function parseBulkVisualCommand(prompt: string): BulkVisualCommand | null {
 /** The editor (the website's studio editor on a phone): the Reel saved on this phone, played shot by shot with its
  * song; the timeline and the tools change it, every change is kept (undo), and it saves itself as it goes. */
 export default function EditorScreen() {
-  const { id, made } = useLocalSearchParams<{ id: string; made?: string }>(), words = useStudioText(), look = useColors(), locked = useLocked();
+  const { id, made, broll } = useLocalSearchParams<{ id: string; made?: string; broll?: string }>(), words = useStudioText(), look = useColors(), locked = useLocked();
   const [p, setP] = useState<ReelProject | null>(null), [selected, setSelected] = useState(0), [playing, setPlaying] = useState(false), [local, setLocal] = useState(0);
   const [mixing, setMixing] = useState(false);
   const [playError, setPlayError] = useState<string | null>(null);
@@ -451,6 +451,12 @@ export default function EditorScreen() {
     } catch (e) { tell(errorMessage(e), "danger"); }
     setAutoPicBusy(false);
   };
+  // "Pictures for what you say" chosen before the Reel was made (the Talking Reel's settings): added by themselves, once
+  const brollAsked = useRef(made === "1" && broll === "1");
+  useEffect(() => {
+    if (!brollAsked.current || !p || !p.studio || !engine.holds(p.id)) return;
+    brollAsked.current = false; void autoPictures();
+  }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
   // My brand (the @handle and logo on every Reel: a logo in the corner, an end card) and the finish toggles
   const [myBrand, setMyBrand] = useState<MyBrand>({ handle: "", logoPath: null, mark: true, end: true });
   const [fin, setFin] = useState<{ bars: boolean; tint: boolean; bw: boolean }>({ bars: false, tint: false, bw: false });
