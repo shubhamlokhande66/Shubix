@@ -49,7 +49,7 @@ describe("plans and Shubix AI credits", () => {
     order.item.plan = "creator";
     await hit(); await hit();
     expect(order.status).toBe("paid");
-    expect(st.cols.get("wallets")?.[0]).toMatchObject({ plan: "creator", monthly: 250 });
+    expect(st.cols.get("wallets")?.[0]).toMatchObject({ plan: "creator", monthly: 200 });
     expect(st.cols.get("credit_ledger")?.filter((e) => e.ref === "order_1")).toHaveLength(1);
   });
   it("has Free without AI, Editor and Pro with it, and an AI Reel at 10 credits", async () => {
@@ -59,7 +59,7 @@ describe("plans and Shubix AI credits", () => {
     expect([by.free.ai, by.creator.ai, by.pro.ai]).toEqual([false, true, true]);
     expect([by.creator.name, by.creator.monthly, by.pro.monthly]).toEqual(["Editor", 199, 499]);
     expect(by.business.hidden).toBe(true);
-    expect([p.costs.studio_ai, p.costs.studio_chat_small, p.costs.studio_chat_big]).toEqual([10, 1, 2]);
+    expect([p.costs.studio_ai, p.costs.studio_chat_small, p.costs.studio_chat_big]).toEqual([10, 5, 5]); // prod prices (#365, 2026-12-02)
   });
   it("prices saved before the AI plans give way to them", async () => {
     st.cols.set("app_settings", [{ _id: "pricing", plans: [{ id: "free", name: "Free", monthly: 0, credits: 15 }], costs: { studio_ai: 0 } }]);
@@ -71,7 +71,7 @@ describe("plans and Shubix AI credits", () => {
     expect((await aiAllowed()).ok).toBe(false);
     await setPlanByAdmin("u1", "creator", 1);
     const a = await aiAllowed();
-    expect([a.ok, a.balance]).toEqual([true, 250]);
+    expect([a.ok, a.balance]).toEqual([true, 200]);
     await setPlanByAdmin("u1", "free", 1);
     expect((await aiAllowed()).ok).toBe(false);
     expect((await aiAllowed(true)).ok).toBe(true); // the administrator always
@@ -99,29 +99,29 @@ describe("plans and Shubix AI credits", () => {
     vi.useRealTimers();
     expect((await chargeOnce("studio_ai", other, "AI Reel")).taken).toBe(10); // another plan on the same id: a new charge
     expect((await chargeOnce("studio_ai", other, "AI Reel")).taken).toBe(0);  // and only once
-    expect(await balanceNow()).toBe(720 - 20);
+    expect(await balanceNow()).toBe(500 - 20);
   });
   it("charges an AI Reel once and each chat message once", async () => {
     const { chargeOnce, setPlanByAdmin, balanceNow } = await import("../../src/server/credits");
     await setPlanByAdmin("u1", "pro", 1);
     expect((await chargeOnce("studio_ai", "reelA", "AI Reel")).taken).toBe(10);
     expect((await chargeOnce("studio_ai", "reelA", "AI Reel")).taken).toBe(0); // more clips, the plan, a retry
-    expect((await chargeOnce("studio_chat_small", "reelA:chat1", "chat")).taken).toBe(1);
+    expect((await chargeOnce("studio_chat_small", "reelA:chat1", "chat")).taken).toBe(5);
     expect((await chargeOnce("studio_chat_small", "reelA:chat1", "chat")).taken).toBe(0);
-    expect((await chargeOnce("studio_chat_big", "reelA:chat2", "chat")).taken).toBe(2);
-    expect(await balanceNow()).toBe(720 - 13);
+    expect((await chargeOnce("studio_chat_big", "reelA:chat2", "chat")).taken).toBe(5);
+    expect(await balanceNow()).toBe(500 - 20);
   });
   it("gives an AI Reel's credits back when its plan never came, and keeps them once it did", async () => {
     const { chargeOnce, setPlanByAdmin, balanceNow, markDelivered, refundUndelivered } = await import("../../src/server/credits");
     await setPlanByAdmin("u1", "pro", 1);
     const a = await chargeOnce("studio_ai", "reelA", "AI Reel");
     expect(await refundUndelivered(a.ref)).toBe(10);        // the AI failed: back
-    expect(await balanceNow()).toBe(720);
+    expect(await balanceNow()).toBe(500);
     expect(await refundUndelivered(a.ref)).toBe(0);         // only once
     const b = await chargeOnce("studio_ai", "reelB", "AI Reel");
     await markDelivered(b.ref);                             // the plan came
     expect(await refundUndelivered(b.ref)).toBe(0);         // a later failure (another part of the song) keeps it
-    expect(await balanceNow()).toBe(710);
+    expect(await balanceNow()).toBe(490);
   });
   it("gives Editor 2 and Pro 5 free chat changes per Reel, then charges", async () => {
     const { chatTurn, setPlanByAdmin, balanceNow } = await import("../../src/server/credits");
@@ -132,13 +132,13 @@ describe("plans and Shubix AI credits", () => {
     const second = await t("m2");
     expect([second.free, second.left]).toEqual([true, 0]);
     const third = await t("m3");
-    expect([third.free, third.taken]).toEqual([false, 2]);
-    expect(await balanceNow()).toBe(250 - 2);
+    expect([third.free, third.taken]).toEqual([false, 5]);
+    expect(await balanceNow()).toBe(200 - 5);
     await third.undo(); // the AI failed: the credits come back
-    expect(await balanceNow()).toBe(250);
+    expect(await balanceNow()).toBe(200);
     await setPlanByAdmin("u1", "pro", 1);
     for (const id of ["p1", "p2", "p3", "p4", "p5"]) expect((await chatTurn("reelC", id, "studio_chat_small", "chat")).free).toBe(true);
-    expect((await chatTurn("reelC", "p6", "studio_chat_small", "chat")).taken).toBe(1);
+    expect((await chatTurn("reelC", "p6", "studio_chat_small", "chat")).taken).toBe(5);
   });
 });
 
