@@ -68,13 +68,19 @@ export function ClipsFinder() {
   const [caps, setCaps] = useState(true), [broll, setBroll] = useState(false), [dub, setDub] = useState(""), [dubVoice, setDubVoice] = useState("");
   const keepPrefs = () => keepTalkPrefs({ captions: caps, lang, broll, dub, dubVoice });
   // the AI voices an AI dub can speak in (the studio's own list, /api/studio/speak): read once a dub is chosen
-  const [voices, setVoices] = useState<{ key: string; label: string }[] | null>(null);
+  // (asked here, not by the studio's quick 5 s check: a sleeping server takes longer to answer the first time, qa 2026-12-03)
+  type Voice = { key: string; label: string; gender?: string };
+  const [voices, setVoices] = useState<Voice[] | null>(null), [voicesErr, setVoicesErr] = useState(""), [voicesTry, setVoicesTry] = useState(0), [gender, setGender] = useState("");
   useEffect(() => {
     if (!dub || voices) return;
-    let on = true;
-    void import("@/lib/tts/client").then((m) => m.loadTts()).then((t) => { if (!on) return; const v = t?.voices ?? []; setVoices(v); setDubVoice((x) => x || v[0]?.key || ""); }).catch(() => on && setVoices([]));
-    return () => { on = false; };
-  }, [dub, voices]);
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45_000);
+    api<{ available?: boolean; voices?: Voice[] }>("/api/studio/speak", { credentials: "include" }, ctl.signal)
+      .then((j) => { const v = j.available ? j.voices ?? [] : []; setVoices(v); setVoicesErr(v.length ? "" : "AI voices are not on right now: the studio uses its own."); setDubVoice((x) => x || v[0]?.key || ""); })
+      .catch((e) => { if (ctl.signal.aborted && !(e as Error).message) return; setVoicesErr((e as { status?: number }).status === 401 ? "Sign in to choose a voice." : "The voices could not be loaded."); })
+      .finally(() => clearTimeout(t));
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [dub, voices, voicesTry]);
+  const shown = (voices ?? []).filter((v) => !gender || v.gender === gender);
   const voiceName = voices?.find((v) => v.key === dubVoice)?.label;
   const summary = [caps ? "Captions on" : "No captions", (LANGS.find(([v]) => v === lang) ?? LANGS[0])[1] === "Auto" ? "Language: auto" : (LANGS.find(([v]) => v === lang) ?? LANGS[0])[1],
     broll ? "Pictures on" : "", dub ? `Dub: ${(DUBS.find(([v]) => v === dub) ?? DUBS[0])[1]}${voiceName ? `, ${voiceName}` : ""}` : ""].filter(Boolean).join(" · ");
@@ -292,9 +298,23 @@ export function ClipsFinder() {
                   {dub && (
                     <div className="mt-3 grid gap-1.5">
                       <span className="text-[12px] font-semibold text-muted">Voice</span>
-                      {voices === null ? <Spinner size="sm" label="Getting the voices…" />
-                        : voices.length ? <ChipRow wrap>{voices.map((v) => <Chip key={v.key} on={dubVoice === v.key} aria-pressed={dubVoice === v.key} onClick={() => setDubVoice(v.key)}>{v.label}</Chip>)}</ChipRow>
-                        : <span className="text-[12.5px] text-muted">The voices show once you are signed in; the studio uses its first voice.</span>}
+                      {voices?.length ? (
+                        <>
+                          <ChipRow wrap>{[["", "All"], ["female", "Female"], ["male", "Male"]].map(([g, l]) => <Chip key={g} on={gender === g} aria-pressed={gender === g} onClick={() => setGender(g)}>{l}</Chip>)}</ChipRow>
+                          <div role="radiogroup" aria-label="AI dub voice" className="grid max-h-[232px] gap-1 overflow-y-auto rounded-xl border border-border p-1">
+                            {shown.map((v) => { const [name, ...about] = v.label.split(" · "), on = dubVoice === v.key; return (
+                              <button key={v.key} type="button" role="radio" aria-checked={on} onClick={() => setDubVoice(v.key)}
+                                className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors", on ? "bg-[var(--chip-on)]" : "hover:bg-surface-2")}>
+                                <span className={cn("grid size-5 flex-none place-items-center rounded-full border", on ? "border-accent bg-accent text-white" : "border-border")}>{on && <Icon name="check" size={12} stroke={3} />}</span>
+                                <span className="grid min-w-0"><b className="text-[13px] font-semibold">{name}</b>{about.length > 0 && <span className="truncate text-[12px] text-muted">{about.join(" · ")}</span>}</span>
+                              </button>); })}
+                          </div>
+                        </>
+                      ) : voicesErr ? (
+                        <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">{voicesErr}
+                          {!voicesErr.startsWith("AI voices") && <Button size="sm" variant="secondary" icon="refresh" onClick={() => { setVoicesErr(""); setVoices(null); setVoicesTry((n) => n + 1); }}>Try again</Button>}
+                        </span>
+                      ) : <Spinner size="sm" label="Getting the voices…" />}
                     </div>
                   )}
                 </Option>
