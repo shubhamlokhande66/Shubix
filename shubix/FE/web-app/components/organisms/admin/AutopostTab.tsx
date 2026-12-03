@@ -260,6 +260,7 @@ function AutopostMonthPlan() {
   const done = () => void qc.invalidateQueries({ queryKey: key });
   const make = useMutation({ meta: { errorShown: true }, mutationFn: () => api.makeAutopostPlan({ month, ask: ask.trim() || undefined }), onSuccess: () => { setAsk(""); done(); } });
   const approve = useMutation({ meta: { errorShown: true }, mutationFn: () => api.approveAutopostPlan(month), onSuccess: done });
+  const improve = useMutation({ meta: { errorShown: true }, mutationFn: () => api.improveAutopostPlan(month), onSuccess: done });
   const plan = q.data?.plan, days = plan ? [...new Set(plan.items.map((i) => i.day))] : [];
   const onApprove = async () => {
     if (await confirmAction({ title: `Approve the plan for ${monthName(month)}?`, body: "From now on each video is made the day before its day and posted at its time (when Live posting is on). You can still change any day, and skip or remake any video.", ok: "Approve" })) approve.mutate();
@@ -273,6 +274,14 @@ function AutopostMonthPlan() {
       {q.isError && <ErrorBanner message={errorMessage(q.error)} onRetry={() => void q.refetch()} />}
       {q.isLoading ? <Spinner /> : (
         <Card className="grid gap-3">
+          {plan && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="secondary" disabled={improve.isPending || make.isPending} onClick={() => improve.mutate()}>
+                {improve.isPending ? "The AI is checking every idea… (1-3 min)" : "Make ideas stronger"}
+              </Button>
+              <span className="text-[12px] text-muted">{improve.isSuccess ? `${improve.data.changed} weak ideas rewritten.` : "Stories, comedy, podcasts and series parts from tomorrow on: weak ones are rewritten (days you changed are kept)."}</span>
+            </div>
+          )}
           {plan ? <p className="m-0 whitespace-pre-line text-[13px]">{plan.summary}</p>
             : <span className="text-[13px] text-muted">No plan for {monthName(month)} yet. It is made by itself 15 days before the month starts, or now:</span>}
           {plan?.status !== "approved" && (

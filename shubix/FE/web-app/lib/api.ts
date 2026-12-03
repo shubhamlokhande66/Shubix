@@ -436,6 +436,8 @@ export const api = {
   makeAutopostPlan: (v: { month: string; ask?: string }) => request<{ plan: AutopostPlan }>("/api/admin/autopost/plan", { method: "POST", body: JSON.stringify(v) }, 660_000),
   changeAutopostPlanItem: (v: { month: string; id: string; ask?: string }) => request<AutopostPlanItem>("/api/admin/autopost/plan/item", { method: "POST", body: JSON.stringify(v) }, 180_000),
   previewAutopostPlanItem: (v: { month: string; id: string }) => request<{ jobId: string; run: { started: boolean; message: string } | null }>("/api/admin/autopost/plan/preview", { method: "POST", body: JSON.stringify(v) }),
+  /** Admin → Month plan → Make ideas stronger: the coming days' weak ideas rewritten by the AI */
+  improveAutopostPlan: (month: string) => request<{ plan: AutopostPlan; changed: number }>("/api/admin/autopost/plan/improve", { method: "POST", body: JSON.stringify({ month }) }),
   approveAutopostPlan: (month: string) => request<{ plan: AutopostPlan }>("/api/admin/autopost/plan/approve", { method: "POST", body: JSON.stringify({ month }) }),
   autopostLessons: () => request<{ lessons: { id: string; text: string; at: number; jobId?: string }[] }>("/api/admin/autopost/lessons"),
   deleteAutopostLesson: (id: string) => request<{ ok: boolean }>("/api/admin/autopost/lessons", { method: "DELETE", body: JSON.stringify({ id }) }),
