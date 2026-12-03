@@ -129,6 +129,10 @@ export const settings = {
   openaiTtsModel: env("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"),
   cloudflareAccountId: env("CLOUDFLARE_ACCOUNT_ID", ""),
   cloudflareApiToken: env("CLOUDFLARE_API_TOKEN", ""),
+  /** free stock pictures for B-roll (server/studio/stock.ts): any of them, all free keys */
+  pexelsApiKey: env("PEXELS_API_KEY", ""),
+  pixabayApiKey: env("PIXABAY_API_KEY", ""),
+  unsplashAccessKey: env("UNSPLASH_ACCESS_KEY", ""),
   storyPaidImages: env("STORY_PAID_IMAGES", ""),
   contactEmail: env("CONTACT_EMAIL", ""),
   geminiImageModel: env("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image"),

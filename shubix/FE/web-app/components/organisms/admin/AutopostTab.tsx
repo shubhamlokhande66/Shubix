@@ -166,7 +166,7 @@ function AutopostVideos() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] });
   const act = useMutation({ meta: { errorShown: true }, mutationFn: ({ id, c }: { id: string; c: Parameters<typeof api.changeAutopostJob>[1] }) => api.changeAutopostJob(id, c), onSuccess: refresh });
   const del = useMutation({ meta: { errorShown: true }, mutationFn: api.deleteAutopostJob, onSuccess: refresh });
-  const onDelete = async (j: AutopostJob) => { if (await confirmAction({ title: "Delete this video?", body: "It is taken out of the list and its files are deleted. This cannot be undone.", ok: "Delete", danger: true })) del.mutate(j.jobId); };
+  const onDelete = async (j: AutopostJob) => { if (await confirmAction({ title: "Delete this video?", body: j.posts.some((p) => p.remoteId) ? "It is taken out of the list and its files are deleted. Its posts on Instagram, Facebook and YouTube stay, and their numbers are kept for learning. This cannot be undone." : "It is taken out of the list and its files are deleted. This cannot be undone.", ok: "Delete", danger: true })) del.mutate(j.jobId); };
   if (list.isError) return <ErrorBanner message={errorMessage(list.error)} onRetry={() => void list.refetch()} />;
   if (list.isLoading) return <Spinner />;
   const jobs = list.data?.jobs ?? [];
@@ -227,7 +227,7 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
           </div>
         )}
         {j.status === "remake" && j.remakeNote && <span className="text-[12.5px] text-muted">Being made again: {j.remakeNote}</span>}
-        {j.status !== "posted" && !j.posts.some((p) => p.remoteId) && <div><Button size="sm" variant="danger" icon="trash" disabled={busy} onClick={onDelete}>Delete</Button></div>}
+        <div><Button size="sm" variant="danger" icon="trash" disabled={busy} onClick={onDelete}>Delete</Button></div>
         {j.videoUrl && (
           <div className="flex flex-wrap gap-2">
             {!j.videoGone && <Button size="sm" variant="secondary" icon="download" href={j.videoUrl}>Download</Button>}
@@ -247,7 +247,7 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
 }
 
 // ------------------------------------------------------------------ Month plan: the AI plans a month, the owner approves it
-const KIND_LABEL: Record<string, string> = { reel: "App Reel", "before-after": "Before/after", "app-demo": "App demo", "copy-style": "Copy a Reel", tip: "Tips", "why-shubix": "Why Shubix", story: "Story", series: "Series", comedy: "Comedy cartoon", podcast: "Podcast" };
+const KIND_LABEL: Record<string, string> = { reel: "App Reel", "before-after": "Before/after", "app-demo": "App demo", "copy-style": "Copy a Reel", tip: "Tips", "why-shubix": "Why Shubix", story: "Story", series: "Series", comedy: "Comedy cartoon", podcast: "Podcast", motion: "Motion graphics" };
 const monthName = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 const istMonth = (add = 0) => { const d = new Date(Date.now() + 330 * 60_000); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + add); return d.toISOString().slice(0, 7); };
 const lengthText = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}` : `${s} s`);
