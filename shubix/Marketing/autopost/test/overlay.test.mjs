@@ -19,7 +19,7 @@ describe("talking captions, FOLLOW and the end", () => {
     assert.notEqual(accentOf("love"), accentOf("tech"));
   });
   it("story subtitles: the whole sentence, 2 lines at most, in the middle", () => {
-    const ev = sentenceEvents("एक राजा को जब पता चला कि मेरे राज्य में एक ऐसा आदमी रहता है", 0, 5);
+    const ev = sentenceEvents("Doctors said saving the leg was unlikely", 0, 5);
     assert.equal(ev.length, 1); assert.match(ev[0], /,Sub,/); assert.match(ev[0], /\\N/);
   });
   it("FOLLOW just before the best moment, else 40% in; none on a short video", () => {
