@@ -35,9 +35,21 @@ const C = document.getElementById('c'), X = C.getContext('2d');
 const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
 function cutGreen(img) {
   const o = document.createElement('canvas'); o.width = img.width; o.height = img.height; const g = o.getContext('2d'); g.drawImage(img, 0, 0);
-  const d = g.getImageData(0, 0, o.width, o.height), p = d.data;
-  for (let i = 0; i < p.length; i += 4) { const r = p[i], gg = p[i + 1], b = p[i + 2], k = gg - Math.max(r, b);
-    if (k > 60) p[i + 3] = 0; else if (k > 20) { p[i + 3] = 255 * (1 - (k - 20) / 40); p[i + 1] = Math.max(r, b); } }
+  const d = g.getImageData(0, 0, o.width, o.height), p = d.data, w = o.width, h = o.height;
+  // the background is whatever green the AI drew (a 3D one is shaded and yellowish, never pure #00ff00, qa 2026-12-03):
+  // filled from the picture's edges through every neighbouring pixel of a close colour, so its shading goes too
+  const greenish = (i) => p[i + 1] > p[i] + 12 && p[i + 1] > p[i + 2] + 12;
+  const near = (i, j) => Math.abs(p[i] - p[j]) + Math.abs(p[i + 1] - p[j + 1]) + Math.abs(p[i + 2] - p[j + 2]) < 42;
+  const gone = new Uint8Array(w * h), q = [];
+  for (let x = 0; x < w; x++) for (const y of [0, h - 1]) q.push(y * w + x);
+  for (let y = 0; y < h; y++) for (const x of [0, w - 1]) q.push(y * w + x);
+  for (let k = 0; k < q.length; k++) { const c = q[k]; if (gone[c] || !greenish(c * 4)) continue; gone[c] = 1; p[c * 4 + 3] = 0;
+    const x = c % w, y = (c / w) | 0;
+    for (const n of [x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, y > 0 ? c - w : -1, y < h - 1 ? c + w : -1]) if (n >= 0 && !gone[n] && greenish(n * 4) && near(c * 4, n * 4)) q.push(n); }
+  // pure green left inside (between an arm and the body) and the green fringe on the character's edge
+  for (let c = 0; c < w * h; c++) { if (gone[c]) continue; const i = c * 4, r = p[i], gg = p[i + 1], b = p[i + 2], k = gg - Math.max(r, b);
+    const edge = (c % w > 0 && gone[c - 1]) || (c % w < w - 1 && gone[c + 1]) || (c >= w && gone[c - w]) || (c < w * (h - 1) && gone[c + w]);
+    if (k > 70) p[i + 3] = 0; else if (edge && k > 0) { p[i + 1] = Math.max(r, b); p[i + 3] = 170; } }
   g.putImageData(d, 0, 0);
   let x0 = o.width, y0 = o.height, x1 = 0, y1 = 0;                      // trimmed to the character
   for (let y = 0; y < o.height; y += 2) for (let x = 0; x < o.width; x += 2) if (p[(y * o.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -139,7 +151,7 @@ export async function renderCartoon({ script, timeline, api, tmp, total, log = c
   }
   const bgs = [];
   for (const [i, s] of script.scenes.entries()) {
-    const p = await api.picture({ visual: `${(s.place || s.visual).slice(0, 380)}. ${script.world ? ` In ${script.world.split(":")[0]}.` : ""} An empty place: NO people, no faces, no hands, no characters, no animals and no writing anywhere in it; open floor in the lower half for two cartoon characters to stand.`, style: CARTOON_STYLE, empty: true, world: script.world || "" }, path.join(tmp, `bg${i}.jpg`));
+    const p = await api.picture({ visual: `${(s.place || s.visual).slice(0, 380)}.  An empty place: NO people, no faces, no hands, no characters, no animals and no writing anywhere in it; open floor in the lower half for two cartoon characters to stand.`, style: CARTOON_STYLE, empty: true }, path.join(tmp, `bg${i}.jpg`));
     bgs.push(dataUrl(p.file));
   }
   log(`cartoon: ${Object.keys(chars).length} characters, ${bgs.length} places`);
