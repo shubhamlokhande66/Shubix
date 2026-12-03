@@ -109,7 +109,8 @@ export async function takeForStudio(): Promise<File[]> {
 
 /** What the creator chose on the Vlog page for the Reel (captions, the language spoken, pictures for what you say, an
  * AI dub): kept for the studio page that opens next in this tab, which does them by itself once the talk is in. */
-export type TalkPrefs = { captions: boolean; lang: string; broll: boolean; dub: string; dubVoice?: string };
+/** aiCaps: Shubix AI designs the captions (each line its own look); script: the creator's own words, spelled right */
+export type TalkPrefs = { captions: boolean; lang: string; broll: boolean; dub: string; dubVoice?: string; aiCaps?: boolean; script?: string };
 const PREFS = "shubix.talkPrefs";
 export function keepTalkPrefs(p: TalkPrefs) { try { sessionStorage.setItem(PREFS, JSON.stringify({ ...p, at: Date.now() })); } catch { /* the studio's own defaults */ } }
 /** the choices kept in the last 10 minutes (once: they are removed) */
@@ -117,6 +118,6 @@ export function takeTalkPrefs(): TalkPrefs | null {
   try {
     const raw = sessionStorage.getItem(PREFS); sessionStorage.removeItem(PREFS);
     const p = raw ? JSON.parse(raw) as TalkPrefs & { at: number } : null;
-    return p && Date.now() - p.at < 10 * 60_000 ? { captions: p.captions !== false, lang: String(p.lang || ""), broll: !!p.broll, dub: String(p.dub || ""), dubVoice: String(p.dubVoice || "") } : null;
+    return p && Date.now() - p.at < 10 * 60_000 ? { captions: p.captions !== false, lang: String(p.lang || ""), broll: !!p.broll, dub: String(p.dub || ""), dubVoice: String(p.dubVoice || ""), aiCaps: p.aiCaps !== false, script: String(p.script || "").slice(0, 6000) } : null;
   } catch { return null; }
 }
