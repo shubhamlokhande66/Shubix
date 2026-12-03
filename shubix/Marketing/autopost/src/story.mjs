@@ -20,15 +20,26 @@ const fontDir = () => FONT_DIRS.find((d) => fs.existsSync(d)) || "";
 /** the lines spoken, in order: the hook over the first picture, each scene, the ending over the last picture */
 // only the words said aloud: a stage direction the AI left in ("टीचर (हँसते हुए): ...") is never read out
 export const spoken = (s) => String(s || "").replace(/\s*[—–]\s*/g, ", ").replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/^\s*[^\s:।]{1,24}\s*:\s*/, "").replace(/["“”]/g, "").replace(/\s+/g, " ").trim();
-export function linesOf(script) {
+/** said at the end of every Autopost video, after the story's own ending (the owner, 2026-12-03: "ha video Shubix vr
+ * banavala ahe, attach Shubix la visit kara ani tumche video aajach banava"); shown on screen in English */
+export const SHUBIX_CTA = {
+  hindi: "ये वीडियो शुबिक्स पर बना है। अभी शुबिक्स डॉट इन पर जाइए, और अपने वीडियो आज ही बनाइए।",
+  marathi: "हा व्हिडिओ शुबिक्स वर बनवला आहे. आत्ताच शुबिक्स डॉट इन ला भेट द्या, आणि तुमचे व्हिडिओ आजच बनवा.",
+  english: "This video was made on Shubix. Visit shubix dot in now, and make your own videos today.",
+};
+export const SHUBIX_CTA_SCREEN = "Made on Shubix\nMake yours today at shubix.in";
+export function linesOf(script, lang = "") {
   const sc = script.scenes, last = sc.length - 1;
+  const cta = lang ? SHUBIX_CTA[lang] || SHUBIX_CTA[lang === "hinglish" ? "hindi" : "english"] : "";
   return [
     // the hook over its own picture (the video's most gripping moment, shown first) when the script has one
     { say: script.hook.say, speaker: "narrator", mood: sc[0].mood, pic: script.hook.visual ? sc.length : 0, screen: script.hook.screen, hook: true, caption: script.hook.caption },
     // the caption shown is the line's English one when the script has it (captions in English, voice Hindi/Marathi),
     // placed and styled as the AI chose for that scene
     ...sc.map((s, i) => ({ say: spoken(s.say), speaker: s.speaker, mood: s.mood, pic: i, action: s.action || "talk", caption: s.caption, capPlace: s.capPlace, capStyle: s.capStyle })),
-    { say: script.ending.say, speaker: "narrator", mood: "epic", pic: last, screen: script.ending.screen, end: true, caption: script.ending.caption },
+    { say: script.ending.say, speaker: "narrator", mood: "epic", pic: last, screen: script.ending.screen, end: !cta, caption: script.ending.caption },
+    // then "made on Shubix, make yours today" in the voice, the end card over it
+    ...(cta ? [{ say: cta, speaker: "narrator", mood: "happy", pic: last, screen: SHUBIX_CTA_SCREEN, end: true }] : []),
   ].filter((l) => String(l.say || "").trim());
 }
 
@@ -227,7 +238,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   if (part) plan.part = part; if (series) plan.series = series;
   log(`story: "${script.title}" (${plan.kind}${part ? ` part ${part}` : ""}), scored ${score}/10`);
 
-  const lines = linesOf(script), timeline = await voiceLines({ lines, script, lang, api, tmp, narrator: S.narrator || "male" });
+  const lines = linesOf(script, lang), timeline = await voiceLines({ lines, script, lang, api, tmp, narrator: S.narrator || "male" });
   const total = timeline.reduce((a, l) => a + l.dur, 0) + 0.6;
   log(`voice: ${timeline.length} lines, ${total.toFixed(1)} s`);
   const voice = await voiceTrack(timeline, path.join(tmp, "voice.wav"), tmp);
