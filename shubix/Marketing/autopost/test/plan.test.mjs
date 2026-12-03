@@ -13,6 +13,11 @@ describe("the month plan in the box", () => {
     assert.equal(j.plan.kind, "series"); assert.equal(j.plan.idea, item.idea); assert.equal(j.plan.seconds, 120); assert.equal(j.plan.fromPlan, true);
     assert.equal(addPlanned(st, item), null); assert.equal(st.jobs.length, 1);
   });
+  it("a day with the owner's own script takes it to the story maker; a day without has none", () => {
+    const st = { jobs: [], posts: [] };
+    assert.equal(addPlanned(st, { ...item, script: "Arjun ne kaha: main ladunga." }).plan.script, "Arjun ne kaha: main ladunga.");
+    assert.ok(!("script" in addPlanned({ jobs: [], posts: [] }, item).plan));
+  });
   it("a day made as a preview (Admin → Make it now to see) is that day's video; a failed one is planned again", () => {
     const st = { jobs: [{ jobId: "2026-12-02-a1b2c3d4", status: "waiting", videoUrl: "https://x/v.mp4", plan: { preview: true } }], posts: [] };
     assert.equal(addPlanned(st, item), null); assert.equal(st.jobs[0].status, "waiting");

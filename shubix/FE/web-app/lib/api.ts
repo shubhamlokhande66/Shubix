@@ -258,7 +258,7 @@ export type AutopostJob = { jobId: string; status: string; postAt: number; plan?
   videoGone?: boolean;
   noYoutube?: boolean; song?: { name: string; royaltyFree: boolean; credit: string }; posts: { platform: string; remoteId?: string; error?: string; at: number; day?: { views?: number; likes?: number }; score?: number }[] };
 /** Admin → Autopost → Month plan: the AI's plan for a month (a draft until approved) */
-export type AutopostPlanItem = { id: string; day: string; time: string; kind: string; lang: string; idea: string; hook: string; topic: string; seconds: number; why: string; change?: string; edited?: boolean };
+export type AutopostPlanItem = { id: string; day: string; time: string; kind: string; lang: string; idea: string; hook: string; topic: string; seconds: number; why: string; change?: string; edited?: boolean; script?: string };
 export type AutopostPlan = { month: string; status: "draft" | "approved"; summary: string; items: AutopostPlanItem[]; createdAt: number; approvedAt: number | null };
 type TrendLang = { hooks: { screen: string; say: string }[]; captions: string[]; tips: string[][] };
 /** one day's trend report (Admin → Autopost → Trends), researched by the AI each morning */
@@ -440,7 +440,7 @@ export const api = {
   deleteAutopostJob: (id: string) => request<{ ok: boolean }>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
   autopostPlan: (month: string) => request<{ plan: AutopostPlan | null }>(`/api/admin/autopost/plan?month=${encodeURIComponent(month)}`),
   makeAutopostPlan: (v: { month: string; ask?: string }) => request<{ plan: AutopostPlan }>("/api/admin/autopost/plan", { method: "POST", body: JSON.stringify(v) }, 660_000),
-  changeAutopostPlanItem: (v: { month: string; id: string; ask?: string }) => request<AutopostPlanItem>("/api/admin/autopost/plan/item", { method: "POST", body: JSON.stringify(v) }, 180_000),
+  changeAutopostPlanItem: (v: { month: string; id: string; ask?: string; script?: string }) => request<AutopostPlanItem>("/api/admin/autopost/plan/item", { method: "POST", body: JSON.stringify(v) }, 180_000),
   previewAutopostPlanItem: (v: { month: string; id: string }) => request<{ jobId: string; run: { started: boolean; message: string } | null }>("/api/admin/autopost/plan/preview", { method: "POST", body: JSON.stringify(v) }),
   /** Admin → Month plan → Make ideas stronger: the coming days' weak ideas rewritten by the AI */
   improveAutopostPlan: (month: string) => request<{ plan: AutopostPlan; changed: number }>("/api/admin/autopost/plan/improve", { method: "POST", body: JSON.stringify({ month }) }),

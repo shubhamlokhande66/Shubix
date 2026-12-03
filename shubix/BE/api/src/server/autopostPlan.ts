@@ -45,7 +45,9 @@ const Item = z.object({
   why: z.string().trim().max(300),
 });
 const PlanAnswer = z.object({ summary: z.string().trim().max(1200), items: z.array(Item).min(1).max(130) });
-export type PlanItem = z.output<typeof Item> & { id: string; change?: string; edited?: boolean };
+/** script: the owner's own words for this day's video (Admin → Month plan → Use my own script): kept as written, the AI
+ * splits it into scenes and designs the video (autopostStory.ts StoryIn.script) */
+export type PlanItem = z.output<typeof Item> & { id: string; change?: string; edited?: boolean; script?: string };
 interface PlanDoc { _id: string; brand: string; month: string; status: "draft" | "approved"; summary: string; items: PlanItem[]; createdAt: Date; approvedAt?: Date; model?: string }
 interface Lesson { _id: string; brand: string; text: string; jobId?: string; at: Date }
 
@@ -173,6 +175,8 @@ export const ItemChange = z.object({
   /** or set by hand */
   kind: z.enum(PLAN_KINDS).optional(), lang: z.enum(["hindi", "hinglish", "marathi", "english"]).optional(),
   idea: z.string().trim().min(3).max(400).optional(), hook: z.string().trim().max(120).optional(), seconds: z.number().int().min(10).max(300).optional(),
+  /** the owner's own script for the day ("" takes it away) */
+  script: z.string().trim().max(6000).optional(),
 });
 /** one day of the plan changed (in words by the AI, or by hand); an approved plan stays approved */
 export async function changeItem(brand: string, month: string, id: string, c: z.infer<typeof ItemChange>) {
@@ -190,6 +194,7 @@ Answer only with the JSON asked for.`, Item, "plan_item");
     await addLesson(brand, `In the month plan the owner asked: ${c.ask}`);
   }
   for (const k of ["kind", "lang", "idea", "hook", "seconds"] as const) if (c[k] !== undefined) { (it as Record<string, unknown>)[k] = c[k]; it.edited = true; }
+  if (c.script !== undefined) { if (c.script) it.script = c.script; else delete it.script; it.edited = true; }
   d.items[i] = it;
   await col.updateOne({ _id: d._id }, { $set: { items: d.items } });
   return it;
@@ -225,7 +230,7 @@ export async function previewItem(brand: string, month: string, id: string) {
     const { version, state } = await getAutopostState(brand), have = state.jobs.find((j) => j.jobId === jobId);
     if (have && have.status !== "failed") throw new ValidationFailed(have.videoUrl ? "This day's video is made: see Videos." : "This day's video is being made.", { code: "PLAN_MADE" });
     const job = { jobId, status: "remake", createdAt: Date.now(), postAt, why: { plan: it.why || "the month plan" }, remakeNote: "A preview of the month plan's day",
-      plan: { kind: it.kind, lang: it.lang, topic: "", idea: it.idea, planHook: it.hook, seconds: it.seconds, hour: it.time, fromPlan: true, preview: true, hook: "result-first" } };
+      plan: { kind: it.kind, lang: it.lang, topic: "", idea: it.idea, planHook: it.hook, seconds: it.seconds, hour: it.time, fromPlan: true, preview: true, hook: "result-first", ...(it.script ? { script: it.script } : {}) } };
     try { await putAutopostState(brand, { version, state: { ...state, jobs: [...state.jobs.filter((j) => j.jobId !== jobId), job] } as never }); return { jobId }; }
     catch (e) { if ((e as { code?: string }).code !== "STATE_CHANGED") throw e; }
   }

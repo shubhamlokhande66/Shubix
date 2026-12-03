@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Card, Heading, Input, Spinner, Toggle } from "@/components/atoms";
+import { Badge, Button, Card, Heading, Input, Spinner, SpinnerIcon, Toggle } from "@/components/atoms";
 import { EmptyState, ErrorBanner, Field } from "@/components/molecules";
 import { ProgressBar } from "@/components/molecules/ProgressBar";
 import { confirmAction } from "@/components/molecules/ConfirmDialog";
@@ -311,9 +311,15 @@ function AutopostMonthPlan() {
   );
 }
 
+/** the kinds the story maker writes (Marketing/autopost story.mjs STORY_KINDS): the ones an owner's script is for */
+const SCRIPT_KINDS = ["story", "series", "comedy", "podcast", "motion"];
 function PlanItemRow({ month, it, onDone }: { month: string; it: AutopostPlanItem; onDone: () => void }) {
   const [ask, setAsk] = useState(""), [open, setOpen] = useState(false);
   const change = useMutation({ meta: { errorShown: true }, mutationFn: () => api.changeAutopostPlanItem({ month, id: it.id, ask: ask.trim() }), onSuccess: () => { setAsk(""); setOpen(false); onDone(); } });
+  // the owner's own script for this day: its words kept, the AI splits it into scenes and designs the video
+  const [script, setScript] = useState(it.script ?? ""), [scriptOpen, setScriptOpen] = useState(false);
+  const saveScript = useMutation({ meta: { errorShown: true }, mutationFn: (v: string) => api.changeAutopostPlanItem({ month, id: it.id, script: v }), onSuccess: () => { setScriptOpen(false); onDone(); } });
+  const words = script.trim() ? script.trim().split(/s+/).length : 0;
   const qc = useQueryClient();
   const preview = useMutation({ meta: { errorShown: true }, mutationFn: () => api.previewAutopostPlanItem({ month, id: it.id }), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] }); void qc.invalidateQueries({ queryKey: ["admin", "autopost-run"] }); } });
   const [future] = useState(() => Date.parse(`${it.day}T${it.time}:00+05:30`) > Date.now());   // read once: Date.now() is not for render
@@ -326,6 +332,19 @@ function PlanItemRow({ month, it, onDone }: { month: string; it: AutopostPlanIte
       <span className="text-[13px]">{it.idea}</span>
       {it.hook && <span className="text-[12.5px] text-muted">Hook: {it.hook}</span>}
       {it.why && <span className="text-[12px] text-muted">Why: {it.why}</span>}
+      {it.script && !scriptOpen && <span className="line-clamp-2 text-[12.5px]"><Badge tone="brand">My script</Badge> {it.script}</span>}
+      {scriptOpen && (
+        <div className="grid gap-2">
+          <textarea className="min-h-32 rounded-lg border border-border bg-surface px-3 py-2 text-[13px]" value={script} maxLength={6000} aria-label="Your own script for this day"
+            placeholder="Write or paste what the video should say. Its words are kept; the AI splits it into scenes and designs every card, picture and voice line." onChange={(e) => setScript(e.target.value)} />
+          <span className="text-[12px] text-muted">{words ? `${words} words, about ${Math.max(20, Math.min(300, Math.round(words / 2.3)))} s` : "Its length follows the script: about 2.3 words a second."}</span>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={saveScript.isPending || script.trim().length < 10} onClick={() => saveScript.mutate(script.trim())}>{saveScript.isPending ? "Saving…" : "Save script"}</Button>
+            {it.script && <Button size="sm" variant="secondary" disabled={saveScript.isPending} onClick={() => { setScript(""); saveScript.mutate(""); }}>Remove script</Button>}
+            <Button size="sm" variant="secondary" onClick={() => { setScript(it.script ?? ""); setScriptOpen(false); }}>Cancel</Button>
+          </div>
+        </div>
+      )}
       {open ? (
         <div className="flex flex-wrap gap-2">
           <Input value={ask} maxLength={600} placeholder="What should this day be? e.g. a comedy about exams, in Marathi" onChange={(e) => setAsk(e.target.value)} />
@@ -335,6 +354,7 @@ function PlanItemRow({ month, it, onDone }: { month: string; it: AutopostPlanIte
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Change this day</Button>
+          {!scriptOpen && SCRIPT_KINDS.includes(it.kind) && <Button size="sm" variant="secondary" onClick={() => setScriptOpen(true)}>{it.script ? "Change my script" : "Use my own script"}</Button>}
           {future && !preview.isSuccess && <Button size="sm" variant="secondary" icon="play" disabled={preview.isPending} onClick={() => preview.mutate()}>{preview.isPending ? "Starting…" : "Make it now to see"}</Button>}
           {preview.isSuccess && <span className="text-[12.5px] text-muted">{preview.data.run?.started === false ? `Saved; the run did not start (${preview.data.run.message}): use Make a video now.` : "Being made: it shows in Videos in about 20-40 min, waiting for your approval (not posted by itself)."}</span>}
         </div>
@@ -589,7 +609,7 @@ function MotionStyles() {
         <Heading as="h3">Learn from trend videos</Heading>
         <p className="m-0 text-[13px] text-muted">Give motion-graphics Reels you like. The AI studies each one like a motion designer: its colours, what its cards are made of (checkboxes, labels, boxes, arrows, shapes, numbers), where they sit, how they come in and how fast. Every motion video then designs its own cards in the manner of the styles that are on. Only frames are sent, not the video.</p>
         <Field label="Trend videos (as many as you like)"><FilePick accept="video/*" files={files} what="videos" onPick={(f) => { setFiles(f); setNote(""); }} /></Field>
-        {learn.isPending ? <p className="m-0 flex items-center gap-2 text-[13px]"><Spinner /> {step}</p>
+        {learn.isPending ? <p className="m-0 flex items-center gap-2 text-[13px]" role="status"><SpinnerIcon size={16} /> {step}</p>
           : <Button icon="upload" disabled={!files.length} onClick={() => learn.mutate()}>{files.length ? `Learn from ${files.length} video${files.length > 1 ? "s" : ""}` : "Learn"}</Button>}
         {note && <p className="m-0 text-[13px]">{note}</p>}
       </Card>
