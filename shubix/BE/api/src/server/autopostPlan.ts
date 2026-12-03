@@ -18,7 +18,7 @@ import { askAiJson } from "./autopostWords";
 
 const IST = 330 * 60_000, DAY = 86_400_000;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-export const PLAN_KINDS = ["reel", "before-after", "app-demo", "copy-style", "tip", "why-shubix", "story", "series", "comedy", "podcast"] as const;
+export const PLAN_KINDS = ["reel", "before-after", "app-demo", "copy-style", "tip", "why-shubix", "story", "series", "comedy", "podcast", "motion"] as const;
 const KIND_WHAT: Record<string, string> = {
   reel: "a finished Reel Shubix made in one tap from clips and a song (shows the result)",
   "before-after": "raw clips first, then the Reel Shubix made from them",
@@ -30,6 +30,7 @@ const KIND_WHAT: Record<string, string> = {
   series: "the next part of the running series (Mahabharat, then Ramayan, Chanakya, Shivaji Maharaj), always in order; 45 s - 3 min",
   comedy: "a 3D animated cartoon comedy skit with two characters and voices (everyday Indian situations); 30 - 90 s",
   podcast: "a podcast clip: one host at a studio microphone says one strong idea to the viewer (money, career, habits, a true fact), trending yellow key-word captions; 30 - 60 s",
+  motion: "a Canva-style motion-graphics video: bold animated text cards (big words, numbers, labels, lists) on a moving gradient with a lively voice; facts, tips, AI and tech, or Shubix's features; 20 - 45 s",
 };
 
 const Item = z.object({
@@ -77,7 +78,8 @@ export async function lessonsText(brand: string) {
 async function results(brand: string) {
   const { state } = await getAutopostState(brand), by: Record<string, { n: number; s: number }> = {};
   for (const p of state.posts) {
-    const j = state.jobs.find((x) => x.jobId === p.jobId), k = String(j?.plan?.kind || ""); if (!k || typeof p.score !== "number") continue;
+    // a posted video's entry is gone once posted: its post keeps the kind (autopostJobs.ts withoutJobs)
+    const j = state.jobs.find((x) => x.jobId === p.jobId), k = String(j?.plan?.kind || (p as { kind?: string }).kind || ""); if (!k || typeof p.score !== "number") continue;
     by[k] = by[k] || { n: 0, s: 0 }; by[k].n++; by[k].s += p.score;
   }
   return Object.entries(by).map(([k, v]) => `${k}: ${v.n} posts, score ${(v.s / v.n).toFixed(2)}`).join("; ") || "no numbers yet (new account)";
@@ -94,14 +96,14 @@ Kinds you can use:
 ${Object.entries(KIND_WHAT).map(([k, w]) => `- ${k}: ${w}`).join("\n")}
 
 Rules:
-- A mix that keeps people coming back, in every 7 days: the series 3 times (every other day, one part each time, in order), 3-4 stories, 3 comedy skits, 1-2 podcasts, 3-4 app videos (reel, before-after, app-demo, copy-style, tip, why-shubix: they bring app users). Never the same kind twice in a row.
+- A mix that keeps people coming back, in every 7 days: the series 3 times (every other day, one part each time, in order), 3-4 stories, 3 comedy skits, 1-2 podcasts, 2 motion-graphics videos (one of them about a Shubix feature), 3-4 app videos (reel, before-after, app-demo, copy-style, tip, why-shubix: they bring app users). Never the same kind twice in a row.
 - THE BAR for every story, comedy, podcast and series idea (the owner found the plan's stories average, 2026-12-03): a stranger must stop scrolling in 2 seconds and watch to the end. Each idea names something SPECIFIC and gripping and says its payoff:
   - story: a real, little-known, shocking or moving true story with a named person, place and year (like "Dashrath Manjhi cut a road through a mountain for 22 years with a hammer after his wife died for lack of a road"), a mythology tale most people do not know, or a fiction story whose twist is written in the idea. NEVER generic moral stories ("someone saves money", "a child helps", "hard work pays").
   - comedy: the most-liked Indian AI comedy Reels now are 3D animated skits where animals or kids play Indian everyday roles (a snake family whose son became an IPS officer, a kid cop in a jail): a fresh situation, a punchline nobody guesses from the first line, written in the idea. Never the obvious joke.
   - podcast: one bold, surprising, useful claim (money, career, habits, a true fact) a viewer would save and share, with the line that proves it.
   - series: each part must end on a cliffhanger written in the idea; tell the story's big moments, skip slow background.
 - Use India's calendar for ${month}: festivals, holidays, cricket, exams, seasons, weddings; plan the fitting video on the right day.
-- Lengths (seconds): app videos 20-60; comedy 25-60; podcast 30-60; story 35-90 (short and gripping wins); series 60-90. Facebook takes up to 90 s and YouTube Shorts up to 180 s: longer ones go to Instagram and YouTube only.
+- Lengths (seconds): app videos 20-60; comedy 25-60; podcast 30-60; motion 20-45; story 35-90 (short and gripping wins); series 60-90. Facebook takes up to 90 s and YouTube Shorts up to 180 s: longer ones go to Instagram and YouTube only.
 - Languages: mostly hindi or hinglish, marathi about one in five, english rarely.
 - idea: what exactly this video is (the story or the skit in one or two sentences, the app video's angle); different every day, never a repeat of these earlier titles: ${JSON.stringify(ctx.recent).slice(0, 2000)}
 - hook: the line for its first 2 seconds. topic: for app videos one of travel, friends, food, gym, wedding, city night, beach, festival, dance, nature; else a short word. why: why this video on this day (in a few words).
@@ -115,7 +117,7 @@ const IdeaReview = z.object({ ideas: z.array(z.object({ n: z.number().int().min(
 /** every story, comedy, podcast and series idea scored as a strict editor would; one under 8 is replaced by the editor's
  * stronger one (the owner found the plan's stories average, 2026-12-03). Kept as planned when the check fails. */
 export async function improveIdeas(items: { kind: string; idea: string; hook: string; lang: string }[]) {
-  const told = items.map((it, n) => ({ n, ...it })).filter((it) => ["story", "comedy", "podcast", "series"].includes(it.kind));
+  const told = items.map((it, n) => ({ n, ...it })).filter((it) => ["story", "comedy", "podcast", "series", "motion"].includes(it.kind));
   if (!told.length) return 0;
   try {
     const { data } = await askAiJson(`You are the strictest editor of viral Indian Reels. Score each idea 0-10: would a stranger stop scrolling in 2 seconds and watch to the end? 7 is average; 8+ only for ideas as strong as the most-watched Reels (a specific shocking true story with a named person, place and year; a fresh 3D comedy situation with a punchline nobody guesses; a bold useful podcast claim; a series part ending on a cliffhanger). Generic moral stories and obvious jokes score 5 or less.

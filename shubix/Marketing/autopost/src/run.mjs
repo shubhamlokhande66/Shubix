@@ -235,7 +235,7 @@ async function main() {
       if (job.status !== "remake") fresh++;
       const now0 = await api.getState(), stockUsed = new Set(now0.state.stockUsed || []);
       // copy-style copies the brand's newest video already made (never someone else's Reel)
-      // (not one posted everywhere: its file is deleted then, BE/api autopostJobs.ts freePosted)
+      // (a posted one is taken off the list with its files: BE/api autopostJobs.ts retirePosted)
       const refUrl = (now0.state.jobs || []).filter((j) => j.videoUrl && j.jobId !== job.jobId && j.plan?.kind !== "copy-style" && !allPosted(j, now0.state.posts || [])).map((j) => j.videoUrl).pop() || null;
       log(`making ${job.jobId}: ${JSON.stringify(job.plan)}, posted at ${new Date(job.postAt).toISOString()}`);
       // 2. the video (long: no state held meanwhile)

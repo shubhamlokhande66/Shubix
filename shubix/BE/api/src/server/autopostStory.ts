@@ -21,7 +21,7 @@ const DEVANAGARI = /[ऀ-ॿ]/;
 const T = (max: number) => z.string().transform((s) => s.trim().slice(0, max));
 const Roman = (max: number) => T(max).refine((s) => s.length >= 2 && !DEVANAGARI.test(s), "Roman letters only");
 
-export const STORY_KINDS = ["story", "series", "comedy", "podcast"] as const;
+export const STORY_KINDS = ["story", "series", "comedy", "podcast", "motion"] as const;
 export const SERIES: Record<string, { name: string; about: string; parts: number; style: string }> = {
   mahabharat: { name: "Mahabharat", parts: 60, style: "painting",
     about: "the Mahabharata as told in Vyasa's epic (its 18 parvas, in their order): from Shantanu and Bhishma's vow to the Pandavas' last journey; faithful to the epic, the well-known version Indians grew up with; no invented events" },
@@ -55,6 +55,12 @@ const Scene = z.object({
   /** pictures of what the line names, shown the moment the word is said ("ghante" -> a clock, "sher" -> a lion: the
    * owner, 2026-12-03, the picture follows the words, never one picture for everything) */
   cutaways: z.array(z.object({ word: T(60), visual: T(400) })).max(2).default([]),
+  /** a motion-graphics video: the animated text card of this line (Marketing/autopost motion.mjs draws it) */
+  card: z.object({
+    layout: z.enum(["big", "number", "pills", "list", "question", "statement", "split"]),
+    icon: z.enum(["none", "money", "time", "voice", "star", "heart", "growth", "idea", "fire", "phone", "check"]).default("none"),
+    top: T(70).default(""), main: T(90).default(""), bottom: T(90).default(""), items: z.array(T(32)).max(4).default([]),
+  }).optional(),
 });
 export const StoryScript = z.object({
   title: Roman(95),
@@ -62,6 +68,8 @@ export const StoryScript = z.object({
   characters: z.array(z.object({ id: z.enum(["a", "b"]), name: T(40), look: T(300), voice: z.enum(["male", "female"]), speaker: T(60) })).max(2),
   /** where and when it happens and who the people are, for every picture ("rural Bihar, India, 1960s: Indian villagers") */
   world: T(240).default(""),
+  /** a motion-graphics video: its colours */
+  theme: z.enum(["violet", "sunset", "ocean", "forest", "gold", "mono", "shubix"]).optional(),
   scenes: z.array(Scene).min(4).max(45),
   ending: z.object({ screen: Roman(70), say: T(240), caption: T(240).default("") }),
   caption: T(900),
@@ -107,6 +115,8 @@ function writePrompt(v: z.infer<typeof StoryIn>, extra: { voices?: string; episo
 This part tells ONLY these events (the outline, kept for every part): "${ep.title}": ${ep.events}
 ${ep.before ? `The part before ended with: ${ep.before}.` : "This is the first part: in one line, say what the series is."} ${ep.after ? `The next part is: ${ep.after} (tease it in the ending, do not tell it).` : "This is the last part: close the series."}
 Be faithful to the source: names, relations and events exactly as it tells them; no invented events.`
+    : v.kind === "motion"
+      ? `A motion-graphics video, the way the trending Canva / After Effects Reels look: NO pictures, only bold animated text cards on a moving gradient, in time with a lively voice that talks to the viewer about ONE thing${v.topic ? `: ${v.topic}` : " (a surprising true fact, a money or career tip, a tech or AI trick, a list of things to know, or Shubix itself)"}: a hook that stops the scroll, then fast facts, one per card, then a line to save and share. Only true facts and numbers.`
     : v.kind === "podcast"
       ? `A podcast clip, the way today's trending Indian podcast Reels look: ONE host (character a) at a big studio microphone speaks straight to the viewer, in the first person, about ONE strong idea${v.topic ? ` on ${v.topic}` : " (money, career, discipline, habits, relationships, a surprising true fact, a life lesson)"}: a bold claim in the first line, then why, one real example, and a line people save and share. Every line is said by a (speaker a), never the narrator. Only true facts and numbers; no medical or money advice to buy anything. Shoot it like a podcast video: the same host in every picture, at the mic in a dark, warm studio with soft bokeh lights; vary the camera (a close-up of the face, a side angle, a wide shot with the mic, hands while talking, a reaction), one single picture each.`
       : v.kind === "comedy"
@@ -144,7 +154,10 @@ For each scene:
 - Never say the same line or fact twice: the first scene goes ON from the hook (it never repeats hook.say), and each scene adds something new.
 - Pictures fit the real place: Indian people (doctors, police, crowds) in an Indian story, no foreign flags, logos, brand names or writing on clothes.
 - cutaways: up to 2 per scene (about every other scene has one): a thing, animal, place or number the line NAMES that the viewer should SEE the moment it is said (ghante: a big clock; sher: a lion; paise: money; train: a train; dus saal: a calendar). word: that word exactly as written in say; visual: in English, one clear realistic close-up of it, no people unless the word is a person, no text.
-- say: numbers and years written as WORDS the way they are said (in Hindi "उन्नीस सौ अस्सी", "बाईस साल", "पचपन किलोमीटर"; never digits: the voice reads digits one by one).
+${v.kind === "motion" ? `- card (THIS video is motion graphics: every scene has one): the animated text on screen while the line is said, in simple Indian English, few words, punchy: layout = big (main: 1-3 huge words; top: a small lead-in like "Did you know"; bottom: a short follow-up), number (main: the number or price as digits, like "23" or "₹1,499"; top and bottom: what it means), pills (items: 2-4 short labels appearing one by one, like Emotion, Pause, Indian Tone; top: their title), list (items: 2-4 short points; top: the list's title), question (main: the question), statement (main: one short sentence, revealed word by word), split (items: two labels like Before and After; top: the first side; bottom: the second). VARY the layout every scene (never the same twice in a row, at least 5 different ones), and the card says what the voice says. Fill the fields the layout uses (number: digits in main; pills and list: 2-4 items). The last scene is the last fact or the line to save, never "Made with Shubix" or "follow" (the ending says that). visual, place and search: "" for this video; cutaways: none; caption: the card's main idea.
+- icon (big, statement and question cards): a small icon in a badge above the words when one fits the line (money, time, voice, star, heart, growth, idea, fire, phone, check), else none; about every other such card.
+- theme: the colours that fit (shubix: Shubix's own gold, for every video about Shubix or its features; violet: tech and AI; sunset: emotion and life; ocean: facts and science; forest: money and growth; gold: success and premium; mono: serious).
+` : ""}- say: numbers and years written as WORDS the way they are said (in Hindi "उन्नीस सौ अस्सी", "बाईस साल", "पचपन किलोमीटर"; never digits: the voice reads digits one by one).
 - say: ONLY the words said aloud: no stage directions, no names before them, nothing in brackets (never "Teacher (laughing): ..."); in Hindi or Marathi each speaker uses the verbs of their own gender (a girl: "मैं जाती हूँ", "मी जाते"; a boy: "मैं जाता हूँ", "मी जातो").
 - search: 2-4 English words to find a classic painting of this moment (like "Bhishma vow painting"), or "" when none would exist.
 - mood.
@@ -242,7 +255,7 @@ export async function storyScript(v: z.infer<typeof StoryIn>) {
   // storyteller voice sounded flat): chirag / ritu in Hindi, the natural-talk voices in Marathi
   const look = best!.script.look, mr = v.lang === "marathi";
   look.narrator = voiceOrDefault(ai, look.narrator, "male");
-  if (["story", "series", "podcast"].includes(v.kind)) {
+  if (["story", "series", "podcast", "motion"].includes(v.kind)) {
     const g = ai.voices.find((x) => x.name === look.narrator)?.gender ?? "male";
     const like = mr ? (g === "female" ? ["ishita_mr_conversational", "rupali_mr_stories"] : ["nilesh_mr_conversation", "mukul_mr_stories"])
       : g === "female" ? ["ritu_hi_reels", "ritu_hi_social_lively", "suhani_hi_social"] : ["chirag_hi_social", "rehan_hi_social", "sunny_hi_reels", "mohit_hi_conversational"];

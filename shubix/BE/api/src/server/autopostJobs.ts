@@ -37,7 +37,7 @@ export async function putAutopostState(brand: string | null | undefined, v: z.in
     const before = (await c.findOne({ _id, version: v.version }, { projection: { state: 1 } }))?.state;
     const r = await c.updateOne({ _id, version: v.version }, { $set: { state, updatedAt: new Date() }, $inc: { version: 1 } });
     if (r.modifiedCount) {
-      void freePosted(_id, state);
+      void retirePosted(_id, state);
       // the admins emailed: a video ready, not made, posted or not (autopostMail.ts)
       if (before) void import("./autopostMail").then((m) => m.mailAutopostNotes(m.autopostNotes(before, state)));
       return { version: v.version + 1 };
@@ -55,15 +55,37 @@ export function allPosted(j: Job, posts: Post[]) {
   const done = new Set(posts.filter((p) => p.jobId === j.jobId && p.remoteId).map((p) => p.platform));
   return platformsOf(j).every((p) => done.has(p));
 }
-/** a video posted everywhere: its file and its copy without the song taken off the storage (and its local copy) */
-async function freePosted(brand: string, state: State) {
-  for (const j of state.jobs.filter((x) => JOB.test(x.jobId) && allPosted(x, state.posts))) {
-    for (const id of [j.jobId, `${j.jobId}-nomusic`]) {
-      const key = videoKey(brand, id);
-      await fs.promises.rm(localPath(key), { force: true }).catch(() => {});
-      await fs.promises.rm(path.resolve(settings.scratchPath, "media-cache", key), { force: true }).catch(() => {});
-    }
+/** a job's files (the video and its copy without the song) taken off the storage, and the local copies */
+async function dropFiles(brand: string, jobId: string) {
+  if (!JOB.test(jobId)) return;
+  for (const id of [jobId, `${jobId}-nomusic`]) {
+    const key = videoKey(brand, id);
+    await fs.promises.rm(localPath(key), { force: true }).catch(() => {});
+    await fs.promises.rm(path.resolve(settings.scratchPath, "media-cache", key), { force: true }).catch(() => {});
   }
+}
+/** posted (its platforms tried, at least one took it): done with, its entry and files go */
+export const isDone = (j: Job, posts: Post[]) => j.status === "posted" && posts.some((p) => p.jobId === j.jobId && p.remoteId);
+/** the state without these jobs: their posts kept (the platforms keep the videos and the learning reads the numbers),
+ * each post given its job's kind and title so the numbers still say what kind of video it was */
+export function withoutJobs(state: State, ids: Set<string>): State {
+  const of = new Map(state.jobs.filter((j) => ids.has(j.jobId)).map((j) => [j.jobId, j]));
+  return { ...state, jobs: state.jobs.filter((j) => !ids.has(j.jobId)),
+    posts: state.posts.map((p) => { const j = of.get(p.jobId); return j ? { ...p, kind: p.kind ?? j.plan?.kind, title: p.title ?? j.title } : p; }) } as State;
+}
+/** a video once posted is taken off the list with its files (the owner, 2026-12-03: "posted video delete hotil", also
+ * when only one platform took it: one posted on Instagram but not YouTube stayed) */
+async function retirePosted(brand: string, state: State) {
+  const done = state.jobs.filter((j) => isDone(j, state.posts));
+  if (!done.length) return;
+  const ids = new Set(done.map((j) => j.jobId));
+  for (let i = 0; i < 5; i++) {
+    const { version, state: now } = await getAutopostState(brand), here = new Set([...ids].filter((id) => now.jobs.some((j) => j.jobId === id && isDone(j, now.posts))));
+    if (!here.size) break;
+    try { await putAutopostState(brand, { version, state: withoutJobs(now, here) as never }); break; }
+    catch (e) { if ((e as AppError).code !== "STATE_CHANGED") break; }
+  }
+  for (const id of ids) await dropFiles(brand, id);
 }
 
 /** one change to a job (approve, skip, a new caption), made over the newest state */
@@ -117,11 +139,11 @@ export async function deleteAutopostJob(brand: string | null | undefined, jobId:
   for (let i = 0; i < 5; i++) {
     const { version, state } = await getAutopostState(b), j = state.jobs.find((x) => x.jobId === jobId);
     if (!j) throw new NotFoundError("Video not found.", { code: "JOB_NOT_FOUND" });
-    if (j.status === "posted" || state.posts.some((p) => p.jobId === jobId && p.remoteId)) throw new ValidationFailed("This video is already posted: it stays, with its numbers.", { code: "JOB_POSTED" });
-    try { await putAutopostState(b, { version, state: { ...state, jobs: state.jobs.filter((x) => x.jobId !== jobId) } as never }); break; }
+    // any video can be deleted (the owner, 2026-12-03): a posted one keeps its posts and their numbers
+    try { await putAutopostState(b, { version, state: withoutJobs(state, new Set([jobId])) as never }); break; }
     catch (e) { if ((e as AppError).code !== "STATE_CHANGED" || i === 4) throw e; }
   }
-  if (JOB.test(jobId)) for (const id of [jobId, `${jobId}-nomusic`]) await fs.promises.rm(localPath(videoKey(b, id)), { force: true }).catch(() => {});
+  await dropFiles(b, jobId);
   return { ok: true };
 }
 

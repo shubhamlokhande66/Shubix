@@ -8,9 +8,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { run, seconds as durationOf } from "./finish.mjs";
 import { chooseSong } from "./make.mjs";
+import { motionBackground, cardEvents, cardPops, decorEvents, MOTION_STYLES } from "./motion.mjs";
 import { STYLES, accentOf, captionEvents, popEvents, lookCaptions, sentenceEvents, endEvents, followEvents, followAt } from "./overlay.mjs";
 
-export const STORY_KINDS = ["story", "series", "comedy", "podcast"];
+export const STORY_KINDS = ["story", "series", "comedy", "podcast", "motion"];
 const VOICE_LANG = { hindi: "hi", hinglish: "hi", marathi: "mr", english: "en" };
 const MOOD_SONG = { calm: "calm", tense: "cinematic", sad: "emotional", happy: "happy", funny: "happy", epic: "cinematic" };
 const FPS = 30, W = 1080, H = 1920, GAP = 0.25;
@@ -36,7 +37,7 @@ export function linesOf(script, lang = "") {
     { say: script.hook.say, speaker: "narrator", mood: sc[0].mood, pic: script.hook.visual ? sc.length : 0, screen: script.hook.screen, hook: true, caption: script.hook.caption },
     // the caption shown is the line's English one when the script has it (captions in English, voice Hindi/Marathi),
     // placed and styled as the AI chose for that scene
-    ...sc.map((s, i) => ({ say: spoken(s.say), speaker: s.speaker, mood: s.mood, pic: i, action: s.action || "talk", caption: s.caption, capPlace: s.capPlace, capStyle: s.capStyle })),
+    ...sc.map((s, i) => ({ say: spoken(s.say), speaker: s.speaker, mood: s.mood, pic: i, action: s.action || "talk", caption: s.caption, capPlace: s.capPlace, capStyle: s.capStyle, card: s.card })),
     { say: script.ending.say, speaker: "narrator", mood: "epic", pic: last, screen: script.ending.screen, end: !cta, caption: script.ending.caption },
     // then "made on Shubix, make yours today" in the voice, the end card over it
     ...(cta ? [{ say: cta, speaker: "narrator", mood: "happy", pic: last, screen: SHUBIX_CTA_SCREEN, end: true }] : []),
@@ -69,7 +70,7 @@ const ts = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60,
 const assText = (s) => String(s).replace(/[{}]/g, "").replace(/\n/g, "\\N");
 
 /** the captions, the hook and the end card as one ASS file (libass: right shaping for Devanagari, outlines, boxes) */
-export function assOf(timeline, { brandLine = "shubix.in", capTop = false, handle = "", cta, look = null } = {}) {
+export function assOf(timeline, { brandLine = "shubix.in", capTop = false, handle = "", cta, look = null, motion = null } = {}) {
   const head = `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${W}
@@ -84,14 +85,15 @@ Style: HookBig,Noto Sans Devanagari,112,&H0000D6FF,&H0000D6FF,&H00000000,&HC8000
 Style: End,Noto Sans Devanagari,76,&H00FFFFFF,&H00FFFFFF,&H00000000,&HB4000000,1,0,0,0,100,100,0,0,3,20,0,${capTop ? "8,60,60,330" : "5,60,60,0"},1
 Style: Brand,Noto Sans Devanagari,60,&H0000D6FF,&H0000D6FF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,4,0,2,60,60,300,1
 ${STYLES}
-
+${motion ? `${MOTION_STYLES}
+` : ""}
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
   const ev = [];
   for (const l of timeline) {
     // the hook big in the middle of the screen, popping in (what stops the scroll in the first second)
-    if (l.hook && l.screen) ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur)},HookBig,,0,0,0,,{\\fad(60,200)\\fscx30\\fscy30\\t(0,220,\\fscx108\\fscy108)\\t(220,340,\\fscx100\\fscy100)}${assText(l.screen)}`);
+    if (l.hook && l.screen && !motion) ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur)},HookBig,,0,0,0,,{\\fad(60,200)\\fscx30\\fscy30\\t(0,220,\\fscx108\\fscy108)\\t(220,340,\\fscx100\\fscy100)}${assText(l.screen)}`);
     // with the brand's handle: the end is Like · Share · Follow (endEvents, below) under the ending's own line
     if (l.end && handle) { ev.push(`Dialogue: 1,${ts(l.start)},${ts(l.start + l.dur + 0.6)},Hook,,0,0,0,,{\\fad(120,0)}${assText(l.screen || "Made with Shubix")}`); continue; }
     if (l.end) {
@@ -100,12 +102,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       continue;
     }
     // a story: the sentence as said, white, 2 lines in the middle (the big Hindi story Reels); a skit: talking captions
+    // a motion-graphics video: the line's animated card is its text (motion.mjs), no captions over it
+    if (motion && !l.end) { ev.push(...cardEvents(l.hook || (l.screen && !l.card) ? { layout: "big", top: "", main: l.screen || l.caption, bottom: "" } : l.card || { layout: "statement", main: l.caption || l.say }, l.start, l.start + l.dur, { theme: motion.theme, keyword: (look?.keywords || [])[0] })); continue; }
     if (l.hook && l.screen) continue;   // the hook's big text is its caption (a caption over it overlapped, 2026-12-03)
     const text = l.caption || l.say, lk = look ? { ...look, place: l.capPlace || look.place, captions: l.capStyle || look.captions } : null;
     ev.push(...(lk ? lookCaptions(text, l.start, l.dur - GAP, lk, { y: capTop ? 560 : null })   // the AI's look for this line
       : capTop ? popEvents(text, l.start, l.dur - GAP, { y: 560 }) : sentenceEvents(text, l.start, l.dur - GAP)));
   }
-  const last = timeline[timeline.length - 1], total = last ? last.start + last.dur + 0.6 : 0, f = handle ? followAt(total) : null;
+  const last = timeline[timeline.length - 1], total = last ? last.start + last.dur + 0.6 : 0, f = handle && !motion ? followAt(total) : null;
+  if (motion) ev.push(...decorEvents(timeline, total, { theme: motion.theme, handle }));
   if (f != null) ev.push(...followEvents(f, handle, { y: capTop ? 330 : 760 }));   // a cartoon: above its talking captions, never on the characters
   if (handle && total >= 6) ev.push(...endEvents(total, { handle, cta, free: brandLine }));
   return head + ev.join("\n") + "\n";
@@ -205,22 +210,25 @@ export async function moving(pic, dur, out, i, shot = {}) {
 /** the sound effects of a cut and of a reveal, made here (no files needed): a soft whoosh (filtered noise swelling and
  * falling) and a deep boom (a low sine with a quick hit, ringing out) */
 export async function sfxFiles(tmp) {
-  const whoosh = path.join(tmp, "whoosh.wav"), boom = path.join(tmp, "boom.wav");
+  const whoosh = path.join(tmp, "whoosh.wav"), boom = path.join(tmp, "boom.wav"), pop = path.join(tmp, "pop.wav");
+  // a soft pop: a short high note falling fast (a motion card's label, list point or number landing)
+  await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=f=1250:d=0.09", "-af", "afade=t=in:d=0.004,afade=t=out:st=0.01:d=0.08,volume=0.35,aformat=channel_layouts=stereo", "-ar", "44100", pop]);
   await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "anoisesrc=d=0.5:c=pink:a=0.7", "-af", "highpass=f=500,lowpass=f=6000,afade=t=in:d=0.28,afade=t=out:st=0.28:d=0.22,volume=0.45,aformat=channel_layouts=stereo", "-ar", "44100", whoosh]);
   await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=f=46:d=1.6", "-f", "lavfi", "-i", "anoisesrc=d=0.12:c=brown:a=0.9", "-filter_complex",
     "[0:a]afade=t=out:st=0.05:d=1.5,volume=2.4[s];[1:a]lowpass=f=300,volume=1.5[n];[s][n]amix=inputs=2:duration=longest:normalize=0,aformat=channel_layouts=stereo", "-ar", "44100", boom]);
-  return { whoosh, boom };
+  return { whoosh, boom, pop };
 }
 
 /** the song under the voice (epic, clearly heard), faded out at the end; a whoosh on every cut and a boom on the hook
  * and the cliffhanger (the sound viral story Shorts have); the captions and cards burnt in */
-export async function finishStory({ video, voice, song, ass, out, total, cuts = [], booms = [], sfx = null }) {
+export async function finishStory({ video, voice, song, ass, out, total, cuts = [], booms = [], pops = [], sfx = null }) {
   const fd = fontDir(), subs = `subtitles='${ass.replace(/\\/g, "/").replace(/:/g, "\\:")}'${fd ? `:fontsdir='${fd.replace(/:/g, "\\:")}'` : ""}`;
   const args = ["-y", "-v", "error", "-i", video, "-i", voice];
   let n = 2;
   const songAt = song ? n++ : -1; if (song) args.push("-stream_loop", "-1", "-i", song);
   const W_ = sfx && cuts.length ? n++ : -1; if (W_ > 0) args.push("-i", sfx.whoosh);
   const B_ = sfx && booms.length ? n++ : -1; if (B_ > 0) args.push("-i", sfx.boom);
+  const P_ = sfx?.pop && pops.length ? n++ : -1; if (P_ > 0) args.push("-i", sfx.pop);
   const parts = ["[1:a]aresample=44100,aformat=channel_layouts=stereo,volume=1.0[v]"], mixIn = ["[v]"];
   if (songAt > 0) { parts.push(`[${songAt}:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.2,afade=t=out:st=${Math.max(0, total - 2).toFixed(2)}:d=2[m]`); mixIn.push("[m]"); }
   const place = (input, times, tag) => {
@@ -228,7 +236,7 @@ export async function finishStory({ video, voice, song, ass, out, total, cuts = 
     parts.push(`[${input}:a]asplit=${times.length}${times.map((_, i) => `[${tag}${i}]`).join("")}`);
     times.forEach((t, i) => { const ms = Math.max(0, Math.round(t * 1000)); parts.push(`[${tag}${i}]adelay=${ms}|${ms}[${tag}d${i}]`); mixIn.push(`[${tag}d${i}]`); });
   };
-  place(W_, cuts, "w"); place(B_, booms, "b");
+  place(W_, cuts, "w"); place(B_, booms, "b"); place(P_, pops, "p");
   const mix = mixIn.length > 1 ? `${parts.join(";")};${mixIn.join("")}amix=inputs=${mixIn.length}:duration=first:normalize=0[a]` : `${parts[0]};[v]anull[a]`;
   args.push("-filter_complex", `[0:v]${subs}[vv];${mix}`, "-map", "[vv]", "-map", "[a]", "-t", total.toFixed(2),
     "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out);
@@ -263,7 +271,10 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   const style = plan.kind === "comedy" ? "3d" : plan.kind === "story" || plan.kind === "podcast" ? real : script.look?.pictures || (plan.kind === "series" ? (S.seriesStyle || "classical") : (S.storyStyle || "cinematic"));
   const credits = new Set(), cutAt = [];
   let silent;
-  if (plan.kind === "comedy" && renderCartoon) {
+  if (plan.kind === "motion") {
+    // a motion-graphics video: a moving gradient; its cards are drawn with the captions (assOf)
+    silent = await motionBackground(total + 0.6, path.join(tmp, "silent.mp4"), script.theme || "violet");
+  } else if (plan.kind === "comedy" && renderCartoon) {
     silent = await renderCartoon({ script, timeline, api, tmp, total, log, credits });
   } else {
     const pics = [], skip = [];
@@ -312,12 +323,13 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   } catch (e) { log(`no song under the story: ${e.message}`); }
 
   const ass = path.join(tmp, "captions.ass");
-  fs.writeFileSync(ass, assOf(timeline, { brandLine: "Free on shubix.in", capTop: plan.kind === "comedy" && !!renderCartoon, handle: config.handle || "", cta: config.cta?.[plan.lang], look: script.look || null }));   // a cartoon: above the characters
+  fs.writeFileSync(ass, assOf(timeline, { brandLine: "Free on shubix.in", capTop: plan.kind === "comedy" && !!renderCartoon, handle: config.handle || "", cta: config.cta?.[plan.lang], look: script.look || null, motion: plan.kind === "motion" ? { theme: script.theme || "violet" } : null }));   // a cartoon: above the characters
   const final = path.join(tmp, "final.mp4");
   // a whoosh where the picture changes (a story; a cartoon makes its own moves), a boom on the hook and the ending
   let sfx = null; try { sfx = await sfxFiles(tmp); } catch (e) { log(`no sound effects: ${e.message}`); }
   const cartoon = plan.kind === "comedy" && !!renderCartoon, endLine = timeline.find((l) => l.end);
   await finishStory({ video: silent, voice, song: songFile, ass, out: final, total, sfx,
+    pops: plan.kind === "motion" ? timeline.filter((l) => l.card && !l.end && !l.hook).flatMap((l) => cardPops(l.card).map((t) => l.start + t)).slice(0, 60) : [],
     cuts: cartoon ? [] : [...timeline.slice(1).filter((l) => !l.end).map((l) => Math.max(0, l.start - 0.15)), ...cutAt.map((t) => Math.max(0, t - 0.15))].sort((a, b) => a - b), booms: [0.02, ...(endLine ? [endLine.start] : [])] });
   const secs = await durationOf(final);
   const videoUrl = await api.uploadVideo(job.jobId, final);
