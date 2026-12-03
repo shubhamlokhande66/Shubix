@@ -9,6 +9,8 @@ import { api } from "@/lib/api";
 import { applyTheme } from "@/lib/theme";
 import { useTheme } from "@/lib/useTheme";
 import { ThemeToggle } from "@/components/molecules/ThemeToggle";
+import { LangSwitch } from "@/components/molecules/LangSwitch";
+import { applyLang, useLang } from "@/lib/useLang";
 import { ConfirmHost } from "@/components/molecules/ConfirmDialog";
 import { afterSignOut, noteLast } from "@/lib/returnTo";
 import { SignInDialog } from "@/components/organisms/SignInDialog";
@@ -187,6 +189,7 @@ function Drawer({ open, onClose, groups, pathname, admin, email, credits, onSign
           {admin && <AdminButton onClick={onClose} />}
           <div className="flex flex-col gap-2 border-t border-[color-mix(in_srgb,var(--accent)_12%,var(--line))] pt-3">
             <ThemeToggle />
+            <LangSwitch full />
             <InstallApp />
             <StoreBadges compact />
           </div>
@@ -252,6 +255,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     applyTheme(pref);
   }, [pref, pathname]);
+  const lang = useLang();
+  useEffect(() => applyLang(lang), [lang]);
   const [navPath, setNavPath] = useState(pathname);
   if (navPath !== pathname) {
     // a new page: the menu closes
@@ -442,6 +447,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {adminLink && <AdminButton />}
         <div className="flex flex-col gap-2 border-t border-[color-mix(in_srgb,var(--accent)_12%,var(--line))] pt-3">
           <ThemeToggle />
+          <LangSwitch full />
           <InstallApp />
           <StoreBadges compact />
         </div>

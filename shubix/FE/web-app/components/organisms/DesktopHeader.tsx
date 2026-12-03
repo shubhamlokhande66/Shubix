@@ -8,6 +8,7 @@ import { NotificationBell } from "@/components/molecules/NotificationBell";
 import { ProPill } from "@/components/molecules/ProPill";
 import { InstallBanner } from "@/components/molecules/InstallBanner";
 import { useText } from "@/hooks/useApi";
+import { LangSwitch, ThemeButton } from "@/components/molecules/LangSwitch";
 
 /** The computers' header (UI/ design): search the templates, the plan pill, the credits, the bell and the account
  * menu. Phones have the top bar instead (AppShell). */
@@ -55,6 +56,8 @@ export function DesktopHeader({ email, credits, admin, onSignOut }: { email?: st
             {credits.balance.toLocaleString("en-IN")}<span className="hidden capitalize text-muted lg:inline"> {text("nav.credits")}</span>
           </a>
         )}
+        <span className="hidden lg:contents"><LangSwitch /></span>
+        <ThemeButton />
         <NotificationBell />
         {/* the account menu: the person's initial, or a person when accounts are off (a local studio) */}
         <MoreMenu

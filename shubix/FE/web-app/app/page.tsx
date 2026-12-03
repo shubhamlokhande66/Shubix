@@ -10,13 +10,15 @@ import { ProBanner, Scroller, SectionHeader, TipsBanner } from "@/components/mol
 import { HomeHero } from "@/components/organisms/home/HomeHero";
 import { ContinueSection, CreateSection, TemplatesSection, TipsSection } from "@/components/organisms/home/HomeSections";
 import { ReviewsSection } from "@/components/organisms/home/ReviewsSection";
+import { FaqSection, FeaturesSection, FinalCta, HomeLangBar, HowSection, MoreSection, ProblemSection, StudioSection, WhoSection, WhySection } from "@/components/organisms/home/HomeStory";
 import { useCredits, useFeatures, useMe, useText } from "@/hooks/useApi";
 import { useSafeQuery as useQuery } from "@/lib/useSafeQuery";
 import { listCloudReels, type CloudReel } from "@/lib/cloudReels";
 import { clock, useDrafts } from "@/lib/drafts";
 
-// Home (UI/ design "Shubix AI Reels Creator Dashboard"): the hero, Create Your Reel, Popular Templates, Continue
-// Editing, Tips, Go Pro.
+// Home (2026 design): the hero and the ways to make a Reel, the person's own drafts and saved Reels, then the long
+// story of Shubix (the problem, every feature, the studio, why Shubix, how it works, who it is for, the rest of the
+// app), tips, reviews, the app, questions and a last call.
 
 function useSaved(on: boolean) {
   // the same list (and request) as the notification bell's: one read for the page, kept a minute
@@ -62,19 +64,29 @@ export default function Home() {
   const paid = credits.data?.enabled && credits.data.plan !== "free";
 
   return (
-    <div className="flex flex-col gap-7 md:gap-9">
+    <div className="flex flex-col gap-9 md:gap-14">
+      <HomeLangBar />
       <HomeHero {...create} />
       <CreateSection features={features} />
-      <AdSlot place="home" />
-      <TemplatesSection />
       <ContinueSection drafts={drafts} onChange={() => setReload((n) => n + 1)} />
-      {/* the shortcut to the tips, when Saved Reels stand between (else the tips are right here) */}
+      {/* the shortcut to the tips, when Saved Reels stand between (else the tips are further down) */}
       {saved && saved.length > 0 && <TipsBanner />}
       <SavedSection reels={saved} />
+      <AdSlot place="home" />
+      <ProblemSection />
+      <FeaturesSection features={features} />
+      <TemplatesSection />
+      <StudioSection />
+      <WhySection />
+      <HowSection />
       <AdSlot place="homeEnd" />
+      <WhoSection />
+      <MoreSection features={features} />
       <TipsSection />
       <ReviewsSection />
       <GetAppSection />
+      <FaqSection />
+      <FinalCta href={create.href} />
       <section aria-label="About Shubix" className="max-w-3xl text-[14px] leading-relaxed text-muted"><RichText text={text("home.aboutBody")} /><p className="mt-3 mb-0">{text("home.softwareNote")}</p></section>
       {!paid && <ProBanner />}
     </div>

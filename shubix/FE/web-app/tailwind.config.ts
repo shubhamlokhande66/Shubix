@@ -11,6 +11,16 @@ const ARRIVING = ".rm main > div > div > :is(section, article), .rm main > div >
 
 export default {
   presets: [tailwindPreset],
+  theme: {
+    extend: {
+      // the 2026 home: Reels that float, beat bars that bounce (both stop for people who ask for less motion)
+      keyframes: {
+        "sx-float": { "0%, 100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-10px)" } },
+        "sx-beat": { "0%, 100%": { transform: "scaleY(.45)" }, "50%": { transform: "scaleY(1)" } },
+      },
+      animation: { "sx-float": "sx-float 6s ease-in-out infinite", "sx-beat": "sx-beat .9s ease-in-out infinite" },
+    },
+  },
   plugins: [
     plugin(({ addBase }) => addBase({
       ".rm": { fontFamily: "var(--font-body), system-ui, sans-serif" },
