@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Card, Chip, ChipRow, Icon, IconButton, IconTile, Spinner } from "@/components/atoms";
+import { Badge, Button, Card, Chip, ChipRow, Icon, IconButton, IconTile, Spinner, TextArea } from "@/components/atoms";
 import { cn } from "@/lib/cn";
 import { Dropzone } from "@/components/molecules/Dropzone";
 import { ProgressBar } from "@/components/molecules/ProgressBar";
@@ -66,7 +66,8 @@ export function ClipsFinder() {
   const [lang, setLang] = useState("");
   // the Reel's settings, chosen here before it is made (the studio does them by itself): captions on, no pictures, no dub
   const [caps, setCaps] = useState(true), [broll, setBroll] = useState(false), [dub, setDub] = useState(""), [dubVoice, setDubVoice] = useState("");
-  const keepPrefs = () => keepTalkPrefs({ captions: caps, lang, broll, dub, dubVoice });
+  const [aiCaps, setAiCaps] = useState(true), [script, setScript] = useState(""), [scriptOpen, setScriptOpen] = useState(false);
+  const keepPrefs = () => keepTalkPrefs({ captions: caps, lang, broll, dub, dubVoice, aiCaps, script: script.trim() });
   // the AI voices an AI dub can speak in (the studio's own list, /api/studio/speak): read once a dub is chosen
   // (asked here, not by the studio's quick 5 s check: a sleeping server takes longer to answer the first time, qa 2026-12-03)
   type Voice = { key: string; label: string; gender?: string };
@@ -82,7 +83,7 @@ export function ClipsFinder() {
   }, [dub, voices, voicesTry]);
   const shown = (voices ?? []).filter((v) => !gender || v.gender === gender);
   const voiceName = voices?.find((v) => v.key === dubVoice)?.label;
-  const summary = [caps ? "Captions on" : "No captions", (LANGS.find(([v]) => v === lang) ?? LANGS[0])[1] === "Auto" ? "Language: auto" : (LANGS.find(([v]) => v === lang) ?? LANGS[0])[1],
+  const summary = [caps ? (aiCaps ? "Captions designed by Shubix AI" : "Captions on") : "No captions", caps && script.trim() ? "Your script" : "", (LANGS.find(([v]) => v === lang) ?? LANGS[0])[1] === "Auto" ? "Language: auto" : (LANGS.find(([v]) => v === lang) ?? LANGS[0])[1],
     broll ? "Pictures on" : "", dub ? `Dub: ${(DUBS.find(([v]) => v === dub) ?? DUBS[0])[1]}${voiceName ? `, ${voiceName}` : ""}` : ""].filter(Boolean).join(" · ");
   const [stage, setStage] = useState<Stage>(null);
   const [error, setError] = useState<string | null>(null);
@@ -287,6 +288,21 @@ export function ClipsFinder() {
                 <Option icon="captions" title="Captions" hint="What you say, word by word, on the video">
                   <Switch on={caps} onChange={setCaps} label="Captions" />
                 </Option>
+                {caps && (
+                  <Option icon="wand" title="Shubix AI designs the captions" hint="Each line its own place, style, colours and shapes on the key words, never over your face" badge="Credits">
+                    <Switch on={aiCaps} onChange={setAiCaps} label="Shubix AI designs the captions" />
+                  </Option>
+                )}
+                {caps && (
+                  <Option icon="text" title="Your script (optional)" hint="Paste what you say: names, numbers and words are then spelled exactly right" wide>
+                    {scriptOpen || script ? (
+                      <TextArea value={script} onChange={(e) => setScript(e.target.value)} maxLength={6000} rows={4} disabled={working} aria-label="Your script"
+                        placeholder="Paste the words you say in the video, in the language you speak them" />
+                    ) : (
+                      <div><Button size="sm" variant="secondary" icon="plus" onClick={() => setScriptOpen(true)} disabled={working}>Add my script</Button></div>
+                    )}
+                  </Option>
+                )}
                 <Option icon="mic" title="Language spoken" hint="Auto finds it; choosing it makes the words more exact" wide>
                   <ChipRow wrap>{LANGS.map(([v, l]) => <Chip key={v} on={lang === v} aria-pressed={lang === v} disabled={working} onClick={() => setLang(v)}>{l}</Chip>)}</ChipRow>
                 </Option>

@@ -5928,13 +5928,57 @@ function wrapLines(g, text, maxW){ const words=text.split(/\s+/), lines=[]; let 
    are drawn with a font that shapes them. Drawn into the frame itself, so the export has it too. */
 let textStyle = 'pop', capsOn = false, capWords = null, capLines = null;
 let ACCENT = '#FFD54A';   // the captions' highlight (a copied Reel can change it)
+let CAPBOX = '';          // the box style's box colour (Shubix AI's design of a Talking Reel; else dark)
+/* Shubix AI designs a Talking Reel's captions (POST /api/studio/captions/plan, the owner 2026-12-03: "fully dynamic"):
+   each line gets its own place (upper / middle / lower, never on the face), style (pop, karaoke, box, clean, kinetic:
+   the key word big, sentence: the whole line at once), key words with a shape on them (highlight, underline, circle, or
+   the line on a pill), size and emoji, and the video gets its colours; with the creator's script, the words heard wrong
+   are spelled as written. A design is found by the line's time (lines are built again when the words change). The
+   creator's own choice of a style, or the switch, turns it off: then every line is drawn the one way chosen. */
+let capAi = true, capPlan = null, capPlanKey = '', capPlanBusy = false;
+const CAP_SIZE = { s: 0.85, m: 1, l: 1.22 };
+const bareWord = s2 => String(s2).toLowerCase().replace(/[.,!?।"'“”‘’:;()]/g, '');
+function designAt(line){
+  if(!capAi || !capPlan || kind !== 'talk' || !line) return null;
+  const mid = (line.a + line.b)/2; return capPlan.lines.find(d => mid >= d.a && mid < d.b) || null;
+}
+function faceZone(t){ const fy = faceYOnScreen(t); return fy === null ? 'none' : fy < 0.4 ? 'upper' : fy < 0.62 ? 'middle' : 'lower'; }
+// the script's spelling on a line the AI corrected: its words take the said seconds, shared by their length
+function capPlanText(){
+  if(!capPlan || !capLines) return;
+  for(const L of capLines){
+    const d = designAt(L); if(!d || !d.text) continue;
+    const now = L.words.map(w => w.text).join(' '); if(now !== d.orig || d.text === d.orig) continue;
+    const ws = d.text.split(/\s+/).filter(Boolean); if(!ws.length) continue;
+    const a = L.words[0].start, b = L.words[L.words.length-1].end, tot = ws.reduce((q, w) => q + [...w].length + 1, 0); let at = a;
+    L.words = ws.map(w => { const dur = (b - a)*([...w].length + 1)/tot, o = { text: w, start: at, end: at + dur*0.92 }; at += dur; return o; });
+  }
+}
+async function planCaptionsSoon(){
+  if(kind !== 'talk' || !talk || !capAi || !capsOn || !capLines || !capLines.length || capPlanBusy) return;
+  const script = talkPrefs && typeof talkPrefs.script === 'string' ? talkPrefs.script.slice(0, 6000) : '';
+  const key = capKeyNow + '|' + capLines.length + '|' + script.length;
+  if(capPlan && capPlanKey === key) return;
+  capPlanBusy = true; const token = musicToken, lines = capLines.slice(0, 150);
+  try{
+    const r = await apiFetch('/api/studio/captions/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
+      body: JSON.stringify({ lang: $('caplang').value || '', script, lines: lines.map((l, i) => ({ i, text: l.words.map(w => w.text).join(' ').slice(0, 200), face: faceZone((l.a + l.b)/2) })) }) });
+    const res = await r.json().catch(() => ({}));
+    if(token !== musicToken || !capAi) return;
+    if(!r.ok){ $('capainote').textContent = r.status === 402 || r.status === 403 ? 'Part of Shubix AI (Editor, Pro or credits)' : 'Not this time: the captions keep one style'; return; }
+    capPlan = { look: res.look || {}, lines: (res.lines || []).filter(d => lines[d.i]).map(d => ({ ...d, orig: lines[d.i].words.map(w => w.text).join(' '), a: lines[d.i].a, b: lines[d.i].b })) };
+    capPlanKey = key; $('capainote').textContent = ''; capPlanText(); redraw(); saveNow();
+    aiLog('Shubix AI designed the captions: ' + capPlan.lines.length + ' line' + (capPlan.lines.length === 1 ? '' : 's') + (res.charged ? ' · ' + res.charged + ' credits' : '') + '.');
+  }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('caption design failed:', err); }
+  finally{ capPlanBusy = false; }
+}
 const isIndic = s2 => /[ऀ-෿]/.test(s2);
 const fontFor = (txt, px, weight=800) => isIndic(txt) ? `${weight} ${px}px "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Kohinoor Devanagari", sans-serif` : `${weight} ${px}px "Bricolage Grotesque", "Arial Black", system-ui, sans-serif`;
 const shown = txt => isIndic(txt) ? txt : txt.toUpperCase();
 // words laid out in lines centred on (W/2, cy): [{word, x, y, w}], wrapped to maxW
 function layoutWords(g, words, fs, maxW, cy, lh){
   const rows = [[]]; let rw = 0; const sp = fs*0.3;
-  words.forEach((w,i)=>{ g.font = fontFor(w.t, fs); const ww = g.measureText(shown(w.t)).width;
+  words.forEach((w,i)=>{ g.font = fontFor(w.t, fs*(w.sz || 1)); const ww = g.measureText(shown(w.t)).width;
     if(rows[rows.length-1].length && rw + sp + ww > maxW){ rows.push([]); rw = 0; }
     rows[rows.length-1].push({...w, i, w: ww}); rw += (rows[rows.length-1].length > 1 ? sp : 0) + ww; });
   const W = out.width, outL = [];
@@ -5947,7 +5991,7 @@ function drawWord(g, L, fs, style, state, a, sc){   // state: 0 not yet, 1 curre
   g.font = fontFor(L.t, fs); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   if(style === 'box'){
     const pw = L.w + fs*0.36, ph = fs*1.18, r = fs*0.18;
-    g.fillStyle = state === 1 ? ACCENT : 'rgba(0,0,0,0.62)'; g.beginPath(); g.roundRect ? g.roundRect(-pw/2, -ph/2, pw, ph, r) : g.rect(-pw/2, -ph/2, pw, ph); g.fill();
+    g.fillStyle = state === 1 ? ACCENT : (CAPBOX || 'rgba(0,0,0,0.62)'); g.beginPath(); g.roundRect ? g.roundRect(-pw/2, -ph/2, pw, ph, r) : g.rect(-pw/2, -ph/2, pw, ph); g.fill();
     g.fillStyle = state === 1 ? '#111' : '#fff'; g.fillText(txt, 0, fs*0.03);
   } else if(style === 'clean'){
     g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = fs*0.25; g.fillStyle = state === 0 ? 'rgba(255,255,255,0.55)' : '#fff'; g.fillText(txt, 0, 0);
@@ -6020,27 +6064,49 @@ function clearTexts(){
 function drawCaptions(t){
   if(!capsOn || !capLines) return;
   const line = capLines.find(l => t >= l.a && t < l.b); if(!line) return;
-  const W=out.width, H=out.height, fs = Math.round(Math.min(W,H*0.5625)*(textStyle === 'clean' ? 0.06 : 0.072));
+  const d = designAt(line), style = d ? d.style : textStyle;
+  if(d){ const a0 = ACCENT, b0 = CAPBOX; if(capPlan.look.accent) ACCENT = capPlan.look.accent; CAPBOX = capPlan.look.box || ''; try{ drawLine(t, line, d, style); } finally{ ACCENT = a0; CAPBOX = b0; } return; }
+  drawLine(t, line, null, style);
+}
+function drawLine(t, line, d, style){
+  const W=out.width, H=out.height, fs = Math.round(Math.min(W,H*0.5625)*(style === 'clean' ? 0.06 : 0.072)*(d ? CAP_SIZE[d.size] || 1 : 1));
   const hookUp = hookText && t < 2.6, fy = faceYOnScreen(t);
   let cy = H*(H>W ? 0.70 : 0.78);                                                  // above Instagram's caption / username
-  if(fy !== null && fy > 0.52 && fy < 0.86 && !hookUp) cy = H*(H>W ? 0.36 : 0.3);  // a face is there: move up
+  if(d){   // the AI's place, unless the face is there now (it moves) or the hook is up there
+    const Y = { upper: H>W ? 0.30 : 0.26, middle: 0.5, lower: H>W ? 0.70 : 0.78 }, ok = p => !(fy !== null && Math.abs(fy - Y[p]) < 0.17) && !(hookUp && p === 'upper');
+    cy = H*Y[[d.place, 'lower', 'upper', 'middle'].find(ok) || d.place];
+  } else if(fy !== null && fy > 0.52 && fy < 0.86 && !hookUp) cy = H*(H>W ? 0.36 : 0.3);  // a face is there: move up
   const lineIn = Math.min(1, (t - line.a)/0.12), lineOut = Math.max(0, (t - (line.b - 0.15))/0.15), la = lineIn*(1-lineOut);
   const tr = trOf(line);
   if(tr && trOnly){   // only the translation: the whole line, as one block
     const TL = layoutWords(og, tr.split(/\s+/).filter(Boolean).map(x => ({t: x})), fs, W*0.8, cy, fs*1.25);
-    TL.forEach(w => drawWord(og, w, fs, textStyle === 'karaoke' ? 'pop' : textStyle, 2, la, 1)); return;
+    TL.forEach(w => drawWord(og, w, fs, ['karaoke', 'kinetic', 'sentence'].includes(style) ? 'pop' : style, 2, la, 1)); return;
   }
-  const L = layoutWords(og, line.words.map(w=>({t: w.key && w.emoji ? w.text + ' ' + w.emoji : w.text, s:w.start, e:w.end, key: w.key})), fs, W*0.78, cy, fs*1.25);
+  const keys = d ? new Set(d.keys.map(bareWord)) : null; let emo = d ? d.emoji : '';
+  const L = layoutWords(og, line.words.map(w=>{ const key = keys ? keys.has(bareWord(w.text)) : w.key, e2 = keys ? (key && emo ? emo : '') : (w.key ? w.emoji : ''); if(keys && key) emo = '';
+    return { t: e2 ? w.text + ' ' + e2 : w.text, s: w.start, e: w.end, key, sz: style === 'kinetic' ? (key ? 1.45 : 0.78) : 1 }; }), fs, W*0.78, cy, fs*(style === 'kinetic' ? 1.4 : 1.25));
+  if(d && d.shape === 'pill' && L.length){   // the whole line on a soft dark pill
+    const x0 = Math.min(...L.map(w => w.x - w.w/2)) - fs*0.45, x1 = Math.max(...L.map(w => w.x + w.w/2)) + fs*0.45, y0 = Math.min(...L.map(w => w.y)) - fs*0.85, y1 = Math.max(...L.map(w => w.y)) + fs*0.85;
+    og.save(); og.globalAlpha = la*0.9; og.fillStyle = CAPBOX || 'rgba(0,0,0,0.6)'; og.beginPath(); og.roundRect ? og.roundRect(x0, y0, x1 - x0, y1 - y0, fs*0.6) : og.rect(x0, y0, x1 - x0, y1 - y0); og.fill(); og.restore();
+  }
   if(tr){   // both: the translation under the line, smaller and calm
     const fs2 = Math.round(fs*0.74), y0 = Math.max(...L.map(w => w.y)) + fs*0.62 + fs2*0.62, TL = layoutWords(og, tr.split(/\s+/).filter(Boolean).map(x => ({t: x})), fs2, W*0.84, 0, fs2*1.2);
     const top = Math.min(...TL.map(w => w.y)); TL.forEach(w => drawWord(og, { ...w, y: w.y - top + y0 }, fs2, 'clean', 2, la, 1));
   }
   L.forEach(w=>{
-    const sung = t >= w.s, cur = sung && t < Math.max(w.e, w.s + 0.12), state = w.key && sung ? 1 : cur ? 1 : sung ? 2 : 0;
-    let a = la, sc = w.key && sung ? 1.16 : 1;
-    if(textStyle === 'pop'){ if(!sung) return; const since = t - w.s; a *= Math.min(1, since/0.06); sc = 0.7 + 0.3*EASE.outBack(Math.min(1, since/0.16)); }
-    else if(textStyle === 'karaoke' && cur) sc = 1.08;
-    drawWord(og, w, fs, textStyle, state, a, sc);
+    const sung = t >= w.s || style === 'sentence', cur = t >= w.s && t < Math.max(w.e, w.s + 0.12), state = w.key && sung ? 1 : cur ? 1 : sung ? 2 : 0;
+    let a = la, sc = w.key && sung && style !== 'kinetic' ? 1.16 : 1;
+    if(style === 'pop' || style === 'kinetic'){ if(!sung) return; const since = t - w.s; a *= Math.min(1, since/0.06); sc *= 0.7 + 0.3*EASE.outBack(Math.min(1, since/0.16)); }
+    else if(style === 'karaoke' && cur) sc = 1.08;
+    const f2 = fs*(w.sz || 1), mark = d && w.key && sung ? d.shape : 'none';
+    if(mark === 'highlight') drawWord(og, w, f2, 'box', 1, a, sc);   // the key word on an accent box
+    else drawWord(og, w, f2, style === 'kinetic' || style === 'sentence' ? 'pop' : style, style === 'sentence' && !w.key ? 2 : state, a, sc);
+    if(mark === 'underline' || mark === 'circle'){   // drawn on as the word is said
+      const p = style === 'sentence' ? 1 : EASE.outCubic(Math.min(1, Math.max(0, t - w.s)/0.3));
+      og.save(); og.globalAlpha = a; og.translate(w.x, w.y); og.scale(sc, sc); og.strokeStyle = ACCENT; og.lineCap = 'round'; og.lineWidth = f2*0.11;
+      og.beginPath(); if(mark === 'underline'){ og.moveTo(-w.w/2, f2*0.62); og.lineTo(-w.w/2 + w.w*p, f2*0.62); } else og.ellipse(0, 0, w.w/2 + f2*0.38, f2*0.78, 0, -Math.PI/2, -Math.PI/2 + 2*Math.PI*p);
+      og.stroke(); og.restore();
+    }
   });
 }
 function drawText(t){ drawHook(t); drawCaptions(t); drawOverlays(t); if((exporting || recording) && !wmOff) drawWatermark(); }   // both ways of exporting (WebCodecs, or in real time)
@@ -6658,7 +6724,7 @@ function shiftCaptions(){
   if(!capAll) return;
   const a = (vo && kind !== 'talk') ? 0 : secStart - capAll.from, L = buf.duration;
   capWords = capAll.words.filter(w => w.end > a + 0.05 && w.start < a + L - 0.05).map(w => ({ ...w, start: Math.max(0, w.start - a), end: Math.min(L, w.end - a) }));
-  capLines = buildCapLines(capWords); markKeyWords(capLines); redraw(); if(trTo) translateSoon();
+  capLines = buildCapLines(capWords); capPlanText(); markKeyWords(capLines); redraw(); if(trTo) translateSoon(); planCaptionsSoon();
 }
 function capStat(t, err){ const el = $('capstat'); el.textContent = t || '';
   if(!t) tasks.clear('caps'); else if(/…$/.test(t)) tasks.start('caps', 'voice', 'Captions', t.replace(/…$/, '')); else if(err) tasks.fail('caps', t); else if(tasks.has('caps')) tasks.done('caps', t); el.style.color = err ? 'var(--drop)' : ''; }
@@ -6698,6 +6764,7 @@ let talkPrefs = null, talkPrefsDone = false;
 function setTalkPrefs(p){
   talkPrefs = p && typeof p === 'object' ? p : null; talkPrefsDone = false;
   if(talkPrefs && typeof talkPrefs.lang === 'string' && [...$('caplang').options].some(o => o.value === talkPrefs.lang)) $('caplang').value = talkPrefs.lang;
+  if(talkPrefs){ capAi = talkPrefs.aiCaps !== false; $('capai').checked = capAi; }
 }
 async function applyTalkPrefs(){
   if(!talkPrefs || talkPrefsDone || kind !== 'talk' || !talk) return;
@@ -6720,7 +6787,8 @@ function autoCaptions(){
 }
 $('caps').addEventListener('change', e=>{ if(e.isTrusted) capsTouched = true; capsOn = e.target.checked; $('caprow').hidden = !capsOn; if(capsOn) loadCaptions(); else { capStat(''); redraw(); } });
 $('caplang').addEventListener('change', ()=>{ if(capsOn) loadCaptions(); });
-$('tstyle').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b) return; textStyle = b.dataset.t; [...$('tstyle').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); redraw(); });
+$('capai').addEventListener('change', e => { capAi = e.target.checked; $('capainote').textContent = ''; if(capAi) planCaptionsSoon(); redraw(); saveNow(); }, SIG);
+$('tstyle').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b) return; textStyle = b.dataset.t; if(capAi && capPlan){ capAi = false; $('capai').checked = false; } [...$('tstyle').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); redraw(); });
 function drawSafe(){
   const W=out.width, H=out.height; if(aspect!=='9:16') return;
   og.save(); og.fillStyle='rgba(255,40,80,0.18)';
@@ -8868,7 +8936,7 @@ async function setCaptions(enabled, language, translation){
   return { enabled: capsOn, language: $('caplang').value, translation: $('captr').value };
 }
 function setCaptionStyle(style){
-  textStyle = String(style || 'pop');
+  textStyle = String(style || 'pop'); capAi = false; $('capai').checked = false;   // one style asked for: the AI's design off
   [...$('tstyle').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === textStyle)));
   redraw(); saveNow(); return textStyle;
 }
@@ -9360,7 +9428,7 @@ function editOf(){
 function stateOf(){
   return { kind, song: song && song.file ? { fp: fileFp(song.file), name: song.name } : null, sec: { len: sec.len, auto: sec.auto, start: sec.start },
     clips: sources.map(s => ({ fp: fileFp(s.file), name: s.name })),
-    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, reelId, aiOk: !!reelId && aiReel === reelId, chatUsed },
+    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, capAi, capPlan, capPlanKey, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, reelId, aiOk: !!reelId && aiReel === reelId, chatUsed },
     overlays: overlays.map(o => { const c = { ...o }; delete c.box; return c; }),
     lmedia: lmedia.map(M => FILLS.includes(M.kind) ? { fill: M.kind, name: M.name } : ({ fp: fileFp(M.file), name: M.name })), layers: lyOf(),
     edit: editOf(),
@@ -9506,6 +9574,7 @@ async function openProject(id){
     if(S.dub && S.dub.lang && tts){ dubLang = S.dub.lang; dubVoice = S.dub.voice || ''; $('dublang').value = dubLang; if(dubVoice) $('dubvoice').value = dubVoice; }   // made again once the talk is built (buildTalk)
     hookText = S.hookText || ''; $('hook').value = hookText; seed = S.seed || 1; chatRestore(S.chat); chatVers = Array.isArray(S.vers) ? S.vers.filter(v => v && v.snap && Array.isArray(v.snap.ed)).slice(-VERS_MAX) : []; versOpen = false; reviewDone(); if(typeof S.reelId === 'string' && S.reelId){ reelId = S.reelId; if(S.aiOk) aiReel = reelId; chatUsed = Number(S.chatUsed) || 0; } if(S.denoise === false){ denoiseOn = false; $('dn1').checked = false; $('dn2').checked = false; }
     if(S.caplang !== undefined) $('caplang').value = S.caplang;
+    capAi = S.capAi !== false; $('capai').checked = capAi; capPlan = S.capPlan && Array.isArray(S.capPlan.lines) ? S.capPlan : null; capPlanKey = S.capPlanKey || '';
     if(S.trTo){ for(const [k, v] of S.tr || []) trCache.set(k, v); trTo = S.trTo; trOnly = !!S.trOnly; $('captr').value = trTo; $('tronly').checked = trOnly; $('trwrap').hidden = false; }
     if(st.caps && st.caps.key) capCache.set(st.caps.key, st.caps.all);
     if(st.vo && st.vo.fp){ const vf = await getF(st.vo.fp, 'voiceover-' + st.vo.key + '.f32'); if(vf){ vo = { raw: new Float32Array(await vf.arrayBuffer()), sr: st.vo.sr, key: st.vo.key }; await cleanVo(); } }
