@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Card, Heading, Input, Spinner, Toggle } from "@/components/atoms";
+import { Badge, Button, Card, Heading, Input, Spinner, SpinnerIcon, Toggle } from "@/components/atoms";
 import { EmptyState, ErrorBanner, Field } from "@/components/molecules";
 import { ProgressBar } from "@/components/molecules/ProgressBar";
 import { confirmAction } from "@/components/molecules/ConfirmDialog";
@@ -609,7 +609,7 @@ function MotionStyles() {
         <Heading as="h3">Learn from trend videos</Heading>
         <p className="m-0 text-[13px] text-muted">Give motion-graphics Reels you like. The AI studies each one like a motion designer: its colours, what its cards are made of (checkboxes, labels, boxes, arrows, shapes, numbers), where they sit, how they come in and how fast. Every motion video then designs its own cards in the manner of the styles that are on. Only frames are sent, not the video.</p>
         <Field label="Trend videos (as many as you like)"><FilePick accept="video/*" files={files} what="videos" onPick={(f) => { setFiles(f); setNote(""); }} /></Field>
-        {learn.isPending ? <p className="m-0 flex items-center gap-2 text-[13px]"><Spinner /> {step}</p>
+        {learn.isPending ? <p className="m-0 flex items-center gap-2 text-[13px]" role="status"><SpinnerIcon size={16} /> {step}</p>
           : <Button icon="upload" disabled={!files.length} onClick={() => learn.mutate()}>{files.length ? `Learn from ${files.length} video${files.length > 1 ? "s" : ""}` : "Learn"}</Button>}
         {note && <p className="m-0 text-[13px]">{note}</p>}
       </Card>
