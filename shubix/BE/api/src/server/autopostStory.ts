@@ -137,6 +137,7 @@ For each scene:
 - place: in English, only the place of this scene with no person in it (like "a college exam hall, rows of desks, a wall clock, afternoon light"): ${"the setting"}.
 - caption: the same line in simple, natural Indian English for the on-screen subtitles (the meaning, not word by word); hook.caption and ending.caption the same for their lines.
 - capPlace and capStyle: where this scene's caption sits (upper, middle or lower, clear of faces) and how it shows (pop: one or two words bouncing in; sentence: the line in one or two rows; kinetic: small words and one big key word; karaoke: the word being said coloured): VARY both from scene to scene the way trending Reels do (never the same place and style all through).
+- say: spoken the way a lively young Indian creator talks TO the viewer on Reels ("क्या आपको पता है...", "और सबसे बड़ी बात..."): short sentences, a comma or full stop where a person would pause, real feeling, never like reading a book.
 - say: numbers and years written as WORDS the way they are said (in Hindi "उन्नीस सौ अस्सी", "बाईस साल", "पचपन किलोमीटर"; never digits: the voice reads digits one by one).
 - say: ONLY the words said aloud: no stage directions, no names before them, nothing in brackets (never "Teacher (laughing): ..."); in Hindi or Marathi each speaker uses the verbs of their own gender (a girl: "मैं जाती हूँ", "मी जाते"; a boy: "मैं जाता हूँ", "मी जातो").
 - search: 2-4 English words to find a classic painting of this moment (like "Bhishma vow painting"), or "" when none would exist.
@@ -230,14 +231,17 @@ export async function storyScript(v: z.infer<typeof StoryIn>) {
     } catch { /* kept as written */ }
   }
   // the narrator and each character always sound different (the AI may pick one voice twice)
-  // only voices the admin has on; a story or series told by a storyteller's voice, a podcast by a talking one
+  // only voices the admin has on. The narrator of a story, series or podcast is a lively young social-media voice
+  // talking to the viewer (the owner's reference Reel, 2026-12-03: bright, expressive, short pauses; the deep
+  // storyteller voice sounded flat): chirag / ritu in Hindi, the natural-talk voices in Marathi
   const look = best!.script.look, mr = v.lang === "marathi";
   look.narrator = voiceOrDefault(ai, look.narrator, "male");
-  const wants = v.kind === "story" || v.kind === "series" ? "_stories" : v.kind === "podcast" ? "_conversational" : "";
-  if (wants && !look.narrator.includes(wants)) {
-    const on = ai.voices.filter((x) => x.on && x.name.includes(wants)), g = ai.voices.find((x) => x.name === look.narrator)?.gender ?? "male";
-    const fit = on.find((x) => x.gender === g && x.name.includes(mr ? "_mr_" : "_hi_")) ?? on.find((x) => x.gender === g) ?? on[0];
-    if (fit) look.narrator = fit.name;
+  if (["story", "series", "podcast"].includes(v.kind)) {
+    const g = ai.voices.find((x) => x.name === look.narrator)?.gender ?? "male";
+    const like = mr ? (g === "female" ? ["ishita_mr_conversational", "rupali_mr_stories"] : ["nilesh_mr_conversation", "mukul_mr_stories"])
+      : g === "female" ? ["ritu_hi_reels", "ritu_hi_social_lively", "suhani_hi_social"] : ["chirag_hi_social", "rehan_hi_social", "sunny_hi_reels", "mohit_hi_conversational"];
+    const fit = like.find((n) => ai.voices.some((x) => x.on && x.name === n));
+    if (fit) look.narrator = fit;
   }
   const used = [look.narrator];
   for (const c of best!.script.characters) { c.speaker = voiceOrDefault(ai, c.speaker, c.voice); if (used.includes(c.speaker)) c.speaker = otherVoice(ai, c.voice, used, mr); used.push(c.speaker); }
