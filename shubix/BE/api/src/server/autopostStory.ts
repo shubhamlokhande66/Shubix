@@ -125,7 +125,9 @@ export type StoryScriptT = z.output<typeof StoryScript>;
 
 const Review = z.object({
   hook: z.number().min(0).max(10), conflict: z.number().min(0).max(10), emotion: z.number().min(0).max(10),
-  twist: z.number().min(0).max(10), ending: z.number().min(0).max(10), accurate: z.boolean(), fixes: z.array(T(300)).max(8),
+  twist: z.number().min(0).max(10), ending: z.number().min(0).max(10), accurate: z.boolean(),
+  /** a story: Shubix is the story's turn, and only what Shubix really does is said (STORY_PROMO) */
+  promo: z.boolean().default(true), fixes: z.array(T(300)).max(8),
 });
 const Outline = z.object({ episodes: z.array(z.object({ title: T(80), events: T(600) })).min(5).max(80) });
 
@@ -152,7 +154,10 @@ const LANG: Record<string, string> = {
   marathi: `Marathi. Everything spoken (say) in Devanagari Marathi, simple and gripping.${ROMAN_READ} (like "The husband started making the Reel, and then...").`,
   english: "English (Indian audience, simple words).",
 };
-const SHUBIX = "Shubix (shubix.in) is a free Indian app and website that makes Reels and Story videos by itself, with Indian voices. Never claim anything else about it.";
+const SHUBIX = "Shubix (shubix.in, a website and an Android app) is an Indian app that makes Reels by itself: pick clips and a song and it cuts them into a Reel on the beat in one tap (Beat Reel); photos made into a Reel (Photo Reel); a talking video's pauses cut, word-by-word captions added and the talk dubbed into Hindi, Marathi and other Indian languages in natural Indian AI voices (Vlog / Talking video); any Reel's style put on your own clips (Match a Reel's style). Free to start. Never claim anything else about it: no number of users, no prices, no promise of views, followers or money.";
+/** a "story" is an ad for Shubix told as a story (the owner, 2026-12-03: "story acchi honi chahiye na ki kuch bhi
+ * story, app ka promo hona chahiye"); series, comedy, podcast and motion stay as they are */
+export const STORY_PROMO = "a short story that is an ad for Shubix, told the way the best Indian brand story-ads are (an emotional or funny little film, never a list of features): ONE relatable Indian person with a real, specific problem Shubix solves, the stakes felt, a low moment, then Shubix is the turn and the payoff";
 
 /** a motion video: the AI is its motion designer, every card its own design (motion.mjs draws the parts), in the manner
  * of the trend videos it studied (autopostMotion.ts) */
@@ -182,7 +187,11 @@ Be faithful to the source: names, relations and events exactly as it tells them;
       ? `A podcast clip, the way today's trending Indian podcast Reels look: ONE host (character a) at a big studio microphone speaks straight to the viewer, in the first person, about ONE strong idea${v.topic ? ` on ${v.topic}` : " (money, career, discipline, habits, relationships, a surprising true fact, a life lesson)"}: a bold claim in the first line, then why, one real example, and a line people save and share. Every line is said by a (speaker a), never the narrator. Only true facts and numbers; no medical or money advice to buy anything. Shoot it like a podcast video: the same host in every picture, at the mic in a dark, warm studio with soft bokeh lights; vary the camera (a close-up of the face, a side angle, a wide shot with the mic, hands while talking, a reaction), one single picture each.`
       : v.kind === "comedy"
       ? `A short funny 3D animated cartoon skit (the Pixar-like look of today's most-liked Indian AI comedy Reels) between two characters (a and b) in an everyday Indian situation${v.topic ? ` about ${v.topic}` : " (family, office, college, a shop, relatives, a wedding, cricket, exams, traffic, a WhatsApp group...)"}: relatable, clean (no insults to any group, no politics, no religion jokes), a quick build-up and a punchline that lands, ideally a second twist at the very end. Whoever the joke is about and whoever does its main action is a or b, on screen (never a grandmother, boss or anyone off-screen doing the funny part); a and b look their real ages. Each scene is one moment of the skit; speakers a and b talk (narrator only for one short line if needed).`
-      : `A complete short story${v.topic ? ` about ${v.topic}` : " (pick ONE that a stranger would stop scrolling for: a real, little-known, shocking or moving true story with a named person, place and year; a tale from Indian mythology most people do not know; or a fiction story with a twist nobody sees coming. NEVER a generic moral story like 'someone works hard and wins')"}. True stories must be true (real names, places, what really happened); say "it is said" where only tradition tells it. A real person's family and others: by name ONLY when you are sure of the name; else "his wife", "the villagers" (a wrong name is worse than none).`;
+      : `A complete short STORY that is a PROMO of the Shubix app: ${STORY_PROMO}${v.topic ? `, about ${v.topic}` : ""}.
+- The person and the problem: ONE fictional Indian person a viewer sees themselves in, with a SPECIFIC problem (like a sweet-shop owner whose Diwali posts get no views, a bride's sister who must make the wedding Reel before the guests leave, a village girl whose dance nobody sees, a teacher who wants her lesson heard in Marathi, a young creator with no time or skill to edit, a son making a birthday video of his old parents' photos). Make the viewer FEEL it: the stake, the embarrassment or the dream, the low moment.
+- The turn: Shubix, as it really is (what Shubix does is below: only that): in one or two scenes show what they do in it (which feature, said simply: "clips chune, gaana chuna, ek tap") and how fast it is; the phone shown as a picture with a glowing screen, never readable writing on it.
+- The payoff: what changes for them (the Reel ready in a minute, the family in tears of joy, the first customers at the shop, the mother hearing the lesson in her own language), and a twist or a warm, funny surprise at the very end.
+- It is a story, not a real customer's word: no real names, no "real user", no numbers of views, followers, orders or money.${v.idea ? " If the plan's idea below is not about Shubix, keep only its setting or feeling and make it this kind of Shubix story." : ""}`;
   // a story or series part: a new picture every ~3 s (the way viral story Shorts cut), at most a minute; a skit: its moments
   const told = v.kind !== "comedy";
   const secs = secondsOf(v), words = Math.round(secs * 2.5), scenes = Math.max(5, Math.min(40, Math.round(secs / (told ? 3.2 : 4))));
@@ -203,7 +212,7 @@ What makes people watch to the end (follow it):
 - conflict and stakes early; every scene raises the tension or the curiosity; no slow parts, no explaining.
 - emotion: one moment that hits (fear, anger, love, sacrifice, laughter).
 - a twist or a reveal near the end; ${v.kind === "series" ? "end on a cliffhanger" : "an ending that makes them want to share"}.
-- ending.say: one short line: ${v.kind === "series" ? `"Part ${(ep?.part ?? 1) + 1} kal" style: follow Shubix so you do not miss it` : "follow Shubix for more such stories"}; ending.screen: Roman letters, like ${v.kind === "series" ? `"Made with Shubix · Follow for Part ${(ep?.part ?? 1) + 1}"` : '"Made with Shubix · Follow for more" (never "Part 2": this is not a series)'}.
+- ending.say: one short line: ${v.kind === "series" ? `"Part ${(ep?.part ?? 1) + 1} kal" style: follow Shubix so you do not miss it` : v.kind === "story" ? "the story's last warm line that ties it to Shubix (like \"aapki kahani ka Reel bhi, bas ek tap mein\"); the video adds \"made on Shubix, visit shubix.in\" itself after it, so do not say that" : "follow Shubix for more such stories"}; ending.screen: Roman letters, like ${v.kind === "series" ? `"Made with Shubix · Follow for Part ${(ep?.part ?? 1) + 1}"` : '"Made with Shubix · Follow for more" (never "Part 2": this is not a series)'}.
 
 For each scene:
 - say: the spoken words (speaker: ${v.kind === "podcast" ? "a, the host, for every line" : `narrator${v.kind === "comedy" ? ", a or b" : ""}`}).
@@ -235,7 +244,7 @@ ${extra.lessons}Answer only with the JSON asked for. Your own words; never copy 
 }
 
 function reviewPrompt(v: z.infer<typeof StoryIn>, script: StoryScriptT) {
-  return `You are a strict editor of viral Indian short videos. Score this ${v.kind} script 0-10 on each: hook (the first 2 seconds stop the scroll), conflict (stakes, tension that rises), emotion (a moment that hits), twist (a surprise or reveal; for a series part, the cliffhanger), ending (makes people follow, share or comment). 7 is average; 9-10 only for the best videos on YouTube Shorts. accurate: false if any name, relation, date, number, distance, event or fact is wrong, invented or doubtful (check every real person's name and their family's names against what is well known: the wife, parents and children of a real person by their real names only)${" or if any scene's on-screen words (caption or card) say something different from its spoken line (say): the screen must show what the voice says, line by line"}${v.kind === "comedy" ? " or if any joke insults a group, or if any line is said by the wrong character (one who speaks to or about themselves by their own name, or says what only the other knows)" : ""}. fixes: the concrete changes that would make it a 9 (say exactly what to change).
+  return `You are a strict editor of viral Indian short videos.${v.kind === "story" ? ` This story is an ad for Shubix (${STORY_PROMO}). promo: false if Shubix is not the clear turn of the story, if it only appears at the end, if the story could be told without it, or if it says anything about Shubix that is not in this: ${SHUBIX} Score emotion and ending as an ad film: does the viewer feel it and want to try the app?` : " promo: true."} Score this ${v.kind} script 0-10 on each: hook (the first 2 seconds stop the scroll), conflict (stakes, tension that rises), emotion (a moment that hits), twist (a surprise or reveal; for a series part, the cliffhanger), ending (makes people follow, share or comment). 7 is average; 9-10 only for the best videos on YouTube Shorts. accurate: false if any name, relation, date, number, distance, event or fact is wrong, invented or doubtful (check every real person's name and their family's names against what is well known: the wife, parents and children of a real person by their real names only)${" or if any scene's on-screen words (caption or card) say something different from its spoken line (say): the screen must show what the voice says, line by line"}${v.kind === "comedy" ? " or if any joke insults a group, or if any line is said by the wrong character (one who speaks to or about themselves by their own name, or says what only the other knows)" : ""}. fixes: the concrete changes that would make it a 9 (say exactly what to change).
 
 The script: ${JSON.stringify(script).slice(0, 9000)}
 
@@ -304,10 +313,11 @@ export async function storyScript(v: z.infer<typeof StoryIn>) {
     const said = spokenWords(w.data), most = Math.round(secondsOf(v) * 2.5 * 1.15), long = said > most;
     // a motion video's cards must be designed, not two lines of text (the first ones came as plain text, laptop 2026-12-03)
     const plain = v.kind === "motion" ? plainCards(w.data) : 0;
-    const score = (review.accurate ? total(review) : total(review) - 3) - (long ? 2 : 0) - (roman ? 3 : 0) - (plain ? 2 : 0);
+    const noPromo = v.kind === "story" && !review.promo;
+    const score = (review.accurate ? total(review) : total(review) - 3) - (long ? 2 : 0) - (roman ? 3 : 0) - (plain ? 2 : 0) - (noPromo ? 3 : 0);
     if (!best || score > best.score) best = { script: w.data, score, review };
-    if (review.accurate && !long && !roman && !plain && score >= ai.passScore) break;
-    text = `${prompt}\n\nYour last script scored ${score.toFixed(1)}/10${review.accurate ? "" : " and had a WRONG fact"}${long ? ` and was TOO LONG (${said} spoken words; at most ${most})` : ""}${roman ? " and its spoken lines (say) were in Roman letters: write every say in Devanagari" : ""}${plain ? ` and ${plain} of its cards were plain (fewer than 3 parts, or only text): design every card with real parts (checkboxes, pills, boxes, arrows, numbers, icons, shapes), big and in time with the words` : ""}. Write it again, much stronger. The editor said: ${review.fixes.join(" | ")}\nThe last script: ${JSON.stringify(w.data).slice(0, 6000)}`;
+    if (review.accurate && !long && !roman && !plain && !noPromo && score >= ai.passScore) break;
+    text = `${prompt}\n\nYour last script scored ${score.toFixed(1)}/10${review.accurate ? "" : " and had a WRONG fact"}${noPromo ? " and was NOT a Shubix promo (Shubix must be the turn of the story, as it really is)" : ""}${long ? ` and was TOO LONG (${said} spoken words; at most ${most})` : ""}${roman ? " and its spoken lines (say) were in Roman letters: write every say in Devanagari" : ""}${plain ? ` and ${plain} of its cards were plain (fewer than 3 parts, or only text): design every card with real parts (checkboxes, pills, boxes, arrows, numbers, icons, shapes), big and in time with the words` : ""}. Write it again, much stronger. The editor said: ${review.fixes.join(" | ")}\nThe last script: ${JSON.stringify(w.data).slice(0, 6000)}`;
   }
   // still in Roman letters after the rewrites: the spoken lines put into Devanagari, word for word (the voice reads
   // Devanagari naturally; Roman Hindi sounded wrong, 2026-12-03)

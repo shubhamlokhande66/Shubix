@@ -26,7 +26,7 @@ const KIND_WHAT: Record<string, string> = {
   "copy-style": "Copy a Reel: an earlier Reel's style put on other clips",
   tip: "Reel editing tips shown over a Reel Shubix made",
   "why-shubix": "reasons to use Shubix shown over a Reel it made",
-  story: "a narrated story with moving pictures (moral, true history, mythology, inspiring, a twist); 45 s - 5 min",
+  story: "a narrated story with moving pictures that is a PROMO of Shubix: a relatable Indian person's real problem, Shubix as the turn, an emotional or funny payoff; 35 - 90 s",
   series: "the next part of the running series (Mahabharat, then Ramayan, Chanakya, Shivaji Maharaj), always in order; 45 s - 3 min",
   comedy: "a 3D animated cartoon comedy skit with two characters and voices (everyday Indian situations); 30 - 90 s",
   podcast: "a podcast clip: one host at a studio microphone says one strong idea to the viewer (money, career, habits, a true fact), trending yellow key-word captions; 30 - 60 s",
@@ -100,7 +100,7 @@ ${Object.entries(KIND_WHAT).map(([k, w]) => `- ${k}: ${w}`).join("\n")}
 Rules:
 - A mix that keeps people coming back, in every 7 days: the series 3 times (every other day, one part each time, in order), 3-4 stories, 3 comedy skits, 1-2 podcasts, 2 motion-graphics videos (one of them about a Shubix feature), 3-4 app videos (reel, before-after, app-demo, copy-style, tip, why-shubix: they bring app users). Never the same kind twice in a row.
 - THE BAR for every story, comedy, podcast and series idea (the owner found the plan's stories average, 2026-12-03): a stranger must stop scrolling in 2 seconds and watch to the end. Each idea names something SPECIFIC and gripping and says its payoff:
-  - story: a real, little-known, shocking or moving true story with a named person, place and year (like "Dashrath Manjhi cut a road through a mountain for 22 years with a hammer after his wife died for lack of a road"), a mythology tale most people do not know, or a fiction story whose twist is written in the idea. NEVER generic moral stories ("someone saves money", "a child helps", "hard work pays").
+  - story (the owner, 2026-12-03: every story is an ad for the app, a GOOD story, never just any story): a short ad film the way the best Indian brand story-ads are made: ONE relatable person with a specific problem (a sweet-shop owner whose Diwali posts get no views; a bride's sister who must make the wedding Reel before the guests leave; a teacher who wants her lesson heard in Marathi), the low moment, then Shubix as the turn (the real feature that solves it: Beat Reel, Photo Reel, Vlog captions and AI dub, Match a Reel's style), and an emotional or funny payoff or twist written in the idea. Fictional people; no numbers of views or money. NEVER a story Shubix is not part of, and never a feature list.
   - comedy: the most-liked Indian AI comedy Reels now are 3D animated skits where animals or kids play Indian everyday roles (a snake family whose son became an IPS officer, a kid cop in a jail): a fresh situation, a punchline nobody guesses from the first line, written in the idea. Never the obvious joke.
   - podcast: one bold, surprising, useful claim (money, career, habits, a true fact) a viewer would save and share, with the line that proves it.
   - series: each part must end on a cliffhanger written in the idea; tell the story's big moments, skip slow background.
@@ -122,7 +122,7 @@ export async function improveIdeas(items: { kind: string; idea: string; hook: st
   const told = items.map((it, n) => ({ n, ...it })).filter((it) => ["story", "comedy", "podcast", "series", "motion"].includes(it.kind));
   if (!told.length) return 0;
   try {
-    const { data } = await askAiJson(`You are the strictest editor of viral Indian Reels. Score each idea 0-10: would a stranger stop scrolling in 2 seconds and watch to the end? 7 is average; 8+ only for ideas as strong as the most-watched Reels (a specific shocking true story with a named person, place and year; a fresh 3D comedy situation with a punchline nobody guesses; a bold useful podcast claim; a series part ending on a cliffhanger). Generic moral stories and obvious jokes score 5 or less.
+    const { data } = await askAiJson(`You are the strictest editor of viral Indian Reels. Score each idea 0-10: would a stranger stop scrolling in 2 seconds and watch to the end? 7 is average; 8+ only for ideas as strong as the most-watched Reels (a story: a short Shubix ad film as moving or funny as the best Indian brand story-ads, a relatable person's specific problem with Shubix's real feature as the turn: a story Shubix is not the turn of scores 3 or less, whatever else it is; a fresh 3D comedy situation with a punchline nobody guesses; a bold useful podcast claim; a series part ending on a cliffhanger). Generic moral stories and obvious jokes score 5 or less.
 For each idea under 8, write a much stronger one of the same kind and language (series: the same part and events, sharper, with its cliffhanger) and its hook (the first 2 seconds); for 8 and above, repeat the idea and hook unchanged. True stories must be true.
 The ideas: ${JSON.stringify(told.map(({ n, kind, lang, idea, hook }) => ({ n, kind, lang, idea, hook }))).slice(0, 20000)}
 Answer only with the JSON asked for.`, IdeaReview, "plan_ideas", 600_000, { effort: "medium" });
