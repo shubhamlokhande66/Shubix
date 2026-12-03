@@ -138,6 +138,8 @@ For each scene:
 - caption: the same line in simple, natural Indian English for the on-screen subtitles (the meaning, not word by word); hook.caption and ending.caption the same for their lines.
 - capPlace and capStyle: where this scene's caption sits (upper, middle or lower, clear of faces) and how it shows (pop: one or two words bouncing in; sentence: the line in one or two rows; kinetic: small words and one big key word; karaoke: the word being said coloured): VARY both from scene to scene the way trending Reels do (never the same place and style all through).
 - say: spoken the way a lively young Indian creator talks TO the viewer on Reels ("क्या आपको पता है...", "और सबसे बड़ी बात..."): short sentences, a comma or full stop where a person would pause, real feeling, never like reading a book.
+- Never say the same line or fact twice: the first scene goes ON from the hook (it never repeats hook.say), and each scene adds something new.
+- Pictures fit the real place: Indian people (doctors, police, crowds) in an Indian story, no foreign flags, logos, brand names or writing on clothes.
 - say: numbers and years written as WORDS the way they are said (in Hindi "उन्नीस सौ अस्सी", "बाईस साल", "पचपन किलोमीटर"; never digits: the voice reads digits one by one).
 - say: ONLY the words said aloud: no stage directions, no names before them, nothing in brackets (never "Teacher (laughing): ..."); in Hindi or Marathi each speaker uses the verbs of their own gender (a girl: "मैं जाती हूँ", "मी जाते"; a boy: "मैं जाता हूँ", "मी जातो").
 - search: 2-4 English words to find a classic painting of this moment (like "Bhishma vow painting"), or "" when none would exist.

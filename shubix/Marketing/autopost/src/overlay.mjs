@@ -110,7 +110,7 @@ export function lookCaptions(text, start, dur, look = null, { y: y0 = null } = {
 
 /** a story's subtitles, the way the big Hindi story Reels show them: the sentence as it is said (its own script:
  * Devanagari for Hindi/Marathi), white with a thick black outline, at most 2 lines in the middle, a part at a time */
-export function sentenceEvents(text, start, dur, { y = 1120, line = 30, colour = WHITE, accent = null, keywords = [], scale = 1 } = {}) {
+export function sentenceEvents(text, start, dur, { y = 1120, line = 22, colour = WHITE, accent = null, keywords = [], scale = 1 } = {}) {
   const isKey = keyTest(keywords), say = (o) => (accent && isKey(o.w) ? `{\\c${accent}}${o.w}{\\c${colour}}` : o.w);
   const words = wordTimes(text, start, dur), parts = []; let p = [];
   for (const x of words) {
@@ -189,7 +189,7 @@ export const STYLES = [
   style("Talk", 150, "&H00FFFFFF", { bord: 2, shad: 5, back: "&H70000000", outline: "&H50000000" }),
   style("Pop", 112, "&H00FFFFFF", { bord: 8, shad: 4, back: "&H90000000" }),
   style("PopBox", 112, "&H00141414", { box: true, bord: 16, shad: 0, outline: "&H000AD6FF" }),
-  style("Sub", 62, "&H00FFFFFF", { bord: 6, shad: 2, back: "&H80000000" }),
+  style("Sub", 84, "&H00FFFFFF", { bord: 7, shad: 3, back: "&H80000000" }),   // 62 read too small on a phone (2026-12-03)
   style("Follow", 72, "&H00FFFFFF", { box: true, bord: 22, shad: 0, outline: "&H004030FF" }),
   style("Handle", 50, "&H00FFFFFF", { bord: 5, shad: 2 }),
   style("Label", 46, "&H00FFFFFF", { bord: 4, shad: 2 }),

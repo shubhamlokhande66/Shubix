@@ -76,6 +76,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       continue;
     }
     // a story: the sentence as said, white, 2 lines in the middle (the big Hindi story Reels); a skit: talking captions
+    if (l.hook && l.screen) continue;   // the hook's big text is its caption (a caption over it overlapped, 2026-12-03)
     const text = l.caption || l.say, lk = look ? { ...look, place: l.capPlace || look.place, captions: l.capStyle || look.captions } : null;
     ev.push(...(lk ? lookCaptions(text, l.start, l.dur - GAP, lk, { y: capTop ? 560 : null })   // the AI's look for this line
       : capTop ? popEvents(text, l.start, l.dur - GAP, { y: 560 }) : sentenceEvents(text, l.start, l.dur - GAP)));
