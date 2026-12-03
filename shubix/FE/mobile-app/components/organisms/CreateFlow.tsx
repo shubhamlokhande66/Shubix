@@ -272,7 +272,9 @@ export type Aspect = "9:16" | "4:5" | "1:1" | "16:9" | "3:4" | "4:3" | "2:1" | "
 export type TalkPace = "tight" | "natural" | "relaxed" | "off";
 export type ClipSettings = { order: ClipOrder; aspect: Aspect; pace: TalkPace; under: string; fit: boolean; text?: "auto" | "none";
   /** a Talking Reel's choices before it is made (the website's Vlog page): captions, the language spoken, pictures for what is said */
-  captions?: boolean; capLang?: string; broll?: boolean };
+  captions?: boolean; capLang?: string; broll?: boolean; dub?: string };
+/** AI dub: the talk said again in another language by an AI voice (the website's list, engine/brain/dub.ts) */
+const DUBS = [["", "Off"], ["hi", "Hindi"], ["mr", "Marathi"], ["en", "English"], ["hinglish", "Hinglish"], ["gu", "Gujarati"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"], ["pa", "Punjabi"]] as const;
 /** the language spoken (the website's Captions language): "" lets the server hear it */
 const CAP_LANGS = [["", "Auto"], ["en", "English"], ["hi", "Hindi"], ["mr", "Marathi"], ["gu", "Gujarati"], ["pa", "Punjabi"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"]] as const;
 
@@ -371,6 +373,14 @@ export function FlowClips({ kind, pick, onTab, media, states, bests, onAdd, onRe
             </View>
             <Switch value={!!settings.broll} onValueChange={(broll) => onSettings({ broll })} trackColor={{ true: look.accent }} />
           </View>
+          <Row label={words("AI dub: your talk in another language")} note={settings.dub ? words("An AI voice says it, each sentence where you said it. Credits per sentence.") : undefined}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {DUBS.map(([v, l]) => { const on = (settings.dub ?? "") === v; return (
+                <Pressable key={v} onPress={() => onSettings({ dub: v })} accessibilityRole="button" accessibilityState={{ selected: on }} className={`rounded-full border px-3 py-1.5 ${on ? "border-accent bg-accent" : "border-border"}`}>
+                  <Text className={`text-[12px] font-semibold ${on ? "text-black" : "text-foreground"}`}>{words(l)}</Text>
+                </Pressable>); })}
+            </ScrollView>
+          </Row>
         </>
       ) : (
         <Row label={words("Clip order")} note={words(settings.order === "mix" ? "Shubix picks and arranges the best moments from all your clips" : "Your clips stay in your order. Shubix cuts them on the beat")}>
