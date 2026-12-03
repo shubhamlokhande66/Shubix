@@ -108,7 +108,7 @@ export function addPlanned(state, it) {
   if (state.jobs.some((j) => j.jobId === jobId && j.status !== "failed")) return null;
   state.jobs = state.jobs.filter((j) => j.jobId !== jobId);
   const job = { jobId, status: "planned", createdAt: Date.now(), postAt: it.postAt, why: { plan: it.why || "the month plan" },
-    plan: { kind: it.kind, lang: it.lang, topic: it.topic || "", idea: it.idea, planHook: it.hook, seconds: it.seconds, hour: it.time, fromPlan: true, hook: "result-first" } };
+    plan: { kind: it.kind, lang: it.lang, topic: it.topic || "", idea: it.idea, planHook: it.hook, seconds: it.seconds, hour: it.time, fromPlan: true, hook: "result-first", ...(it.script ? { script: it.script } : {}) } };
   state.jobs.push(job); return job;
 }
 

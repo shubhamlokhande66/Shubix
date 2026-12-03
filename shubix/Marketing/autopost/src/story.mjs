@@ -269,7 +269,7 @@ export async function makeStory({ job, config, api, tmp, log = console.log, rand
   const lang = plan.lang === "marathi" ? "marathi" : plan.lang === "english" ? "english" : plan.lang === "hinglish" ? "hinglish" : "hindi";
   if (plan.kind === "series" && !plan.series && S.series) plan.series = S.series;   // else the server: the series not finished yet
   const { script, score, part, series } = await api.story({ kind: plan.kind, lang, series: plan.series, topic: plan.storyTopic,
-    idea: plan.idea, seconds: plan.seconds ? Math.max(20, Math.min(300, plan.seconds)) : undefined, note: plan.note, before: job.remakes?.slice(-1)[0]?.title, ...(plan.script ? { script: plan.script } : {}) });
+    idea: plan.idea, seconds: plan.seconds && !plan.script ? Math.max(20, Math.min(300, plan.seconds)) : undefined, note: plan.note, before: job.remakes?.slice(-1)[0]?.title, ...(plan.script ? { script: plan.script } : {}) });
   if (part) plan.part = part; if (series) plan.series = series;
   log(`story: "${script.title}" (${plan.kind}${part ? ` part ${part}` : ""}), scored ${score}/10`);
 
