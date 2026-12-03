@@ -8,7 +8,10 @@
  * `sampleRate` its rate. */
 export function songAnalysis(monoIn, sampleRate, opts){
   opts = opts || {};
-  const ALT_FAST = opts.altFast ?? 0.55;
+  // 0.62, not 0.55 (2026-12-03, all 6 benchmark sets): tabla kaharwa 84 (0.56 / 0.59 on a phone) and a bhajan speeding
+  // up (0.60) were counted twice too fast, half their cuts between the beats; phone fast_174 (0.65) and pop with triplet
+  // hats (0.67) really are the faster grid. Sets 3 and phone 3: 92.5 -> 99.7% and 93.7 -> 99.7%; no song worse.
+  const ALT_FAST = opts.altFast ?? 0.62;
   const JIT = opts.jit ?? 0.010;
   const DRUM_MIN = 0.7;
   // every song is read at 44.1 kHz: the frames below are counted in samples (512, 1024), so at a phone's or a browser's 48 kHz

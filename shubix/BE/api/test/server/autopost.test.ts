@@ -86,13 +86,13 @@ describe("the jobs' state", () => {
     expect((await J.changeAutopostJob(null, "2026-12-01-fbo", { action: "retry" })).retryNow).toBeGreaterThan(0);
     await expect(J.changeAutopostJob(null, "2026-12-01-wai", { action: "retry" })).rejects.toThrow(/not posted yet/);
   });
-  it("delete: a video not posted goes; a posted one stays", async () => {
+  it("delete: any video goes, a posted one too (the owner, 2026-12-03, #391)", async () => {
     const { version } = await J.getAutopostState();
     await J.putAutopostState(null, { version, state: { jobs: [job({ jobId: "2026-11-30-del" }), job({ jobId: "2026-11-29-pst", status: "posted" })], posts: [] } });
     expect(await J.deleteAutopostJob(null, "2026-11-30-del")).toEqual({ ok: true });
-    await expect(J.deleteAutopostJob(null, "2026-11-29-pst")).rejects.toThrow(/already posted/);
     await expect(J.deleteAutopostJob(null, "2026-11-30-del")).rejects.toThrow(/not found/);
-    expect((await J.getAutopostState()).state.jobs.map((j) => j.jobId)).toEqual(["2026-11-29-pst"]);
+    expect(await J.deleteAutopostJob(null, "2026-11-29-pst")).toEqual({ ok: true });
+    expect((await J.getAutopostState()).state.jobs.map((j) => j.jobId)).toEqual([]);
   });
   it("an unknown brand or job is refused", async () => {
     await expect(J.getAutopostState("../etc")).rejects.toThrow(/brand/);
