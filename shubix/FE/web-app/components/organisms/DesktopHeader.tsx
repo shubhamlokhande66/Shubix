@@ -45,9 +45,9 @@ export function DesktopHeader({ email, credits, admin, onSignOut, signedOut = fa
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={text("templates.headerSearch")} aria-label={text("templates.search")} className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted" />
       </form>
       <div className="ml-auto flex shrink-0 items-center gap-1.5 lg:gap-2.5">
-        {/* a narrow window (a tablet): search is an icon, the install pill waits for more room, the plan pill is its crown */}
+        {/* a narrow window (a tablet): search is an icon, the plan pill is its crown; the install pill only on a wide screen (at 1366 px it pushed the account button off) */}
         <a href="/templates" aria-label={text("templates.search")} title={text("templates.search")} className="grid h-10 w-10 place-items-center rounded-full text-foreground transition-colors hover:bg-surface-2 lg:hidden"><Icon name="search" size={19} /></a>
-        <span className="hidden lg:contents"><InstallBanner /></span>
+        <span className="hidden 2xl:contents"><InstallBanner /></span>
         <span className="contents xl:hidden"><ProPill plan={credits?.planName} planId={credits?.plan} compact /></span>
         <span className="hidden xl:contents"><ProPill plan={credits?.planName} planId={credits?.plan} /></span>
         {credits && (
