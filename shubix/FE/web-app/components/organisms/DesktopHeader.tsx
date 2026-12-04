@@ -12,7 +12,7 @@ import { LangSwitch, ThemeButton } from "@/components/molecules/LangSwitch";
 
 /** The computers' header (UI/ design): search the templates, the plan pill, the credits, the bell and the account
  * menu. Phones have the top bar instead (AppShell). */
-export function DesktopHeader({ email, credits, admin, onSignOut }: { email?: string; credits: { balance: number; planName: string; plan?: string } | null; admin: boolean; onSignOut?: () => void }) {
+export function DesktopHeader({ email, credits, admin, onSignOut, signedOut = false }: { email?: string; credits: { balance: number; planName: string; plan?: string } | null; admin: boolean; onSignOut?: () => void; signedOut?: boolean }) {
   const text = useText();
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -59,8 +59,13 @@ export function DesktopHeader({ email, credits, admin, onSignOut }: { email?: st
         <span className="hidden lg:contents"><LangSwitch /></span>
         <ThemeButton />
         <NotificationBell />
-        {/* the account menu: the person's initial, or a person when accounts are off (a local studio) */}
-        <MoreMenu
+        {/* signed out: Sign in and Start free, as on Home; signed in: the account menu (the person's initial, or a person when accounts are off) */}
+        {signedOut ? (
+          <span className="flex items-center gap-2">
+            <a href="/login" className="inline-flex h-10 items-center rounded-full border border-[color-mix(in_srgb,var(--accent)_35%,var(--line))] px-4 text-[13.5px] font-bold text-foreground transition-colors hover:border-accent hover:text-accent">{text("auth.signIn")}</a>
+            <a href="/create/music" className="hidden h-10 items-center rounded-full px-4 text-[13.5px] font-bold text-on-accent shadow-[0_10px_24px_-12px_var(--brand-glow)] transition-transform hover:-translate-y-px [background:var(--gold-gradient)] lg:inline-flex">{text("pricing.startFree")}</a>
+          </span>
+        ) : <MoreMenu
           items={menu}
           header={email ? (
             // who is signed in: the email (the avatar shows only its first letter), and the plan
@@ -83,7 +88,7 @@ export function DesktopHeader({ email, credits, admin, onSignOut }: { email?: st
               <Icon name="down" size={16} />
             </>
           }
-        />
+        />}
       </div>
     </header>
   );

@@ -946,12 +946,13 @@ async function songForMe(){
 $('mauto').addEventListener('click', () => songForMe(), SIG);
 // ?song=<library song id> (Explore: a trending song, the challenge's song): that song, loaded as if picked
 { const sid = new URLSearchParams(location.search).get('song');
-  if(sid && /^[0-9a-f]{24}$/.test(sid)) (async () => { try{
+  // after the studio has finished setting up (run at once, it used parts declared further down: "Cannot access … before initialization")
+  if(sid && /^[0-9a-f]{24}$/.test(sid)) setTimeout(async () => { try{
     const j = await (await apiFetch('/api/songs', { signal: ac.signal })).json().catch(() => ({})), s = (j.songs || []).find(x => x.id === sid); if(!s) return;
     const f = await apiFetch(s.url, { signal: ac.signal }); if(!f.ok) return;
     const blob = await f.blob(); await loadMusic(new File([blob], (s.name + (s.artist ? ' - ' + s.artist : '')).replace(/[\\/:*?"<>|]/g, '') + '.mp3', { type: blob.type || 'audio/mpeg' }));
     notify('Song: ' + s.name + (s.artist ? ' · ' + s.artist : ''));
-  }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('song from the link not loaded', err); } })(); }
+  }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('song from the link not loaded', err); } }, 600); }
 window.addEventListener('resize', ()=>{ drawMusic(); sources.forEach(drawSpark); drawTimeline(); }, SIG);
 
 /* =============== STEP 2: VIDEOS =============== */
@@ -8240,7 +8241,8 @@ $('safe').addEventListener('change', e=>{ showSafe = e.target.checked; redraw();
   if(fl && lb){ const sync = () => { const on = lb.querySelector('[aria-pressed="true"]'); for(const c of fl.children) c.setAttribute('aria-pressed', String(!!on && c.dataset.l === on.dataset.l)); };
     fl.addEventListener('click', e => { const c = e.target.closest('button'); const b = c && lb.querySelector('[data-l="' + CSS.escape(c.dataset.l) + '"]'); if(b) b.click(); sync(); }, SIG);
     new MutationObserver(sync).observe(lb, { attributes: true, subtree: true, childList: true, attributeFilter: ['aria-pressed'] }); sync(); } }
-{ const sw = $('fsmooth'); if(sw){ sw.checked = smoothAuto; sw.addEventListener('change', () => setSmoothAuto(sw.checked), SIG); } }
+// (reads the saved choice itself: smoothAuto is declared further down, and reading it here stopped the studio starting)
+{ const sw = $('fsmooth'); if(sw){ sw.checked = (() => { try { return localStorage.getItem('shubix.smoothSlow') !== '0'; } catch { return true; } })(); sw.addEventListener('change', () => setSmoothAuto(sw.checked), SIG); } }
 const MODE_HELP = {
   auto: 'Auto: the music decides. Calm parts get longer shots, drops and hits get effects.',
   ai: 'Shubix AI: Shubix watches your clips and listens to the song, then decides every cut, transition, effect, speed and camera move.',

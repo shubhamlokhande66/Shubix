@@ -17,7 +17,7 @@ import { ReviewPrompt } from "@/components/organisms/ReviewPrompt";
 import { Icon } from "@/components/atoms/Icon";
 import { Logo } from "@/components/atoms/Logo";
 import { GlobalActivity } from "@/components/molecules/GlobalActivity";
-import { LegalFooter } from "@/components/molecules/Legal";
+import { HomeFooter } from "@/components/organisms/home/HomeStory";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { BottomNav } from "@/components/molecules/BottomNav";
 import { ProPill } from "@/components/molecules/ProPill";
@@ -488,7 +488,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <main className={`min-w-0 flex-1 ${home ? "px-0 pt-0" : `px-4 pt-4 ${folded ? "md:ml-[76px]" : "md:ml-64"} md:px-8 md:pt-5`} md:transition-[margin] md:duration-300 md:pb-10 max-lg:has-[.fpost]:px-0! max-lg:has-[.fpost]:pt-0! ${tabs ? "pb-28" : "pb-10"}`}>
-        {!home && <DesktopHeader email={me.data?.user?.email} credits={credits} admin={adminLink} onSignOut={signOut} />}
+        {!home && <DesktopHeader email={me.data?.user?.email} credits={credits} admin={adminLink} onSignOut={signOut} signedOut={!!me.data?.authEnabled && !me.data?.user} />}
         {/* "Get the Shubix app" until it is installed (not over the studio while a Reel is made) */}
         <div className={home ? "w-full" : "mx-auto w-full max-w-6xl"}>
           {back && (
@@ -522,7 +522,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {children}
             </>
           )}
-          {!home && <LegalFooter className="mt-12 border-t border-border pt-5" />}
+          {/* the same footer as Home on every page (its link columns; the editor itself hides it, studio.css) */}
+          {!home && <div className="shell-foot -mx-4 mt-12 md:-mx-8"><HomeFooter features={features} /></div>}
         </div>
       </main>
     </div>
