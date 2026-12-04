@@ -5,10 +5,14 @@
  * make a talking Reel, otherwise the loudest clip's own sound becomes the song. */
 
 import { Button } from "./ui";
+import { loadTts, speakStory } from "@/lib/tts/client";
+import { needsSignIn, signInHere } from "@/lib/returnTo";
+import type { Card, Palette } from "./cards";
 
 type Work = { song: boolean; songReady: boolean; beats: boolean; pending: number; clips: number; shots: number; ai: boolean; dir: boolean; speech: boolean; exporting: boolean; exportP: number };
 type Studio = { work: Work; autoExport: () => Promise<Blob | null>; saveLast: () => void; autoSound: () => Promise<"talk" | "extract" | "none">;
-  storyRun: (text: string, voice: string, song: File | null, clips: File[], onStage: (stage: string, p: number) => void, per?: number) => Promise<void> };
+  storyRun: (text: string, voice: string, song: File | null, clips: File[], onStage: (stage: string, p: number) => void, per?: number,
+    opts?: { speakAll?: (s: string[]) => Promise<{ pcm: Float32Array; sr: number }[]>; cards?: (scenes: { a: number; b: number }[], dur: number, onP: (p: number) => void) => Promise<File[]> }) => Promise<void> };
 
 /** the sentences of a story: the engine speaks and captions the same ones (engine.ts storySentences) */
 const sentencesOf = (t: string) => (t.replace(/\s+/g, " ").match(/[^.!?।]+[.!?।]*/g) || []).map((s) => s.trim()).filter((s) => s.length > 1);
@@ -18,6 +22,8 @@ const EXAMPLES: [string, string][] = [
   ["Sunset in Goa", "The sun rises slowly over the calm sea in Goa. Fishermen push their colourful boats into the water. By noon, the beach is full of music and laughter. In the evening, the sky turns orange and pink. The day ends with lights shining on the waves."],
 ];
 type StoryStyle = { id: string; name: string; free: boolean };
+/** Story Maker's two looks: a picture for every scene, or Text & shapes (animated cards, cards.ts) */
+type Look = "pictures" | "text";
 
 /** AI Director work must settle before export; the outer 10-minute timeout remains the hard stop. */
 
@@ -29,6 +35,10 @@ const STAGES: [string, string][] = [
 const STORY_STAGES: [string, string][] = [
   ["pics", "Finding a picture for each scene"], ["voice", "Recording the narration"], ["clips", "Reading your clips and photos"], ["ai", "Building the scenes"],
   ["touch", "Touch-ups and captions"], ["video", "Making your video"],
+];
+const TEXT_STAGES: [string, string][] = [
+  ["plan", "Designing a card for each scene"], ["voice", "Recording the narration"], ["cards", "Animating the cards"], ["ai", "Building the scenes"],
+  ["touch", "Touch-ups"], ["video", "Making your video"],
 ];
 
 export function initAuto(root: HTMLElement): () => void {
@@ -68,18 +78,27 @@ export function initAuto(root: HTMLElement): () => void {
         </div>
         <div class="aocol">
           <div class="step">
+            <span class="aolabel">${ICON.spark}<span>Look</span></span>
+            <div class="aolooks" role="radiogroup" aria-label="How the story looks">
+              <button type="button" role="radio" class="aolook" data-look="pictures" aria-checked="true"><span class="aolookart aolookpic" aria-hidden="true"><i></i><i></i><i></i></span><b>Pictures</b><small>A picture for every scene, the words as captions</small></button>
+              <button type="button" role="radio" class="aolook" data-look="text" aria-checked="false"><span class="aolookart aolooktx" aria-hidden="true"><i>Big</i><em></em><u></u></span><b>Text &amp; shapes</b><small>Animated words, labels and shapes on moving colour</small></button>
+            </div>
+          </div>
+          <div class="step" id="aopicstep">
             <span class="aolabel">${ICON.pic}<span>Pictures</span></span>
             <div class="aostyles" id="aostyles" role="radiogroup" aria-label="Picture style"></div>
             <p class="aohint" id="aostylehint">Shubix finds a picture for every scene.</p>
           </div>
           <div class="step">
             <label class="aolabel" for="aovoice">${ICON.voice}<span>Narrator</span></label>
-            <select id="aovoice"></select>
+            <select id="aovoice"><option value="">Loading the voices…</option></select>
+            <p class="aohint" id="aovoicehint" hidden></p>
           </div>
         </div>
       </div>
       <button type="button" class="aobig" data-ao="clips"><span class="aoic aoic1">${ICON.clips}</span><span class="aotx"><b id="aoclipsh">Your clips</b><span id="aoclips">Videos or photos from your phone</span></span><span class="aochev">${ICON.chev}</span></button>
       <button type="button" class="aobig" data-ao="song"><span class="aoic aoic2">${ICON.song}</span><span class="aotx"><b>A song <em>optional</em></b><span id="aosong">Without one, your clips' own sound is used</span></span><span class="aochev">${ICON.chev}</span></button>
+      <p class="aoprice" id="aoprice" hidden></p>
       <p class="aonote">${ICON.spark}<span id="aonotetx">Your original videos stay on your phone. Selected preview frames may be sent securely for AI analysis.</span></p>
       <button type="button" class="${Button.primaryLarge} aogo" id="aogo" disabled>Make my Reel</button>
       <input type="file" id="aovfile" accept="video/*,image/*,.mov,.mp4,.m4v,.jpg,.jpeg,.png,.webp,.heic,.heif" multiple hidden><input type="file" id="aomfile" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav" hidden>
@@ -119,6 +138,7 @@ export function initAuto(root: HTMLElement): () => void {
     </div>`;
   root.appendChild(ov);
   let clips: File[] = [], songFile: File | null = null, running = false, url = "", mode: "auto" | "story" = "auto", style = "classical", styles: StoryStyle[] = [], off = 0, base = 0, credits: string[] = [];
+  let look: Look = "pictures", prices = { voice: 0, picture: 0 }, voicesAsked = false, signedOut = false;
   const isPhoto = (f: File) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|hei[cf])$/i.test(f.name);
   const ready = () => {
     if (mode !== "story") { $<HTMLButtonElement>("aogo").disabled = !clips.length; return; }
@@ -128,6 +148,25 @@ export function initAuto(root: HTMLElement): () => void {
     $<HTMLButtonElement>("aogo").disabled = $<HTMLTextAreaElement>("aotext").value.trim().length < 10;
     $("aostylehint").textContent = clips.length ? "Your own clips and photos are used instead of pictures." : styles.find((s) => s.id === style)?.free === false ? "Shubix makes a picture for every scene (uses credits)." : "Shubix finds a free picture for every scene.";
     root.querySelectorAll<HTMLButtonElement>("#aostyles button").forEach((b) => { b.disabled = !!clips.length; });
+    // Text & shapes: no pictures and no clips of your own (the cards are the video)
+    const text = look === "text";
+    $("aopicstep").hidden = text;
+    root.querySelectorAll<HTMLElement>('#aopick [data-ao="clips"]').forEach((b) => { b.hidden = text; });
+    root.querySelectorAll<HTMLElement>("[data-look]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.look === look)));
+    // what it costs, before Make: the narration once, an AI picture per scene (found pictures and cards cost nothing)
+    const scenes = Math.min(12, n), aiPics = !text && !clips.length && styles.find((s) => s.id === style)?.free === false ? scenes * prices.picture : 0, total = prices.voice + aiPics;
+    $("aoprice").hidden = !n || !total;
+    $("aoprice").textContent = `About ${total} credits: narration ${prices.voice}${aiPics ? ` + ${scenes} AI pictures ${aiPics}` : ""}. Never more than this.`;
+  };
+  /** the narrator's voices (the server's AI voices; signed out: none until signed in) */
+  const loadVoices = async () => {
+    if (voicesAsked) return; voicesAsked = true;
+    const sel = $<HTMLSelectElement>("aovoice"), hint = $("aovoicehint");
+    signedOut = await needsSignIn().catch(() => false);
+    const t = signedOut ? null : await loadTts();
+    if (t?.voices.length) { sel.innerHTML = t.voices.map((v) => `<option value="${v.key.replace(/"/g, "")}">${v.label.replace(/[<&]/g, "")}</option>`).join(""); sel.disabled = false; hint.hidden = true; }
+    else { sel.innerHTML = `<option value="">${signedOut ? "Sign in to choose a voice" : "No voices right now"}</option>`; sel.disabled = true; hint.hidden = false;
+      hint.textContent = signedOut ? "Making a story needs a free account: you sign in when you press Make." : "The voices could not be loaded. Check the internet and open this page again."; voicesAsked = signedOut ? false : voicesAsked; }
   };
   const drawStyles = () => {
     $("aostyles").innerHTML = styles.map((s) => `<button type="button" role="radio" class="aochip" aria-checked="${s.id === style}" data-st="${s.id}">${s.name}${s.free ? "" : " <em>AI</em>"}</button>`).join("");
@@ -135,12 +174,12 @@ export function initAuto(root: HTMLElement): () => void {
   };
   const loadStyles = async () => {
     styles = [{ id: "classical", name: "Classical painting", free: true }, { id: "photo", name: "Real photos", free: true }]; drawStyles();
-    try { const r = await fetch("/api/studio/story"); if (r.ok) { styles = (await r.json()).styles; drawStyles(); } } catch { /* the free styles stay */ }
+    try { const r = await fetch("/api/studio/story"); if (r.ok) { const j = await r.json(); styles = j.styles; if (j.prices) prices = j.prices; drawStyles(); } } catch { /* the free styles stay */ }
   };
   const pickMode = (m: "auto" | "story") => {
     mode = m; $("aostory").hidden = m !== "story";
     $("aotitle").textContent = m === "story" ? "Story Maker" : "Auto Reel";
-    $("aosub").textContent = m === "story" ? "Write your story and pick a voice. Shubix finds a picture for every scene, narrates it and adds the captions." : "Pick your clips. Shubix does the rest on this phone: cuts on the beat, best moments, framing, colour, sound.";
+    $("aosub").textContent = m === "story" ? "Write your story, pick a look and a voice. Shubix narrates it and shows it scene by scene: a picture for each, or animated words and shapes." : "Pick your clips. Shubix does the rest on this phone: cuts on the beat, best moments, framing, colour, sound.";
     $("aopick").classList.toggle("aowide", m === "story");
     root.querySelector<HTMLElement>("#aopick .aoback")!.hidden = m === "story"; // Story Maker's own page: the app's Back is there
     // a story: the clips, song and button go in the right column, under the pictures and the voice
@@ -149,11 +188,12 @@ export function initAuto(root: HTMLElement): () => void {
       (m === "story" ? side : pick).insertBefore(el, m === "story" ? null : $("aovfile"));
     $("aonotetx").textContent = m === "story" ? "Only your story's words are sent to find pictures. Narration and video are made on your phone." : "Original videos stay on your phone. Selected preview frames may be sent securely for AI analysis.";
     $("aoclipsh").innerHTML = m === "story" ? "Your own clips or photos <em>optional</em>" : "Your clips";
-    if (m === "story") { $("aoclips").textContent = "Instead of the pictures Shubix finds"; $("aosong").textContent = "Plays softly under the narration"; if (!styles.length) void loadStyles(); }
-    $("aolist").innerHTML = (m === "story" ? STORY_STAGES : STAGES).map(([k, t]) => `<li data-s="${k}">${t}</li>`).join("");
+    if (m === "story") { $("aoclips").textContent = "Instead of the pictures Shubix finds"; $("aosong").textContent = "Plays softly under the narration"; if (!styles.length) void loadStyles(); void loadVoices(); }
+    $("aolist").innerHTML = (m === "story" ? stories() : STAGES).map(([k, t]) => `<li data-s="${k}">${t}</li>`).join("");
     ready(); show("pick");
   };
 
+  const stories = () => (look === "text" ? TEXT_STAGES : STORY_STAGES);
   const show = (part: "pick" | "run" | "done" | null) => {
     ov.hidden = !part; root.classList.toggle("autoing", !!part);
     if (part) window.scrollTo({ top: 0 });
@@ -171,14 +211,22 @@ export function initAuto(root: HTMLElement): () => void {
   };
 
   async function run() {
-    const st = S(); if (!st || running || (!clips.length && mode !== "story")) return; running = true;
+    const st = S(); if (!st || running || (!clips.length && mode !== "story")) return;
+    // a story needs an account (its voice is the server's): sign in over this page, then it is made without pressing again
+    if (mode === "story" && (signedOut || !$<HTMLSelectElement>("aovoice").value)) {
+      if (signedOut) { signInHere(() => { signedOut = false; voicesAsked = false; void loadVoices().then(() => { if ($<HTMLSelectElement>("aovoice").value) void run(); }); }); return; }
+      $("aovoicehint").hidden = false; $("aovoicehint").textContent = "Choose a voice first."; return;
+    }
+    running = true;
     off = mode === "story" ? 1 : 0; base = 0; $("aopics").hidden = true; $("aopics").innerHTML = ""; $("aoposter").classList.remove("on"); $("aoposter").style.backgroundImage = "";
     $("aoeyebrow").textContent = mode === "story" ? "Making your story" : "Making your Reel";
     $("aokeep").textContent = mode === "story" ? "Keep this screen open: narration and video are made on your phone." : "Keep this screen open: original videos stay on your phone; selected preview frames may be sent for AI analysis.";
     show("run");
-    let per = 0; // a story told with Shubix's pictures: the sentences each picture covers
+    $("aolist").innerHTML = (mode === "story" ? stories() : STAGES).map(([k, t]) => `<li data-s="${k}">${t}</li>`).join("");
+    let per = 0, design: { per: number; cards: Card[]; palette: Palette } | null = null; // per: the sentences each picture (or card) covers
     try {
-      if (mode === "story" && !clips.length) { per = await findPictures(); base = 0.3; }
+      if (mode === "story" && look === "text") { design = await designCards(); per = design.per; base = 0.1; }
+      else if (mode === "story" && !clips.length) { per = await findPictures(); base = 0.3; }
       else setProg(0, mode === "story" ? STORY_STAGES[1][1] : STAGES[0][1], 0);
       root.querySelector<HTMLButtonElement>('#kind [data-k="music"]')?.click();
       // photos become short moving clips first (the same as Photos to Reel)
@@ -188,8 +236,9 @@ export function initAuto(root: HTMLElement): () => void {
         if (bad.length) window.dispatchEvent(new CustomEvent("shubix-toast", { detail: { kind: "error", text: photosUnread(bad) } }));   // one bad photo does not stop the Reel
         clips = out; }
       if (mode === "story") {
-        const names: Record<string, string> = { voice: "Recording the narration", song: "Setting the sound", clips: "Reading your clips" };
-        await st.storyRun($<HTMLTextAreaElement>("aotext").value, $<HTMLSelectElement>("aovoice").value, songFile, clips, (stage, p) => setProg(stage === "voice" ? 0.05 + 0.15 * p : stage === "song" ? 0.22 : 0.3, names[stage] || stage, stage === "clips" ? 1 : 0), per || undefined);
+        const names: Record<string, string> = { voice: "Recording the narration", song: "Setting the sound", clips: "Reading your clips", cards: "Animating the cards" };
+        const d = design, opts = { speakAll: (ss: string[]) => speakStory(ss, $<HTMLSelectElement>("aovoice").value), ...(d ? { cards: (scenes: { a: number; b: number }[], dur: number, onP: (p: number) => void) => animateCards(d, scenes, dur, onP) } : {}) };
+        await st.storyRun($<HTMLTextAreaElement>("aotext").value, $<HTMLSelectElement>("aovoice").value, songFile, clips, (stage, p) => setProg(stage === "voice" ? 0.05 + 0.15 * p : stage === "cards" ? 0.2 + 0.1 * p : stage === "song" ? 0.22 : 0.3, names[stage] || stage, stage === "cards" ? 1 : stage === "clips" ? 1 : 0), per || undefined, opts);
       } else {
         if (songFile) feed("mfile", [songFile]);
         feed("vfile", clips);
@@ -206,7 +255,7 @@ export function initAuto(root: HTMLElement): () => void {
         const rest = w.pending > 0 || !w.songReady || w.speech || !w.shots, aiBusy = w.ai || w.dir;
         const busy = rest || aiBusy;
         const stage = !w.songReady ? 0 : w.pending > 0 ? 1 : w.ai || w.dir || !w.shots ? 2 : w.speech || w.beats ? 3 : 3;
-        setProg(0.05 + 0.15 * songP + 0.3 * pClips + (w.shots ? 0.1 : 0) + (stage >= 3 ? 0.05 : 0), (mode === "story" ? STORY_STAGES[stage + 1] : STAGES[stage])[1], stage);
+        setProg(0.05 + 0.15 * songP + 0.3 * pClips + (w.shots ? 0.1 : 0) + (stage >= 3 ? 0.05 : 0), (mode === "story" ? stories()[stage + 1] : STAGES[stage])[1], stage);
         quiet = busy ? 0 : quiet + 1;
         if (quiet >= 3) break;   // all analysis and Director work settled before the export snapshot
         if (Date.now() - t0 > 10 * 60_000) throw new Error("This is taking too long. Try fewer or shorter clips.");
@@ -216,15 +265,40 @@ export function initAuto(root: HTMLElement): () => void {
       let blob: Blob | null = null; try { blob = await st.autoExport(); } finally { clearInterval(tick); }
       if (!blob) throw new Error("The video could not be made on this phone.");
       setProg(1, "Done", STAGES.length);
-      if (per) clips = []; // a new story finds new pictures
+      if (per) clips = []; // a new story finds new pictures (or cards)
       if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
       const v = $<HTMLVideoElement>("aovid"); v.src = url; show("done"); v.play().catch(() => {});
       const scenes = mode === "story" ? sentencesOf($<HTMLTextAreaElement>("aotext").value).length : 0;
       v.onloadedmetadata = () => { $("aometa").textContent = `${Math.round(v.duration)} s` + (scenes ? ` · ${scenes} scene${scenes > 1 ? "s" : ""}` : "") + " · 9:16"; };
-      $("aoreport").hidden = mode !== "story"; $("aocredits").hidden = !(per && credits.length); $("aocredlist").innerHTML = credits.map((c) => `<li>${c.replace(/[<&]/g, "")}</li>`).join("");
+      $("aoreport").hidden = mode !== "story"; $("aocredits").hidden = !(per && credits.length && !design); $("aocredlist").innerHTML = credits.map((c) => `<li>${c.replace(/[<&]/g, "")}</li>`).join("");
     } catch (err) {
       $("aostage").textContent = String((err as Error)?.message || err); $("aopct").textContent = "!";
     } finally { running = false; }
+  }
+
+  /** Text & shapes: Shubix AI designs a card for each scene (plain cards without it); the strip shows them at once */
+  async function designCards(): Promise<{ per: number; cards: Card[]; palette: Palette }> {
+    setProg(0.02, TEXT_STAGES[0][1], 0, true);
+    const r = await fetch("/api/studio/story", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sentences: sentencesOf($<HTMLTextAreaElement>("aotext").value), style, look: "text" }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 402) window.dispatchEvent(new CustomEvent("credits:needed", { detail: j?.error?.message }));
+    if (!r.ok || !Array.isArray(j.cards)) throw new Error(j?.error?.message || "Shubix could not design the cards right now. Try again.");
+    const { cardStill } = await import("./cards"), strip = $("aopics"); strip.hidden = false;
+    strip.innerHTML = (j.cards as Card[]).map((c, i) => `<span class="aopic ok" data-i="${i}" style="background-image:url('${cardStill(c, j.palette)}')"><b>${i + 1}</b></span>`).join("");
+    const poster = $("aoposter"); poster.style.backgroundImage = `url("${cardStill(j.cards[0], j.palette, 360)}")`; poster.classList.add("on");
+    setProg(0.1, TEXT_STAGES[1][1], 1, true);
+    return { per: j.per, cards: j.cards, palette: j.palette };
+  }
+  /** the cards as short videos, each as long as its scenes are spoken (known once the narration is made) */
+  async function animateCards(d: { per: number; cards: Card[]; palette: Palette }, scenes: { a: number; b: number }[], dur: number, onP: (p: number) => void): Promise<File[]> {
+    const { cardClip } = await import("./cards"), at = (j: number) => (j ? (scenes[j - 1].b + scenes[j].a) / 2 : 0), out: File[] = [], per = d.per || 1;
+    for (let g = 0; g < d.cards.length; g++) {
+      const first = g * per, last = Math.min(scenes.length, first + per) - 1; if (first > last) break;
+      const start = at(first), end = last < scenes.length - 1 ? at(last + 1) : dur, secs = end - start + (last === scenes.length - 1 ? 3 : 1);
+      setProg(0.2 + (0.1 * g) / d.cards.length, `Animating card ${g + 1} of ${d.cards.length}`, 2, true);
+      out.push(await cardClip(d.cards[g], d.palette, secs, start, `card-${g + 1}`)); onP((g + 1) / d.cards.length);
+    }
+    return out;
   }
 
   async function findPictures(): Promise<number> {
@@ -264,6 +338,8 @@ export function initAuto(root: HTMLElement): () => void {
     const ex = (e.target as HTMLElement).closest<HTMLElement>("[data-ex]"), sty = (e.target as HTMLElement).closest<HTMLElement>("[data-st]");
     if (ex) { $<HTMLTextAreaElement>("aotext").value = EXAMPLES[+ex.dataset.ex!][1]; ready(); return; }
     if (sty) { style = sty.dataset.st!; drawStyles(); return; }
+    const lk = (e.target as HTMLElement).closest<HTMLElement>("[data-look]");
+    if (lk) { look = lk.dataset.look === "text" ? "text" : "pictures"; if (look === "text") clips = []; $("aoclips").textContent = "Instead of the pictures Shubix finds"; $("aolist").innerHTML = stories().map(([k, t]) => `<li data-s="${k}">${t}</li>`).join(""); ready(); return; }
     const a = (e.target as HTMLElement).closest<HTMLElement>("[data-ao]")?.dataset.ao; if (!a) return;
     if (a === "close") show(null);
     else if (a === "clips") $("aovfile").click();

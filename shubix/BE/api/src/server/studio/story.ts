@@ -4,7 +4,8 @@ import { z } from "zod";
 import { getProvider } from "../ai";
 import { settings as cfg } from "../core/config";
 import { AppError, ValidationFailed } from "../core/errors";
-import { chargeOnce, refund } from "../credits";
+import { chargeOnce, costOf, refund } from "../credits";
+import { planCards } from "./storyCards";
 
 /** Story Maker from words alone: each sentence becomes a scene with a picture, found or made here, cheapest first:
  * a free-licence painting or photo on Wikimedia Commons, then free AI (Cloudflare FLUX, when connected), then paid AI
@@ -26,9 +27,12 @@ export const MAX_SCENES = 12;
 export const freeAi = () => Boolean(cfg.cloudflareAccountId && cfg.cloudflareApiToken);
 export const paidAi = () => (cfg.storyPaidImages === "gemini" && cfg.geminiApiKey ? "gemini" : cfg.storyPaidImages === "openai" && cfg.openaiApiKey ? "openai" : "");
 /** The styles this studio can show: the AI-only ones need the free or paid AI pictures connected. */
-export function storyOptions(aiPlan = true) {
+export async function storyOptions(aiPlan = true) {
   const ai = aiPlan && (freeAi() || !!paidAi()); // AI pictures: connected, and Shubix AI in the person's plan (Editor, Pro)
-  return { styles: ART_STYLES.filter((s) => s.commons || ai).map(({ id, name, commons }) => ({ id, name, free: !!commons })), aiPictures: ai, maxScenes: MAX_SCENES };
+  // what a story costs, shown before Make: the narration once per story, an AI picture per scene (free pictures cost nothing)
+  let prices = { voice: 0, picture: 0 };
+  try { prices = { voice: await costOf("story_render"), picture: await costOf("ai_picture") }; } catch { /* prices unreadable: the charge decides */ }
+  return { styles: ART_STYLES.filter((s) => s.commons || ai).map(({ id, name, commons }) => ({ id, name, free: !!commons })), aiPictures: ai, maxScenes: MAX_SCENES, looks: ["pictures", "text"], aiCards: aiPlan, prices };
 }
 
 // ------------------------------------------------------------------ the plan: what each scene shows
@@ -46,11 +50,15 @@ const simpleScene = (text: string): Scene => {
   return { text, visual: text, keywords: [...names, ...rest].slice(0, 4) };
 };
 /** Group the sentences into at most MAX_SCENES scenes (in order), then brief each. */
-export async function planStory(sentences: string[], style: string, ai = true) {
+export async function planStory(sentences: string[], style: string, ai = true, look: "pictures" | "text" = "pictures") {
   const s = sentences.map((x) => x.trim()).filter(Boolean).slice(0, 80);
   if (!s.length) throw new ValidationFailed("Write a few sentences first.", { code: "STORY_EMPTY" });
   const per = Math.ceil(s.length / MAX_SCENES), texts: string[] = [];
   for (let i = 0; i < s.length; i += per) texts.push(s.slice(i, i + per).join(" "));
+  if (look === "text") { // Text & shapes: an animated card per scene, no picture (storyCards.ts)
+    const c = await planCards(texts, ai);
+    return { scenes: texts.map((text) => ({ text, visual: "", keywords: [] as string[] })), characters: [] as { name: string; look: string }[], per, by: c.by, cards: c.cards, palette: c.palette };
+  }
   try {
     if (!ai) throw new Error("no Shubix AI on this plan"); // Free: the plain plan below (Shubix AI is Editor and Pro)
     const out = await getProvider("general").structured(SYSTEM, `Picture style: ${styleOf(style).name}.\nScenes:\n${texts.map((t, i) => `${i + 1}. ${t}`).join("\n")}`, PlanOut, { temperature: 0.4, maxOutputTokens: 2500 });
