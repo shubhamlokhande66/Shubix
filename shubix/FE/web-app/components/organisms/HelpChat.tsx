@@ -68,7 +68,7 @@ export function HelpChat({ raised = true, authPlacement = false }: { raised?: bo
         <section role="dialog" aria-label={text("help.title")}
           className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] animate-[helpsheet_.32s_cubic-bezier(.2,.8,.25,1)_both] flex-col overflow-hidden rounded-t-3xl border border-b-0 border-border bg-background pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_60px_rgba(20,10,40,.35)] md:inset-x-auto md:bottom-6 md:right-6 md:max-h-[min(78vh,640px)] md:w-[390px] md:animate-[helpcard_.28s_cubic-bezier(.2,.8,.25,1)_both] md:rounded-3xl md:border-b md:pb-0 md:shadow-[0_24px_70px_rgba(20,10,40,.35)]">
           <span className="absolute left-1/2 top-1.5 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-white/35 md:hidden" aria-hidden />
-          <header className="flex items-center gap-3 border-b border-white/10 bg-[radial-gradient(90%_160%_at_0%_0%,rgba(139,108,255,.45),transparent_60%),radial-gradient(70%_140%_at_100%_0%,rgba(255,79,154,.35),transparent_60%),#15121f] px-4 py-3.5 text-white">
+          <header className="flex items-center gap-3 border-b border-white/10 px-4 py-3.5 text-white" style={{ background: "radial-gradient(90% 160% at 0% 0%, rgba(139,108,255,.45), transparent 60%), radial-gradient(70% 140% at 100% 0%, rgba(255,79,154,.35), transparent 60%), #15121f" }}>
             <span className="grid size-9 shrink-0 place-items-center rounded-full [background:conic-gradient(from_210deg,#8b6cff,#ff4f9a,#ebc66e,#2fd6f0,#8b6cff)]"><Icon name="sparkle" size={18} /></span>
             <div className="min-w-0 flex-1">
               <b className="block text-[14.5px] leading-tight">{text("help.title")}</b>

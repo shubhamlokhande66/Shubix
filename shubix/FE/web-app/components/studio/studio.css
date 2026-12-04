@@ -3961,3 +3961,9 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
 body:has(.brs.editing) .shell-foot,body:has(.brs.fpost.made) .shell-foot{display:none}
 /* computers: Ask Shubix in the corner, the Help button above it (globals.css) */
 @media (min-width:1024px){ .brs.fopen .chatfab{right:24px;bottom:24px !important} }
+/* the chat's typing box grows with the text (engine chatFit): no scrollbar beside one line */
+.brs .chatform textarea{scrollbar-width:none;overflow-y:auto}
+.brs .chatform textarea::-webkit-scrollbar{display:none}
+/* the hint in the empty box stays on one line (it ends in … on a narrow phone) */
+.brs .chatform textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brs .chatform textarea:placeholder-shown{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
