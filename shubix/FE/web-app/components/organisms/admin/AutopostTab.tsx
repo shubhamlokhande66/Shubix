@@ -61,12 +61,23 @@ function AutopostSettingsCard() {
   const changed = times !== null && times.join() !== saved.join();
   const addTime = () => { if (!/^([01]\d|2[0-3]):(00|30)$/.test(add) || shown.includes(add) || shown.length >= 4) return; setTimes([...shown, add].sort()); setAdd(""); };
   const live = set.isPending && typeof set.variables?.live === "boolean" ? set.variables.live : !!q.data?.live;
+  const on = set.isPending && typeof set.variables?.on === "boolean" ? set.variables.on : q.data?.on !== false;
+  const stop = useMutation({ meta: { errorShown: true }, mutationFn: api.stopAutopost, onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin", "autopost-run"] }); void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] }); } });
+  // Off: nothing is made or posted (the schedule starts nothing; a video being made is stopped now)
+  const setOn = async (next: boolean) => {
+    if (!next && !(await confirmAction({ title: "Turn Autopost off?", body: "No video is made and nothing is posted until you turn it on again. A video being made right now is stopped.", ok: "Turn off", danger: true }))) return;
+    set.mutate({ on: next }, { onSuccess: () => { if (!next) stop.mutate(); } });
+  };
   const setLive = async (on: boolean) => {
     if (on && !(await confirmAction({ title: "Turn live posting on?", body: "From the next posting time, every approved video is posted to Instagram, Facebook and YouTube by itself, with the title and caption Shubix AI wrote.", ok: "Turn on" }))) return;
     set.mutate({ live: on });
   };
   return (
     <Card className="grid gap-4">
+      <div className={`grid gap-1 rounded-2xl border p-3.5 ${on ? "border-emerald-500/30 bg-emerald-500/5" : "border-red-500/35 bg-red-500/5"}`}>
+        <Toggle label="Autopost" on={on} disabled={q.isLoading || set.isPending} onChange={(v) => void setOn(v)}
+          hint={on ? "On: videos are made every morning at 6 and posted at the times below (when Live posting is on)." : "Off: no video is made and nothing is posted, by the schedule or by hand. Turn it on to start again."} />
+      </div>
       <Toggle label="Live posting" on={live} disabled={q.isLoading || set.isPending} onChange={(on) => void setLive(on)}
         hint={live ? "On: the videos are posted to Instagram, Facebook and YouTube at the times below." : "Off: the videos are made, nothing is posted (a dry run: the log says what it would post)."} />
       <div className="flex flex-wrap items-center gap-3">
@@ -114,15 +125,17 @@ function AutopostSettingsCard() {
           <span className="text-[12px] text-muted">The same run the schedule starts, at once, on {runner === "cloudflare" ? "Cloudflare" : "GitHub"}: a new video (it waits here for your approval), or the approved videos whose time has come posted.</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" disabled={now.isPending || q.isLoading} onClick={() => now.mutate("make")}>Make a video now</Button>
-          <Button size="sm" variant="secondary" disabled={now.isPending || q.isLoading} onClick={() => now.mutate("publish")}>Post now</Button>
+          <Button size="sm" variant="secondary" disabled={now.isPending || q.isLoading || !on} onClick={() => now.mutate("make")}>Make a video now</Button>
+          <Button size="sm" variant="secondary" disabled={now.isPending || q.isLoading || !on} onClick={() => now.mutate("publish")}>Post now</Button>
+          <Button size="sm" variant="danger" disabled={stop.isPending} onClick={async () => { if (await confirmAction({ title: "Stop it now?", body: "The video being made (or the posting) is stopped at once. It is not posted; it can be made again later.", ok: "Stop now", danger: true })) stop.mutate(); }}>Stop now</Button>
+          {stop.data && <span className="text-[12.5px] text-muted">{stop.data.message}</span>}
           {now.isPending && <Spinner />}
           {now.data && <span className="text-[12.5px] text-muted">{now.data.message}</span>}
           {now.data?.open && <a href={now.data.open} target="_blank" rel="noreferrer" className="text-[12.5px] font-semibold text-brand underline">Open Actions ↗</a>}
         </div>
         <RunStatusLine />
       </div>
-      {(q.isError || set.isError || now.isError) && <ErrorBanner message={errorMessage(q.error ?? set.error ?? now.error)} />}
+      {(q.isError || set.isError || now.isError || stop.isError) && <ErrorBanner message={errorMessage(q.error ?? set.error ?? now.error ?? stop.error)} />}
     </Card>
   );
 }
