@@ -26,7 +26,8 @@ it.skipIf(!OUT)("makes one Shubix video", async () => {
     if (!process.env[k]) { const v = fromFile(text, k) || fromFile(k === "OPENAI_API_KEY" ? qaText : envText, k); if (v) process.env[k] = v; }
   }
   const design = process.env.VIDEO_DESIGN ? fs.readFileSync(process.env.VIDEO_DESIGN, "utf8") : "";
-  for (const k of [...(design ? [] : ["OPENAI_API_KEY"]), "SARVAM_API_KEY", "AUTOPOST_KEY"]) if (!process.env[k]) throw new Error(`${k} is missing: set it in the environment (claude.ai cloud: the environment's variables)`);
+  const kind0 = process.env.VIDEO_KIND || "story", reelKind = ["before-after", "reel", "tip"].includes(kind0);
+  for (const k of [...(design || reelKind ? [] : ["OPENAI_API_KEY"]), "SARVAM_API_KEY", "AUTOPOST_KEY"]) if (!process.env[k]) throw new Error(`${k} is missing: set it in the environment (claude.ai cloud: the environment's variables)`);
   const API = (process.env.VIDEO_API || "https://api-qa.shubix.in").replace(/\/$/, "");
   const raw = globalThis.fetch;
   // a dropped connection (ECONNRESET, a laptop's Wi-Fi) is asked again up to 4 times
@@ -63,6 +64,37 @@ it.skipIf(!OUT)("makes one Shubix video", async () => {
     songs: async () => [], download: async () => { throw new Error("no song"); }, usedSong: async () => {},
     uploadVideo: async (_id: string, file: string) => { const f = path.join(OUT, `${kind}-${lang}.mp4`); fs.copyFileSync(file, f); return f; },
   };
+  // a Reel kind (before-after, reel, tip): the clips (qa's own, then free stock when a key is set) made into a real
+  // Shubix Reel by the studio in Chrome (Marketing/autopost brands/shubix/maker/studio.cjs on VIDEO_STUDIO, qa's site),
+  // the hook and points written by Claude (VIDEO_WORDS), the hook said by Sarvam
+  if (["before-after", "reel", "tip"].includes(kind)) {
+    const brandDir = path.resolve(__dirname, "../../../../Marketing/autopost/brands/shubix");
+    const config = JSON.parse(fs.readFileSync(path.join(brandDir, "brand.json"), "utf8"));
+    const { makeVideo, runMakerCommand } = await import("../../../../Marketing/autopost/src/make.mjs" as string);
+    const key = { "x-autopost-key": process.env.AUTOPOST_KEY || "" };
+    const get = async (p: string) => { const r = await real(p.startsWith("http") ? p : `${API}${p}`, { headers: key, signal: AbortSignal.timeout(300_000) }); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r; };
+    const w = process.env.VIDEO_WORDS ? JSON.parse(fs.readFileSync(process.env.VIDEO_WORDS, "utf8")) : null;
+    const reelApi = {
+      clips: async () => ((await (await get("/api/autopost/clips")).json()) as { clips: unknown[] }).clips,
+      songs: async () => ((await (await get("/api/autopost/songs")).json()) as { songs: unknown[] }).songs,
+      download: async (p: string, to: string) => { fs.writeFileSync(to, Buffer.from(await (await get(p)).arrayBuffer())); return to; },
+      usedSong: async () => {}, usedClip: async () => {},
+      voice: api.voice,
+      ...(w ? { words: async () => ({ words: w }) } : {}),
+      uploadVideo: async (id: string, file: string) => { const f = path.join(OUT, `${kind}-${lang}${id.endsWith("nomusic") ? "-nomusic" : ""}.mp4`); fs.copyFileSync(file, f); return f; },
+    };
+    const env = { ...process.env, BASE: process.env.VIDEO_STUDIO || "https://qa.shubix.in", CHANNEL: process.env.CHANNEL || "chrome" };
+    const plan = { kind, lang: lang === "hindi" ? "hinglish" : lang, topic: process.env.VIDEO_TOPIC || "", hook: "result-first", length: process.env.VIDEO_LENGTH || "13-20s" };
+    const made = await makeVideo({ job: { jobId: "video", plan }, config, api: reelApi, env, tmp, runMaker: runMakerCommand(config.maker, brandDir, env), log: (m: string) => console.log(m) });
+    const cost = `voice ${chars} letters (Sarvam about Rs ${(chars * 30 / 10000).toFixed(2)})`;
+    fs.writeFileSync(path.join(OUT, "done.txt"), `${made.videoUrl}
+${made.seconds} s
+song: ${made.song.name}${made.song.credit ? ` (${made.song.credit})` : ""}${made.noYoutube ? " - NOT for YouTube" : ""}
+${cost}
+`);
+    console.log("DONE", made.videoUrl, made.seconds, cost);
+    return;
+  }
   const job = { jobId: "video", plan: { kind, lang, seconds: Number(process.env.VIDEO_SECONDS || 30), ...(process.env.VIDEO_IDEA ? { idea: process.env.VIDEO_IDEA } : {}), ...(script ? { script } : {}) } };
   const r = await story.makeStory({ job, config: { handle: "@shubix.studio", stories: {} }, api, tmp, log: (m: string) => console.log(m), renderCartoon: kind === "comedy" ? renderCartoon : null });
   const cost = `AI script Rs ${((tin * 0.25 + tout * 2) / 1e6 * 87).toFixed(2)} (gpt-5-mini) + voice ${chars} letters (Sarvam about Rs ${(chars * 30 / 10000).toFixed(2)})`;

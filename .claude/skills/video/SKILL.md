@@ -39,6 +39,20 @@ Before making it, score the script out loud against this list. Rewrite until eve
 5. **The point in one closing line**, the reason to download, before "Free on shubix.in".
 6. **No filler:** each line moves the story. 55 to 75 words.
 
+## Reel kinds (before-after, reel, tip): no script, no scenes
+
+- **What they show:** the real Shubix Reel made from clips. `before-after` = the raw clips (BEFORE) then the Reel (AFTER),
+  13 to 20 s. Use them often: they prove the app works.
+- **Clips:** qa's own clips (Admin → Autopost → Clips) first, then free stock when `PEXELS_API_KEY` or
+  `PIXABAY_API_KEY` is set. Never the owner's personal videos.
+- **Song:** qa's songs, royalty-free first.
+- **Words:** write `$D/words.json` yourself, then pass `VIDEO_WORDS="$D/words.json"` and skip steps 2 and 3:
+  `{"title", "hook": {"screen": "<max 6 words>", "say": "<Devanagari line>"}, "points": [], "caption", "hashtags"}`.
+- **Run:** `VIDEO_KIND=before-after`. The studio runs in Chrome against qa's website:
+  - laptop: `PLAYWRIGHT=<path to playwright-core>`, with the installed Chrome (`CHANNEL=chrome`);
+  - cloud: `npx playwright install chromium` once, `CHANNEL=chromium`.
+- **Timing:** about 10 to 20 minutes.
+
 ## 3. Design the scenes yourself (no OpenAI)
 
 Write `$D/design.json` in the `StoryScript` shape (`shubix/BE/api/src/server/autopostStory.ts`; a finished example is
@@ -65,7 +79,7 @@ cd shubix/BE/api && VIDEO_OUT="$D" VIDEO_DESIGN="$D/design.json" VIDEO_KIND=<kin
 - **Pictures:** qa's `/api/autopost/picture`, sent as the owner's make, so it works while Autopost is Off.
 - **Network drop** ("could not be reached"): run it again once.
 - **First run in a cloud session:** `cd shubix && pnpm install`, and ffmpeg (`apt-get install -y ffmpeg` if
-  `ffmpeg -version` fails).
+  `ffmpeg -version` fails); for Reel kinds also `npx playwright install --with-deps chromium`.
 - **Script check:** the check is yours (step 2's list). OpenAI's scorer runs only on the `VIDEO_SCRIPT` road.
 
 ## 5. Check and hand over
