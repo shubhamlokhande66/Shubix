@@ -87,6 +87,7 @@ const ROWS: Row[] = [
   ["Cinematic", "सिनेमैटिक", "सिनेमॅटिक"],
   ["Smooth slow motion", "स्मूद स्लो मोशन", "स्मूद स्लो मोशन"],
   ["Slowed shots glide instead of stepping", "धीमे शॉट अटकने की बजाय सरकते हैं", "स्लो शॉट अडखळण्याऐवजी सरकतात"],
+  ["Shubix songs", "Shubix के गाने", "Shubix ची गाणी"],
   ["Style found", "स्टाइल मिला", "स्टाइल सापडली"],
   ["Cuts", "कट", "कट"],
   ["Pace", "रफ़्तार", "वेग"],

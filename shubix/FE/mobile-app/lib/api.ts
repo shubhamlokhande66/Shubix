@@ -39,6 +39,8 @@ export interface Explore {
 
 export const mobileApi = {
   explore: () => api.request<Explore>("/api/explore"),
+  /** Shubix's song library (Admin → Songs) */
+  librarySongs: () => api.request<{ songs: { id: string; name: string; artist: string; licence: string; moods: string[]; bpm: number | null; dur: number; url: string }[] }>("/api/songs"),
   exploreLike: (id: string) => api.request<{ liked: boolean; likes: number }>(`/api/explore/${encodeURIComponent(id)}/like`, { method: "POST" }),
   me: () => api.auth.me(),
   /** the sign-in rules (Administration → Settings → Sign-in rules): the pages open before signing in, as on the website */

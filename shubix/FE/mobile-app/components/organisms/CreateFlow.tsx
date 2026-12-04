@@ -15,6 +15,10 @@ import { clock } from "@mobile/utils";
 import { forgetSong, type Song } from "../../lib/songs";
 import { useThumb } from "../../lib/thumbs";
 import { GetSongs } from "../molecules/GetSongs";
+import { useQuery } from "@tanstack/react-query";
+import { mobileApi } from "../../lib/api";
+import { fetchWithToken } from "../../lib/device";
+import { songLength } from "../../lib/songs";
 
 /** The website's phone Create flow (FE/web-app/components/studio/flow.ts and markup.ts), one screen at a time: the
  * intro, Choose Music, Adjust Music, Add Your Clips and Analysing. The words are the studio's (Admin → CMS → Create
@@ -92,6 +96,40 @@ export function FlowIntro({ kind }: { kind: FlowKind }) {
 
 /** Choose Music: Choose song (a spinner while it is read), what can be chosen, and the recent songs as cards.
  * Copy a Reel: the Reel to copy instead (its sound is the song), or a different song. */
+/** Shubix's song library in the song step (the mockup "Pick a song"): name, BPM and mood; a tap downloads it and uses it. */
+function LibrarySongs({ busy, song, onPick }: { busy: boolean; song: Song | null; onPick: (s: Song) => void }) {
+  const words = useStudioText();
+  const q = useQuery({ queryKey: ["library-songs"], queryFn: mobileApi.librarySongs, staleTime: 300_000, retry: false });
+  const [getting, setGetting] = useState("");
+  const list = (q.data?.songs ?? []).slice(0, 8);
+  if (!list.length) return null;
+  const use = async (s: (typeof list)[number]) => {
+    if (busy || getting) return; setGetting(s.id);
+    try { const uri = await fetchWithToken(mobileApi.absoluteAsset(s.url), `song-${s.id}.mp3`); onPick({ uri, name: s.artist ? `${s.name} - ${s.artist}` : s.name, duration: s.dur || (await songLength(uri)) }); }
+    catch { /* the picker's own message shows on the next try */ }
+    finally { setGetting(""); }
+  };
+  return (
+    <View className="gap-2">
+      <Label>{words("Shubix songs")}</Label>
+      {list.map((s) => {
+        const on = !!song && song.name.startsWith(s.name);
+        return (
+          <Pressable key={s.id} onPress={() => void use(s)} disabled={busy || !!getting} accessibilityRole="button" accessibilityState={{ selected: on }}
+            className={`flex-row items-center gap-3 rounded-2xl border px-3 py-2.5 active:opacity-80 ${on ? "border-accent bg-accent/10" : "border-foreground/10 bg-surface"}`}>
+            <View className="h-10 w-10 items-center justify-center rounded-xl bg-accent/15"><Text className="text-[18px] text-accent">♪</Text></View>
+            <View className="min-w-0 flex-1">
+              <Text numberOfLines={1} className="text-[14px] font-bold text-foreground">{s.name}{s.artist ? ` · ${s.artist}` : ""}</Text>
+              <Text numberOfLines={1} className="text-[12px] text-muted">{[s.bpm ? `${s.bpm} BPM` : "", s.moods[0] ?? "", s.dur ? clock(s.dur) : ""].filter(Boolean).join(" · ")}</Text>
+            </View>
+            {getting === s.id ? <ActivityIndicator /> : on ? <Icon name="check" size={18} color="accent" /> : <Icon name="plus" size={18} color="muted" />}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRecent, onForget }: { kind: FlowKind; song: Song | null; recent: Song[]; busy: boolean; onPick: () => void; onPickReel: () => void; onRecent: (s: Song) => void; onForget: (uri: string) => void }) {
   const words = useStudioText();
   return (
@@ -112,6 +150,8 @@ export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRec
         {/* most people have the song only in a video (a Reel they saved, a WhatsApp video): its sound is the song (the review with ChatGPT, 2026-11-20) */}
         {kind !== "copy" && <Button full variant="secondary" icon="video" disabled={busy} title={words("Use the song from a video")} onPress={onPickReel} />}
         {kind !== "copy" && <Text className="text-[12.5px] leading-[18px] text-muted">{words("A Reel you saved, a WhatsApp video, any video on your phone: Shubix uses its sound. Only its sound is used, not the video.")}</Text>}
+        {/* the mockup "PhoneMake": Shubix's own songs (Admin → Songs), one tap to use */}
+        {kind !== "copy" && <LibrarySongs busy={busy} song={song} onPick={onRecent} />}
         {/* no song yet: where to find one (Instagram trending, free songs), saved on the phone, then Add your song */}
         <GetSongs disabled={busy} />
         {recent.length > 0 && (
