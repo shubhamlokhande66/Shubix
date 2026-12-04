@@ -3330,6 +3330,14 @@ $('asktoggle').addEventListener('click', () => askBar(!$('askbar').classList.con
 $('chatfab').addEventListener('click', () => inSteps() ? askBar(true) : chatOpen(true), SIG);
 $('chatcard').addEventListener('click', () => inSteps() ? askBar(true) : chatOpen(true), SIG); // computers: the card under the Reel Preview
 $('askbar').addEventListener('submit', e => { e.preventDefault(); askFromBar($('askin').value); }, SIG);
+// the mic in the Ask Shubix bar: the chat's own voice typing (below), heard words go to Shubix as if typed in the bar
+{ const am = $('askmic'), cm = $('chatmic');
+  if(am && cm){
+    const sync = () => { const on = cm.getAttribute('aria-pressed') === 'true'; am.hidden = cm.hidden; am.setAttribute('aria-pressed', String(on)); am.classList.toggle('on', on); $('askin').placeholder = on ? 'Listening… speak now' : 'e.g. Fast cuts, or type / for commands'; };
+    new MutationObserver(sync).observe(cm, { attributes: true, attributeFilter: ['hidden', 'aria-pressed'] });
+    am.addEventListener('click', () => { if(chatWaiting) return; askBar(true, false); $('askbar').classList.add('talking'); cm.click(); }, SIG);
+    sync();
+  } }
 $('askchips').addEventListener('click', e => { const b = e.target.closest('button'); if(b) askFromBar(b.dataset.say); }, SIG);
 $('chatclose').addEventListener('click', () => chatOpen(false), SIG);
 $('chatform').addEventListener('submit', e => { e.preventDefault(); chatSend($('chatin').value); }, SIG);

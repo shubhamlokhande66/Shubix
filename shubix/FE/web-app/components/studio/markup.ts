@@ -149,6 +149,7 @@ export const STUDIO_HTML = `
     <div class="askbody" id="askbody">
     <div class="chatfield askfield">
       <input id="askin" maxlength="300" autocomplete="off" placeholder="e.g. Fast cuts, or type / for commands">
+      <button type="button" class="askmic" id="askmic" aria-label="Speak instead of typing" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <button type="submit" class="${Button.iconPrimary} size-9" aria-label="Ask Shubix"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
     </div>
     <div class="askchips" id="askchips"><span>Try:</span>
