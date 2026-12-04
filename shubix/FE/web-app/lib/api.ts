@@ -252,7 +252,7 @@ export interface AutopostAi {
   prices: { model: string; input: number; output: number }[]; rupeesPerDollar: number;
   voiceModel: string; voices: { name: string; about: string; gender: "male" | "female"; on: boolean }[]; maleVoice: string; femaleVoice: string;
 }
-export interface AutopostSettings { runner: "github" | "cloudflare"; times: string[]; live: boolean; updatedAt: number | null }
+export interface AutopostSettings { runner: "github" | "cloudflare"; times: string[]; live: boolean; /** Autopost On (false: nothing made or posted) */ on: boolean; updatedAt: number | null }
 export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string | number | boolean>; remakeNote?: string; remakes?: { title?: string; comment?: string; at: number }[]; title?: string; caption?: string; hook?: string; videoUrl?: string; noMusicUrl?: string; say?: string; seconds?: number; error?: string; retryNow?: number;
   /** posted on every platform: its files were taken off the storage */
   videoGone?: boolean;
@@ -446,7 +446,9 @@ export const api = {
   /** Admin → Autopost → Run now: what is running on Cloudflare now, its stage, and how the last run ended */
   autopostRunStatus: () => request<AutopostRunStatus>("/api/admin/autopost/run"),
   runAutopostNow: (what: "make" | "publish") => request<{ started: boolean; on: AutopostSettings["runner"]; open?: string; message: string }>("/api/admin/autopost/run", { method: "POST", body: JSON.stringify({ what }) }, 120_000),
-  setAutopostSettings: (v: { runner?: AutopostSettings["runner"]; times?: string[]; live?: boolean }) => request<AutopostSettings>("/api/admin/autopost/runner", { method: "PUT", body: JSON.stringify(v) }),
+  /** Admin → Autopost → Stop now: the video being made (or the posting run) stopped at once */
+  stopAutopost: () => request<{ stopped: boolean; message: string }>("/api/admin/autopost/stop", { method: "POST" }, 90_000),
+  setAutopostSettings: (v: { runner?: AutopostSettings["runner"]; times?: string[]; live?: boolean; on?: boolean }) => request<AutopostSettings>("/api/admin/autopost/runner", { method: "PUT", body: JSON.stringify(v) }),
   deleteAutopostJob: (id: string) => request<{ ok: boolean }>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
   autopostPlan: (month: string) => request<{ plan: AutopostPlan | null }>(`/api/admin/autopost/plan?month=${encodeURIComponent(month)}`),
   makeAutopostPlan: (v: { month: string; ask?: string }) => request<{ plan: AutopostPlan }>("/api/admin/autopost/plan", { method: "POST", body: JSON.stringify(v) }, 660_000),

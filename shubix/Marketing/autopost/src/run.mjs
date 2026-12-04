@@ -190,7 +190,10 @@ async function main() {
   // the posting times set in Admin → Autopost ("13:00", "19:30"), over brand.json's hours: plans go to them, and the
   // hour learned is chosen among them
   // Admin → Autopost → Live posting decides whether anything is posted (off: a dry run); not read: brand.json's (dry)
-  if (api?.settings) try { const S = await api.settings(); if (typeof S.live === "boolean") { config.dryRun = !S.live; log(`live posting: ${S.live ? "on" : "off (dry run)"}`); }
+  if (api?.settings) try { const S = await api.settings();
+    // Admin → Autopost Off: nothing is made or posted (the run ends here)
+    if (S.on === false && ["make", "publish", "collect"].includes(cmd)) { log("Autopost is off (Admin → Autopost): nothing made or posted"); return; }
+    if (typeof S.live === "boolean") { config.dryRun = !S.live; log(`live posting: ${S.live ? "on" : "off (dry run)"}`); }
     const t = S.times; if (Array.isArray(t) && t.length) { const hs = t.map(toHour).filter((h) => h >= 0 && h < 24);
     if (hs.length) { config.hours = hs; config.choices = { ...config.choices, hour: hs.map(hourLabel) }; } } }
   catch (e) { log(`posting times not read (${e.message}): brand.json's`); }

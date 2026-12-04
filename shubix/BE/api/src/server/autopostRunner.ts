@@ -15,28 +15,38 @@ import { getAutopostState } from "./autopostJobs";
 export const RUNNERS = ["github", "cloudflare"] as const;
 export type Runner = (typeof RUNNERS)[number];
 const TIME = /^([01]\d|2[0-3]):(00|30)$/, DEFAULT_TIMES = ["13:00", "19:00"], DAY = 86_400_000;
-/** live: Admin → Autopost → Live posting. Off (the default): the videos are made, nothing is posted (a dry run) */
-interface Doc { _id: string; runner?: Runner; times?: string[]; live?: boolean; updatedAt: Date }
+/** live: Admin → Autopost → Live posting. Off (the default): the videos are made, nothing is posted (a dry run)
+ * paused: Admin → Autopost → Autopost Off. Nothing is made and nothing is posted: the schedulers start no run, the maker
+ * stops at its start, and the AI steps a running make asks for are refused, so a video being made stops at its next step */
+interface Doc { _id: string; runner?: Runner; times?: string[]; live?: boolean; paused?: boolean; updatedAt: Date }
 const col = async () => (await mainDb()).collection<Doc>("autopost_settings");
 
-export async function getAutopostSettings(): Promise<{ runner: Runner; times: string[]; live: boolean; updatedAt: number | null }> {
+export async function getAutopostSettings(): Promise<{ runner: Runner; times: string[]; live: boolean; on: boolean; updatedAt: number | null }> {
   const d = await (await col()).findOne({ _id: "settings" });
   const times = (d?.times ?? []).filter((t) => TIME.test(t));
-  return { runner: d?.runner && RUNNERS.includes(d.runner) ? d.runner : "github", times: times.length ? times : DEFAULT_TIMES, live: d?.live === true, updatedAt: d?.updatedAt ? d.updatedAt.getTime() : null };
+  return { runner: d?.runner && RUNNERS.includes(d.runner) ? d.runner : "github", times: times.length ? times : DEFAULT_TIMES, live: d?.live === true, on: d?.paused !== true, updatedAt: d?.updatedAt ? d.updatedAt.getTime() : null };
 }
 
 export const SettingsIn = z.object({
   runner: z.enum(RUNNERS).optional(),
   times: z.array(z.string().regex(TIME, "A time on the hour or the half hour, like 13:00 or 19:30.")).min(1).max(4).optional(),
   live: z.boolean().optional(),
+  on: z.boolean().optional(),
 });
 export async function setAutopostSettings(v: z.infer<typeof SettingsIn>) {
   const set: Partial<Doc> = { updatedAt: new Date() };
   if (v.runner) set.runner = v.runner;
   if (v.times) set.times = [...new Set(v.times)].sort();
   if (typeof v.live === "boolean") set.live = v.live;
+  if (typeof v.on === "boolean") set.paused = !v.on;
   await (await col()).updateOne({ _id: "settings" }, { $set: set }, { upsert: true });
   return getAutopostSettings();
+}
+
+/** Autopost Off (Admin): the maker's AI steps (script, words, voice, pictures, trends, plan) are refused, so nothing
+ * is made and a video being made stops at its next step */
+export async function requireAutopostOn() {
+  if (!(await getAutopostSettings()).on) throw new AppError("Autopost is off (Admin → Autopost): nothing is made or posted.", { code: "AUTOPOST_OFF", status: 423 });
 }
 
 /** Is there work for a publish run now: an approved video whose time has come (not a day late), or a post a day or a
@@ -85,7 +95,8 @@ export const RunNowIn = z.object({ what: z.enum(["make", "publish"]) });
  *    repository). Without the token, the Actions page is given back to start it there ("Run workflow").
  */
 export async function runAutopostNow(what: "make" | "publish"): Promise<{ started: boolean; on: Runner; open?: string; message: string }> {
-  const { runner } = await getAutopostSettings();
+  const { runner, on } = await getAutopostSettings();
+  if (!on) throw new AppError("Autopost is off: turn it on to make or post a video.", { code: "AUTOPOST_OFF", status: 423 });
   const word = what === "make" ? "A video is being made" : "Due videos are being posted";
   if (runner === "cloudflare") {
     const url = env("AUTOPOST_WORKER_URL", "").replace(/\/$/, ""), key = env("AUTOPOST_KEY", "");
@@ -105,6 +116,30 @@ export async function runAutopostNow(what: "make" | "publish"): Promise<{ starte
   }).catch(() => null);
   if (!r || r.status !== 204) return { started: false, on: runner, open: ACTIONS, message: "GitHub did not start it: open Actions → Autopost → Run workflow." };
   return { started: true, on: runner, open: ACTIONS, message: `${word} on GitHub (it starts in a minute; a video takes 20-30 minutes).` };
+}
+
+/**
+ * Admin → Autopost → Stop now: the video being made (or the posting run) is stopped at once.
+ *  - Cloudflare: the Worker shuts the box down (POST /stop).
+ *  - GitHub: the Autopost workflow's runs still going are cancelled (GITHUB_DISPATCH_TOKEN).
+ * With Autopost Off as well, nothing starts again until it is turned on.
+ */
+export async function stopAutopostNow(): Promise<{ stopped: boolean; message: string }> {
+  const { runner } = await getAutopostSettings();
+  if (runner === "cloudflare") {
+    const url = env("AUTOPOST_WORKER_URL", "").replace(/\/$/, ""), key = env("AUTOPOST_KEY", "");
+    if (!url || !key) throw new AppError("Cloudflare Autopost is not set up on this server (AUTOPOST_WORKER_URL).", { code: "AUTOPOST_NO_WORKER", status: 503 });
+    const r = await fetch(`${url}/stop`, { method: "POST", headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(60_000) }).catch(() => null);
+    if (!r?.ok) return { stopped: false, message: "Cloudflare did not stop it now. With Autopost Off, it stops at its next step by itself." };
+    return { stopped: true, message: "Stopped: the video being made is cancelled." };
+  }
+  const token = env("GITHUB_DISPATCH_TOKEN", "");
+  if (!token) return { stopped: false, message: "Open Actions → Autopost and cancel the run there. With Autopost Off, it stops at its next step by itself." };
+  const h = { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "shubix-admin" };
+  const list = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/autopost.yml/runs?per_page=10`, { headers: h, signal: AbortSignal.timeout(30_000) }).then((r) => r.ok ? r.json() : null).catch(() => null) as { workflow_runs?: { id: number; status: string }[] } | null;
+  const going = (list?.workflow_runs ?? []).filter((x) => x.status !== "completed");
+  for (const x of going) await fetch(`https://api.github.com/repos/${REPO}/actions/runs/${x.id}/cancel`, { method: "POST", headers: h, signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  return { stopped: going.length > 0, message: going.length ? "Stopped: the running Autopost job is cancelled." : "Nothing was running." };
 }
 
 /** where a running job has got to, in words, from the box's own log (its last line that says a stage). No file names,
