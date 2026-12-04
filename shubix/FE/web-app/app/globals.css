@@ -26,4 +26,15 @@ body:has([data-spinner], :is(button, [role="button"], a)[aria-busy="true"], #rwa
 @keyframes helpsheet { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes helpcard { from { opacity: 0; transform: translateY(24px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes helpfade { from { opacity: 0; } to { opacity: 1; } }
+/* the Help button (December 2026): a colour ring that turns round a dark glass button, and a soft pulse */
+@property --helpang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.helpfab { padding: 2.5px; background: conic-gradient(from var(--helpang), #8b6cff, #ff4f9a, #ebc66e, #2fd6f0, #8b6cff); box-shadow: 0 16px 36px -12px rgba(139,108,255,.75), 0 8px 22px -12px rgba(255,79,154,.6); animation: helpturn 5s linear infinite, helppulse 2.6s ease-out infinite; }
+.helpfab-in { background: radial-gradient(80% 80% at 30% 20%, #2a2140, #121019); }
+.helpfab-in svg { filter: drop-shadow(0 2px 6px rgba(139,108,255,.6)); }
+@keyframes helpturn { to { --helpang: 360deg; } }
+@keyframes helppulse { 0% { box-shadow: 0 16px 36px -12px rgba(139,108,255,.75), 0 0 0 0 rgba(139,108,255,.45); } 70%, 100% { box-shadow: 0 16px 36px -12px rgba(139,108,255,.75), 0 0 0 14px rgba(139,108,255,0); } }
+@media (prefers-reduced-motion: reduce) { .helpfab { animation: none; } }
+/* on the Create steps Ask Shubix floats bottom right: Help sits above it on computers, and gives it the corner on phones */
+@media (min-width: 1024px) { body:has(.brs.fopen) .helpfab { bottom: 96px; } }
+@media (max-width: 1023px) { body:has(.brs.fopen) .helpfab, body:has(.brs.fpost) .helpfab { display: none; } }
 

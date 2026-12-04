@@ -725,12 +725,12 @@ export const STUDIO_HTML = `
   </div>
 </div>
 <!-- Ask Shubix: tell the AI in your own words how the Reel should be; it edits the Reel that way (engine.ts, chat) -->
-<button type="button" class="chatfab" id="chatfab" aria-expanded="false" aria-controls="chatbox">${IC.spark}<span>Ask Shubix</span></button>
+<button type="button" class="chatfab" id="chatfab" aria-expanded="false" aria-controls="chatbox" aria-label="Ask Shubix AI"><i class="chatfabo" aria-hidden="true">${IC.spark}</i><span>Ask Shubix</span><em aria-hidden="true">AI</em></button>
 <section class="chatbox" id="chatbox" role="dialog" aria-labelledby="chath" hidden>
   <span class="chatgrab" aria-hidden="true"></span>
   <div class="chath">
     <span class="chatorb" aria-hidden="true">${IC.spark}</span>
-    <span class="chatttl"><b id="chath">Ask Shubix</b><small>Your AI editor · changes this Reel</small></span>
+    <span class="chatttl"><b id="chath">Ask Shubix <em>AI</em></b><small><i class="chatlive" aria-hidden="true"></i>Your AI editor · changes this Reel</small></span>
     <button type="button" class="${Button.close} shrink-0" id="chatclose" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="chatlog" id="chatlog" aria-live="polite"></div>
