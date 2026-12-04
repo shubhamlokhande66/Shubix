@@ -424,7 +424,7 @@ export function FlowAnalyse({ pct, done, status, title = "Analysing Clips", step
   return (
     <View className="items-center gap-4 py-2">
       <View className="flex-row items-center gap-2 rounded-full border border-[#2ee6b0]/30 bg-[#2ee6b0]/12 px-3 py-1.5"><View className="h-1.5 w-1.5 rounded-full bg-[#2ee6b0]" /><Text className="text-[11px] font-bold text-[#2ee6b0]">{words("Working on your phone")}</Text></View>
-      <Text className="text-center text-[30px] font-extrabold leading-[32px] tracking-[-1px] text-foreground">{words(title)}</Text>
+      <Text className="text-center font-display text-[30px] leading-[34px] tracking-[-0.8px] text-foreground">{words(title)}</Text>
       <View className="h-[170px] w-[170px] items-center justify-center">
         <Svg width={170} height={170} viewBox="0 0 120 120" style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
           <Defs><SvgGradient id="mkring" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#8b6cff" /><Stop offset="0.55" stopColor="#ff4f9a" /><Stop offset="1" stopColor="#ebc66e" /></SvgGradient></Defs>

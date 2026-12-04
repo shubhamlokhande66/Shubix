@@ -38,8 +38,8 @@ export function HomeHero({ onCreate }: { onCreate: () => void }) {
           <Text className="text-[11px] font-bold text-[#2ee6b0]">{text("home.heroTag")}</Text>
         </View>
         <View accessibilityRole="header" className="self-stretch">
-          <Text className="text-[36px] font-extrabold leading-[38px] tracking-[-1.4px] text-foreground">{text("home.hero2")}</Text>
-          <GradText text={text("home.hero3")} className="text-[36px] font-extrabold leading-[38px] tracking-[-1.4px]" />
+          <Text className="font-display text-[36px] leading-[40px] tracking-[-1.2px] text-foreground">{text("home.hero2")}</Text>
+          <GradText text={text("home.hero3")} className="font-display text-[36px] leading-[40px] tracking-[-1.2px]" />
         </View>
         <Button size="lg" icon="plus" title={text("reels.makeReel")} onPress={onCreate} className="w-full" />
       </View>
