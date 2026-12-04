@@ -190,6 +190,7 @@ export const ROUTES: [string, () => Record<string, unknown>][] = [
   ["api/studio/speak", () => require("../routes/api/studio/speak/route")],
   ["api/studio/story", () => require("../routes/api/studio/story/route")],
   ["api/studio/story/picture", () => require("../routes/api/studio/story/picture/route")],
+  ["api/studio/story/voice", () => require("../routes/api/studio/story/voice/route")],
   ["api/studio/styles", () => require("../routes/api/studio/styles/route")],
   ["api/studio/styles/[id]", () => require("../routes/api/studio/styles/[id]/route")],
   ["api/studio/styles/edits", () => require("../routes/api/studio/styles/edits/route")],

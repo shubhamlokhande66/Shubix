@@ -33,3 +33,19 @@ describe("text to speech", () => {
     await expect(speak(SpeakIn.parse({ text: "Hi", voice: "sapi:David" }))).rejects.toMatchObject({ code: "VOICE_NOT_FOUND" });
   });
 });
+
+describe("Story Maker's narration", () => {
+  it("speaks every sentence in order, in one call (one charge for the story)", async () => {
+    const said: string[] = [];
+    const { speakStory, StoryVoiceIn } = await import("../../src/server/studio/speak");
+    const r = await speakStory(StoryVoiceIn.parse({ sentences: ["Riya missed the dance.", "Then she found Shubix."], voice: "sarvam:anushka" }), async (ssml, _v, out) => { said.push(ssml); fs.writeFileSync(out, Buffer.from("RIFFxxxxWAVE")); });
+    expect(r.parts).toHaveLength(2);
+    expect(said[0]).toContain("Riya missed the dance.");
+    expect(said[1]).toContain("Then she found Shubix.");
+    expect(r.charged).toBe(0); // nobody signed in: nothing taken
+  });
+  it("refuses a story over 4000 letters", async () => {
+    const { StoryVoiceIn } = await import("../../src/server/studio/speak");
+    expect(StoryVoiceIn.safeParse({ sentences: Array(10).fill("x".repeat(450)), voice: "openai:nova" }).success).toBe(false);
+  });
+});

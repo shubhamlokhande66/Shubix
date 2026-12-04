@@ -4620,6 +4620,7 @@ function makeEdit(){
 // their next Reels): never given, and one already on the Reel goes.
 function autoFinish(){
   if(kind === 'talk' || mode === 'copy' || !edit.length || keepSaved) return;
+  if(story && story.cards) return;   // Text & shapes: the cards are the words; no opening text or subject pop over them
   // a subject pop before the hero shot, when one has a clear subject (an old one of Shubix's went with the old edit)
   if(layers.some(L => L.pop === 'auto') && popKey !== String(editGen)){ layers = layers.filter(L => L.pop !== 'auto'); lyUI(); }
   if(!popOff && subjectMask && !layers.some(isPop) && reelLen() >= 8) subjectPop(true);
@@ -9255,17 +9256,21 @@ async function speechScan(){
 }
 
 /* =============== STORY -> REEL (on the phone) ===============
- * A written story becomes a narrated Reel: each sentence is spoken by a text-to-speech voice (Piper, on the phone), the
+ * A written story becomes a narrated Reel: each sentence is spoken by an AI voice (the server's: the whole story in one request, charged once), the
  * narration is the Reel's voiceover (the song, if any, plays quietly under it), each sentence is a scene cut from the
  * creator's clips or photos (a soft zoom or drift on each shot, a dissolve between scenes), and the captions are the
- * story's own words timed to the speech. Nothing is uploaded and nothing is charged. ---- */
+ * story's own words timed to the speech (Text & shapes: an animated card per scene instead, cards.ts, no captions). ---- */
 let story = null;   // { scenes: [{ a, b, text }], dur }
 const storySentences = (t) => (t.replace(/\s+/g, ' ').match(/[^.!?।]+[.!?।]*/g) || []).map(s => s.trim()).filter(s => s.length > 1);
-async function storyVoice(text, voice, onP){
-  if(!tts) throw new Error('Text to speech is not available here.');
+async function storyVoice(text, voice, onP, speakAll){
   const ss = storySentences(text); if(!ss.length) throw new Error('Write a few sentences first.');
   const parts = []; let sr = 22050;
-  for(let k=0;k<ss.length;k++){ const r = await tts.speak(ss[k], voice, (p) => onP && onP((k + (p.stage === 'speak' ? p.p : p.p*0.5))/ss.length, p.stage)); parts.push(r.pcm); sr = r.sr; }
+  // Story Maker: the whole story spoken in one request, charged once (lib/tts/client.ts speakStory); else sentence by sentence
+  if(speakAll){ onP && onP(0.1); for(const r of await speakAll(ss)){ parts.push(r.pcm); sr = r.sr; } onP && onP(1); }
+  else {
+    if(!tts) throw new Error('Text to speech is not available here.');
+    for(let k=0;k<ss.length;k++){ const r = await tts.speak(ss[k], voice, (p) => onP && onP((k + (p.stage === 'speak' ? p.p : p.p*0.5))/ss.length, p.stage)); parts.push(r.pcm); sr = r.sr; }
+  }
   // the speech of each sentence without its silent ends, then a short pause; a breath before the first and after the last
   const trim = (x) => { let a = 0, b = x.length; while(a < b && Math.abs(x[a]) < 0.01) a++; while(b > a && Math.abs(x[b-1]) < 0.01) b--; return x.subarray(Math.max(0, a - Math.round(0.03*sr)), Math.min(x.length, b + Math.round(0.05*sr))); };
   const lead = Math.round(0.35*sr), gap = Math.round(0.32*sr), tail = Math.round(0.8*sr), cut = parts.map(trim);
@@ -9288,20 +9293,28 @@ function silentWav(sec){
 function storyEdit(){
   if(!story || !sources.length || !buf || kind === 'talk') return false;
   const D = buf.duration, n = sources.length, list = [], sc = story.scenes;
-  sc.forEach((s, j) => { const a = j ? (sc[j-1].b + s.a)/2 : 0, b = j < sc.length - 1 ? (s.b + sc[j+1].a)/2 : D, parts = Math.max(1, Math.round((b - a)/3.2));
+  const at = (j) => j ? (sc[j-1].b + sc[j].a)/2 : 0;
+  sc.forEach((s, j) => { const a = at(j), b = j < sc.length - 1 ? at(j + 1) : D;
+    // Text & shapes: one shot per scene, the card played from where its group of sentences starts (no move: the words stay still to read)
+    if(story.cards){ const g = Math.floor(j / (story.per || 1)), first = g*(story.per || 1);
+      list.push({ start: a, end: b, type: 'hit', fx: 'Story', tr: j === first ? (j ? 'dissolve' : 'fadein') : 'hard', efx: 'none', sp: 'normal', src: Math.min(n - 1, g), in: a - at(first), scaleR: 1, cx: 0.5, cy: 0.5, face: 0, fs: 0 }); return; }
+    const parts = Math.max(1, Math.round((b - a)/3.2));
     for(let k=0;k<parts;k++) list.push({ start: a + (b - a)*k/parts, end: a + (b - a)*(k + 1)/parts, type: k ? 'cut' : 'hit', fx: 'Story', tr: k ? 'hard' : j ? 'dissolve' : 'fadein',
       efx: (j + k) % 2 ? 'pan-soft' : 'punch-soft', sp: 'normal', src: story.per ? Math.min(n - 1, Math.floor(j / story.per)) : (j + k) % n, in: 0, scaleR: 1, cx: 0.5, cy: 0.45, face: 0, fs: 0 }); });
   if(!restoreEdit(list)) return false;
-  edit.forEach((e, i) => { if(!repick(i, false, e.src)) repick(i, false); });
+  if(!story.cards) edit.forEach((e, i) => { if(!repick(i, false, e.src)) repick(i, false); });
   assignPlayers(); edit.forEach(e => { e.cam = null; e.kf = keyframesFor(e); camAt(e, 0); }); renderEDL(); autoTools();
   $('s3').classList.remove('locked'); $('s3').classList.add('done'); ['play','remix','export','cover'].forEach(id => $(id).disabled = false);
   captureLoop(); editGen++; return true;
 }
 // the whole story: voice, sound, clips, captions (Story -> Reel drives it and shows the progress)
-async function storyRun(text, voice, songFile, clipFiles, onStage, per){
+// opts.speakAll: the whole story's speech in one request; opts.cards(scenes, onP): Text & shapes, the cards made once the
+// voice's timing is known (each as long as its scenes), returned as the clips
+async function storyRun(text, voice, songFile, clipFiles, onStage, per, opts = {}){
   onStage && onStage('voice', 0);
-  const S = await storyVoice(text, voice, (p, stage) => onStage && onStage('voice', p, stage));
-  story = { scenes: S.scenes, dur: S.dur, per: per || 0 }; // per: Shubix's pictures in order, each covering that many sentences
+  const S = await storyVoice(text, voice, (p, stage) => onStage && onStage('voice', p, stage), opts.speakAll);
+  if(opts.cards){ onStage && onStage('cards', 0); clipFiles = await opts.cards(S.scenes, S.dur, (p) => onStage && onStage('cards', p)); }
+  story = { scenes: S.scenes, dur: S.dur, per: per || 0, cards: !!opts.cards }; // per: Shubix's pictures (or cards) in order, each covering that many sentences
   vo = { raw: S.pcm, sr: S.sr, key: 'story' + Date.now().toString(36), clean: null };
   Object.defineProperty(vo, 'pcm', { configurable: true, get(){ return this.raw; } });
   capCache.set('vo|' + vo.key + '|0.00|' + $('caplang').value, { from: 0, words: S.words });
@@ -9310,7 +9323,8 @@ async function storyRun(text, voice, songFile, clipFiles, onStage, per){
   else await loadMusic(silentWav(S.dur));
   onStage && onStage('clips', 0); addVideos(clipFiles); await addQueue;
   if(!edit.length || !story) makeEdit();
-  $('caps').checked = true; capsOn = true; $('caprow').hidden = false; await loadCaptions();
+  // the captions are the story's words; Text & shapes has its words on the cards (the captions stay one tap away)
+  if(!opts.cards){ $('caps').checked = true; capsOn = true; $('caprow').hidden = false; await loadCaptions(); }
   afterVo();
 }
 // No song (Music Reel: "No song? Use my clips' own sound"): clips where people talk make a talking Reel (their voice leads, pauses cut); otherwise the
