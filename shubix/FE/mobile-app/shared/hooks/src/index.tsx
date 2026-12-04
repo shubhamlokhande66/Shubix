@@ -5,6 +5,7 @@ import { emailOk, passwordOk } from "@mobile/validations";
 import { fill, TEXT_DEFAULTS } from "@mobile/core/lib/texts";
 import { STUDIO_KEYS } from "@mobile/core/lib/texts-all";
 import { DEFAULT_LANG, TRANSLATIONS, type UiLang } from "@mobile/core/lib/lang";
+import { STUDIO_WORDS } from "@mobile/core/lib/studio-words";
 
 /** The language of the app's words (EN / हिन्दी / मराठी, the website's switch): the app keeps it on the phone and sets it
  * here (lib/lang.ts); every useText() follows it at once. */
@@ -42,8 +43,8 @@ export function useText() {
 /** The studio's words (Shared/core/src/lib/texts-studio.ts), by the words themselves as the website's studio does
  * (components/studio/i18n.ts tx): studioText("Next") is the admin's wording for "Next" (Admin → CMS → Create flow). */
 export function useStudioText() {
-  const { texts } = useApi();
-  return useCallback((words: string, vars?: Record<string, string | number>) => fill(texts[STUDIO_KEYS.get(words) ?? ""] || words, vars), [texts]);
+  const { texts } = useApi(), lang = useUiLang();
+  return useCallback((words: string, vars?: Record<string, string | number>) => fill((lang !== "en" && STUDIO_WORDS[lang].get(words)) || texts[STUDIO_KEYS.get(words) ?? ""] || words, vars), [texts, lang]);
 }
 
 /** Seconds left before a code may be sent again: counts down to 0; `start(n)` begins again. */
