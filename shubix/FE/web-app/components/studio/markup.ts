@@ -202,6 +202,13 @@ export const STUDIO_HTML = `
       <button type="button" class="justify-self-start text-[13px] font-semibold text-accent underline" id="frefother">Different song? Choose it here</button></span>
     <span class="frefbtns"><button type="button" class="${Button.primary}" id="frefpick">Pick the Reel</button><button type="button" class="${Button.ghost}" id="frefsong" hidden>Use its song</button></span>
   </section>
+  <!-- the 2026 design's "Style found": what Shubix read in the Reel (engine.ts showStyleFound), and how close the made
+       Reel came (copyMatch) -->
+  <section class="fstyle" id="fstyle" aria-label="Style found" hidden>
+    <div class="fsty-h"><b>Style found</b><span class="fsty-m" id="fstym"></span></div>
+    <dl class="fsty-rows" id="fstyrows"></dl>
+    <small class="fsty-n">Texts copied with your own words · never a watermark</small>
+  </section>
   <!-- phones: the solid strip behind the bottom button, so the list never shows under or around it -->
   <div aria-hidden="true" class="fixed inset-x-0 bottom-0 z-20 hidden h-[calc(72px+env(safe-area-inset-bottom))] border-t border-border bg-background max-lg:in-[[data-fstep]:not([data-fstep=analyse])]:block"></div>
   <section class="${flowCard}" id="s1">

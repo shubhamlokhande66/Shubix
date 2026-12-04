@@ -29,7 +29,17 @@ export interface Notice { id: string; title: string; body: string; link: string;
 /** a place Get songs sends people to (BE/api server/songSites.ts) */
 export type SongSite = { id: string; name: string; note: string; url: string; free: boolean };
 
+/** Explore (BE/api server/explore.ts), as the website's */
+export interface Explore {
+  feed: { id: string; handle: string; note: string; dur: number; likes: number; liked: boolean; url: string; at: string }[];
+  challenge: { title: string; text: string; endsAt: string | null; song: string; joined: number } | null;
+  week: { days: boolean[]; streak: number } | null;
+  songs: { id: string; name: string; artist: string; bpm: number | null; uses: number }[];
+}
+
 export const mobileApi = {
+  explore: () => api.request<Explore>("/api/explore"),
+  exploreLike: (id: string) => api.request<{ liked: boolean; likes: number }>(`/api/explore/${encodeURIComponent(id)}/like`, { method: "POST" }),
   me: () => api.auth.me(),
   /** the sign-in rules (Administration → Settings → Sign-in rules): the pages open before signing in, as on the website */
   access: () => api.request<Access & { googleReady: boolean }>("/api/access"),

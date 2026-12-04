@@ -944,6 +944,14 @@ async function songForMe(){
   finally{ btn.disabled = false; }
 }
 $('mauto').addEventListener('click', () => songForMe(), SIG);
+// ?song=<library song id> (Explore: a trending song, the challenge's song): that song, loaded as if picked
+{ const sid = new URLSearchParams(location.search).get('song');
+  if(sid && /^[0-9a-f]{24}$/.test(sid)) (async () => { try{
+    const j = await (await apiFetch('/api/songs', { signal: ac.signal })).json().catch(() => ({})), s = (j.songs || []).find(x => x.id === sid); if(!s) return;
+    const f = await apiFetch(s.url, { signal: ac.signal }); if(!f.ok) return;
+    const blob = await f.blob(); await loadMusic(new File([blob], (s.name + (s.artist ? ' - ' + s.artist : '')).replace(/[\\/:*?"<>|]/g, '') + '.mp3', { type: blob.type || 'audio/mpeg' }));
+    notify('Song: ' + s.name + (s.artist ? ' · ' + s.artist : ''));
+  }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('song from the link not loaded', err); } })(); }
 window.addEventListener('resize', ()=>{ drawMusic(); sources.forEach(drawSpark); drawTimeline(); }, SIG);
 
 /* =============== STEP 2: VIDEOS =============== */
@@ -8520,7 +8528,29 @@ function copyMatch(){
   for(const k of Object.keys(w)) if(parts[k] !== null && parts[k] !== undefined){ s += w[k]*parts[k]; ws += w[k]; }
   return { total: r(s/ws), rhythm: r(parts.rhythm), transitions: r(parts.transitions), moves: r(parts.moves), look: parts.look === null ? null : r(parts.look), shots: pn };
 }
+// the create flow's "Style found" panel (markup.ts #fstyle): the Reel's cuts, pace, moves, transitions and look as read,
+// and, once the Reel is made, how close it came (copyMatch). Hidden for a learned style (not a Reel picked here).
+function showStyleFound(){
+  const box = $('fstyle'), R = refProfile; if(!box) return;
+  if(!R || R.learned || !R.cuts){ box.hidden = true; return; }
+  const L = R.look || {}, colour = [];
+  if(L.sat < 0.05) colour.push('Black & white'); else { if(L.warm > 0.07) colour.push('Warm'); else if(L.warm < -0.05) colour.push('Cool'); if(L.sat > 0.42) colour.push('saturated'); else if(L.sat < 0.22) colour.push('muted'); }
+  if(L.std > 0.25) colour.push('high contrast'); if(L.grain > 0.01) colour.push('film grain');
+  const tr = Object.entries(R.trans || {}).sort((a,b)=>b[1]-a[1]).slice(0, 2).map(([k])=>REF_KINDS[k]).filter(Boolean);
+  const rows = [
+    ['Cuts', R.cuts.length + (R.onBeat ? ' · ' + Math.round(R.onBeat*100) + '% on the beat' : '')],
+    ['Pace', R.medianBeats ? 'A cut every ' + R.medianBeats + ' beat' + (R.medianBeats === 1 ? '' : 's') : 'A cut every ' + (R.medianSec || 0).toFixed(1) + ' s'],
+    ['Moves', R.zoomShare > 0.15 ? 'Zooms in ' + Math.round(R.zoomShare*100) + '% of shots' : 'Few camera moves'],
+    ['Transitions', tr.length ? tr.join(', ') : 'Hard cuts'],
+    ['Colour', colour.length ? colour.join(', ') : 'Natural'],
+  ];
+  const dl = $('fstyrows'); dl.textContent = '';
+  for(const [k, v] of rows){ const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; d.append(dt, dd); dl.append(d); }
+  const m = copyMatch(); $('fstym').textContent = m ? m.total + '% match' : 'Read ✓';
+  box.hidden = false;
+}
 function showCopyMatch(){
+  showStyleFound();
   const m = copyMatch(), el = $('refmatch'); if(!el) return;
   el.hidden = !m || silentStyle(); if(!m || silentStyle()) return;
   el.textContent = 'Matches the original ' + m.total + '% · rhythm ' + m.rhythm + '% · transitions ' + m.transitions + '% · camera moves ' + m.moves + '%' + (m.look !== null ? ' · look ' + m.look + '%' : '');
@@ -8587,7 +8617,7 @@ $('reffile').addEventListener('change', async e=>{
     const read = await analyzeReference(f, (p, what)=>{ if(run === refRun) $('refinfo').textContent = 'Reading the Reel: ' + what + ' ' + Math.round(p*100) + '%'; });
     if(run !== refRun) return;
     refProfile = read;
-    $('refinfo').textContent = '“' + f.name + '”: ' + describeRef(refProfile); $('stsaverow').hidden = false; $('ststat').textContent = ''; learnedKind = '';
+    $('refinfo').textContent = '“' + f.name + '”: ' + describeRef(refProfile); showStyleFound(); $('stsaverow').hidden = false; $('ststat').textContent = ''; learnedKind = '';
     suggestRef(f.name);
     // the copied look is on while it is matched (makeEdit then matches it on the new edit)
     GRADES.copy = { con:1, sat:1, bri:1, warm:0, teal:0, mono: refProfile.look && refProfile.look.sat < 0.05 ? 1 : 0, lift:0, vig:0, grain:0 }; copyLookKey = ''; copyLookScore = null;
@@ -8600,6 +8630,15 @@ $('reffile').addEventListener('change', async e=>{
     // the same song as the Reel's, given as its own file: its part is cut again at the Reel's place (useSection makes the edit)
     if(song && song.r && sec.auto && refAlign()) void useSection(); else if(buf && sources.length && !recording) makeEdit(); }   // now the AI may plan (the copy, or the Reel as it is)
 });
+// ?ref=/api/explore/<id>/file (Explore → "Remix with my clips"): that Reel, as if picked as the Reel to copy (only
+// Explore's own Reels: shared with their yes and approved)
+{ const ref = new URLSearchParams(location.search).get('ref');
+  if(ref && /^\/api\/explore\/[0-9a-f]{24}\/file$/.test(ref)) setTimeout(async () => { try{
+    const r = await fetch(ref, { signal: ac.signal }); if(!r.ok) return;
+    const blob = await r.blob(), dt = new DataTransfer(); dt.items.add(new File([blob], 'Reel from Explore.mp4', { type: 'video/mp4' }));
+    const inp = $('reffile'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
+  }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('Reel from the link not loaded', err); } }, 600); }
+
 $('refchange').addEventListener('click', ()=>$('reffile').click());
 /* ---- Copy a Reel, what is written and stuck on it ----
  * The phone measures the reference's cuts, moves and colours itself; what is WRITTEN on it (a hook, a price, "follow for

@@ -3880,3 +3880,13 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
 .brs .fsmooth input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
 .brs .fsmooth input:checked{background:linear-gradient(90deg,#ebc66e,#ff4f9a)}.brs .fsmooth input:checked::after{transform:translateX(18px)}
 .brs[data-fkind=talk] #flookrow,.brs[data-fkind=talk] #fsmoothrow,.brs[data-fkind=copy] #flookrow{display:none}
+
+/* Copy a Reel: "Style found" (2026 design) */
+.brs .fstyle{display:grid;gap:10px;padding:16px;border-radius:20px;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,#ff4f9a 14%,transparent),transparent 60%),color-mix(in srgb,var(--surface) 80%,transparent)}
+.brs .fstyle[hidden]{display:none}
+.brs .fsty-h{display:flex;align-items:center;justify-content:space-between;gap:10px}.brs .fsty-h b{font-size:16px;font-weight:800}
+.brs .fsty-m{padding:4px 12px;border-radius:999px;background:linear-gradient(90deg,#ebc66e,#ff4f9a);color:#1a1206;font-weight:800;font-size:12.5px}
+.brs .fsty-rows{display:grid;gap:6px;margin:0}.brs .fsty-rows>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--foreground) 8%,transparent)}
+.brs .fsty-rows dt{color:var(--muted);font-size:13px}.brs .fsty-rows dd{margin:0;font-weight:700;font-size:13px;text-align:right}
+.brs .fsty-n{color:var(--muted);font-size:12px}
+.brs:not([data-fkind=copy]) .fstyle{display:none}

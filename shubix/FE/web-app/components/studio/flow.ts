@@ -712,6 +712,8 @@ export function initFlow(root: HTMLElement): () => void {
     try {
       const blob = await (await fetch(url)).blob(), form = new FormData();
       form.append("file", blob, "reel.mp4"); form.append("consent", "yes"); form.append("handle", $<HTMLInputElement>("feathandle").value.trim());
+      // joined Explore's challenge (Explore → Join the challenge): shared for it
+      try { const ch = localStorage.getItem("shubix.challenge"); if (ch) form.append("challenge", ch); } catch { /* private mode */ }
       const r = await fetch("/api/showcase", { method: "POST", body: form, credentials: "include" });
       if (r.ok) { setText(go, "Sent ✓"); say("Thank you! If we post it, your name goes with it."); return; }
       const j = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
