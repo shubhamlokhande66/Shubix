@@ -11,7 +11,7 @@ import { heroArt } from "@mobile/ui-core";
 // the mockup's headline gradient (Shared/ui-web sx.css .sx-grad): gold, pink, violet
 const GRAD = ["#f5d88e", "#ebc66e", "#ff4f9a", "#8b6cff"] as const;
 const MaskedView = MaskedViewClass as unknown as ComponentType<{ style?: object; maskElement: ReactElement; children: ReactElement }>;
-function GradText({ text, className }: { text: string; className: string }) {
+export function GradText({ text, className }: { text: string; className: string }) {
   return (
     <View>
       <Text className={className} style={{ color: "transparent" }}>{text}</Text>

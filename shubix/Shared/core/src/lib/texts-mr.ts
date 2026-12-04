@@ -500,4 +500,8 @@ export const TEXTS_MR: Record<string, string> = {
   "explore.invite": "मित्राला बोलवा: दोघांना क्रेडिट",
   "explore.inviteButton": "मित्रांना बोलवा",
   "explore.signInLike": "Reels आवडण्यासाठी साइन इन करा.",
+  "auth.welcome1": "तुमच्या क्लिप.",
+  "auth.welcome2": "अशी Reel जी लोक",
+  "auth.welcome3": "पुन्हा पुन्हा पाहतील.",
+  "auth.welcomeSub": "बीटवर कापलेली, स्टाइल आणि कॅप्शन AI ने, तुमच्या फोनवरच.",
 };

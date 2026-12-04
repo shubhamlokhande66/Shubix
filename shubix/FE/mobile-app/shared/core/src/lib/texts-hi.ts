@@ -500,4 +500,8 @@ export const TEXTS_HI: Record<string, string> = {
   "explore.invite": "दोस्त को बुलाएँ: दोनों को क्रेडिट",
   "explore.inviteButton": "दोस्तों को बुलाएँ",
   "explore.signInLike": "Reels पसंद करने के लिए साइन इन करें।",
+  "auth.welcome1": "आपकी क्लिप।",
+  "auth.welcome2": "ऐसी Reel जो लोग",
+  "auth.welcome3": "बार-बार देखें।",
+  "auth.welcomeSub": "बीट पर कटी, स्टाइल और कैप्शन AI से, आपके फ़ोन पर ही।",
 };
