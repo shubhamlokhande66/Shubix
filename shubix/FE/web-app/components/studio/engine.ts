@@ -944,6 +944,14 @@ async function songForMe(){
   finally{ btn.disabled = false; }
 }
 $('mauto').addEventListener('click', () => songForMe(), SIG);
+// ?song=<library song id> (Explore: a trending song, the challenge's song): that song, loaded as if picked
+{ const sid = new URLSearchParams(location.search).get('song');
+  if(sid && /^[0-9a-f]{24}$/.test(sid)) (async () => { try{
+    const j = await (await apiFetch('/api/songs', { signal: ac.signal })).json().catch(() => ({})), s = (j.songs || []).find(x => x.id === sid); if(!s) return;
+    const f = await apiFetch(s.url, { signal: ac.signal }); if(!f.ok) return;
+    const blob = await f.blob(); await loadMusic(new File([blob], (s.name + (s.artist ? ' - ' + s.artist : '')).replace(/[\\/:*?"<>|]/g, '') + '.mp3', { type: blob.type || 'audio/mpeg' }));
+    notify('Song: ' + s.name + (s.artist ? ' · ' + s.artist : ''));
+  }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('song from the link not loaded', err); } })(); }
 window.addEventListener('resize', ()=>{ drawMusic(); sources.forEach(drawSpark); drawTimeline(); }, SIG);
 
 /* =============== STEP 2: VIDEOS =============== */
@@ -3322,6 +3330,14 @@ $('asktoggle').addEventListener('click', () => askBar(!$('askbar').classList.con
 $('chatfab').addEventListener('click', () => inSteps() ? askBar(true) : chatOpen(true), SIG);
 $('chatcard').addEventListener('click', () => inSteps() ? askBar(true) : chatOpen(true), SIG); // computers: the card under the Reel Preview
 $('askbar').addEventListener('submit', e => { e.preventDefault(); askFromBar($('askin').value); }, SIG);
+// the mic in the Ask Shubix bar: the chat's own voice typing (below), heard words go to Shubix as if typed in the bar
+{ const am = $('askmic'), cm = $('chatmic');
+  if(am && cm){
+    const sync = () => { const on = cm.getAttribute('aria-pressed') === 'true'; am.hidden = cm.hidden; am.setAttribute('aria-pressed', String(on)); am.classList.toggle('on', on); $('askin').placeholder = on ? 'Listening… speak now' : 'e.g. Fast cuts, or type / for commands'; };
+    new MutationObserver(sync).observe(cm, { attributes: true, attributeFilter: ['hidden', 'aria-pressed'] });
+    am.addEventListener('click', () => { if(chatWaiting) return; askBar(true, false); $('askbar').classList.add('talking'); cm.click(); }, SIG);
+    sync();
+  } }
 $('askchips').addEventListener('click', e => { const b = e.target.closest('button'); if(b) askFromBar(b.dataset.say); }, SIG);
 $('chatclose').addEventListener('click', () => chatOpen(false), SIG);
 $('chatform').addEventListener('submit', e => { e.preventDefault(); chatSend($('chatin').value); }, SIG);
@@ -8219,6 +8235,12 @@ const redraw = () => { if(!playing && edit.length) drawFrame(pos || 0.3); };
 $('hook').addEventListener('input', e=>{ hookText = e.target.value.trim(); if(!playing && edit.length){ pos = Math.min(pos, 1.0) || 0.6; prepare(segAt(pos), pos).then(redraw); } });
 $('look').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; look=b.dataset.l; [...$('look').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); if(edit.length && !playing && !recording) captureLoop(); });
 $('safe').addEventListener('change', e=>{ showSafe = e.target.checked; redraw(); });
+// the create flow's Look chips: press the editor's look (#look), and show whichever look is on (also one set by a template or a copied Reel)
+{ const fl = $('flook'), lb = $('look');
+  if(fl && lb){ const sync = () => { const on = lb.querySelector('[aria-pressed="true"]'); for(const c of fl.children) c.setAttribute('aria-pressed', String(!!on && c.dataset.l === on.dataset.l)); };
+    fl.addEventListener('click', e => { const c = e.target.closest('button'); const b = c && lb.querySelector('[data-l="' + CSS.escape(c.dataset.l) + '"]'); if(b) b.click(); sync(); }, SIG);
+    new MutationObserver(sync).observe(lb, { attributes: true, subtree: true, childList: true, attributeFilter: ['aria-pressed'] }); sync(); } }
+{ const sw = $('fsmooth'); if(sw){ sw.checked = smoothAuto; sw.addEventListener('change', () => setSmoothAuto(sw.checked), SIG); } }
 const MODE_HELP = {
   auto: 'Auto: the music decides. Calm parts get longer shots, drops and hits get effects.',
   ai: 'Shubix AI: Shubix watches your clips and listens to the song, then decides every cut, transition, effect, speed and camera move.',
@@ -8514,7 +8536,29 @@ function copyMatch(){
   for(const k of Object.keys(w)) if(parts[k] !== null && parts[k] !== undefined){ s += w[k]*parts[k]; ws += w[k]; }
   return { total: r(s/ws), rhythm: r(parts.rhythm), transitions: r(parts.transitions), moves: r(parts.moves), look: parts.look === null ? null : r(parts.look), shots: pn };
 }
+// the create flow's "Style found" panel (markup.ts #fstyle): the Reel's cuts, pace, moves, transitions and look as read,
+// and, once the Reel is made, how close it came (copyMatch). Hidden for a learned style (not a Reel picked here).
+function showStyleFound(){
+  const box = $('fstyle'), R = refProfile; if(!box) return;
+  if(!R || R.learned || !R.cuts){ box.hidden = true; return; }
+  const L = R.look || {}, colour = [];
+  if(L.sat < 0.05) colour.push('Black & white'); else { if(L.warm > 0.07) colour.push('Warm'); else if(L.warm < -0.05) colour.push('Cool'); if(L.sat > 0.42) colour.push('saturated'); else if(L.sat < 0.22) colour.push('muted'); }
+  if(L.std > 0.25) colour.push('high contrast'); if(L.grain > 0.01) colour.push('film grain');
+  const tr = Object.entries(R.trans || {}).sort((a,b)=>b[1]-a[1]).slice(0, 2).map(([k])=>REF_KINDS[k]).filter(Boolean);
+  const rows = [
+    ['Cuts', R.cuts.length + (R.onBeat ? ' · ' + Math.round(R.onBeat*100) + '% on the beat' : '')],
+    ['Pace', R.medianBeats ? 'A cut every ' + R.medianBeats + ' beat' + (R.medianBeats === 1 ? '' : 's') : 'A cut every ' + (R.medianSec || 0).toFixed(1) + ' s'],
+    ['Moves', R.zoomShare > 0.15 ? 'Zooms in ' + Math.round(R.zoomShare*100) + '% of shots' : 'Few camera moves'],
+    ['Transitions', tr.length ? tr.join(', ') : 'Hard cuts'],
+    ['Colour', colour.length ? colour.join(', ') : 'Natural'],
+  ];
+  const dl = $('fstyrows'); dl.textContent = '';
+  for(const [k, v] of rows){ const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; d.append(dt, dd); dl.append(d); }
+  const m = copyMatch(); $('fstym').textContent = m ? m.total + '% match' : 'Read ✓';
+  box.hidden = false;
+}
 function showCopyMatch(){
+  showStyleFound();
   const m = copyMatch(), el = $('refmatch'); if(!el) return;
   el.hidden = !m || silentStyle(); if(!m || silentStyle()) return;
   el.textContent = 'Matches the original ' + m.total + '% · rhythm ' + m.rhythm + '% · transitions ' + m.transitions + '% · camera moves ' + m.moves + '%' + (m.look !== null ? ' · look ' + m.look + '%' : '');
@@ -8581,7 +8625,7 @@ $('reffile').addEventListener('change', async e=>{
     const read = await analyzeReference(f, (p, what)=>{ if(run === refRun) $('refinfo').textContent = 'Reading the Reel: ' + what + ' ' + Math.round(p*100) + '%'; });
     if(run !== refRun) return;
     refProfile = read;
-    $('refinfo').textContent = '“' + f.name + '”: ' + describeRef(refProfile); $('stsaverow').hidden = false; $('ststat').textContent = ''; learnedKind = '';
+    $('refinfo').textContent = '“' + f.name + '”: ' + describeRef(refProfile); showStyleFound(); $('stsaverow').hidden = false; $('ststat').textContent = ''; learnedKind = '';
     suggestRef(f.name);
     // the copied look is on while it is matched (makeEdit then matches it on the new edit)
     GRADES.copy = { con:1, sat:1, bri:1, warm:0, teal:0, mono: refProfile.look && refProfile.look.sat < 0.05 ? 1 : 0, lift:0, vig:0, grain:0 }; copyLookKey = ''; copyLookScore = null;
@@ -8594,6 +8638,15 @@ $('reffile').addEventListener('change', async e=>{
     // the same song as the Reel's, given as its own file: its part is cut again at the Reel's place (useSection makes the edit)
     if(song && song.r && sec.auto && refAlign()) void useSection(); else if(buf && sources.length && !recording) makeEdit(); }   // now the AI may plan (the copy, or the Reel as it is)
 });
+// ?ref=/api/explore/<id>/file (Explore → "Remix with my clips"): that Reel, as if picked as the Reel to copy (only
+// Explore's own Reels: shared with their yes and approved)
+{ const ref = new URLSearchParams(location.search).get('ref');
+  if(ref && /^\/api\/explore\/[0-9a-f]{24}\/file$/.test(ref)) setTimeout(async () => { try{
+    const r = await fetch(ref, { signal: ac.signal }); if(!r.ok) return;
+    const blob = await r.blob(), dt = new DataTransfer(); dt.items.add(new File([blob], 'Reel from Explore.mp4', { type: 'video/mp4' }));
+    const inp = $('reffile'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
+  }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('Reel from the link not loaded', err); } }, 600); }
+
 $('refchange').addEventListener('click', ()=>$('reffile').click());
 /* ---- Copy a Reel, what is written and stuck on it ----
  * The phone measures the reference's cuts, moves and colours itself; what is WRITTEN on it (a hook, a price, "follow for
@@ -9149,8 +9202,13 @@ function csAutoClear(e){ if(!e.cs || !e.cs.auto) return; for(const k of e.cs.aut
 const clipFps = s => s.edFile ? (s.edFps || 30) : (s.facts && s.facts.fps || 30);
 function blendNeeded(e, fps, outFps){ const len = e.end - e.start;
   for(let k = 0; k < 24; k++){ const r = rateAt(e, (k + 0.5)/24*len); if(r > 0 && r*fps < outFps*0.9) return true; } return false; }
+// the create flow's "Smooth slow motion" switch (on unless turned off, kept on this device): off, slowed shots keep their
+// real pictures (no automatic blending; smooth set by hand on a shot stays)
+let smoothAuto = (() => { try { return localStorage.getItem('shubix.smoothSlow') !== '0'; } catch { return true; } })();
+function setSmoothAuto(on){ smoothAuto = !!on; try { localStorage.setItem('shubix.smoothSlow', on ? '1' : '0'); } catch {} if(edit && edit.length){ smoothSlowShots(); try { redrawFrame(); } catch {} } }
 function smoothShot(e, outFps){ const s = sources[e.src]; if(!s) return;
   if(e.cs && e.cs.auto && e.cs.auto.includes('smooth')){ delete e.cs.smooth; e.cs.auto = e.cs.auto.filter(k => k !== 'smooth'); if(!e.cs.auto.length) delete e.cs.auto; if(!Object.keys(e.cs).length) e.cs = undefined; }
+  if(!smoothAuto) return;
   if(!e.black && !(e.cs && e.cs.rev) && blendNeeded(e, clipFps(s), outFps)) csAutoSet(e, { smooth: 1 }); }
 // every shot again (the Reel made, a speed changed, the export's frame rate chosen)
 function smoothSlowShots(){ const outFps = Math.max(30, xq.fps || 30); edit.forEach(e => smoothShot(e, outFps)); }

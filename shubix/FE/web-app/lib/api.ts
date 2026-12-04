@@ -269,6 +269,14 @@ export type ShowcaseItem = { id: string; handle: string; note: string; dur: numb
 export type AutopostTraffic = { visits: number; signups: number; paying: number; rupees: number };
 export type AutopostSongChange = { on?: boolean; royaltyFree?: boolean; name?: string; moods?: string[] };
 
+/** Explore (BE/api server/explore.ts): Reels shared with their yes and approved, the challenge, your week, trending songs */
+export interface Explore {
+  feed: { id: string; handle: string; note: string; dur: number; likes: number; liked: boolean; url: string; at: string }[];
+  challenge: { title: string; text: string; endsAt: string | null; song: string; joined: number } | null;
+  week: { days: boolean[]; streak: number } | null;
+  songs: { id: string; name: string; artist: string; bpm: number | null; uses: number }[];
+}
+
 export const api = {
   health: () => request<Health>("/api/health"),
   me: () => viaBoot("me", () => request<{ authEnabled: boolean; user: { id: string; email: string; emailVerified?: boolean; iosApp?: boolean; codeWait?: number } | null; pending?: { email: string; codeWait: number } }>("/api/auth/me")),
@@ -418,6 +426,8 @@ export const api = {
   /** per marketing link (?src=): visits, sign-ups, paying people, ₹ */
   autopostTraffic: (days = 30) => request<{ days: number; total: AutopostTraffic; sources: (AutopostTraffic & { src: string })[] }>(`/api/admin/autopost/traffic?days=${days}`),
   /** Admin → Autopost → From people: Reels people shared to be featured; approve (queued) or reject */
+  explore: () => request<Explore>("/api/explore"),
+  exploreLike: (id: string) => request<{ liked: boolean; likes: number }>(`/api/explore/${encodeURIComponent(id)}/like`, { method: "POST" }),
   showcase: () => request<{ items: ShowcaseItem[] }>("/api/admin/autopost/showcase"),
   motionStyles: () => request<{ styles: MotionStyle[] }>("/api/admin/autopost/motion-styles"),
   learnMotionStyle: (v: { name: string; frames: string[]; times: number[]; seconds: number }) => request<MotionStyle>("/api/admin/autopost/motion-styles", { method: "POST", body: JSON.stringify(v) }, 300_000),

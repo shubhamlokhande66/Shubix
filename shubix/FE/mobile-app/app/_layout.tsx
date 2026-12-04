@@ -12,8 +12,13 @@ import { useThemePref } from "../lib/theme";
 import { AppFrame } from "../components/templates/AppFrame";
 import { GalleryHost } from "../components/organisms/Gallery";
 import { reportErrors } from "../lib/errors";
+import { loadLang } from "../lib/lang";
+import * as Font from "expo-font";
 
 reportErrors();
+void loadLang(); // the language chosen on this phone (EN / हिन्दी / मराठी)
+// the headings' face (the 2026 design), loaded without holding the first screen: headings show in the phone's font until it is in
+void Font.loadAsync({ Bricolage: require("../assets/fonts/BricolageGrotesque-ExtraBold.ttf") }).catch(() => undefined);
 
 export default function RootLayout() {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 45_000, retry: 1 } } }));

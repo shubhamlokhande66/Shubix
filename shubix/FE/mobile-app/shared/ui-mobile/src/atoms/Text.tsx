@@ -4,12 +4,12 @@ import { Text, View } from "react-native";
 /** The website's headings (components/atoms/Heading.tsx), its phone sizes: page 24, title 17, section 15. */
 export type HeadingSize = "page" | "title" | "section";
 const SIZE: Record<HeadingSize, string> = {
-  page: "text-[24px] leading-[28px] tracking-[-0.48px]",
+  page: "font-display text-[28px] leading-[32px] tracking-[-0.8px]",
   title: "text-[17px] leading-[21px] tracking-[-0.17px]",
   section: "text-[15px] tracking-[-0.08px]",
 };
 export const Heading = ({ size = "title", className = "", children }: { size?: HeadingSize; className?: string; children: ReactNode }) =>
-  <Text accessibilityRole="header" className={`font-semibold text-foreground ${SIZE[size]} ${className}`}>{children}</Text>;
+  <Text accessibilityRole="header" className={`${size === "page" ? "" : "font-semibold "}text-foreground ${SIZE[size]} ${className}`}>{children}</Text>;
 
 /** A small spaced-out label above a heading or a group ("STUDIO"). */
 export const Eyebrow = ({ className = "", children }: { className?: string; children: ReactNode }) =>

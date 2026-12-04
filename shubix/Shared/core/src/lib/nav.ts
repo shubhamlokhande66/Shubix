@@ -27,6 +27,7 @@ export const GROUPS: NavGroup[] = [
     title: "Library",
     tk: "nav.library",
     items: [
+      { href: "/explore", label: "Explore", tk: "explore.title", icon: "trend" },
       { href: "/templates", label: "Templates", tk: "nav.templates", icon: "grid" },
       { href: "/brands", label: "Brands", tk: "nav.brands", icon: "star" },
       { href: "/voices", label: "Voice profiles", tk: "nav.voices", icon: "mic" }, // Pro (lib/plan-locks.ts page:voices)
@@ -82,6 +83,7 @@ const PAGES: Record<string, PageMeta> = {
   "/create/clips": { title: "Clips from a Video", tk: "nav.clips", credits: true },
   "/create/vlog": { title: "Vlog / Talking video", tk: "nav.vlog", credits: true },
   "/create/photo": { title: "Photo Reel", tk: "nav.photo", credits: true },
+  "/explore": { title: "Explore", tk: "explore.title", credits: true, tabs: true },
   "/templates": { title: "Templates", tk: "nav.templates" },
   "/brands": { title: "My Brands", tk: "nav.myBrands" },
   "/account": { title: "My account", tk: "nav.myAccount" },

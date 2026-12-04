@@ -11,6 +11,6 @@ module.exports = {
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}", "./shared/ui-mobile/src/**/*.{ts,tsx}"],
   presets: [require("nativewind/preset")],
   darkMode: "class",
-  theme: { extend: { colors, borderRadius: { luxe: `${radii.card}px`, "3xl": "16px" } } },
+  theme: { extend: { colors, fontFamily: { display: ["Bricolage"] }, borderRadius: { luxe: `${radii.card}px`, "3xl": "16px" } } },
   plugins: [],
 };

@@ -7,7 +7,8 @@ import { Badge, Button, Card, Chip, ChipRow, Icon, IconButton, IconTile, Spinner
 import { cn } from "@/lib/cn";
 import { Dropzone } from "@/components/molecules/Dropzone";
 import { ProgressBar } from "@/components/molecules/ProgressBar";
-import { ErrorBanner, PageHeader, Segmented } from "@/components/molecules";
+import { ErrorBanner, Segmented } from "@/components/molecules";
+import { KindStory } from "@/components/molecules/KindStory";
 import { toast } from "@/lib/toast";
 import { signInHere } from "@/lib/returnTo";
 import { cutClip, fmt, keepForStudio, keepTalkPrefs, PART_SECONDS, probe, voiceParts } from "@/lib/clips/media";
@@ -208,9 +209,12 @@ export function ClipsFinder() {
   const working = !!stage;
   const ready = !!(file && meta?.audio && (canOne || canMany));
   return (
-    <div className={cn("mx-auto grid w-full gap-4 px-4 pb-24 md:px-0", file ? "max-w-6xl" : "max-w-3xl")}>
+    <div className={cn("mx-auto grid w-full gap-4 px-4 pb-24 md:px-0", "max-w-6xl")}>
       <div className="max-lg:hidden">
-        <PageHeader title="Vlog / Talking video" subtitle="Your talking video in, Reels out: pauses cut, captions and music. A long one is cut into its best moments." />
+        <header className="sx-rise flex items-center gap-3.5">
+          <IconButton icon="back" label="Back" onClick={() => (file ? another() : window.history.length > 1 ? router.back() : router.push("/"))} className="rounded-full" />
+          <div className="min-w-0 flex-1"><p className="sx-eyebrow m-0">Vlog / Talking video</p><h1 className="m-0 font-[family-name:var(--font-display)] text-[40px] font-extrabold leading-[1.04] tracking-[-0.03em]">Talk. We&apos;ll make it pop.</h1></div>
+        </header>
       </div>
       {/* phones: as the other kinds of Reel (the Create flow): where you are, Back and the title */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[13px] text-muted lg:hidden"><Link href="/">Home</Link><span aria-hidden>›</span><span aria-current="page" className="font-semibold text-foreground">Vlog / Talking video</span></nav>
@@ -221,7 +225,7 @@ export function ClipsFinder() {
 
       {!file ? (
         <>
-        <div className="max-lg:hidden">
+        <div className="sx-ring max-lg:hidden [&>*]:border-0 [&>*]:bg-[var(--surface)]">
         <Dropzone label="Choose your talking video" hint={`A vlog, tutorial, review or podcast · one long video (up to ${MAX_MINUTES} minutes) or a few clips · it stays on your computer`} accept="video/*" multiple
           validate={isVideo} onFiles={(f) => f.length && void pick(f)} onReject={() => setError("That is not a video. Pick an MP4, MOV or WebM.")} />
         </div>
@@ -236,6 +240,10 @@ export function ClipsFinder() {
             </Card>
           ))}
         </div>
+        <KindStory name="Vlog / Talking video"
+        how={[["Upload your talk", "From your phone or computer. Shubix makes a light copy to work fast and exports from your original."], ["Shubix hears every word", "Captions are written word by word in the language you speak. With your script, names and numbers are spelled exactly."], ["AI designs the captions", "Each line gets its own place, style and colours, never over your face, with the key word circled or highlighted."]]}
+        tips={[["Look at the camera", "Captions sit away from your face, so a steady face gives them more room."], ["Speak in short sentences", "Short lines make captions easier to read and more dramatic."], ["Paste your script", "Even a rough script fixes the spelling of names, brands and numbers."]]}
+        faq={[["Which languages are supported?", "Hindi, Marathi, English, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi and Hinglish."], ["What is AI dub?", "Your talk said again in another language by a natural Indian voice, each sentence where you said it."], ["Can I make many clips from one video?", "Yes. Choose “Many clips” and Shubix finds the best moments, each one a ready-to-post Reel."]]} />
         <div className="grid justify-items-center gap-3 pt-1 text-center lg:hidden">
           <span className="grid size-[76px] place-items-center rounded-[22px] bg-gold text-on-accent shadow-[0_0_0_10px_color-mix(in_srgb,var(--accent)_12%,transparent),0_18px_40px_-16px_var(--brand-glow)]"><Icon name="mic" size={40} /></span>
           <h2 className="m-0 mt-2 font-display text-[25px] font-semibold tracking-[-.02em]">Create a Talking Reel</h2>

@@ -19,11 +19,12 @@ import { needsSignIn, signInHere } from "../../lib/returnTo";
 type Kind = "music" | "talk" | "photo" | "copy";
 type Step = "intro" | "choose" | "adjust" | "clips" | "analyse";
 
-const KINDS: Record<Kind, { title: string; sub: string; intro: string; checks: string[]; icon: string }> = {
-  music: { title: "Beat Reel", sub: "Turn your clips into a stunning Reel with beats and Shubix edits.", intro: "Create a Beat Reel", checks: ["Add your own song", "Add your videos or photos", "Shubix edits on the beat", "Preview, make changes and export"], icon: "music" },
-  talk: { title: "Talking Reel", sub: "Your talking video, pauses cut, captions added, music under the voice.", intro: "Create a Talking Reel", checks: ["Add your talking video", "Pauses cut, captions added", "Soft music under the voice", "Preview, make changes and export"], icon: "voice" },
-  photo: { title: "Photo Reel", sub: "Your photos, moving to the music, cut on the beat.", intro: "Create a Photo Reel", checks: ["Add your own song", "Add your photos", "Shubix moves them on the beat", "Preview, make changes and export"], icon: "image" },
-  copy: { title: "Match a Reel's Style", sub: "Match a Reel you like: its cuts, texts and look on your clips.", intro: "Match a Reel's Style", checks: ["Pick the Reel to match (its song comes with it)", "Add your clips", "Shubix matches its cuts and look", "Preview, make changes and export"], icon: "copy" },
+// eyebrow + title: the computer's heading (the 2026 mockups); intro: the phone's first screen
+const KINDS: Record<Kind, { eyebrow: string; title: string; sub: string; intro: string; checks: string[]; icon: string }> = {
+  music: { eyebrow: "Beat Reel", title: "Your clips, cut on the beat", sub: "Turn your clips into a stunning Reel with beats and Shubix edits.", intro: "Create a Beat Reel", checks: ["Add your own song", "Add your videos or photos", "Shubix edits on the beat", "Preview, make changes and export"], icon: "music" },
+  talk: { eyebrow: "Talking Reel", title: "Talk. We'll make it pop.", sub: "Your talking video, pauses cut, captions added, music under the voice.", intro: "Create a Talking Reel", checks: ["Add your talking video", "Pauses cut, captions added", "Soft music under the voice", "Preview, make changes and export"], icon: "voice" },
+  photo: { eyebrow: "Photo Reel", title: "Your photos, moving to the music", sub: "Your photos, moving to the music, cut on the beat.", intro: "Create a Photo Reel", checks: ["Add your own song", "Add your photos", "Shubix moves them on the beat", "Preview, make changes and export"], icon: "image" },
+  copy: { eyebrow: "Copy a Reel", title: "Love a Reel? Make yours exactly like it.", sub: "Match a Reel you like: its cuts, texts and look on your clips.", intro: "Match a Reel's Style", checks: ["Pick the Reel to match (its song comes with it)", "Add your clips", "Shubix matches its cuts and look", "Preview, make changes and export"], icon: "copy" },
 };
 const ORDER: Record<"music" | "talk", Step[]> = { music: ["intro", "choose", "clips", "analyse"], talk: ["intro", "clips", "analyse"] };
 // which engine task moves which line of the AI checklist (data-t in markup.ts)
@@ -360,7 +361,9 @@ export function initFlow(root: HTMLElement): () => void {
       kind = k;
       const K = KINDS[k];
       $("ftitle").dataset.k = k;
+      setText($("feyebrow"), K.eyebrow);
       setText($("ftitle"), K.title);
+      root.dataset.fkind = k; // which "How it works" shows under the flow (markup.ts FABOUT)
       setText($("fsub"), K.sub);
       setText($("fintroh"), K.intro);
       setText($("fintrop"), K.sub);
@@ -453,12 +456,12 @@ export function initFlow(root: HTMLElement): () => void {
     setAttr($("fgen"), "aria-busy", String(wantGen || checking));
     // a real spinner in the button while it works ("Getting ready…", "Making your Reel…")
     for (const id of ["fgen", "fclipsnext"]) { const sp = $(id).querySelector(".fspin"); if (sp) setClass(sp as HTMLElement, "hidden", !(wantGen || checking)); }
-    setText($("fgent"), checking ? "Getting ready…" : paused ? "Continue analysis" : wantGen ? "Making your Reel…" : ready || goes ? "Generate Reel" : stopped().song ? missing || "Generate Reel" : (!songOk() && !songComing && (kind !== "copy" || has("pickown")) ? "Add your song first" : missing || "Generate Reel"));
+    setText($("fgent"), checking ? "Getting ready…" : paused ? "Continue analysis" : wantGen ? "Making your Reel…" : ready || goes ? "Make my Reel" : stopped().song ? missing || "Make my Reel" : (!songOk() && !songComing && (kind !== "copy" || has("pickown")) ? "Add your song first" : missing || "Generate Reel"));
     const aiDone = aiGo && made() && !aiWorking();
     setText($("freadyt"), aiDone ? "Your Reel is ready!" : aiGo ? "Shubix is editing your Reel…" : "Ready to create your Reel!");
-    setText($("freadys"), aiDone ? (openWait ? "Opening your Reel…" : "Press Generate Reel to open it again.") : aiGo ? "Every clip, every beat: it takes a moment." : ready ? "Press Generate Reel to start Shubix." : copy && !refName && !songOk() ? "Pick the Reel to match, then add your clips."
+    setText($("freadys"), aiDone ? (openWait ? "Opening your Reel…" : "Press Make my Reel to open it again.") : aiGo ? "Every clip, every beat: it takes a moment." : ready ? "Press Generate Reel to start Shubix." : copy && !refName && !songOk() ? "Pick the Reel to match, then add your clips."
       : copy && songComing ? "Taking the song from the Reel you match…" : !songOk() ? "Add your song, then your clips." : "Add your clips, then press Generate.");
-    setText($("fprevnote"), aiDone ? "Your Reel is ready" : choiceWait ? "Waiting for your choice: press Generate Reel" : "Your Reel appears here");
+    setText($("fprevnote"), aiDone ? "Your Reel is ready" : choiceWait ? "Waiting for your choice: press Make my Reel" : "Your Reel appears here");
     setClass($("fprevbox"), "ready", made() && !choiceWait);
     paintAi();
     // the phones' analysing screen: the Reel opens once it is made
@@ -709,6 +712,8 @@ export function initFlow(root: HTMLElement): () => void {
     try {
       const blob = await (await fetch(url)).blob(), form = new FormData();
       form.append("file", blob, "reel.mp4"); form.append("consent", "yes"); form.append("handle", $<HTMLInputElement>("feathandle").value.trim());
+      // joined Explore's challenge (Explore → Join the challenge): shared for it
+      try { const ch = localStorage.getItem("shubix.challenge"); if (ch) form.append("challenge", ch); } catch { /* private mode */ }
       const r = await fetch("/api/showcase", { method: "POST", body: form, credentials: "include" });
       if (r.ok) { setText(go, "Sent ✓"); say("Thank you! If we post it, your name goes with it."); return; }
       const j = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
