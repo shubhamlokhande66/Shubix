@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { engine, type SongAnalysis } from "../../lib/engine";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ActivityIndicator, Animated, Image, PanResponder, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from "react-native-svg";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import type { ImagePickerAsset } from "expo-image-picker";
 import type { MediaPick } from "@mobile/video-engine";
@@ -423,13 +423,15 @@ export function FlowAnalyse({ pct, done, status, title = "Analysing Clips", step
   const words = useStudioText(), look = useColors(), r = 52, len = 2 * Math.PI * r;
   return (
     <View className="items-center gap-4 py-2">
-      <Text className="text-[22px] font-semibold text-foreground">{words(title)}</Text>
-      <View className="h-[150px] w-[150px] items-center justify-center">
-        <Svg width={150} height={150} viewBox="0 0 120 120" style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
+      <View className="flex-row items-center gap-2 rounded-full border border-[#2ee6b0]/30 bg-[#2ee6b0]/12 px-3 py-1.5"><View className="h-1.5 w-1.5 rounded-full bg-[#2ee6b0]" /><Text className="text-[11px] font-bold text-[#2ee6b0]">{words("Working on your phone")}</Text></View>
+      <Text className="text-center text-[30px] font-extrabold leading-[32px] tracking-[-1px] text-foreground">{words(title)}</Text>
+      <View className="h-[170px] w-[170px] items-center justify-center">
+        <Svg width={170} height={170} viewBox="0 0 120 120" style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
+          <Defs><SvgGradient id="mkring" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#8b6cff" /><Stop offset="0.55" stopColor="#ff4f9a" /><Stop offset="1" stopColor="#ebc66e" /></SvgGradient></Defs>
           <Circle cx={60} cy={60} r={r} stroke={look.border} strokeWidth={8} fill="none" />
-          <Circle cx={60} cy={60} r={r} stroke={look.accent} strokeWidth={8} fill="none" strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - pct)} />
+          <Circle cx={60} cy={60} r={r} stroke="url(#mkring)" strokeWidth={8} fill="none" strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - pct)} />
         </Svg>
-        <Text className="text-[34px] font-semibold text-foreground">{Math.round(pct * 100)}%</Text>
+        <Text className="text-[38px] font-extrabold tracking-[-1px] text-foreground">{Math.round(pct * 100)}%</Text>
       </View>
       <View className="items-center gap-0.5"><Text className="text-center text-[16px] font-semibold text-foreground">{status}</Text>{sub ? <Text className="text-center text-[13px] text-muted">{sub}</Text> : null}</View>
       <View className="w-full gap-2">
@@ -437,13 +439,14 @@ export function FlowAnalyse({ pct, done, status, title = "Analysing Clips", step
           const s = i < done ? "ok" : i === done ? "now" : "";
           return (
             <View key={t} className="flex-row items-center gap-2.5 py-1">
-              <View className={`h-[30px] w-[30px] items-center justify-center rounded-[9px] border ${s === "ok" ? "border-transparent bg-accent" : `border-accent/45 ${s === "now" ? "border-dashed" : ""}`}`}><Icon name={icon} size={17} color={s === "ok" ? "#fff" : "accent"} /></View>
+              <View className={`h-[30px] w-[30px] items-center justify-center rounded-full border ${s === "ok" ? "border-transparent bg-[#2ee6b0]" : `border-accent/45 ${s === "now" ? "border-dashed" : ""}`}`}><Icon name={icon} size={17} color={s === "ok" ? "#fff" : "accent"} /></View>
               <Text className={`flex-1 text-[13.5px] font-medium ${s ? "text-foreground" : "text-muted"}`}>{words(t)}</Text>
               <View className={`h-2 w-2 rounded-full ${s === "ok" ? "bg-success" : s === "now" ? "bg-accent" : "bg-border"}`} />
             </View>
           );
         })}
       </View>
+      <View className="w-full gap-1 rounded-[18px] border border-accent/25 bg-accent/10 px-4 py-3"><Text className="text-[11px] font-extrabold uppercase tracking-[1.5px] text-accent">{words("Tip")}</Text><Text className="text-[13px] leading-[19px] text-foreground">{words("Put your best clip first: Shubix opens on the strongest moment.")}</Text></View>
       <View className="w-full flex-row items-center justify-center gap-1.5 rounded-[14px] border border-border bg-surface-2 px-3.5 py-3">
         <Icon name="lock" size={15} color="muted" /><Text className="flex-1 text-[12.5px] text-muted">{words("This happens on your phone. Your videos are never uploaded.")}</Text>
       </View>
