@@ -3792,3 +3792,79 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
 .brs .rsong:hover{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
 @keyframes brs-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.brs .step{animation:none}.brs .drop:hover,.brs .clip:hover{transform:none}}
+
+/* ===== Beat Reel / Photo Reel / Copy a Reel on computers, laid out as the mockups (BeatReel.dc.html, CopyReel.dc.html):
+   eyebrow + big title, the steps as pills, Clips first with the big drop area in a turning ring, the song card, the
+   side panel "Your Reel" with Make my Reel, then how it works, tips and questions. Phones keep their own steps. ===== */
+.brs .feyebrow{margin:0 0 6px;font:800 11px/1.2 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+.brs .fabout{display:none}
+@media (min-width:1024px){
+  .brs.fopen:not(.made) #ftitle{font-size:clamp(32px,3vw,40px)!important;font-weight:800!important;letter-spacing:-.03em!important;line-height:1.04!important}
+  .brs.fopen:not(.made) #fsub{display:none}
+  /* the steps: pills like the mockup's "1 Clips · 2 Song · 3 Style" */
+  .brs #fsteps{gap:8px;align-items:center}
+  .brs #fsteps li{display:inline-flex!important;flex-direction:row;align-items:center;gap:6px;min-width:0;height:34px;padding:0 14px 0 6px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);color:var(--muted);font-size:13px}
+  .brs #fsteps li::before{display:none!important}
+  .brs #fsteps li i{width:22px!important;height:22px!important;font-size:11px;box-shadow:none!important}
+  .brs #fsteps li[data-s=on]{background:#ebc66e;border-color:#ebc66e;color:#1a1405}
+  .brs #fsteps li[data-s=on] i{background:rgba(26,20,5,.15)!important;color:#1a1405!important}
+  /* Clips first, then the song (Copy a Reel: the Reel to copy stays on top) */
+  .brs .fmain{display:flex!important;flex-direction:column;gap:20px}
+  .brs:not([data-fkind=copy]):not([data-fkind=talk]) .fmain #s2{order:-1}
+  .brs .fmain #fref{order:-2}
+  .brs .fgrid{gap:24px!important}
+  /* the drop area: a card in the turning ring with a floating gradient tile, its title and a gold button */
+  .brs #s2 .drop{position:relative;display:grid;justify-items:center;gap:10px;padding:34px 22px 30px;border:0;border-radius:24px;
+    background:linear-gradient(var(--surface),var(--surface)) padding-box,conic-gradient(from var(--sx-a,0deg),#8b6cff,#ff4f9a,#ebc66e,#2fd6f0,#8b6cff) border-box;
+    border:1.5px solid transparent;animation:sx-turn 6s linear infinite}
+  .brs #s2 .drop>svg:first-child{width:72px;height:72px;padding:20px;border-radius:22px;color:#fff;background:linear-gradient(140deg,#7a4dff,#c13bff);box-shadow:0 18px 40px -16px rgba(122,77,255,.6);animation:sx-floatxy 6s ease-in-out infinite}
+  .brs #s2 .drop b{font:800 24px/1.15 var(--display);letter-spacing:-.02em;color:var(--ink)}
+  .brs #s2 .drop span{font-size:14px;color:var(--muted)}
+  .brs #s2 .drop small{display:none}
+  .brs #s2 .drop .dropbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;margin-top:4px;border-radius:999px;font:700 15px var(--body);color:#1a1405;background:linear-gradient(180deg,#f5d88e,#ebc66e 55%,#c99a3b);box-shadow:0 10px 30px -10px rgba(235,198,110,.6)}
+  .brs #s2 .drop:hover{transform:translateY(-2px)}
+  /* the song card: a gradient music tile and beat bars, like the mockup */
+  .brs .fsong{display:flex;align-items:center;gap:16px}
+  .brs .fsong .fsongic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;color:#fff;background:linear-gradient(140deg,#ff4f9a,#8b6cff)}
+  .brs .fsong .fsongt b{font:800 17px var(--display)}
+  .brs .fsong::after{content:"";width:110px;height:36px;flex:none;margin-left:auto;opacity:.9;
+    background:repeating-linear-gradient(90deg,#ebc66e 0 4px,transparent 4px 9px);
+    clip-path:polygon(0 60%,8% 30%,16% 70%,24% 10%,32% 50%,40% 25%,48% 80%,56% 20%,64% 55%,72% 15%,80% 65%,88% 35%,100% 50%,100% 100%,0 100%);animation:brs-beat .9s ease-in-out infinite alternate}
+  @keyframes brs-beat{from{opacity:.55}to{opacity:1}}
+  /* the side panel: "Your Reel", the preview, the big gold Make my Reel and a line under it */
+  .brs .fprev{padding:20px;border-radius:22px;border:1px solid color-mix(in srgb,var(--ink) 9%,transparent);background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(14px)}
+  .brs .fprevh b{font:800 17px var(--display)!important}
+  .brs .fgen{min-height:56px!important;border-radius:999px!important;font-size:17px!important}
+  .brs .fgen::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.5) 50%,transparent 70%);transform:translateX(-120%);animation:sx-sheen 3.2s ease-in-out infinite;pointer-events:none}
+  .brs .fgen{position:relative;overflow:hidden}
+  .brs .fprev::after{content:"About 1 minute · you can change every cut after";display:block;text-align:center;font-size:12px;color:var(--muted);order:3}
+  /* how it works, tips and questions, under the flow */
+  .brs.fopen:not(.made) .fabout{display:block;margin-top:40px}
+  .brs .fab-kind{display:none;gap:22px}
+  .brs[data-fkind=music] .fab-kind[data-for=music],.brs[data-fkind=photo] .fab-kind[data-for=photo],.brs[data-fkind=copy] .fab-kind[data-for=copy],.brs[data-fkind=talk] .fab-kind[data-for=talk]{display:grid}
+  .brs .fab-kind h2{font:800 32px/1.1 var(--display);letter-spacing:-.02em;margin:8px 0 0}
+  .brs .fab-how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .brs :is(.fab-card,.fab-tip,.fab-q){background:var(--surface);border:1px solid color-mix(in srgb,var(--ink) 9%,transparent);border-radius:18px}
+  .brs .fab-card{padding:20px;display:grid;gap:8px;align-content:start}
+  .brs .fab-n{font:800 28px var(--display);background:linear-gradient(180deg,#f5d88e,#ebc66e 55%,#c99a3b);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brs :is(.fab-card,.fab-tip,.fab-q) p{margin:0;color:var(--muted);font-size:14px;line-height:1.65}
+  .brs .fab-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+  .brs .fab-col{display:grid;gap:10px;align-content:start}
+  .brs .fab-col h3{font:800 22px var(--display);margin:0}
+  .brs .fab-tip{padding:14px 16px;display:grid;gap:4px}
+  .brs .fab-tip b{font-size:14px}
+  .brs .fab-q{padding:14px 18px}
+  .brs .fab-q summary{display:flex;justify-content:space-between;gap:12px;cursor:pointer;font-weight:700;font-size:14.5px;list-style:none}
+  .brs .fab-q summary::-webkit-details-marker{display:none}
+  .brs .fab-q summary i{font-style:normal;font-size:22px;line-height:1;color:var(--accent);transition:transform .2s}
+  .brs .fab-q[open] summary i{transform:rotate(45deg)}
+  .brs .fab-q p{margin-top:8px}
+}
+@media (prefers-reduced-motion:reduce){.brs #s2 .drop,.brs #s2 .drop>svg:first-child,.brs .fgen::after,.brs .fsong::after{animation:none}}
+@media (min-width:1024px){
+  /* the mockup's one page: Clips and the song both open (never folded into an accordion before the Reel is made) */
+  .brs.fopen:not(.made) .ffold>:not(.sh){display:grid !important}
+  .brs.fopen:not(.made) .sh::after{display:none !important}
+  .brs.fopen:not(.made) #s2>.sh{display:none !important}
+  .brs.fopen:not(.made) #s2{padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none}
+}
