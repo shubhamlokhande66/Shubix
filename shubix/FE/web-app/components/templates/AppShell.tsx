@@ -11,7 +11,6 @@ import { useTheme } from "@/lib/useTheme";
 import { ThemeToggle } from "@/components/molecules/ThemeToggle";
 import { LangSwitch } from "@/components/molecules/LangSwitch";
 import { applyLang, useLang } from "@/lib/useLang";
-import { ConfirmHost } from "@/components/molecules/ConfirmDialog";
 import { afterSignOut, noteLast } from "@/lib/returnTo";
 import { SignInDialog } from "@/components/organisms/SignInDialog";
 import { ReviewPrompt } from "@/components/organisms/ReviewPrompt";
@@ -328,8 +327,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <main className="rm min-h-screen">
         <GlobalActivity />
-        <ConfirmHost />
-        {children}
+                {children}
       </main>
     );
   }
@@ -338,8 +336,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <main className="rm min-h-screen">
         <GlobalActivity />
-        <ConfirmHost />
-        {children}
+                {children}
       </main>
     );
   }
@@ -379,8 +376,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="rm relative isolate min-h-screen md:flex">
       {!home && !studio && <div aria-hidden className="sx-aurora page"><i /><i /><i /></div>}
       <GlobalActivity />
-      <ConfirmHost />
-      <SignInDialog />
+            <SignInDialog />
       <ReviewPrompt />
       <HelpChat raised={tabs} />
 

@@ -141,3 +141,4 @@
 }
 [data-popup] > :is([role="dialog"], [role="alertdialog"]) :is(h2, #confirm-title, #review-title, #auth-title) { font-family: var(--font-display), system-ui, sans-serif; font-weight: 800; letter-spacing: -0.02em; }
 @media (min-width: 640px) { [data-popup] > :is([role="dialog"], [role="alertdialog"]) { border-radius: 26px; } }
+@keyframes sx-toast { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }

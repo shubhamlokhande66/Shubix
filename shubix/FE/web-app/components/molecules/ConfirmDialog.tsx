@@ -7,7 +7,8 @@ import { cn } from "@/lib/cn";
 
 /** "Are you sure?" as a pop-up in the app's own style, for anything that cannot be undone (deleting a Reel, a draft, a
  * project…). Call `confirmAction({...})` from anywhere: it resolves true when the person confirms, false otherwise
- * (Cancel, the backdrop, Escape). The one <ConfirmHost/> in the app shell shows it. */
+ * (Cancel, the backdrop, Escape). The one <ConfirmHost/> (components/templates/Providers, on every page) shows it;
+ * never the browser's own confirm box. */
 export interface ConfirmAsk { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean }
 type Pending = ConfirmAsk & { resolve: (v: boolean) => void };
 
@@ -17,13 +18,12 @@ const emit = () => listeners.forEach((fn) => fn());
 
 export function confirmAction(ask: ConfirmAsk): Promise<boolean> {
   if (pending) pending.resolve(false);   // a newer question replaces an unanswered one
-  if (typeof document === "undefined" || !hostMounted) return Promise.resolve(typeof window !== "undefined" ? window.confirm(ask.title) : false);
+  if (typeof document === "undefined") return Promise.resolve(false);
   return new Promise((resolve) => {
     pending = { ...ask, resolve };
     emit();
   });
 }
-let hostMounted = false;
 const close = (v: boolean) => {
   const p = pending;
   pending = null;
@@ -39,10 +39,6 @@ export function ConfirmHost() {
     () => null,
   );
   const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    hostMounted = true;
-    return () => { hostMounted = false; };
-  }, []);
   useEffect(() => {
     if (!ask) return;
     const prev = document.activeElement as HTMLElement | null;
