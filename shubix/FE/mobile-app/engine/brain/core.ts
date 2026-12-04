@@ -1169,6 +1169,7 @@ function blendNeeded(e, fps, outFps){ const len = e.end - e.start;
   for(let k = 0; k < 24; k++){ const r = EH.rateAt(e, (k + 0.5)/24*len); if(r > 0 && r*fps < outFps*0.9) return true; } return false; }
 function smoothShot(e, outFps){ const s = ES.sources[e.src]; if(!s) return;
   if(e.cs && e.cs.auto && e.cs.auto.includes('smooth')){ delete e.cs.smooth; e.cs.auto = e.cs.auto.filter(k => k !== 'smooth'); if(!e.cs.auto.length) delete e.cs.auto; if(!Object.keys(e.cs).length) e.cs = undefined; }
+  if(ES.smoothAuto === false) return;   // the create flow's "Smooth slow motion" switch off (the website's smoothAuto)
   if(!e.black && !(e.cs && e.cs.rev) && blendNeeded(e, clipFps(s), outFps)) EH.csAutoSet(e, { smooth: 1 }); }
 // every shot again (the Reel made, a speed changed, the export's frame rate chosen)
 function smoothSlowShots(){ const outFps = Math.max(30, EH.xq.fps || 30); ES.edit.forEach(e => smoothShot(e, outFps)); }

@@ -291,6 +291,11 @@ export const STUDIO_HTML = `
     <div class="row seqrow" id="hookrow"><span class="label">Opening text</span>
       <div class="${Segmented.normal}" id="htext" role="group" aria-label="Opening text"><button type="button" data-h="auto" aria-pressed="false">Auto</button><button type="button" data-h="none" aria-pressed="true">None</button></div>
       <span class="fname">Auto: a short line in the first 2 seconds when your Reel has no text</span></div>
+    <!-- the 2026 design's Look chips and slow-motion switch: the editor's own colour looks (#look) and the automatic smooth
+         slow motion (engine.ts smoothAuto), chosen before making -->
+    <div class="row seqrow" id="flookrow"><span class="label">Look</span>
+      <div class="flook" id="flook" role="group" aria-label="Look"><button type="button" data-l="natural" aria-pressed="false">Natural</button><button type="button" data-l="vivid" aria-pressed="true">Vivid</button><button type="button" data-l="cine" aria-pressed="false">Cinematic</button><button type="button" data-l="mono" aria-pressed="false">B&amp;W</button></div></div>
+    <label class="fsmooth" id="fsmoothrow"><span><b>Smooth slow motion</b><small>Slowed shots glide instead of stepping</small></span><input type="checkbox" role="switch" id="fsmooth" checked></label>
     <div class="row items-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2" id="corder" hidden><span class="flex-1 text-[13px] font-semibold">Tap your clips in the order they should play: 1, 2, 3…</span><button type="button" class="${Button.small}" id="corderskip">Keep as is</button></div>
     <span class="flabel fcliplabel">Selected Clips</span>
     <div class="fclipgrid"><div class="clips" id="clips"></div><button type="button" class="hidden max-lg:in-[.fopen_#s2:has(.clip)]:grid aspect-square place-items-center rounded-[14px] border-[1.5px] border-dashed border-border bg-surface-2 [&>svg]:size-7 in-[.noir_#mslot]:hidden!" id="fadd" aria-label="Add more clips">${IC.plus}</button></div>

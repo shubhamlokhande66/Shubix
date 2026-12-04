@@ -392,6 +392,7 @@ export function FlowClips({ kind, pick, onTab, media, states, bests, onAdd, onRe
           <Segmented small value={settings.text ?? "none"} onChange={(text) => onSettings({ text })} options={[{ value: "auto" as const, label: words("Auto") }, { value: "none" as const, label: words("None") }]} />
         </Row>
       )}
+      {kind !== "talking" && <SmoothSlow />}
       <Row label={words("Format")}><Segmented small value={settings.aspect} onChange={(aspect) => onSettings({ aspect })} options={(["9:16", "4:5", "1:1", "16:9", "3:4", "4:3", "2:1", "2.35:1"] as Aspect[]).map((a) => ({ value: a, label: a === "9:16" ? words("9:16 Reel") : a }))} /></Row>
       {kind !== "talking" && (
         <View className="gap-2.5 border-t border-border pt-3">
@@ -450,6 +451,21 @@ export function FlowAnalyse({ pct, done, status, title = "Analysing Clips", step
       <View className="w-full flex-row items-center justify-center gap-1.5 rounded-[14px] border border-border bg-surface-2 px-3.5 py-3">
         <Icon name="lock" size={15} color="muted" /><Text className="flex-1 text-[12.5px] text-muted">{words("This happens on your phone. Your videos are never uploaded.")}</Text>
       </View>
+    </View>
+  );
+}
+
+/** "Smooth slow motion" (the 2026 design's switch; the website's #fsmooth): on unless turned off, kept on the phone. Off,
+ * slowed shots keep their real pictures (the brain's ES.smoothAuto). */
+function SmoothSlow() {
+  const words = useStudioText();
+  const [on, setOn] = useState(true);
+  useEffect(() => { void AsyncStorage.getItem("shubix.smoothSlow").then((v) => { const o = v !== "0"; setOn(o); void engine.smoothSlow(o); }).catch(() => undefined); }, []);
+  const flip = (o: boolean) => { setOn(o); void engine.smoothSlow(o); void AsyncStorage.setItem("shubix.smoothSlow", o ? "1" : "0").catch(() => undefined); };
+  return (
+    <View className="flex-row items-center gap-3 rounded-2xl border border-foreground/10 bg-surface px-3.5 py-3">
+      <View className="flex-1"><Text className="text-[14px] font-bold text-foreground">{words("Smooth slow motion")}</Text><Text className="text-[12px] text-muted">{words("Slowed shots glide instead of stepping")}</Text></View>
+      <Switch value={on} onValueChange={flip} accessibilityLabel={words("Smooth slow motion")} trackColor={{ true: "#ebc66e", false: "#5a5566" }} thumbColor="#fff" />
     </View>
   );
 }

@@ -8219,6 +8219,12 @@ const redraw = () => { if(!playing && edit.length) drawFrame(pos || 0.3); };
 $('hook').addEventListener('input', e=>{ hookText = e.target.value.trim(); if(!playing && edit.length){ pos = Math.min(pos, 1.0) || 0.6; prepare(segAt(pos), pos).then(redraw); } });
 $('look').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; look=b.dataset.l; [...$('look').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); if(edit.length && !playing && !recording) captureLoop(); });
 $('safe').addEventListener('change', e=>{ showSafe = e.target.checked; redraw(); });
+// the create flow's Look chips: press the editor's look (#look), and show whichever look is on (also one set by a template or a copied Reel)
+{ const fl = $('flook'), lb = $('look');
+  if(fl && lb){ const sync = () => { const on = lb.querySelector('[aria-pressed="true"]'); for(const c of fl.children) c.setAttribute('aria-pressed', String(!!on && c.dataset.l === on.dataset.l)); };
+    fl.addEventListener('click', e => { const c = e.target.closest('button'); const b = c && lb.querySelector('[data-l="' + CSS.escape(c.dataset.l) + '"]'); if(b) b.click(); sync(); }, SIG);
+    new MutationObserver(sync).observe(lb, { attributes: true, subtree: true, childList: true, attributeFilter: ['aria-pressed'] }); sync(); } }
+{ const sw = $('fsmooth'); if(sw){ sw.checked = smoothAuto; sw.addEventListener('change', () => setSmoothAuto(sw.checked), SIG); } }
 const MODE_HELP = {
   auto: 'Auto: the music decides. Calm parts get longer shots, drops and hits get effects.',
   ai: 'Shubix AI: Shubix watches your clips and listens to the song, then decides every cut, transition, effect, speed and camera move.',
@@ -9149,8 +9155,13 @@ function csAutoClear(e){ if(!e.cs || !e.cs.auto) return; for(const k of e.cs.aut
 const clipFps = s => s.edFile ? (s.edFps || 30) : (s.facts && s.facts.fps || 30);
 function blendNeeded(e, fps, outFps){ const len = e.end - e.start;
   for(let k = 0; k < 24; k++){ const r = rateAt(e, (k + 0.5)/24*len); if(r > 0 && r*fps < outFps*0.9) return true; } return false; }
+// the create flow's "Smooth slow motion" switch (on unless turned off, kept on this device): off, slowed shots keep their
+// real pictures (no automatic blending; smooth set by hand on a shot stays)
+let smoothAuto = (() => { try { return localStorage.getItem('shubix.smoothSlow') !== '0'; } catch { return true; } })();
+function setSmoothAuto(on){ smoothAuto = !!on; try { localStorage.setItem('shubix.smoothSlow', on ? '1' : '0'); } catch {} if(edit && edit.length){ smoothSlowShots(); try { redrawFrame(); } catch {} } }
 function smoothShot(e, outFps){ const s = sources[e.src]; if(!s) return;
   if(e.cs && e.cs.auto && e.cs.auto.includes('smooth')){ delete e.cs.smooth; e.cs.auto = e.cs.auto.filter(k => k !== 'smooth'); if(!e.cs.auto.length) delete e.cs.auto; if(!Object.keys(e.cs).length) e.cs = undefined; }
+  if(!smoothAuto) return;
   if(!e.black && !(e.cs && e.cs.rev) && blendNeeded(e, clipFps(s), outFps)) csAutoSet(e, { smooth: 1 }); }
 // every shot again (the Reel made, a speed changed, the export's frame rate chosen)
 function smoothSlowShots(){ const outFps = Math.max(30, xq.fps || 30); edit.forEach(e => smoothShot(e, outFps)); }

@@ -41,9 +41,15 @@ export default {
       ".side::-webkit-scrollbar": { display: "none" },
       ".side[data-folded=true]": { width: "76px" },
       ".side[data-folded=true]:hover, .side[data-folded=true]:focus-within": { width: "256px", boxShadow: "30px 0 70px -30px rgba(0,0,0,.65)" },
-      ".side[data-folded=true]:not(:hover):not(:focus-within) :is(.side-lbl, .side-hide, [class*=\"side-lbl\"])": { display: "none" },
+      ".side[data-folded=true]:not(:hover):not(:focus-within) :is(.side-lbl, .side-hide, [class*=\"side-lbl\"])": { display: "none !important" }  /* over the utilities (flex, grid) on the same elements */,
       ".side[data-folded=true]:not(:hover):not(:focus-within) .side-rule": { display: "block" },
       ".side[data-folded=true]:is(:hover, :focus-within) .side-lbl": { animation: "sx-fade 240ms ease both" },
+      // the bottom block (Upgrade to Pro, look, language…) keeps the open width and fades in once the strip has opened, so
+      // it is never squeezed into the narrow strip; folded, only the crown tile shows (.side-strip)
+      ".side .side-hide": { minWidth: "232px" },
+      ".side[data-folded=true]:is(:hover, :focus-within) .side-hide": { animation: "sx-fade 220ms ease 200ms both" },
+      ".side-strip": { display: "none" },
+      ".side[data-folded=true]:not(:hover):not(:focus-within) .side-strip": { display: "grid !important" },
       "@keyframes sx-fade": { from: { opacity: "0", transform: "translateX(-4px)" }, to: { opacity: "1", transform: "none" } },
       ...Object.fromEntries([2, 3, 4].map((n) => [`.rm main > div > div > section:nth-of-type(${n}), .rm main > div > div > div > section:nth-of-type(${n})`, { animationDelay: `${(n - 1) * 45}ms` }])),
       // focus: a soft gold ring only for the keyboard (no square box after a tap or a click)

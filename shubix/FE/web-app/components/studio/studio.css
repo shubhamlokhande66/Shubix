@@ -3868,3 +3868,15 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
   .brs.fopen:not(.made) #s2>.sh{display:none !important}
   .brs.fopen:not(.made) #s2{padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none}
 }
+
+/* the create flow's Look chips and Smooth slow motion switch (2026 design) */
+.brs .flook{display:flex;flex-wrap:wrap;gap:8px}
+.brs .flook>button{height:36px;padding:0 16px;border-radius:999px;border:1px solid color-mix(in srgb,var(--foreground) 15%,transparent);background:transparent;color:var(--muted);font-weight:700;font-size:13px;transition:transform .15s,background .2s,color .2s}
+.brs .flook>button:hover{transform:translateY(-1px);color:var(--foreground)}
+.brs .flook>button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a1206)}
+.brs .fsmooth{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--foreground) 10%,transparent);background:color-mix(in srgb,var(--surface) 70%,transparent);cursor:pointer}
+.brs .fsmooth span{display:grid;gap:2px}.brs .fsmooth b{font-size:14px}.brs .fsmooth small{font-size:12px;color:var(--muted)}
+.brs .fsmooth input{appearance:none;width:44px;height:26px;border-radius:999px;background:color-mix(in srgb,var(--foreground) 18%,transparent);position:relative;flex:none;transition:background .2s;cursor:pointer}
+.brs .fsmooth input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.brs .fsmooth input:checked{background:linear-gradient(90deg,#ebc66e,#ff4f9a)}.brs .fsmooth input:checked::after{transform:translateX(18px)}
+.brs[data-fkind=talk] #flookrow,.brs[data-fkind=talk] #fsmoothrow,.brs[data-fkind=copy] #flookrow{display:none}

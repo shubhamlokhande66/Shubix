@@ -81,6 +81,12 @@ const ROWS: Row[] = [
   ["Pick a song with a clear beat", "साफ़ बीट वाला गाना चुनें", "स्पष्ट बीट असलेलं गाणं निवडा"],
   ["Can I keep my clips in my order?", "क्या मैं अपनी क्लिप अपने क्रम में रख सकता हूँ?", "मी माझ्या क्लिप माझ्या क्रमाने ठेवू शकतो का?"],
   ["Can I use my own song?", "क्या मैं अपना गाना इस्तेमाल कर सकता हूँ?", "मी माझं गाणं वापरू शकतो का?"],
+  ["Look", "लुक", "लुक"],
+  ["Natural", "नैचुरल", "नैसर्गिक"],
+  ["Vivid", "चटकीला", "उठावदार"],
+  ["Cinematic", "सिनेमैटिक", "सिनेमॅटिक"],
+  ["Smooth slow motion", "स्मूद स्लो मोशन", "स्मूद स्लो मोशन"],
+  ["Slowed shots glide instead of stepping", "धीमे शॉट अटकने की बजाय सरकते हैं", "स्लो शॉट अडखळण्याऐवजी सरकतात"],
   ["How long can the Reel be?", "Reel कितनी लंबी हो सकती है?", "Reel किती लांब असू शकते?"],
 ];
 export const STUDIO_WORDS: Record<"hi" | "mr", Map<string, string>> = {

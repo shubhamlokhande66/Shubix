@@ -447,6 +447,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <NavGroups groups={groups} pathname={pathname} />
         </nav>
         <div className="flex-1" />
+        {!paid && (
+          <Link href="/pricing" title={text("plan.bannerButton")} aria-label={text("plan.bannerButton")}
+            className="side-strip relative mx-auto size-[52px] place-items-center overflow-hidden rounded-2xl bg-[linear-gradient(140deg,#f5d88e,#ebc66e_45%,#ff4f9a)] text-[#1a1206] shadow-[0_14px_30px_-14px_rgba(235,198,110,.8)] transition-transform hover:-translate-y-0.5">
+            <Icon name="crown" size={24} />
+          </Link>
+        )}
         <div className="side-hide flex flex-col gap-2.5">
           {!paid && <ProBanner compact />}
           {adminLink && <AdminButton />}
