@@ -1,9 +1,19 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { errorMessage, type ApiClient } from "@mobile/api-client";
 import type { MeResponse } from "@mobile/types";
 import { emailOk, passwordOk } from "@mobile/validations";
 import { fill, TEXT_DEFAULTS } from "@mobile/core/lib/texts";
 import { STUDIO_KEYS } from "@mobile/core/lib/texts-all";
+import { DEFAULT_LANG, TRANSLATIONS, type UiLang } from "@mobile/core/lib/lang";
+
+/** The language of the app's words (EN / हिन्दी / मराठी, the website's switch): the app keeps it on the phone and sets it
+ * here (lib/lang.ts); every useText() follows it at once. */
+let uiLang: UiLang = DEFAULT_LANG;
+const langListeners = new Set<() => void>();
+export function setUiLang(lang: UiLang) { if (lang === uiLang) return; uiLang = lang; langListeners.forEach((f) => f()); }
+export function useUiLang(): UiLang {
+  return useSyncExternalStore((f) => { langListeners.add(f); return () => { langListeners.delete(f); }; }, () => uiLang, () => uiLang);
+}
 
 /** The logic both apps share (FE/web-app and FE/mobile-app). Only React, no DOM or React Native: the sign-in rules,
  * messages and flow exist once; each app only draws them with its own atoms/molecules. */
@@ -22,10 +32,11 @@ export function useApi(): Ctx {
   if (!c) throw new Error("useApi needs <ApiProvider>");
   return c;
 }
-/** Every text the person sees: the admin's (Admin → CMS) or the website's default (Shared/core/src/lib/texts.ts). */
+/** Every text the person sees: in Hindi or Marathi when chosen, else the admin's (Admin → CMS) or the default. */
 export function useText() {
-  const { texts } = useApi();
-  return useCallback((key: string, vars?: Record<string, string | number>) => fill(texts[key] ?? TEXT_DEFAULTS[key] ?? key, vars), [texts]);
+  const { texts } = useApi(), lang = useUiLang();
+  // the chosen language's words first (Hindi / Marathi), then the admin's, then the default
+  return useCallback((key: string, vars?: Record<string, string | number>) => fill(TRANSLATIONS[lang]?.[key] ?? texts[key] ?? TEXT_DEFAULTS[key] ?? key, vars), [texts, lang]);
 }
 
 /** The studio's words (Shared/core/src/lib/texts-studio.ts), by the words themselves as the website's studio does

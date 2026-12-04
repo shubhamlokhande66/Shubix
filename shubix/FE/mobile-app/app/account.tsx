@@ -7,7 +7,7 @@ import { Avatar, Badge, Button, Card, ErrorBanner, Field, Heading, Icon, Input, 
 import type { IconName } from "@mobile/ui-core";
 import { passwordOk } from "@mobile/validations";
 import { errorMessage } from "@mobile/api-client";
-import { ThemeChoice } from "../components/molecules/ThemeToggle";
+import { LangChoice, ThemeChoice } from "../components/molecules/ThemeToggle";
 import { AdBanner } from "../components/molecules/AdBanner";
 import { adChoicesNeeded, showAdChoices } from "../lib/ads";
 import { mobileApi } from "../lib/api";
@@ -27,7 +27,8 @@ export default function AccountScreen() {
   const signOut = useSignOut(() => router.replace("/login"));
   const adChoices = useQuery({ queryKey: ["ad-choices"], queryFn: adChoicesNeeded });
   if (!me) return <Page><ActivityIndicator color={colors.accent} /></Page>;
-  if (!me.authEnabled) return <Page><View className="gap-3"><Card><Text className="text-[12.5px] text-muted">{text("account.noAccounts")}</Text></Card><ThemeChoice /></View></Page>;
+  if (!me.authEnabled) return <Page><View className="gap-3"><Card><Text className="text-[12.5px] text-muted">{text("account.noAccounts")}</Text></Card><LangChoice />
+<ThemeChoice /></View></Page>;
   const user = me.user;
   if (!user) return <Page><ActivityIndicator color={colors.accent} /></Page>;
   const c = credits?.enabled ? credits : null, name = user.email.split("@")[0], paid = !!c && c.plan !== "free";

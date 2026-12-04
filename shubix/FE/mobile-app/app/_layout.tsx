@@ -12,8 +12,10 @@ import { useThemePref } from "../lib/theme";
 import { AppFrame } from "../components/templates/AppFrame";
 import { GalleryHost } from "../components/organisms/Gallery";
 import { reportErrors } from "../lib/errors";
+import { loadLang } from "../lib/lang";
 
 reportErrors();
+void loadLang(); // the language chosen on this phone (EN / हिन्दी / मराठी)
 
 export default function RootLayout() {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 45_000, retry: 1 } } }));

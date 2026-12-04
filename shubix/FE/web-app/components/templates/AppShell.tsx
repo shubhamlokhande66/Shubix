@@ -376,7 +376,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const home = pathname === "/";
 
   return (
-    <div className="rm min-h-screen md:flex">
+    <div className="rm relative isolate min-h-screen md:flex">
+      {!home && !studio && <div aria-hidden className="sx-aurora page"><i /><i /><i /></div>}
       <GlobalActivity />
       <ConfirmHost />
       <SignInDialog />

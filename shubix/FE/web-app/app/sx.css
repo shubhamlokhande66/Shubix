@@ -2,9 +2,9 @@
    front (some names, like ring, are Tailwind's own). Its colours are the app's (Shared/ui-core tokens), so the light
    look follows the switch. Every animation stops for people who ask for less motion (end of this file). */
 @layer components {
-  .sx-root { --line1: color-mix(in srgb, var(--foreground) 9%, transparent); --line2: color-mix(in srgb, var(--foreground) 16%, transparent);
-    --violet: #8b6cff; --pink: #ff4f9a; --cyan: #2fd6f0; --teal: #2ee6b0; --orange: #ff9a3d;
-    position: relative; isolation: isolate; color: var(--foreground); }
+  :root { --line1: color-mix(in srgb, var(--foreground) 9%, transparent); --line2: color-mix(in srgb, var(--foreground) 16%, transparent);
+    --violet: #8b6cff; --pink: #ff4f9a; --cyan: #2fd6f0; --teal: #2ee6b0; --orange: #ff9a3d; }
+  .sx-root { position: relative; isolation: isolate; color: var(--foreground); }
   .sx-root :is(h1, h2, h3, h4) { font-family: var(--font-display), system-ui, sans-serif; margin: 0; letter-spacing: -0.02em; font-weight: 800; }
   .sx-root p { margin: 0; }
 
@@ -15,6 +15,10 @@
   .sx-aurora i:nth-child(2) { width: 420px; height: 420px; background: #c2307a; right: -100px; top: 40px; animation-delay: -6s; }
   .sx-aurora i:nth-child(3) { width: 380px; height: 380px; background: #8a6a20; left: 40%; top: 300px; opacity: .35; animation-delay: -11s; }
   [data-theme="light"] .sx-aurora i { opacity: .16; }
+  /* every page of the app: the same light, fixed behind it and softer (never in the studio) */
+  .sx-aurora.page { position: fixed; z-index: -1; }
+  .sx-aurora.page i { opacity: .28; }
+  [data-theme="light"] .sx-aurora.page i { opacity: .1; }
   .sx-grain { position: absolute; inset: 0; pointer-events: none; z-index: -1; opacity: .06; background-image: radial-gradient(rgba(255,255,255,.7) 1px, transparent 1px); background-size: 3px 3px; }
   [data-theme="light"] .sx-grain { opacity: .03; background-image: radial-gradient(rgba(23,20,31,.6) 1px, transparent 1px); }
 
@@ -36,7 +40,9 @@
   .sx-thm:hover { transform: rotate(-20deg); }
 
   /* chips, badges */
-  .sx-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line2); font-size: 13px; font-weight: 600; color: var(--muted); background: transparent; }
+  .sx-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line2); font-size: 13px; font-weight: 600; color: var(--muted); background: transparent; cursor: pointer; transition: background .2s, color .2s, border-color .2s, scale .15s; }
+  .sx-chip:hover { color: var(--foreground); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+  .sx-chip:active { scale: .95; }
   .sx-chip.on { color: #1a1405; background: #ebc66e; border-color: #ebc66e; }
   .sx-badge { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: .02em; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); white-space: nowrap; }
   .sx-badge.live { background: rgba(46,230,176,.14); color: var(--teal); }
@@ -124,3 +130,14 @@
 @media (prefers-reduced-motion: reduce) {
   .sx-root *, .sx-root *::before, .sx-root *::after { animation: none !important; transition: none !important; }
 }
+
+/* Every popup of the app (the mockup's "Popups and sheets"): a deeper blur behind, a glass card with a gold edge and
+   a soft gold light at its top; its title in the display face. Unlayered, so it wins over each popup's own classes. */
+[data-popup] { backdrop-filter: blur(10px) saturate(1.15); -webkit-backdrop-filter: blur(10px) saturate(1.15); }
+[data-popup] > :is([role="dialog"], [role="alertdialog"], [role="alert"]) {
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line1));
+  background: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%), var(--surface);
+  box-shadow: 0 40px 90px -40px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+[data-popup] > :is([role="dialog"], [role="alertdialog"]) :is(h2, #confirm-title, #review-title, #auth-title) { font-family: var(--font-display), system-ui, sans-serif; font-weight: 800; letter-spacing: -0.02em; }
+@media (min-width: 640px) { [data-popup] > :is([role="dialog"], [role="alertdialog"]) { border-radius: 26px; } }

@@ -147,7 +147,7 @@ export default function PricingPage() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-12 pb-4 md:gap-16">
       {/* the hero: what it costs, in one line */}
-      <header className="relative flex flex-col items-center gap-4 pt-4 text-center md:pt-8">
+      <header className="sx-rise relative flex flex-col items-center gap-4 pt-4 text-center md:pt-8">
         <BackToReel />
         <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 -z-10 mx-auto h-64 max-w-3xl rounded-full bg-[radial-gradient(closest-side,rgba(216,189,123,.2),transparent)] blur-2xl" />
         <Badge tone="brand" className="h-8 px-3.5 text-[12.5px] uppercase tracking-wider">
@@ -155,13 +155,13 @@ export default function PricingPage() {
           {text("pricing.badge")}
         </Badge>
         <UpgradeReason />
-        <h1 className="m-0 max-w-3xl font-[family-name:var(--font-display)] text-[clamp(28px,5.5vw,44px)] font-semibold leading-[1.08] tracking-[-0.025em]">
-          {text("pricing.title1")} <span className="bg-gold bg-clip-text text-transparent">{text("pricing.title2")}</span>
+        <h1 className="m-0 max-w-3xl font-[family-name:var(--font-display)] text-[clamp(32px,6vw,60px)] font-extrabold leading-[1.02] tracking-[-0.035em]">
+          {text("pricing.title1")} <span className="sx-grad">{text("pricing.title2")}</span>
         </h1>
         <p className="m-0 max-w-xl text-[15.5px] leading-relaxed text-muted md:text-[17px]">{text("pricing.sub", { aiCost: p.costs.studio_ai ?? 10 })}</p>
 
         {/* Monthly / Yearly */}
-        <div role="radiogroup" aria-label="Billing period" className="mt-2 inline-flex items-center gap-1 rounded-full border border-border bg-surface p-1.5 shadow-[var(--shadow)]">
+        <div role="radiogroup" aria-label="Billing period" className="sx-glass mt-2 inline-flex items-center gap-1 rounded-full p-1.5">
           {([false, true] as const).map((y) => (
             <button
               key={String(y)}
@@ -240,7 +240,7 @@ export default function PricingPage() {
             {p.topUps.map((tu) => {
               const item = `topup:${tu.id}`;
               return (
-                <div key={tu.id} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-2 p-4">
+                <div key={tu.id} className="flex items-center justify-between gap-3 rounded-[18px] border border-[var(--line1)] bg-[color-mix(in_srgb,var(--accent)_6%,var(--surface-2))] p-4 transition-transform duration-200 hover:-translate-y-0.5">
                   <div className="flex flex-col">
                     <span className="flex items-center gap-1.5 font-[family-name:var(--font-display)] text-[20px] font-semibold tabular-nums">
                       <Icon name="bolt" size={18} stroke={2.2} color="var(--accent)" />+{tu.credits.toLocaleString("en-IN")}
@@ -285,7 +285,7 @@ export default function PricingPage() {
         <SectionHeading id="faq-h" title={text("pricing.faqTitle")} sub={text("pricing.faqSub")} center />
         <div className="grid items-start gap-3 lg:grid-cols-2">
           {faq.map(({ q: qq, a }) => (
-            <details key={qq} className="group rounded-2xl border border-border bg-surface px-5 shadow-[var(--shadow)] open:border-accent/50">
+            <details key={qq} className="sx-panel group px-5 open:border-accent/50">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 text-[14.5px] font-bold [&::-webkit-details-marker]:hidden">
                 {qq}
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface-2 text-muted transition-transform group-open:rotate-180">

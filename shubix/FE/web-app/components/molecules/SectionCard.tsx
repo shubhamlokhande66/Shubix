@@ -8,7 +8,7 @@ export function SectionCard({ icon, title, sub, aside, className, children }: { 
   return (
     <Card as="section" aria-label={title} className={cn("flex min-w-0 flex-col gap-3", className)}>
       <div className="flex items-center gap-3">
-        {icon && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent/12 text-accent"><Icon name={icon} size={17} /></span>}
+        {icon && <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-accent"><Icon name={icon} size={17} /></span>}
         <div className="min-w-0 flex-1">
           <Heading size="section" as="h2" className="truncate">{title}</Heading>
           {sub && <p className="m-0 truncate text-[12px] text-muted">{sub}</p>}

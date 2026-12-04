@@ -10,7 +10,7 @@ import { Avatar, Hairline, Icon, IconButton, Sidebar, colors } from "@mobile/ui-
 import type { IconName } from "@mobile/ui-core";
 import { GROUPS, isActive, type NavItem } from "@mobile/core/lib/nav";
 import { Logo } from "../atoms/Logo";
-import { ThemeToggle } from "../molecules/ThemeToggle";
+import { LangSwitch, ThemeToggle } from "../molecules/ThemeToggle";
 
 /** The website's phone menu (AppShell's Drawer): the logo, the person's email, every page by group, sign out. It
  * slides in from the left over a dark veil; 88% of the screen, at most 360px. */
@@ -92,7 +92,7 @@ export function MenuDrawer({ open, onClose, pathname }: { open: boolean; onClose
             <Icon name="arrow" size={16} color="muted" />
           </Pressable>
           <View className="flex-1" />
-          <View className="border-t border-accent/10 pt-3"><ThemeToggle /></View>
+          <View className="gap-2.5 border-t border-accent/10 pt-3"><LangSwitch /><ThemeToggle /></View>
           {email && (
             <Pressable onPress={() => void signOut()} accessibilityRole="button" className="min-h-[44px] flex-row items-center gap-3 rounded-[12px] border border-transparent px-2.5 active:bg-danger/5">
               <Icon name="signout" size={18} color="muted" />

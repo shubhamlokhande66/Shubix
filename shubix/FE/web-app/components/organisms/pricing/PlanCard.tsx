@@ -28,10 +28,10 @@ export function PlanCard({ plan, yearly, action, selected, onSelect, offer }: { 
       onClick={onSelect}
       onFocus={onSelect} // a keyboard reaching its button selects it too
       className={cn(
-        "relative flex min-w-0 cursor-pointer flex-col gap-5 rounded-3xl border-2 p-6 transition-[transform,box-shadow,border-color] duration-200 lg:p-5 xl:p-6",
+        "relative flex min-w-0 cursor-pointer flex-col gap-5 rounded-[26px] border p-6 transition-[transform,box-shadow,border-color] duration-200 lg:p-5 xl:p-6",
         selected
-          ? "border-transparent shadow-[0_28px_60px_-30px_var(--brand-glow)] [background:linear-gradient(var(--surface),var(--surface))_padding-box,var(--gold-gradient)_border-box] lg:-translate-y-3"
-          : "border-border bg-surface shadow-[var(--shadow)] hover:-translate-y-0.5 hover:border-accent/40",
+          ? "border-transparent shadow-[0_28px_60px_-30px_var(--brand-glow)] border-2 [background:linear-gradient(140deg,color-mix(in_srgb,var(--accent)_10%,var(--surface)),var(--surface)_60%)_padding-box,var(--gold-gradient)_border-box] lg:-translate-y-3"
+          : "border-[var(--line1)] bg-[color-mix(in_srgb,var(--surface)_82%,transparent)] backdrop-blur-xl shadow-[var(--shadow)] hover:-translate-y-1 hover:border-accent/40",
       )}
     >
       {selected && (
@@ -44,7 +44,7 @@ export function PlanCard({ plan, yearly, action, selected, onSelect, offer }: { 
       <header className="flex items-center gap-3 pr-7">
         <IconTile icon={look.icon} tone={look.tone} size={44} />
         <div className="min-w-0">
-          <h3 className="m-0 font-[family-name:var(--font-display)] text-[17px] font-semibold leading-tight">{plan.name}</h3>
+          <h3 className="m-0 font-[family-name:var(--font-display)] text-[20px] font-extrabold leading-tight">{plan.name}</h3>
           <p className="m-0 text-[13px] leading-snug text-muted">{plan.tagline}</p>
         </div>
       </header>
@@ -55,7 +55,7 @@ export function PlanCard({ plan, yearly, action, selected, onSelect, offer }: { 
             <span className="mb-1 inline-flex w-fit items-center gap-1 rounded-full bg-gold px-2.5 py-0.5 text-[11px] font-bold text-on-accent">{text("pricing.offerTag", { percent: offer })}</span>
         ) : null}
         <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="font-[family-name:var(--font-display)] text-[34px] font-bold leading-none tracking-[-0.03em] tabular-nums">{rupees(offer && !free ? Math.round((price * (100 - offer)) / 100) : price)}</span>
+          <span className="font-[family-name:var(--font-display)] text-[42px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{rupees(offer && !free ? Math.round((price * (100 - offer)) / 100) : price)}</span>
           {offer && !free ? <s className="text-[16px] font-semibold text-muted tabular-nums">{rupees(price)}</s> : null}
           {!free && <span className="text-[14px] font-semibold text-muted">{text(yearly ? "pricing.perYear" : "pricing.perMonth")}</span>}
         </p>
