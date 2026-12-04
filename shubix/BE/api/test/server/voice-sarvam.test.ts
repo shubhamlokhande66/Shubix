@@ -7,6 +7,8 @@ import { settings } from "../../src/server/core/config";
 import { buildSsml, sarvamLanguage, speech, voiceProvider } from "../../src/server/voice";
 import { speakOptions } from "../../src/server/studio/speak";
 
+vi.mock("../../src/server/autopostAiSettings", async (orig) => { const m = await orig<typeof import("../../src/server/autopostAiSettings")>(); return { ...m, getAiSettings: async () => m.startingAiSettings() }; });
+
 /** Sarvam's Indian voices (Hindi, Marathi, ...): the language is read from the line itself, the request is the one
  * Sarvam's API takes, and its base64 WAV comes back as the speech. No key: no Sarvam voices are offered. */
 const wav = () => { const h = Buffer.alloc(44 + 200); h.write("RIFF", 0); h.write("WAVE", 8); return h.toString("base64"); };

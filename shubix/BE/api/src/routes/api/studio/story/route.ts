@@ -7,14 +7,15 @@ import { requirePlanItem } from "../../../../server/planLocks";
 import { aiAllowed } from "../../../../server/credits";
 import { ART_STYLES, planStory, storyOptions } from "../../../../server/studio/story";
 
-/** Story Maker: the picture styles this studio has (the AI-only ones need AI pictures connected). */
+/** Story Maker: the picture styles this studio has (the AI-only ones need AI pictures connected), its looks and prices. */
 export const GET = route(async (req) => storyOptions((await aiAllowed(await isPlanAdmin(req))).ok));
 
-/** Story Maker from words alone: the story's sentences in scenes, each with what its picture shows. */
+/** Story Maker from words alone: the story's sentences in scenes, each with what its picture shows, or (look "text")
+ * the animated card Shubix AI designed for it. */
 export const POST = route(async (req) => {
   const admin = await isPlanAdmin(req);
   await requirePlanItem("page:story", admin);
   limits.ai(req);
-  const p = await body(req, z.object({ sentences: z.array(z.string().max(600)).min(1).max(80), style: z.enum(ART_STYLES.map((s) => s.id) as [string, ...string[]]) }));
-  return planStory(p.sentences, p.style, (await aiAllowed(admin)).ok); // Shubix AI plans the scenes on Editor and Pro only
+  const p = await body(req, z.object({ sentences: z.array(z.string().max(600)).min(1).max(80), style: z.enum(ART_STYLES.map((s) => s.id) as [string, ...string[]]), look: z.enum(["pictures", "text"]).default("pictures") }));
+  return planStory(p.sentences, p.style, (await aiAllowed(admin)).ok, p.look); // Shubix AI plans the scenes on Editor and Pro only
 });

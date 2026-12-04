@@ -101,7 +101,7 @@ export function AuthForm({ subtitle, firstError, popup = false, onGoogle, onGoog
             <Card key={mode} className="relative rounded-[22px] bg-[color:color-mix(in_srgb,var(--surface)_96%,var(--accent))] shadow-[0_24px_60px_-38px_rgba(0,0,0,.36),inset_0_1px_0_rgba(255,255,255,.45)] flex flex-col gap-4 overflow-hidden p-5 sm:gap-6 sm:p-7 lg:p-8">
               <div className="pointer-events-none absolute -top-[90px] -right-[70px] z-0 size-[210px] rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--accent)_13%,transparent),transparent_70%)]" aria-hidden />
               <div className="relative z-10">
-                <h1 id="auth-title" className="m-0 font-[family-name:var(--font-display)] text-[25px] font-semibold tracking-[-0.035em] sm:text-[28px]">{text(signin ? "auth.signIn" : "auth.signUp")}</h1>
+                <h1 id="auth-title" className="m-0 font-[family-name:var(--font-display)] text-[28px] font-extrabold tracking-[-0.035em] sm:text-[34px]">{text(signin ? "auth.signIn" : "auth.signUp")}</h1>
                 <p className="m-0 mt-1.5 text-[12.5px] leading-relaxed text-muted sm:text-[13px]">{subtitle || text(signin ? "auth.signInSub" : "auth.signUpSub")}</p>
               </div>
               {google && (

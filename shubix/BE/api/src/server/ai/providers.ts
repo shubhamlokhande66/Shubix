@@ -143,7 +143,8 @@ export class OpenAIProvider extends Provider {
       let input: unknown[] = this.input(req);
       if (format?.type === "json_object") input = [...input, { role: "user", content: "Answer in json." }];
       const body: Record<string, unknown> = { model, instructions: req.system + extra, input, store: false, ...(format ? { text: { format } } : {}) };
-      if (settings.openaiReasoningEffort.trim()) body.reasoning = { effort: settings.openaiReasoningEffort.trim() };
+      if (req.quick && /^(gpt-5|o\d)/i.test(model)) body.reasoning = { effort: "low" };
+      else if (settings.openaiReasoningEffort.trim()) body.reasoning = { effort: settings.openaiReasoningEffort.trim() };
       const r = await call(this, this.url("/responses"), { method: "POST", headers, body: JSON.stringify(body) }, this.timeout, "OpenAI");
       if (!r.ok) {
         const e = await this.normalize(r);

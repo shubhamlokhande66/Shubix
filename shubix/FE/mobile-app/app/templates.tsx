@@ -1,3 +1,4 @@
+import { GradText } from "../components/organisms/HomeHero";
 import { useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
@@ -50,6 +51,9 @@ function Templates() {
           <View className="gap-4">
             <View className="gap-2">
               <View className="flex-row items-center gap-2"><View className="h-px w-5 bg-accent/70" /><Text className="text-[9px] font-extrabold uppercase tracking-[1.8px] text-accent">{text("templates.eyebrow")}</Text></View>
+              {/* the mockup "Templates": the big title, its tagline in the gradient */}
+              <Text className="font-display text-[30px] leading-[34px] tracking-[-0.8px] text-foreground">{text("templates.title")}</Text>
+              <GradText text={text("templates.tagline")} className="font-display text-[26px] leading-[30px] tracking-[-0.6px]" />
               <Text className="text-[13.5px] leading-[19.6px] text-muted">{text("templates.sub")}</Text>
             </View>
             <View className="flex-row items-center gap-2 self-start rounded-full border border-accent/20 bg-surface/65 px-3 py-2">

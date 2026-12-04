@@ -7,6 +7,8 @@ import { api, type AccessRules } from "@/lib/api";
 import { DEFAULT_ACCESS } from "@shubix/core/lib/access";
 import { DEFAULT_LOCKS, lockedFor, needMap, type PlanId } from "@shubix/core/lib/plan-locks";
 import { fill, TEXT_DEFAULTS, type Texts } from "@shubix/core/lib/texts";
+import { TRANSLATIONS } from "@shubix/core/lib/lang";
+import { useLang } from "@/lib/useLang";
 import { listDef, type ListItem } from "@shubix/core/lib/collections";
 
 /** The signed-in account (accounts on), or null; ``authEnabled`` false = a local studio without accounts. */
@@ -75,8 +77,9 @@ export function useTexts() {
 /** text("pricing.title1"), text("pricing.choose", { plan: "Pro" }): the administrator's text (Admin → CMS) or
  * the default (lib/texts.ts). */
 export function useText() {
-  const q = useTexts(), saved = q.data;
-  return (key: string, vars?: Record<string, string | number>) => fill(saved?.[key] ?? TEXT_DEFAULTS[key] ?? key, vars);
+  const q = useTexts(), saved = q.data, words = TRANSLATIONS[useLang()];
+  // Hindi / Marathi when the text has them (the language switch), else the administrator's English, else the default
+  return (key: string, vars?: Record<string, string | number>) => fill(words?.[key] ?? saved?.[key] ?? TEXT_DEFAULTS[key] ?? key, vars);
 }
 export type TextFunction = ReturnType<typeof useText>;
 
@@ -86,8 +89,10 @@ export function useContent() {
 }
 /** A list's items: the administrator's (Admin → CMS), else its first items (lib/collections.ts). */
 export function useList(id: string): ListItem[] {
-  const q = useContent();
-  return q.data?.[id] ?? listDef(id).items;
+  const q = useContent(), words = TRANSLATIONS[useLang()];
+  const items = q.data?.[id] ?? listDef(id).items;
+  // an item's title and line in the chosen language, where the item kept the id it has in collections.ts
+  return words ? items.map((it) => ({ ...it, title: words[`list.${id}.${it.id}.title`] ?? it.title, text: words[`list.${id}.${it.id}.text`] ?? it.text })) : items;
 }
 
 export function usePlanLocks() {

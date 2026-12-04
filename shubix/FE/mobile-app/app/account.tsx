@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { router } from "expo-router";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApi, useSignOut, useText } from "@mobile/hooks";
 import { Avatar, Badge, Button, Card, ErrorBanner, Field, Heading, Icon, Input, Page, Paint, PasswordInput, SidePanel, colors } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
 import { passwordOk } from "@mobile/validations";
 import { errorMessage } from "@mobile/api-client";
-import { ThemeChoice } from "../components/molecules/ThemeToggle";
+import { LangChoice, ThemeChoice } from "../components/molecules/ThemeToggle";
 import { AdBanner } from "../components/molecules/AdBanner";
 import { adChoicesNeeded, showAdChoices } from "../lib/ads";
 import { mobileApi } from "../lib/api";
@@ -27,7 +28,8 @@ export default function AccountScreen() {
   const signOut = useSignOut(() => router.replace("/login"));
   const adChoices = useQuery({ queryKey: ["ad-choices"], queryFn: adChoicesNeeded });
   if (!me) return <Page><ActivityIndicator color={colors.accent} /></Page>;
-  if (!me.authEnabled) return <Page><View className="gap-3"><Card><Text className="text-[12.5px] text-muted">{text("account.noAccounts")}</Text></Card><ThemeChoice /></View></Page>;
+  if (!me.authEnabled) return <Page><View className="gap-3"><Card><Text className="text-[12.5px] text-muted">{text("account.noAccounts")}</Text></Card><LangChoice />
+<ThemeChoice /></View></Page>;
   const user = me.user;
   if (!user) return <Page><ActivityIndicator color={colors.accent} /></Page>;
   const c = credits?.enabled ? credits : null, name = user.email.split("@")[0], paid = !!c && c.plan !== "free";
@@ -51,7 +53,7 @@ export default function AccountScreen() {
           <View className="flex-row items-center gap-4">
             <Avatar email={name} size={64} />
             <View className="min-w-0 flex-1">
-              <Heading className="capitalize">{name}</Heading>
+              <Text className="font-display text-[24px] capitalize leading-[28px] text-foreground">{name}</Text>
               <View className="flex-row items-center gap-1.5">
                 <Text numberOfLines={1} className="shrink text-[13px] text-muted">{user.email}</Text>
                 <Badge tone={user.emailVerified === false ? "warning" : "success"} className="h-5 px-2">{text(user.emailVerified === false ? "auth.unverifiedBadge" : "auth.verifiedBadge")}</Badge>
@@ -63,6 +65,20 @@ export default function AccountScreen() {
             <Button icon="coins" variant="secondary" title={text("pricing.yourCredits")} onPress={() => open("/credits")} />
           </View>
         </Card>
+        {/* the mockup "Account": the card's links (Brand kit, Voices, Rewards & invite) as colour tiles */}
+        <View className="flex-row gap-2.5">
+          {([
+            ["/brands", "star", text("nav.brands"), ["#ff8a1f", "#ffc23d"]],
+            ["/voices", "mic", text("nav.voices"), ["#1e8bff", "#2fd6f0"]],
+            ["/rewards", "gift", text("nav.rewardsLink"), ["#ff4f9a", "#ff7a59"]],
+          ] as const).map(([href, icon, title, g]) => (
+            <Pressable key={href} onPress={() => open(href)} accessibilityRole="link" accessibilityLabel={title} className="flex-1 gap-2 overflow-hidden rounded-[18px] p-3 active:scale-95">
+              <Fill colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+              <View className="h-8 w-8 items-center justify-center rounded-[10px] bg-white/20"><Icon name={icon} size={16} color="#fff" /></View>
+              <Text numberOfLines={2} className="text-[12.5px] font-extrabold leading-[15px] text-white">{title}</Text>
+            </Pressable>
+          ))}
+        </View>
         {c && (
           <Card className="p-0">
             {([

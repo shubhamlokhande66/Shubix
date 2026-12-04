@@ -944,6 +944,15 @@ async function songForMe(){
   finally{ btn.disabled = false; }
 }
 $('mauto').addEventListener('click', () => songForMe(), SIG);
+// ?song=<library song id> (Explore: a trending song, the challenge's song): that song, loaded as if picked
+{ const sid = new URLSearchParams(location.search).get('song');
+  // after the studio has finished setting up (run at once, it used parts declared further down: "Cannot access … before initialization")
+  if(sid && /^[0-9a-f]{24}$/.test(sid)) setTimeout(async () => { try{
+    const j = await (await apiFetch('/api/songs', { signal: ac.signal })).json().catch(() => ({})), s = (j.songs || []).find(x => x.id === sid); if(!s) return;
+    const f = await apiFetch(s.url, { signal: ac.signal }); if(!f.ok) return;
+    const blob = await f.blob(); await loadMusic(new File([blob], (s.name + (s.artist ? ' - ' + s.artist : '')).replace(/[\\/:*?"<>|]/g, '') + '.mp3', { type: blob.type || 'audio/mpeg' }));
+    notify('Song: ' + s.name + (s.artist ? ' · ' + s.artist : ''));
+  }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('song from the link not loaded', err); } }, 600); }
 window.addEventListener('resize', ()=>{ drawMusic(); sources.forEach(drawSpark); drawTimeline(); }, SIG);
 
 /* =============== STEP 2: VIDEOS =============== */
@@ -3322,6 +3331,14 @@ $('asktoggle').addEventListener('click', () => askBar(!$('askbar').classList.con
 $('chatfab').addEventListener('click', () => inSteps() ? askBar(true) : chatOpen(true), SIG);
 $('chatcard').addEventListener('click', () => inSteps() ? askBar(true) : chatOpen(true), SIG); // computers: the card under the Reel Preview
 $('askbar').addEventListener('submit', e => { e.preventDefault(); askFromBar($('askin').value); }, SIG);
+// the mic in the Ask Shubix bar: the chat's own voice typing (below), heard words go to Shubix as if typed in the bar
+{ const am = $('askmic'), cm = $('chatmic');
+  if(am && cm){
+    const sync = () => { const on = cm.getAttribute('aria-pressed') === 'true'; am.hidden = cm.hidden; am.setAttribute('aria-pressed', String(on)); am.classList.toggle('on', on); $('askin').placeholder = on ? 'Listening… speak now' : 'e.g. Fast cuts, or type / for commands'; };
+    new MutationObserver(sync).observe(cm, { attributes: true, attributeFilter: ['hidden', 'aria-pressed'] });
+    am.addEventListener('click', () => { if(chatWaiting) return; askBar(true, false); $('askbar').classList.add('talking'); cm.click(); }, SIG);
+    sync();
+  } }
 $('askchips').addEventListener('click', e => { const b = e.target.closest('button'); if(b) askFromBar(b.dataset.say); }, SIG);
 $('chatclose').addEventListener('click', () => chatOpen(false), SIG);
 $('chatform').addEventListener('submit', e => { e.preventDefault(); chatSend($('chatin').value); }, SIG);
@@ -4603,6 +4620,7 @@ function makeEdit(){
 // their next Reels): never given, and one already on the Reel goes.
 function autoFinish(){
   if(kind === 'talk' || mode === 'copy' || !edit.length || keepSaved) return;
+  if(story && story.cards) return;   // Text & shapes: the cards are the words; no opening text or subject pop over them
   // a subject pop before the hero shot, when one has a clear subject (an old one of Shubix's went with the old edit)
   if(layers.some(L => L.pop === 'auto') && popKey !== String(editGen)){ layers = layers.filter(L => L.pop !== 'auto'); lyUI(); }
   if(!popOff && subjectMask && !layers.some(isPop) && reelLen() >= 8) subjectPop(true);
@@ -5867,6 +5885,14 @@ function finishUI(){ for(const [id, what] of [['fxbars', 'bars'], ['fxtint', 'ti
 // A Talking Reel's B-roll: what is said (its captions) in sentences; Shubix AI picks the moments a picture helps and
 // writes each picture (/api/studio/broll/plan), each is made (aiPicture) and laid over the speaker for up to 3 s with a
 // fade, as an editor cuts away to what is talked about. One tap; credits for the plan and each picture.
+// when a B-roll picture's word is said in its sentence (the caption words' own times); the sentence's start when the
+// word is not found. Lower case, without punctuation, a word that starts with it counts ("ghante" in "ghanton").
+function brollWordAt(word, s){
+  const key = String(word || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  if(!key || !capWords) return s.start;
+  const w = capWords.find(x => x.start >= s.start - 0.05 && x.start <= s.end && String(x.text || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').startsWith(key.slice(0, Math.max(3, key.length - 2))));
+  return w ? Math.max(s.start, w.start - 0.1) : s.start;
+}
 async function brollAuto(){
   if(!aiPicture){ notify('AI pictures are not available here.', 'err'); return; }
   if(kind !== 'talk' || !talk){ notify('Pictures for what you say are for Talking Reels.'); return; }
@@ -5878,19 +5904,23 @@ async function brollAuto(){
     const r = await apiFetch('/api/studio/broll/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines: segs.slice(0, 80).map(s => ({ i: s.i, text: s.text.slice(0, 200) })), count: n }), signal: ac.signal });
     const j = await r.json().catch(() => ({}));
     if(!r.ok) throw new Error((j.error && j.error.message) || ('The moments could not be chosen (' + r.status + ').'));
-    const picks = (j.picks || []).slice(0, n); let done = 0;
+    const picks = (j.picks || []).slice(0, n); let done = 0, free = 0; const used = [];
     if(!picks.length) throw new Error('Shubix AI found no moment where a picture helps. Try again, or add one by hand (Layers).');
     for(const [k, p] of picks.entries()){
       const s = segs.find(x => x.i === p.i); if(!s) continue;
-      tasks.update('brollauto', 0.1 + 0.85*k/picks.length, 'Making picture ' + (k + 1) + ' of ' + picks.length + '…');
-      const made = await aiPicture.make(p.prompt, { style: p.style || 'photo', aspect, hd: false });
-      const before = layers.length; pos = Math.max(0, s.start); await layerAdd([made.file]);
+      tasks.update('brollauto', 0.1 + 0.85*k/picks.length, 'Finding picture ' + (k + 1) + ' of ' + picks.length + '…');
+      // a free stock photo first (Pexels, Pixabay, Unsplash), an AI picture only when none fits
+      const st = p.search && aiPicture.stock ? await aiPicture.stock(p.search, { aspect, skip: used }) : null;
+      if(st) { used.push(st.id); free++; }
+      const made = st || await aiPicture.make(p.prompt, { style: p.style || 'photo', aspect, hd: false });
+      // in the moment its word is said ("ghante": a clock), else from the sentence's start
+      const at = brollWordAt(p.word, s), before = layers.length; pos = Math.max(0, at); await layerAdd([made.file]);
       if(layers.length <= before) continue;
-      const L = layers[layers.length - 1]; Object.assign(L, { x: 0.5, y: 0.5, s: 1, fin: 0.25, fout: 0.25, t0: +s.start.toFixed(2), t1: +Math.min(s.end, s.start + 3, reelLen()).toFixed(2), broll: true }); done++;
+      const L = layers[layers.length - 1]; Object.assign(L, { x: 0.5, y: 0.5, s: 1, fin: 0.2, fout: 0.2, t0: +at.toFixed(2), t1: +Math.min(Math.max(s.end, at + 1.5), at + 2.6, reelLen()).toFixed(2), broll: true, ...(st ? { credit: st.credit } : {}) }); done++;
     }
     lyUI(); await prepLayers(pos); redrawFrame(); saveNow();
     if(!done) throw new Error('The pictures could not be made. Please try again.');
-    tasks.done('brollauto', done + ' picture' + (done > 1 ? 's' : '') + ' added over what you say · each one in Layers');
+    tasks.done('brollauto', done + ' picture' + (done > 1 ? 's' : '') + ' added over what you say' + (free ? ' (' + free + ' free photo' + (free > 1 ? 's' : '') + ')' : '') + ' · each one in Layers');
   }catch(err){ if(err && err.name === 'AbortError') return; tasks.fail('brollauto', (err && err.message) || 'The pictures could not be made. Please try again.'); }
 }
 $('popout').addEventListener('click', async () => { const b = $('popout'); b.disabled = true; b.setAttribute('aria-busy', 'true'); try{ await subjectPop(false); } finally{ b.disabled = false; b.removeAttribute('aria-busy'); } }, SIG);
@@ -5916,13 +5946,57 @@ function wrapLines(g, text, maxW){ const words=text.split(/\s+/), lines=[]; let 
    are drawn with a font that shapes them. Drawn into the frame itself, so the export has it too. */
 let textStyle = 'pop', capsOn = false, capWords = null, capLines = null;
 let ACCENT = '#FFD54A';   // the captions' highlight (a copied Reel can change it)
+let CAPBOX = '';          // the box style's box colour (Shubix AI's design of a Talking Reel; else dark)
+/* Shubix AI designs a Talking Reel's captions (POST /api/studio/captions/plan, the owner 2026-12-03: "fully dynamic"):
+   each line gets its own place (upper / middle / lower, never on the face), style (pop, karaoke, box, clean, kinetic:
+   the key word big, sentence: the whole line at once), key words with a shape on them (highlight, underline, circle, or
+   the line on a pill), size and emoji, and the video gets its colours; with the creator's script, the words heard wrong
+   are spelled as written. A design is found by the line's time (lines are built again when the words change). The
+   creator's own choice of a style, or the switch, turns it off: then every line is drawn the one way chosen. */
+let capAi = true, capPlan = null, capPlanKey = '', capPlanBusy = false;
+const CAP_SIZE = { s: 0.85, m: 1, l: 1.22 };
+const bareWord = s2 => String(s2).toLowerCase().replace(/[.,!?।"'“”‘’:;()]/g, '');
+function designAt(line){
+  if(!capAi || !capPlan || kind !== 'talk' || !line) return null;
+  const mid = (line.a + line.b)/2; return capPlan.lines.find(d => mid >= d.a && mid < d.b) || null;
+}
+function faceZone(t){ const fy = faceYOnScreen(t); return fy === null ? 'none' : fy < 0.4 ? 'upper' : fy < 0.62 ? 'middle' : 'lower'; }
+// the script's spelling on a line the AI corrected: its words take the said seconds, shared by their length
+function capPlanText(){
+  if(!capPlan || !capLines) return;
+  for(const L of capLines){
+    const d = designAt(L); if(!d || !d.text) continue;
+    const now = L.words.map(w => w.text).join(' '); if(now !== d.orig || d.text === d.orig) continue;
+    const ws = d.text.split(/\s+/).filter(Boolean); if(!ws.length) continue;
+    const a = L.words[0].start, b = L.words[L.words.length-1].end, tot = ws.reduce((q, w) => q + [...w].length + 1, 0); let at = a;
+    L.words = ws.map(w => { const dur = (b - a)*([...w].length + 1)/tot, o = { text: w, start: at, end: at + dur*0.92 }; at += dur; return o; });
+  }
+}
+async function planCaptionsSoon(){
+  if(kind !== 'talk' || !talk || !capAi || !capsOn || !capLines || !capLines.length || capPlanBusy) return;
+  const script = talkPrefs && typeof talkPrefs.script === 'string' ? talkPrefs.script.slice(0, 6000) : '';
+  const key = capKeyNow + '|' + capLines.length + '|' + script.length;
+  if(capPlan && capPlanKey === key) return;
+  capPlanBusy = true; const token = musicToken, lines = capLines.slice(0, 150);
+  try{
+    const r = await apiFetch('/api/studio/captions/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
+      body: JSON.stringify({ lang: $('caplang').value || '', script, lines: lines.map((l, i) => ({ i, text: l.words.map(w => w.text).join(' ').slice(0, 200), face: faceZone((l.a + l.b)/2) })) }) });
+    const res = await r.json().catch(() => ({}));
+    if(token !== musicToken || !capAi) return;
+    if(!r.ok){ $('capainote').textContent = r.status === 402 || r.status === 403 ? 'Part of Shubix AI (Editor, Pro or credits)' : 'Not this time: the captions keep one style'; return; }
+    capPlan = { look: res.look || {}, lines: (res.lines || []).filter(d => lines[d.i]).map(d => ({ ...d, orig: lines[d.i].words.map(w => w.text).join(' '), a: lines[d.i].a, b: lines[d.i].b })) };
+    capPlanKey = key; $('capainote').textContent = ''; capPlanText(); redraw(); saveNow();
+    aiLog('Shubix AI designed the captions: ' + capPlan.lines.length + ' line' + (capPlan.lines.length === 1 ? '' : 's') + (res.charged ? ' · ' + res.charged + ' credits' : '') + '.');
+  }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('caption design failed:', err); }
+  finally{ capPlanBusy = false; }
+}
 const isIndic = s2 => /[ऀ-෿]/.test(s2);
 const fontFor = (txt, px, weight=800) => isIndic(txt) ? `${weight} ${px}px "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Kohinoor Devanagari", sans-serif` : `${weight} ${px}px "Bricolage Grotesque", "Arial Black", system-ui, sans-serif`;
 const shown = txt => isIndic(txt) ? txt : txt.toUpperCase();
 // words laid out in lines centred on (W/2, cy): [{word, x, y, w}], wrapped to maxW
 function layoutWords(g, words, fs, maxW, cy, lh){
   const rows = [[]]; let rw = 0; const sp = fs*0.3;
-  words.forEach((w,i)=>{ g.font = fontFor(w.t, fs); const ww = g.measureText(shown(w.t)).width;
+  words.forEach((w,i)=>{ g.font = fontFor(w.t, fs*(w.sz || 1)); const ww = g.measureText(shown(w.t)).width;
     if(rows[rows.length-1].length && rw + sp + ww > maxW){ rows.push([]); rw = 0; }
     rows[rows.length-1].push({...w, i, w: ww}); rw += (rows[rows.length-1].length > 1 ? sp : 0) + ww; });
   const W = out.width, outL = [];
@@ -5935,7 +6009,7 @@ function drawWord(g, L, fs, style, state, a, sc){   // state: 0 not yet, 1 curre
   g.font = fontFor(L.t, fs); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   if(style === 'box'){
     const pw = L.w + fs*0.36, ph = fs*1.18, r = fs*0.18;
-    g.fillStyle = state === 1 ? ACCENT : 'rgba(0,0,0,0.62)'; g.beginPath(); g.roundRect ? g.roundRect(-pw/2, -ph/2, pw, ph, r) : g.rect(-pw/2, -ph/2, pw, ph); g.fill();
+    g.fillStyle = state === 1 ? ACCENT : (CAPBOX || 'rgba(0,0,0,0.62)'); g.beginPath(); g.roundRect ? g.roundRect(-pw/2, -ph/2, pw, ph, r) : g.rect(-pw/2, -ph/2, pw, ph); g.fill();
     g.fillStyle = state === 1 ? '#111' : '#fff'; g.fillText(txt, 0, fs*0.03);
   } else if(style === 'clean'){
     g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = fs*0.25; g.fillStyle = state === 0 ? 'rgba(255,255,255,0.55)' : '#fff'; g.fillText(txt, 0, 0);
@@ -6008,27 +6082,49 @@ function clearTexts(){
 function drawCaptions(t){
   if(!capsOn || !capLines) return;
   const line = capLines.find(l => t >= l.a && t < l.b); if(!line) return;
-  const W=out.width, H=out.height, fs = Math.round(Math.min(W,H*0.5625)*(textStyle === 'clean' ? 0.06 : 0.072));
+  const d = designAt(line), style = d ? d.style : textStyle;
+  if(d){ const a0 = ACCENT, b0 = CAPBOX; if(capPlan.look.accent) ACCENT = capPlan.look.accent; CAPBOX = capPlan.look.box || ''; try{ drawLine(t, line, d, style); } finally{ ACCENT = a0; CAPBOX = b0; } return; }
+  drawLine(t, line, null, style);
+}
+function drawLine(t, line, d, style){
+  const W=out.width, H=out.height, fs = Math.round(Math.min(W,H*0.5625)*(style === 'clean' ? 0.06 : 0.072)*(d ? CAP_SIZE[d.size] || 1 : 1));
   const hookUp = hookText && t < 2.6, fy = faceYOnScreen(t);
   let cy = H*(H>W ? 0.70 : 0.78);                                                  // above Instagram's caption / username
-  if(fy !== null && fy > 0.52 && fy < 0.86 && !hookUp) cy = H*(H>W ? 0.36 : 0.3);  // a face is there: move up
+  if(d){   // the AI's place, unless the face is there now (it moves) or the hook is up there
+    const Y = { upper: H>W ? 0.30 : 0.26, middle: 0.5, lower: H>W ? 0.70 : 0.78 }, ok = p => !(fy !== null && Math.abs(fy - Y[p]) < 0.17) && !(hookUp && p === 'upper');
+    cy = H*Y[[d.place, 'lower', 'upper', 'middle'].find(ok) || d.place];
+  } else if(fy !== null && fy > 0.52 && fy < 0.86 && !hookUp) cy = H*(H>W ? 0.36 : 0.3);  // a face is there: move up
   const lineIn = Math.min(1, (t - line.a)/0.12), lineOut = Math.max(0, (t - (line.b - 0.15))/0.15), la = lineIn*(1-lineOut);
   const tr = trOf(line);
   if(tr && trOnly){   // only the translation: the whole line, as one block
     const TL = layoutWords(og, tr.split(/\s+/).filter(Boolean).map(x => ({t: x})), fs, W*0.8, cy, fs*1.25);
-    TL.forEach(w => drawWord(og, w, fs, textStyle === 'karaoke' ? 'pop' : textStyle, 2, la, 1)); return;
+    TL.forEach(w => drawWord(og, w, fs, ['karaoke', 'kinetic', 'sentence'].includes(style) ? 'pop' : style, 2, la, 1)); return;
   }
-  const L = layoutWords(og, line.words.map(w=>({t: w.key && w.emoji ? w.text + ' ' + w.emoji : w.text, s:w.start, e:w.end, key: w.key})), fs, W*0.78, cy, fs*1.25);
+  const keys = d ? new Set(d.keys.map(bareWord)) : null; let emo = d ? d.emoji : '';
+  const L = layoutWords(og, line.words.map(w=>{ const key = keys ? keys.has(bareWord(w.text)) : w.key, e2 = keys ? (key && emo ? emo : '') : (w.key ? w.emoji : ''); if(keys && key) emo = '';
+    return { t: e2 ? w.text + ' ' + e2 : w.text, s: w.start, e: w.end, key, sz: style === 'kinetic' ? (key ? 1.45 : 0.78) : 1 }; }), fs, W*0.78, cy, fs*(style === 'kinetic' ? 1.4 : 1.25));
+  if(d && d.shape === 'pill' && L.length){   // the whole line on a soft dark pill
+    const x0 = Math.min(...L.map(w => w.x - w.w/2)) - fs*0.45, x1 = Math.max(...L.map(w => w.x + w.w/2)) + fs*0.45, y0 = Math.min(...L.map(w => w.y)) - fs*0.85, y1 = Math.max(...L.map(w => w.y)) + fs*0.85;
+    og.save(); og.globalAlpha = la*0.9; og.fillStyle = CAPBOX || 'rgba(0,0,0,0.6)'; og.beginPath(); og.roundRect ? og.roundRect(x0, y0, x1 - x0, y1 - y0, fs*0.6) : og.rect(x0, y0, x1 - x0, y1 - y0); og.fill(); og.restore();
+  }
   if(tr){   // both: the translation under the line, smaller and calm
     const fs2 = Math.round(fs*0.74), y0 = Math.max(...L.map(w => w.y)) + fs*0.62 + fs2*0.62, TL = layoutWords(og, tr.split(/\s+/).filter(Boolean).map(x => ({t: x})), fs2, W*0.84, 0, fs2*1.2);
     const top = Math.min(...TL.map(w => w.y)); TL.forEach(w => drawWord(og, { ...w, y: w.y - top + y0 }, fs2, 'clean', 2, la, 1));
   }
   L.forEach(w=>{
-    const sung = t >= w.s, cur = sung && t < Math.max(w.e, w.s + 0.12), state = w.key && sung ? 1 : cur ? 1 : sung ? 2 : 0;
-    let a = la, sc = w.key && sung ? 1.16 : 1;
-    if(textStyle === 'pop'){ if(!sung) return; const since = t - w.s; a *= Math.min(1, since/0.06); sc = 0.7 + 0.3*EASE.outBack(Math.min(1, since/0.16)); }
-    else if(textStyle === 'karaoke' && cur) sc = 1.08;
-    drawWord(og, w, fs, textStyle, state, a, sc);
+    const sung = t >= w.s || style === 'sentence', cur = t >= w.s && t < Math.max(w.e, w.s + 0.12), state = w.key && sung ? 1 : cur ? 1 : sung ? 2 : 0;
+    let a = la, sc = w.key && sung && style !== 'kinetic' ? 1.16 : 1;
+    if(style === 'pop' || style === 'kinetic'){ if(!sung) return; const since = t - w.s; a *= Math.min(1, since/0.06); sc *= 0.7 + 0.3*EASE.outBack(Math.min(1, since/0.16)); }
+    else if(style === 'karaoke' && cur) sc = 1.08;
+    const f2 = fs*(w.sz || 1), mark = d && w.key && sung ? d.shape : 'none';
+    if(mark === 'highlight') drawWord(og, w, f2, 'box', 1, a, sc);   // the key word on an accent box
+    else drawWord(og, w, f2, style === 'kinetic' || style === 'sentence' ? 'pop' : style, style === 'sentence' && !w.key ? 2 : state, a, sc);
+    if(mark === 'underline' || mark === 'circle'){   // drawn on as the word is said
+      const p = style === 'sentence' ? 1 : EASE.outCubic(Math.min(1, Math.max(0, t - w.s)/0.3));
+      og.save(); og.globalAlpha = a; og.translate(w.x, w.y); og.scale(sc, sc); og.strokeStyle = ACCENT; og.lineCap = 'round'; og.lineWidth = f2*0.11;
+      og.beginPath(); if(mark === 'underline'){ og.moveTo(-w.w/2, f2*0.62); og.lineTo(-w.w/2 + w.w*p, f2*0.62); } else og.ellipse(0, 0, w.w/2 + f2*0.38, f2*0.78, 0, -Math.PI/2, -Math.PI/2 + 2*Math.PI*p);
+      og.stroke(); og.restore();
+    }
   });
 }
 function drawText(t){ drawHook(t); drawCaptions(t); drawOverlays(t); if((exporting || recording) && !wmOff) drawWatermark(); }   // both ways of exporting (WebCodecs, or in real time)
@@ -6646,7 +6742,7 @@ function shiftCaptions(){
   if(!capAll) return;
   const a = (vo && kind !== 'talk') ? 0 : secStart - capAll.from, L = buf.duration;
   capWords = capAll.words.filter(w => w.end > a + 0.05 && w.start < a + L - 0.05).map(w => ({ ...w, start: Math.max(0, w.start - a), end: Math.min(L, w.end - a) }));
-  capLines = buildCapLines(capWords); markKeyWords(capLines); redraw(); if(trTo) translateSoon();
+  capLines = buildCapLines(capWords); capPlanText(); markKeyWords(capLines); redraw(); if(trTo) translateSoon(); planCaptionsSoon();
 }
 function capStat(t, err){ const el = $('capstat'); el.textContent = t || '';
   if(!t) tasks.clear('caps'); else if(/…$/.test(t)) tasks.start('caps', 'voice', 'Captions', t.replace(/…$/, '')); else if(err) tasks.fail('caps', t); else if(tasks.has('caps')) tasks.done('caps', t); el.style.color = err ? 'var(--drop)' : ''; }
@@ -6679,13 +6775,38 @@ async function loadCaptions(){
 // a Talking Reel gets its captions by itself (what is said, on screen: most people watch with the sound off), once the
 // server can make them for this person; a creator who turns them off is not given them again
 let capsTouched = false;
+// what the creator chose on the Vlog page before the Reel was made (captions on or off, the language spoken, pictures
+// for what you say, an AI dub): done by itself once, as soon as the talk is in, so nothing is asked after the Reel
+// (the owner, 2026-12-03: "ye sab before dikhana chahiye, na ki after reels user kuch kare")
+let talkPrefs = null, talkPrefsDone = false;
+function setTalkPrefs(p){
+  talkPrefs = p && typeof p === 'object' ? p : null; talkPrefsDone = false;
+  if(talkPrefs && typeof talkPrefs.lang === 'string' && [...$('caplang').options].some(o => o.value === talkPrefs.lang)) $('caplang').value = talkPrefs.lang;
+  if(talkPrefs){ capAi = talkPrefs.aiCaps !== false; $('capai').checked = capAi; }
+}
+async function applyTalkPrefs(){
+  if(!talkPrefs || talkPrefsDone || kind !== 'talk' || !talk) return;
+  talkPrefsDone = true; const p = talkPrefs;
+  try{
+    if(p.broll && aiPicture) await brollAuto();   // it needs the words: captions are read for it
+    if(p.captions === false && capsOn) await setCaptions(false);
+    if(p.dub && tts && tts.voices.length && [...$('dublang').options].some(o => o.value === p.dub)){
+      // the voice chosen with it on the Vlog page, when the studio has it (else its first)
+      if(p.dubVoice && tts.voices.some(v => v.key === p.dubVoice)){ dubVoice = p.dubVoice; $('dubvoice').value = p.dubVoice; }
+      dubLang = p.dub; $('dublang').value = p.dub; await makeDub();
+    }
+  }catch(e){ /* each one is still in Captions, to do by hand */ }
+}
 function autoCaptions(){
-  if(capsTouched || capsOn || kind !== 'talk' || !talk || keepSaved || $('capwrap').hidden || $('caps').disabled) return;
-  setCaptions(true);
+  if(kind !== 'talk' || !talk || keepSaved || $('capwrap').hidden) return;
+  if(talkPrefs && talkPrefs.captions === false) capsTouched = true;   // asked for none: never put on by itself
+  if(capsTouched || capsOn || $('caps').disabled){ applyTalkPrefs(); return; }
+  setCaptions(true).then(applyTalkPrefs, applyTalkPrefs);
 }
 $('caps').addEventListener('change', e=>{ if(e.isTrusted) capsTouched = true; capsOn = e.target.checked; $('caprow').hidden = !capsOn; if(capsOn) loadCaptions(); else { capStat(''); redraw(); } });
 $('caplang').addEventListener('change', ()=>{ if(capsOn) loadCaptions(); });
-$('tstyle').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b) return; textStyle = b.dataset.t; [...$('tstyle').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); redraw(); });
+$('capai').addEventListener('change', e => { capAi = e.target.checked; $('capainote').textContent = ''; if(capAi) planCaptionsSoon(); redraw(); saveNow(); }, SIG);
+$('tstyle').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b) return; textStyle = b.dataset.t; if(capAi && capPlan){ capAi = false; $('capai').checked = false; } [...$('tstyle').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); redraw(); });
 function drawSafe(){
   const W=out.width, H=out.height; if(aspect!=='9:16') return;
   og.save(); og.fillStyle='rgba(255,40,80,0.18)';
@@ -8116,6 +8237,13 @@ const redraw = () => { if(!playing && edit.length) drawFrame(pos || 0.3); };
 $('hook').addEventListener('input', e=>{ hookText = e.target.value.trim(); if(!playing && edit.length){ pos = Math.min(pos, 1.0) || 0.6; prepare(segAt(pos), pos).then(redraw); } });
 $('look').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; look=b.dataset.l; [...$('look').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); if(edit.length && !playing && !recording) captureLoop(); });
 $('safe').addEventListener('change', e=>{ showSafe = e.target.checked; redraw(); });
+// the create flow's Look chips: press the editor's look (#look), and show whichever look is on (also one set by a template or a copied Reel)
+{ const fl = $('flook'), lb = $('look');
+  if(fl && lb){ const sync = () => { const on = lb.querySelector('[aria-pressed="true"]'); for(const c of fl.children) c.setAttribute('aria-pressed', String(!!on && c.dataset.l === on.dataset.l)); };
+    fl.addEventListener('click', e => { const c = e.target.closest('button'); const b = c && lb.querySelector('[data-l="' + CSS.escape(c.dataset.l) + '"]'); if(b) b.click(); sync(); }, SIG);
+    new MutationObserver(sync).observe(lb, { attributes: true, subtree: true, childList: true, attributeFilter: ['aria-pressed'] }); sync(); } }
+// (reads the saved choice itself: smoothAuto is declared further down, and reading it here stopped the studio starting)
+{ const sw = $('fsmooth'); if(sw){ sw.checked = (() => { try { return localStorage.getItem('shubix.smoothSlow') !== '0'; } catch { return true; } })(); sw.addEventListener('change', () => setSmoothAuto(sw.checked), SIG); } }
 const MODE_HELP = {
   auto: 'Auto: the music decides. Calm parts get longer shots, drops and hits get effects.',
   ai: 'Shubix AI: Shubix watches your clips and listens to the song, then decides every cut, transition, effect, speed and camera move.',
@@ -8411,7 +8539,29 @@ function copyMatch(){
   for(const k of Object.keys(w)) if(parts[k] !== null && parts[k] !== undefined){ s += w[k]*parts[k]; ws += w[k]; }
   return { total: r(s/ws), rhythm: r(parts.rhythm), transitions: r(parts.transitions), moves: r(parts.moves), look: parts.look === null ? null : r(parts.look), shots: pn };
 }
+// the create flow's "Style found" panel (markup.ts #fstyle): the Reel's cuts, pace, moves, transitions and look as read,
+// and, once the Reel is made, how close it came (copyMatch). Hidden for a learned style (not a Reel picked here).
+function showStyleFound(){
+  const box = $('fstyle'), R = refProfile; if(!box) return;
+  if(!R || R.learned || !R.cuts){ box.hidden = true; return; }
+  const L = R.look || {}, colour = [];
+  if(L.sat < 0.05) colour.push('Black & white'); else { if(L.warm > 0.07) colour.push('Warm'); else if(L.warm < -0.05) colour.push('Cool'); if(L.sat > 0.42) colour.push('saturated'); else if(L.sat < 0.22) colour.push('muted'); }
+  if(L.std > 0.25) colour.push('high contrast'); if(L.grain > 0.01) colour.push('film grain');
+  const tr = Object.entries(R.trans || {}).sort((a,b)=>b[1]-a[1]).slice(0, 2).map(([k])=>REF_KINDS[k]).filter(Boolean);
+  const rows = [
+    ['Cuts', R.cuts.length + (R.onBeat ? ' · ' + Math.round(R.onBeat*100) + '% on the beat' : '')],
+    ['Pace', R.medianBeats ? 'A cut every ' + R.medianBeats + ' beat' + (R.medianBeats === 1 ? '' : 's') : 'A cut every ' + (R.medianSec || 0).toFixed(1) + ' s'],
+    ['Moves', R.zoomShare > 0.15 ? 'Zooms in ' + Math.round(R.zoomShare*100) + '% of shots' : 'Few camera moves'],
+    ['Transitions', tr.length ? tr.join(', ') : 'Hard cuts'],
+    ['Colour', colour.length ? colour.join(', ') : 'Natural'],
+  ];
+  const dl = $('fstyrows'); dl.textContent = '';
+  for(const [k, v] of rows){ const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; d.append(dt, dd); dl.append(d); }
+  const m = copyMatch(); $('fstym').textContent = m ? m.total + '% match' : 'Read ✓';
+  box.hidden = false;
+}
 function showCopyMatch(){
+  showStyleFound();
   const m = copyMatch(), el = $('refmatch'); if(!el) return;
   el.hidden = !m || silentStyle(); if(!m || silentStyle()) return;
   el.textContent = 'Matches the original ' + m.total + '% · rhythm ' + m.rhythm + '% · transitions ' + m.transitions + '% · camera moves ' + m.moves + '%' + (m.look !== null ? ' · look ' + m.look + '%' : '');
@@ -8478,7 +8628,7 @@ $('reffile').addEventListener('change', async e=>{
     const read = await analyzeReference(f, (p, what)=>{ if(run === refRun) $('refinfo').textContent = 'Reading the Reel: ' + what + ' ' + Math.round(p*100) + '%'; });
     if(run !== refRun) return;
     refProfile = read;
-    $('refinfo').textContent = '“' + f.name + '”: ' + describeRef(refProfile); $('stsaverow').hidden = false; $('ststat').textContent = ''; learnedKind = '';
+    $('refinfo').textContent = '“' + f.name + '”: ' + describeRef(refProfile); showStyleFound(); $('stsaverow').hidden = false; $('ststat').textContent = ''; learnedKind = '';
     suggestRef(f.name);
     // the copied look is on while it is matched (makeEdit then matches it on the new edit)
     GRADES.copy = { con:1, sat:1, bri:1, warm:0, teal:0, mono: refProfile.look && refProfile.look.sat < 0.05 ? 1 : 0, lift:0, vig:0, grain:0 }; copyLookKey = ''; copyLookScore = null;
@@ -8491,6 +8641,15 @@ $('reffile').addEventListener('change', async e=>{
     // the same song as the Reel's, given as its own file: its part is cut again at the Reel's place (useSection makes the edit)
     if(song && song.r && sec.auto && refAlign()) void useSection(); else if(buf && sources.length && !recording) makeEdit(); }   // now the AI may plan (the copy, or the Reel as it is)
 });
+// ?ref=/api/explore/<id>/file (Explore → "Remix with my clips"): that Reel, as if picked as the Reel to copy (only
+// Explore's own Reels: shared with their yes and approved)
+{ const ref = new URLSearchParams(location.search).get('ref');
+  if(ref && /^\/api\/explore\/[0-9a-f]{24}\/file$/.test(ref)) setTimeout(async () => { try{
+    const r = await fetch(ref, { signal: ac.signal }); if(!r.ok) return;
+    const blob = await r.blob(), dt = new DataTransfer(); dt.items.add(new File([blob], 'Reel from Explore.mp4', { type: 'video/mp4' }));
+    const inp = $('reffile'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
+  }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('Reel from the link not loaded', err); } }, 600); }
+
 $('refchange').addEventListener('click', ()=>$('reffile').click());
 /* ---- Copy a Reel, what is written and stuck on it ----
  * The phone measures the reference's cuts, moves and colours itself; what is WRITTEN on it (a hook, a price, "follow for
@@ -8833,7 +8992,7 @@ async function setCaptions(enabled, language, translation){
   return { enabled: capsOn, language: $('caplang').value, translation: $('captr').value };
 }
 function setCaptionStyle(style){
-  textStyle = String(style || 'pop');
+  textStyle = String(style || 'pop'); capAi = false; $('capai').checked = false;   // one style asked for: the AI's design off
   [...$('tstyle').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === textStyle)));
   redraw(); saveNow(); return textStyle;
 }
@@ -9046,8 +9205,13 @@ function csAutoClear(e){ if(!e.cs || !e.cs.auto) return; for(const k of e.cs.aut
 const clipFps = s => s.edFile ? (s.edFps || 30) : (s.facts && s.facts.fps || 30);
 function blendNeeded(e, fps, outFps){ const len = e.end - e.start;
   for(let k = 0; k < 24; k++){ const r = rateAt(e, (k + 0.5)/24*len); if(r > 0 && r*fps < outFps*0.9) return true; } return false; }
+// the create flow's "Smooth slow motion" switch (on unless turned off, kept on this device): off, slowed shots keep their
+// real pictures (no automatic blending; smooth set by hand on a shot stays)
+let smoothAuto = (() => { try { return localStorage.getItem('shubix.smoothSlow') !== '0'; } catch { return true; } })();
+function setSmoothAuto(on){ smoothAuto = !!on; try { localStorage.setItem('shubix.smoothSlow', on ? '1' : '0'); } catch {} if(edit && edit.length){ smoothSlowShots(); try { redrawFrame(); } catch {} } }
 function smoothShot(e, outFps){ const s = sources[e.src]; if(!s) return;
   if(e.cs && e.cs.auto && e.cs.auto.includes('smooth')){ delete e.cs.smooth; e.cs.auto = e.cs.auto.filter(k => k !== 'smooth'); if(!e.cs.auto.length) delete e.cs.auto; if(!Object.keys(e.cs).length) e.cs = undefined; }
+  if(!smoothAuto) return;
   if(!e.black && !(e.cs && e.cs.rev) && blendNeeded(e, clipFps(s), outFps)) csAutoSet(e, { smooth: 1 }); }
 // every shot again (the Reel made, a speed changed, the export's frame rate chosen)
 function smoothSlowShots(){ const outFps = Math.max(30, xq.fps || 30); edit.forEach(e => smoothShot(e, outFps)); }
@@ -9092,17 +9256,21 @@ async function speechScan(){
 }
 
 /* =============== STORY -> REEL (on the phone) ===============
- * A written story becomes a narrated Reel: each sentence is spoken by a text-to-speech voice (Piper, on the phone), the
+ * A written story becomes a narrated Reel: each sentence is spoken by an AI voice (the server's: the whole story in one request, charged once), the
  * narration is the Reel's voiceover (the song, if any, plays quietly under it), each sentence is a scene cut from the
  * creator's clips or photos (a soft zoom or drift on each shot, a dissolve between scenes), and the captions are the
- * story's own words timed to the speech. Nothing is uploaded and nothing is charged. ---- */
+ * story's own words timed to the speech (Text & shapes: an animated card per scene instead, cards.ts, no captions). ---- */
 let story = null;   // { scenes: [{ a, b, text }], dur }
 const storySentences = (t) => (t.replace(/\s+/g, ' ').match(/[^.!?।]+[.!?।]*/g) || []).map(s => s.trim()).filter(s => s.length > 1);
-async function storyVoice(text, voice, onP){
-  if(!tts) throw new Error('Text to speech is not available here.');
+async function storyVoice(text, voice, onP, speakAll){
   const ss = storySentences(text); if(!ss.length) throw new Error('Write a few sentences first.');
   const parts = []; let sr = 22050;
-  for(let k=0;k<ss.length;k++){ const r = await tts.speak(ss[k], voice, (p) => onP && onP((k + (p.stage === 'speak' ? p.p : p.p*0.5))/ss.length, p.stage)); parts.push(r.pcm); sr = r.sr; }
+  // Story Maker: the whole story spoken in one request, charged once (lib/tts/client.ts speakStory); else sentence by sentence
+  if(speakAll){ onP && onP(0.1); for(const r of await speakAll(ss)){ parts.push(r.pcm); sr = r.sr; } onP && onP(1); }
+  else {
+    if(!tts) throw new Error('Text to speech is not available here.');
+    for(let k=0;k<ss.length;k++){ const r = await tts.speak(ss[k], voice, (p) => onP && onP((k + (p.stage === 'speak' ? p.p : p.p*0.5))/ss.length, p.stage)); parts.push(r.pcm); sr = r.sr; }
+  }
   // the speech of each sentence without its silent ends, then a short pause; a breath before the first and after the last
   const trim = (x) => { let a = 0, b = x.length; while(a < b && Math.abs(x[a]) < 0.01) a++; while(b > a && Math.abs(x[b-1]) < 0.01) b--; return x.subarray(Math.max(0, a - Math.round(0.03*sr)), Math.min(x.length, b + Math.round(0.05*sr))); };
   const lead = Math.round(0.35*sr), gap = Math.round(0.32*sr), tail = Math.round(0.8*sr), cut = parts.map(trim);
@@ -9125,20 +9293,28 @@ function silentWav(sec){
 function storyEdit(){
   if(!story || !sources.length || !buf || kind === 'talk') return false;
   const D = buf.duration, n = sources.length, list = [], sc = story.scenes;
-  sc.forEach((s, j) => { const a = j ? (sc[j-1].b + s.a)/2 : 0, b = j < sc.length - 1 ? (s.b + sc[j+1].a)/2 : D, parts = Math.max(1, Math.round((b - a)/3.2));
+  const at = (j) => j ? (sc[j-1].b + sc[j].a)/2 : 0;
+  sc.forEach((s, j) => { const a = at(j), b = j < sc.length - 1 ? at(j + 1) : D;
+    // Text & shapes: one shot per scene, the card played from where its group of sentences starts (no move: the words stay still to read)
+    if(story.cards){ const g = Math.floor(j / (story.per || 1)), first = g*(story.per || 1);
+      list.push({ start: a, end: b, type: 'hit', fx: 'Story', tr: j === first ? (j ? 'dissolve' : 'fadein') : 'hard', efx: 'none', sp: 'normal', src: Math.min(n - 1, g), in: a - at(first), scaleR: 1, cx: 0.5, cy: 0.5, face: 0, fs: 0 }); return; }
+    const parts = Math.max(1, Math.round((b - a)/3.2));
     for(let k=0;k<parts;k++) list.push({ start: a + (b - a)*k/parts, end: a + (b - a)*(k + 1)/parts, type: k ? 'cut' : 'hit', fx: 'Story', tr: k ? 'hard' : j ? 'dissolve' : 'fadein',
       efx: (j + k) % 2 ? 'pan-soft' : 'punch-soft', sp: 'normal', src: story.per ? Math.min(n - 1, Math.floor(j / story.per)) : (j + k) % n, in: 0, scaleR: 1, cx: 0.5, cy: 0.45, face: 0, fs: 0 }); });
   if(!restoreEdit(list)) return false;
-  edit.forEach((e, i) => { if(!repick(i, false, e.src)) repick(i, false); });
+  if(!story.cards) edit.forEach((e, i) => { if(!repick(i, false, e.src)) repick(i, false); });
   assignPlayers(); edit.forEach(e => { e.cam = null; e.kf = keyframesFor(e); camAt(e, 0); }); renderEDL(); autoTools();
   $('s3').classList.remove('locked'); $('s3').classList.add('done'); ['play','remix','export','cover'].forEach(id => $(id).disabled = false);
   captureLoop(); editGen++; return true;
 }
 // the whole story: voice, sound, clips, captions (Story -> Reel drives it and shows the progress)
-async function storyRun(text, voice, songFile, clipFiles, onStage, per){
+// opts.speakAll: the whole story's speech in one request; opts.cards(scenes, onP): Text & shapes, the cards made once the
+// voice's timing is known (each as long as its scenes), returned as the clips
+async function storyRun(text, voice, songFile, clipFiles, onStage, per, opts = {}){
   onStage && onStage('voice', 0);
-  const S = await storyVoice(text, voice, (p, stage) => onStage && onStage('voice', p, stage));
-  story = { scenes: S.scenes, dur: S.dur, per: per || 0 }; // per: Shubix's pictures in order, each covering that many sentences
+  const S = await storyVoice(text, voice, (p, stage) => onStage && onStage('voice', p, stage), opts.speakAll);
+  if(opts.cards){ onStage && onStage('cards', 0); clipFiles = await opts.cards(S.scenes, S.dur, (p) => onStage && onStage('cards', p)); }
+  story = { scenes: S.scenes, dur: S.dur, per: per || 0, cards: !!opts.cards }; // per: Shubix's pictures (or cards) in order, each covering that many sentences
   vo = { raw: S.pcm, sr: S.sr, key: 'story' + Date.now().toString(36), clean: null };
   Object.defineProperty(vo, 'pcm', { configurable: true, get(){ return this.raw; } });
   capCache.set('vo|' + vo.key + '|0.00|' + $('caplang').value, { from: 0, words: S.words });
@@ -9147,7 +9323,8 @@ async function storyRun(text, voice, songFile, clipFiles, onStage, per){
   else await loadMusic(silentWav(S.dur));
   onStage && onStage('clips', 0); addVideos(clipFiles); await addQueue;
   if(!edit.length || !story) makeEdit();
-  $('caps').checked = true; capsOn = true; $('caprow').hidden = false; await loadCaptions();
+  // the captions are the story's words; Text & shapes has its words on the cards (the captions stay one tap away)
+  if(!opts.cards){ $('caps').checked = true; capsOn = true; $('caprow').hidden = false; await loadCaptions(); }
   afterVo();
 }
 // No song (Music Reel: "No song? Use my clips' own sound"): clips where people talk make a talking Reel (their voice leads, pauses cut); otherwise the
@@ -9325,7 +9502,7 @@ function editOf(){
 function stateOf(){
   return { kind, song: song && song.file ? { fp: fileFp(song.file), name: song.name } : null, sec: { len: sec.len, auto: sec.auto, start: sec.start },
     clips: sources.map(s => ({ fp: fileFp(s.file), name: s.name })),
-    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, reelId, aiOk: !!reelId && aiReel === reelId, chatUsed },
+    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, capAi, capPlan, capPlanKey, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, reelId, aiOk: !!reelId && aiReel === reelId, chatUsed },
     overlays: overlays.map(o => { const c = { ...o }; delete c.box; return c; }),
     lmedia: lmedia.map(M => FILLS.includes(M.kind) ? { fill: M.kind, name: M.name } : ({ fp: fileFp(M.file), name: M.name })), layers: lyOf(),
     edit: editOf(),
@@ -9471,6 +9648,7 @@ async function openProject(id){
     if(S.dub && S.dub.lang && tts){ dubLang = S.dub.lang; dubVoice = S.dub.voice || ''; $('dublang').value = dubLang; if(dubVoice) $('dubvoice').value = dubVoice; }   // made again once the talk is built (buildTalk)
     hookText = S.hookText || ''; $('hook').value = hookText; seed = S.seed || 1; chatRestore(S.chat); chatVers = Array.isArray(S.vers) ? S.vers.filter(v => v && v.snap && Array.isArray(v.snap.ed)).slice(-VERS_MAX) : []; versOpen = false; reviewDone(); if(typeof S.reelId === 'string' && S.reelId){ reelId = S.reelId; if(S.aiOk) aiReel = reelId; chatUsed = Number(S.chatUsed) || 0; } if(S.denoise === false){ denoiseOn = false; $('dn1').checked = false; $('dn2').checked = false; }
     if(S.caplang !== undefined) $('caplang').value = S.caplang;
+    capAi = S.capAi !== false; $('capai').checked = capAi; capPlan = S.capPlan && Array.isArray(S.capPlan.lines) ? S.capPlan : null; capPlanKey = S.capPlanKey || '';
     if(S.trTo){ for(const [k, v] of S.tr || []) trCache.set(k, v); trTo = S.trTo; trOnly = !!S.trOnly; $('captr').value = trTo; $('tronly').checked = trOnly; $('trwrap').hidden = false; }
     if(st.caps && st.caps.key) capCache.set(st.caps.key, st.caps.all);
     if(st.vo && st.vo.fp){ const vf = await getF(st.vo.fp, 'voiceover-' + st.vo.key + '.f32'); if(vf){ vo = { raw: new Float32Array(await vf.arrayBuffer()), sr: st.vo.sr, key: st.vo.key }; await cleanVo(); } }
@@ -9613,7 +9791,7 @@ root.__studio = { get previewStats(){ return previewStats; }, aiPrice, askShort,
   wantPaint: clipWantPaint,
   get work(){ return { song: !!song || kind === 'talk', songReady: kind === 'talk' || !!(song && buf && song.r), beats: beatsBusy, pending, clips: sources.length, shots: edit.length, ai: aiBusy, dir: dirBusy, pace: paceBusy,
     // Shubix AI is on for this Reel and its plan has not come yet (nor failed): the Reel is not final (the phone app waits)
-    aiWait: !!(aiOn && !planIsFinal() && !aiHeldBack() && aiReelOk() && aiGaveUp !== reelIdNow() && edit.length && !(director && director.key === dirKey() && !director.interim) && dirFailedKey !== dirKey()), speech: speechBusy, exporting: exportBusy, exportP }; }, shotExtract: () => edit.length && extractAudio(edit[segAt(pos)].src), get au(){ return au; }, setAudioMix: async patch => { auSet(patch); clipMixKey = ''; await ensureMix(); return au; }, remix: remixNow, ensureMix, get canUndo(){ return hist.u.length > 0; }, get layers(){ return layers; }, get lmedia(){ return lmedia; }, layerAdd, subjectPop, layerSelect: lySelect, layerSet: lySet, layerDelete: lyDelete, get ttsVoices(){ return tts ? tts.voices : []; }, addTts: addTtsAtPlayhead, clearTts, setCaptions, setCaptionStyle, get canRedo(){ return hist.r.length > 0; },
+    aiWait: !!(aiOn && !planIsFinal() && !aiHeldBack() && aiReelOk() && aiGaveUp !== reelIdNow() && edit.length && !(director && director.key === dirKey() && !director.interim) && dirFailedKey !== dirKey()), speech: speechBusy, exporting: exportBusy, exportP }; }, shotExtract: () => edit.length && extractAudio(edit[segAt(pos)].src), get au(){ return au; }, setAudioMix: async patch => { auSet(patch); clipMixKey = ''; await ensureMix(); return au; }, remix: remixNow, ensureMix, get canUndo(){ return hist.u.length > 0; }, get layers(){ return layers; }, get lmedia(){ return lmedia; }, layerAdd, subjectPop, layerSelect: lySelect, layerSet: lySet, layerDelete: lyDelete, get ttsVoices(){ return tts ? tts.voices : []; }, addTts: addTtsAtPlayhead, clearTts, setCaptions, setCaptionStyle, setTalkPrefs, get canRedo(){ return hist.r.length > 0; },
   frameAt: async t => { const i = segAt(t); await prepare(i, t); drawFrame(t); return i; }, camAt,
   // the phone app (bridge.ts): the account known after the start, Ask Shubix, the clips' smooth copies
   account, chatApp, get aiOn(){ return aiOn; },

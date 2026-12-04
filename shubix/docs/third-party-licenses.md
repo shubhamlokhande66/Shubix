@@ -9,7 +9,7 @@ Audit of 2026-11-04. This is an engineering check, not legal advice. Free to dow
 | `essentia.js` on the server | AGPL-3.0 | Removed. Onsets and the second tempo estimate use our own code |
 | Piper voices in the Android app | 4 of 9 are CC BY-NC-SA (non-commercial); 5 are not clear | Removed from Android. It uses the phone's own text-to-speech |
 | `piper-phonemize` (espeak-ng) in the Android app | GPL-3.0 | Removed from Android |
-| Piper voices and `piper-phonemize` on the website | The same | Removed. Text to speech and Story Maker are off on the website, and `/create/story` goes to Music Reel |
+| Piper voices and `piper-phonemize` on the website | The same | Removed. Text to speech and Story Maker use the server's AI voices (Sarvam, OpenAI, Gemini) |
 | `multer` | High severity denial of service | Now 2.5.0 |
 
 Android's voice choice is now by language, not by person. A language must be installed on the phone for offline use, or the app says to add it in Settings.

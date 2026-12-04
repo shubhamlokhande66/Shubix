@@ -6,6 +6,7 @@ import { goodSecs, limitStereo, seqFoot, srcPos, windowStats } from "../engine/b
 import { bestMoment, checkExportedReel, clipAdvice, instaCardStart, lookStats, lookStep, onsetCurve, reactionsOf, readReel, stillEnd, type ExportExpect, type Pic } from "@mobile/video-engine";
 import { describeCut, soundMap } from "../engine/components/studio/soundmap";
 import { TTS_VOICES, voiceLanguage } from "../engine/lib/tts/voices";
+import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, resample } from "../engine/brain/dub";
 
 /** The studio: its operations run on the brain in the app's own JS, with the phone's own code doing the heavy work through
  * its file server (SongAnalysis.kt, ClipScan.kt, ClipFaces.kt). */
@@ -245,6 +246,43 @@ export function createNativeEngine(io: NativeIo) {
     const res = await io.fetch(url("speak", `&v=${encodeURIComponent(voiceLanguage(voice))}`), { method: "POST", body: text });
     if (!res.ok) throw new Error(await res.text());
     return { pcm: new Float32Array(await res.arrayBuffer()), sr: Number((res as unknown as { headers?: { get(k: string): string | null } }).headers?.get("X-Sample-Rate")) || 22050 };
+  }
+  /** AI dub of a Talking Reel (the website's makeDub): its words heard, translated, each sentence said by an AI voice
+   * where it was said; the talk is then built again with that voice (talk.ts). An AI voice only: the phone's own
+   * voices do not speak every language. */
+  async function dubTalk(lang: string) {
+    const ES = host.ES, t = ES.talk as { base: string; sr: number; orig: Float32Array; voice: Float32Array } | null;
+    if (!t || ES.kind !== "talk") return;
+    const name = (DUB_LANGS.find((l) => l[0] === lang) ?? [lang, lang])[1], src = t.orig || t.voice, sr = t.sr;
+    if (src.length / sr > DUB_MAX_SECONDS) throw new Error("AI dub works on talks up to 3 minutes. Cut the clips shorter, then try again.");
+    const voice = (await voicesNow()).find((v) => v.key.includes(":"))?.key;
+    if (!voice) throw new Error("AI dub needs the AI voices: the Editor and Pro plans, or credits.");
+    io.task?.("start", "dub", `AI dub: ${name}`, "Listening to the words…", "voice");
+    // the words: the talk at 16 kHz, as captions send it
+    const y = resample(src, sr, 16000); let pk = 0; for (const v of y) pk = Math.max(pk, Math.abs(v));
+    const g = pk > 0 ? 0.9 / pk : 1, dv = new DataView(new ArrayBuffer(44 + y.length * 2)), str = (o: number, x: string) => { for (let i = 0; i < x.length; i++) dv.setUint8(o + i, x.charCodeAt(i)); };
+    str(0, "RIFF"); dv.setUint32(4, 36 + y.length * 2, true); str(8, "WAVE"); str(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); str(36, "data"); dv.setUint32(40, y.length * 2, true);
+    for (let i = 0; i < y.length; i++) dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, y[i] * g)) * 32767, true);
+    let r = await apiFetch(`/api/studio/transcribe?lang=${encodeURIComponent(String(ES.capLang || ""))}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: new Uint8Array(dv.buffer) });
+    let j = await r.json().catch(() => ({})) as { words?: { text: string; start: number; end: number }[]; lines?: { i: number; text: string }[]; error?: { message?: string } };
+    if (!r.ok) throw new Error(j.error?.message || `The words could not be heard (${r.status}).`);
+    const segs = dubSegments(Array.isArray(j.words) ? j.words : []).slice(0, 120);
+    if (!segs.length) throw new Error("No words were heard in this video, so there is nothing to dub.");
+    io.task?.("progress", "dub", undefined, `Translating into ${name}…`, undefined, 0.15);
+    r = await apiFetch("/api/studio/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: lang, lines: segs.map((s) => ({ i: s.i, text: s.text.slice(0, 160) })) }) });
+    j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error?.message || `The translation failed (${r.status}).`);
+    const tr = new Map((j.lines ?? []).map((l) => [l.i, l.text])), spoken: { pcm: Float32Array; sr: number }[] = [];
+    for (const [k, s] of segs.entries()) {
+      io.task?.("progress", "dub", undefined, `Speaking ${k + 1} of ${segs.length}…`, undefined, 0.2 + 0.75 * k / segs.length);
+      spoken.push(await speak(tr.get(s.i) || s.text, voice));
+    }
+    if (ES.talk !== t) return;   // the talk changed meanwhile
+    const placed = placeDub(segs, spoken, src.length, sr, 0.12);
+    ES.dub = { base: t.base, sr, lang, voice, pcm: placed.pcm };
+    await host.brain.buildTalk();
+    io.task?.("done", "dub", `Dubbed into ${name}`);
   }
   /** the subject pop: a clip's frame at `t` (320x320) and its subject, read by the phone (SubjectPop.kt); null: no frame */
   async function popMask(path: string, t: number) {
@@ -672,6 +710,7 @@ export function createNativeEngine(io: NativeIo) {
     shotStyle: (a) => { const i = host.brain.segAt(host.ES.pos), e = host.ES.edit[i]; if (!e) throw new Error("There is no selected shot"); if (a.kind === "transition") e.tr = String(a.value); else if (a.kind === "effect") e.efx = String(a.value); return { ok: true, state: state() }; },
     look: () => host.lookGrade(),
     refWords: (a) => { host.ES.refWords = !!a.on; return { ok: true }; },
+    smoothSlow: (a) => { host.ES.smoothAuto = !!a.on; if (host.ES.edit?.length && host.brain?.smoothSlowShots) host.brain.smoothSlowShots(); return { ok: true }; },
     exportOptions: async (a) => {
       const base = host.exportOptions(a) as Args, u = await myReelsRoom();
       return u ? { ...base, myReels: true, myReelsNote: `Also kept in your account, to watch, download or share anywhere · ${u.used} of ${u.limit} used` } : base;
@@ -710,6 +749,19 @@ export function createNativeEngine(io: NativeIo) {
     layerSelect: async (a) => ({ ok: !!(await host.brain.lySelect(Number(a.index))), selected: Number(a.index) }),
     layerSet: (a) => { host.brain.lySet(String(a.key), a.value); return { ok: true }; },
     layerDelete: () => ({ ok: host.brain.lyDelete() }),
+    /** a Talking Reel's words with their times (for its B-roll: lib/brollAuto.ts) */
+    talkWords: () => ({ talk: host.ES.kind === "talk" && !!host.ES.talk, aspect: String(host.ES.aspect || "9:16"), len: Number(host.brain.reelLen?.() ?? 0) || 0,
+      words: (host.ES.capWords || []).map((w: { text?: string; t?: string; start: number; end: number }) => ({ text: String(w.text ?? w.t ?? ""), start: w.start, end: w.end })) }),
+    /** a B-roll picture over the speaker from t0 to t1, full frame, fading in and out */
+    brollPlace: async (a) => {
+      const t0 = Math.max(0, Number(a.t0) || 0), t1 = Math.max(t0 + 0.5, Number(a.t1) || t0 + 2.5), before = host.ES.layers.length;
+      host.ES.pos = t0;
+      await host.brain.layerAdd([{ kind: "photo", path: String(a.path), name: String(a.name || "B-roll.jpg"), dur: 0, w: 1080, h: 1920 }]);
+      if (host.ES.layers.length <= before) return { ok: false };
+      await host.brain.lySelect(host.ES.layers.length - 1);
+      for (const [k, v] of [["x", 0.5], ["y", 0.5], ["s", 1], ["fin", 0.2], ["fout", 0.2], ["t0", +t0.toFixed(2)], ["t1", +t1.toFixed(2)], ["broll", true], ["credit", String(a.credit || "")]] as const) host.brain.lySet(k, v);
+      return { ok: true, count: host.ES.layers.length };
+    },
     ttsVoices: () => voicesNow(),
     ttsAdd: (a) => host.addTtsAtPlayhead(String(a.text || ""), String(a.voice || "")),
     ttsClear: () => ({ ok: host.brain.clearTts() }),
@@ -752,8 +804,13 @@ export function createNativeEngine(io: NativeIo) {
         if (ES.nomake || !ES.edit.length) throw new Error(ES.nomake || "We could not hear anyone talking in these clips.");
         io.task?.("done", "talk", "Pauses cut");
       } catch (e) { io.task?.("fail", "talk", safeMessage(e instanceof Error ? e.message : "", "The talk could not be read")); throw e; }
-      // its captions by themselves (the website's autoCaptions): most people watch with the sound off
-      if (a.captions !== false && !ES.capsOn) await host.setCaptions(true, undefined, undefined).catch(() => { ES.capsOn = false; });
+      // its captions by themselves (the website's autoCaptions): most people watch with the sound off; in the language
+      // chosen before (lang). Captions off but its words wanted (words: pictures for what is said): read, then not shown
+      const lang = a.lang === undefined ? undefined : String(a.lang);
+      if ((a.captions !== false || a.words) && !ES.capsOn) await host.setCaptions(true, lang, undefined).catch(() => { ES.capsOn = false; });
+      if (a.captions === false && ES.capsOn) await host.setCaptions(false, undefined, undefined);
+      // an AI dub chosen before the Reel was made: a failed dub keeps the person's own voice, the Reel is still made
+      if (a.dub) await dubTalk(String(a.dub)).catch((e) => io.task?.("fail", "dub", safeMessage(e instanceof Error ? e.message : "", "The dub could not be made")));
       const t = ES.talk as { parts: unknown[]; retakes: number; mute: number } | null;
       return { duration: ES.buf?.duration ?? 0, shots: ES.edit.length, parts: t?.parts.length ?? 0, retakes: t?.retakes ?? 0, mute: t?.mute ?? 0, captions: !!ES.capsOn };
     },

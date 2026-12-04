@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Card, Heading, Input, Spinner, Toggle } from "@/components/atoms";
+import { Badge, Button, Card, Heading, Input, Spinner, SpinnerIcon, Toggle } from "@/components/atoms";
 import { EmptyState, ErrorBanner, Field } from "@/components/molecules";
 import { ProgressBar } from "@/components/molecules/ProgressBar";
 import { confirmAction } from "@/components/molecules/ConfirmDialog";
-import { api, errorMessage, type AutopostJob, type AutopostPlanItem, type AutopostSong, type TrendDay } from "@/lib/api";
+import { AutopostAiSettings } from "./AutopostAiSettings";
+import { api, errorMessage, type AutopostJob, type AutopostPlanItem, type AutopostSong, type MotionStyle, type TrendDay } from "@/lib/api";
 
 /** Admin → Autopost: Shubix's own daily marketing video (shubix/Marketing/autopost). Songs: the songs those videos are made
  * with, only for marketing (never in the studio, never shown to people). A video can be given, a Reel saved from
@@ -16,8 +17,8 @@ import { api, errorMessage, type AutopostJob, type AutopostPlanItem, type Autopo
 const MOODS = ["energetic", "happy", "calm", "romantic", "emotional", "devotional", "cinematic", "festive"];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-type Part = "plan" | "videos" | "trends" | "people" | "results" | "songs" | "clips";
-const PARTS: { id: Part; label: string }[] = [{ id: "plan", label: "Month plan" }, { id: "videos", label: "Videos" }, { id: "trends", label: "Trends" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }];
+type Part = "plan" | "videos" | "trends" | "motion" | "people" | "results" | "songs" | "clips" | "ai";
+const PARTS: { id: Part; label: string }[] = [{ id: "plan", label: "Month plan" }, { id: "videos", label: "Videos" }, { id: "trends", label: "Trends" }, { id: "motion", label: "Motion styles" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }, { id: "ai", label: "AI & limits" }];
 
 export function AutopostTab() {
   const [part, setPart] = useState<Part>("videos");
@@ -31,10 +32,12 @@ export function AutopostTab() {
       {part === "plan" && <AutopostMonthPlan />}
       {part === "videos" && <AutopostVideos />}
       {part === "trends" && <AutopostTrends />}
+      {part === "motion" && <MotionStyles />}
       {part === "results" && <AutopostResults />}
       {part === "people" && <FromPeople />}
       {part === "songs" && <><FreeSongs /><AutopostSongs /></>}
       {part === "clips" && <AutopostClips />}
+      {part === "ai" && <AutopostAiSettings />}
     </div>
   );
 }
@@ -58,12 +61,23 @@ function AutopostSettingsCard() {
   const changed = times !== null && times.join() !== saved.join();
   const addTime = () => { if (!/^([01]\d|2[0-3]):(00|30)$/.test(add) || shown.includes(add) || shown.length >= 4) return; setTimes([...shown, add].sort()); setAdd(""); };
   const live = set.isPending && typeof set.variables?.live === "boolean" ? set.variables.live : !!q.data?.live;
+  const on = set.isPending && typeof set.variables?.on === "boolean" ? set.variables.on : q.data?.on !== false;
+  const stop = useMutation({ meta: { errorShown: true }, mutationFn: api.stopAutopost, onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin", "autopost-run"] }); void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] }); } });
+  // Off: nothing is made or posted (the schedule starts nothing; a video being made is stopped now)
+  const setOn = async (next: boolean) => {
+    if (!next && !(await confirmAction({ title: "Turn Autopost off?", body: "No video is made and nothing is posted until you turn it on again. A video being made right now is stopped.", ok: "Turn off", danger: true }))) return;
+    set.mutate({ on: next }, { onSuccess: () => { if (!next) stop.mutate(); } });
+  };
   const setLive = async (on: boolean) => {
     if (on && !(await confirmAction({ title: "Turn live posting on?", body: "From the next posting time, every approved video is posted to Instagram, Facebook and YouTube by itself, with the title and caption Shubix AI wrote.", ok: "Turn on" }))) return;
     set.mutate({ live: on });
   };
   return (
     <Card className="grid gap-4">
+      <div className={`grid gap-1 rounded-2xl border p-3.5 ${on ? "border-emerald-500/30 bg-emerald-500/5" : "border-red-500/35 bg-red-500/5"}`}>
+        <Toggle label="Autopost" on={on} disabled={q.isLoading || set.isPending} onChange={(v) => void setOn(v)}
+          hint={on ? "On: videos are made every morning at 6 and posted at the times below (when Live posting is on)." : "Off: no video is made and nothing is posted, by the schedule or by hand. Turn it on to start again."} />
+      </div>
       <Toggle label="Live posting" on={live} disabled={q.isLoading || set.isPending} onChange={(on) => void setLive(on)}
         hint={live ? "On: the videos are posted to Instagram, Facebook and YouTube at the times below." : "Off: the videos are made, nothing is posted (a dry run: the log says what it would post)."} />
       <div className="flex flex-wrap items-center gap-3">
@@ -111,15 +125,17 @@ function AutopostSettingsCard() {
           <span className="text-[12px] text-muted">The same run the schedule starts, at once, on {runner === "cloudflare" ? "Cloudflare" : "GitHub"}: a new video (it waits here for your approval), or the approved videos whose time has come posted.</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" disabled={now.isPending || q.isLoading} onClick={() => now.mutate("make")}>Make a video now</Button>
-          <Button size="sm" variant="secondary" disabled={now.isPending || q.isLoading} onClick={() => now.mutate("publish")}>Post now</Button>
+          <Button size="sm" variant="secondary" disabled={now.isPending || q.isLoading || !on} onClick={() => now.mutate("make")}>Make a video now</Button>
+          <Button size="sm" variant="secondary" disabled={now.isPending || q.isLoading || !on} onClick={() => now.mutate("publish")}>Post now</Button>
+          <Button size="sm" variant="danger" disabled={stop.isPending} onClick={async () => { if (await confirmAction({ title: "Stop it now?", body: "The video being made (or the posting) is stopped at once. It is not posted; it can be made again later.", ok: "Stop now", danger: true })) stop.mutate(); }}>Stop now</Button>
+          {stop.data && <span className="text-[12.5px] text-muted">{stop.data.message}</span>}
           {now.isPending && <Spinner />}
           {now.data && <span className="text-[12.5px] text-muted">{now.data.message}</span>}
           {now.data?.open && <a href={now.data.open} target="_blank" rel="noreferrer" className="text-[12.5px] font-semibold text-brand underline">Open Actions ↗</a>}
         </div>
         <RunStatusLine />
       </div>
-      {(q.isError || set.isError || now.isError) && <ErrorBanner message={errorMessage(q.error ?? set.error ?? now.error)} />}
+      {(q.isError || set.isError || now.isError || stop.isError) && <ErrorBanner message={errorMessage(q.error ?? set.error ?? now.error ?? stop.error)} />}
     </Card>
   );
 }
@@ -164,7 +180,7 @@ function AutopostVideos() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] });
   const act = useMutation({ meta: { errorShown: true }, mutationFn: ({ id, c }: { id: string; c: Parameters<typeof api.changeAutopostJob>[1] }) => api.changeAutopostJob(id, c), onSuccess: refresh });
   const del = useMutation({ meta: { errorShown: true }, mutationFn: api.deleteAutopostJob, onSuccess: refresh });
-  const onDelete = async (j: AutopostJob) => { if (await confirmAction({ title: "Delete this video?", body: "It is taken out of the list and its files are deleted. This cannot be undone.", ok: "Delete", danger: true })) del.mutate(j.jobId); };
+  const onDelete = async (j: AutopostJob) => { if (await confirmAction({ title: "Delete this video?", body: j.posts.some((p) => p.remoteId) ? "It is taken out of the list and its files are deleted. Its posts on Instagram, Facebook and YouTube stay, and their numbers are kept for learning. This cannot be undone." : "It is taken out of the list and its files are deleted. This cannot be undone.", ok: "Delete", danger: true })) del.mutate(j.jobId); };
   if (list.isError) return <ErrorBanner message={errorMessage(list.error)} onRetry={() => void list.refetch()} />;
   if (list.isLoading) return <Spinner />;
   const jobs = list.data?.jobs ?? [];
@@ -185,7 +201,7 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
   const canRetry = (j.status === "posted" || j.status === "failed") && !!j.videoUrl && failedOn.length > 0;
   return (
     <Card className="grid gap-3 md:grid-cols-[220px_1fr]">
-      {j.videoUrl ? <video src={j.videoUrl} controls preload="metadata" playsInline className="aspect-[9/16] w-full rounded-xl bg-black" /> : <div className="grid aspect-[9/16] w-full place-items-center rounded-xl bg-surface-2 text-[12.5px] text-muted">{j.status === "failed" ? "Not made" : "Being made…"}</div>}
+      {j.videoGone ? <div className="grid aspect-[9/16] w-full place-items-center rounded-xl bg-surface-2 p-3 text-center text-[12.5px] text-muted">Posted on every platform: the file was deleted to free the storage</div> : j.videoUrl ? <video src={j.videoUrl} controls preload="metadata" playsInline className="aspect-[9/16] w-full rounded-xl bg-black" /> : <div className="grid aspect-[9/16] w-full place-items-center rounded-xl bg-surface-2 text-[12.5px] text-muted">{j.status === "failed" ? "Not made" : "Being made…"}</div>}
       <div className="grid content-start gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={st.tone}>{st.text}</Badge>
@@ -199,6 +215,7 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
           <>
             <Field label="Title (YouTube) and the words on screen are made from it"><Input value={title} maxLength={100} disabled={!open} onChange={(e) => setTitle(e.target.value)} /></Field>
             <Field label="Caption"><textarea className="min-h-[110px] w-full rounded-xl border border-border bg-surface p-2 text-[13px]" value={caption} maxLength={2200} disabled={!open} onChange={(e) => setCaption(e.target.value)} /></Field>
+            <small className="text-[12px] text-muted">The link to shubix.in is added when it is posted, each platform its own (so Results knows which post brought a visit); Instagram says &quot;link in bio&quot;.</small>
           </>
         )}
         {open && (
@@ -224,15 +241,15 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
           </div>
         )}
         {j.status === "remake" && j.remakeNote && <span className="text-[12.5px] text-muted">Being made again: {j.remakeNote}</span>}
-        {j.status !== "posted" && !j.posts.some((p) => p.remoteId) && <div><Button size="sm" variant="danger" icon="trash" disabled={busy} onClick={onDelete}>Delete</Button></div>}
+        <div><Button size="sm" variant="danger" icon="trash" disabled={busy} onClick={onDelete}>Delete</Button></div>
         {j.videoUrl && (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" icon="download" href={j.videoUrl}>Download</Button>
-            {j.noMusicUrl && <Button size="sm" variant="secondary" icon="music" href={j.noMusicUrl}>Without the song</Button>}
+            {!j.videoGone && <Button size="sm" variant="secondary" icon="download" href={j.videoUrl}>Download</Button>}
+            {j.noMusicUrl && !j.videoGone && <Button size="sm" variant="secondary" icon="music" href={j.noMusicUrl}>Without the song</Button>}
             {j.caption && <Button size="sm" variant="secondary" icon="copy" onClick={() => void navigator.clipboard?.writeText(j.caption ?? "")}>Copy caption</Button>}
           </div>
         )}
-        {j.noMusicUrl && <span className="text-[12px] text-muted">For a trending sound on Instagram: download it without the song, post it from the Instagram app and add the sound there.</span>}
+        {j.noMusicUrl && !j.videoGone && <span className="text-[12px] text-muted">For a trending sound on Instagram: download it without the song, post it from the Instagram app and add the sound there.</span>}
         {j.posts.length > 0 && (
           <ul className="m-0 grid gap-1 p-0 text-[12.5px]">
             {j.posts.map((p, i) => <li key={i} className="list-none">{p.platform}: {p.remoteId ? `posted${p.day ? ` · ${p.day.views ?? 0} views after a day` : ""}` : `failed (${p.error ?? "?"})`}</li>)}
@@ -244,7 +261,7 @@ function VideoCard({ j, busy, onAct, onDelete }: { j: AutopostJob; busy: boolean
 }
 
 // ------------------------------------------------------------------ Month plan: the AI plans a month, the owner approves it
-const KIND_LABEL: Record<string, string> = { reel: "App Reel", "before-after": "Before/after", "app-demo": "App demo", "copy-style": "Copy a Reel", tip: "Tips", "why-shubix": "Why Shubix", story: "Story", series: "Series", comedy: "Comedy cartoon" };
+const KIND_LABEL: Record<string, string> = { reel: "App Reel", "before-after": "Before/after", "app-demo": "App demo", "copy-style": "Copy a Reel", tip: "Tips", "why-shubix": "Why Shubix", story: "Story", series: "Series", comedy: "Comedy cartoon", podcast: "Podcast", motion: "Motion graphics" };
 const monthName = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 const istMonth = (add = 0) => { const d = new Date(Date.now() + 330 * 60_000); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + add); return d.toISOString().slice(0, 7); };
 const lengthText = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}` : `${s} s`);
@@ -257,6 +274,7 @@ function AutopostMonthPlan() {
   const done = () => void qc.invalidateQueries({ queryKey: key });
   const make = useMutation({ meta: { errorShown: true }, mutationFn: () => api.makeAutopostPlan({ month, ask: ask.trim() || undefined }), onSuccess: () => { setAsk(""); done(); } });
   const approve = useMutation({ meta: { errorShown: true }, mutationFn: () => api.approveAutopostPlan(month), onSuccess: done });
+  const improve = useMutation({ meta: { errorShown: true }, mutationFn: () => api.improveAutopostPlan(month), onSuccess: done });
   const plan = q.data?.plan, days = plan ? [...new Set(plan.items.map((i) => i.day))] : [];
   const onApprove = async () => {
     if (await confirmAction({ title: `Approve the plan for ${monthName(month)}?`, body: "From now on each video is made the day before its day and posted at its time (when Live posting is on). You can still change any day, and skip or remake any video.", ok: "Approve" })) approve.mutate();
@@ -270,6 +288,14 @@ function AutopostMonthPlan() {
       {q.isError && <ErrorBanner message={errorMessage(q.error)} onRetry={() => void q.refetch()} />}
       {q.isLoading ? <Spinner /> : (
         <Card className="grid gap-3">
+          {plan && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="secondary" disabled={improve.isPending || make.isPending} onClick={() => improve.mutate()}>
+                {improve.isPending ? "The AI is checking every idea… (1-3 min)" : "Make ideas stronger"}
+              </Button>
+              <span className="text-[12px] text-muted">{improve.isSuccess ? `${improve.data.changed} weak ideas rewritten.` : "Stories, comedy, podcasts and series parts from tomorrow on: weak ones are rewritten (days you changed are kept)."}</span>
+            </div>
+          )}
           {plan ? <p className="m-0 whitespace-pre-line text-[13px]">{plan.summary}</p>
             : <span className="text-[13px] text-muted">No plan for {monthName(month)} yet. It is made by itself 15 days before the month starts, or now:</span>}
           {plan?.status !== "approved" && (
@@ -298,9 +324,15 @@ function AutopostMonthPlan() {
   );
 }
 
+/** the kinds the story maker writes (Marketing/autopost story.mjs STORY_KINDS): the ones an owner's script is for */
+const SCRIPT_KINDS = ["story", "series", "comedy", "podcast", "motion"];
 function PlanItemRow({ month, it, onDone }: { month: string; it: AutopostPlanItem; onDone: () => void }) {
   const [ask, setAsk] = useState(""), [open, setOpen] = useState(false);
   const change = useMutation({ meta: { errorShown: true }, mutationFn: () => api.changeAutopostPlanItem({ month, id: it.id, ask: ask.trim() }), onSuccess: () => { setAsk(""); setOpen(false); onDone(); } });
+  // the owner's own script for this day: its words kept, the AI splits it into scenes and designs the video
+  const [script, setScript] = useState(it.script ?? ""), [scriptOpen, setScriptOpen] = useState(false);
+  const saveScript = useMutation({ meta: { errorShown: true }, mutationFn: (v: string) => api.changeAutopostPlanItem({ month, id: it.id, script: v }), onSuccess: () => { setScriptOpen(false); onDone(); } });
+  const words = script.trim() ? script.trim().split(/s+/).length : 0;
   const qc = useQueryClient();
   const preview = useMutation({ meta: { errorShown: true }, mutationFn: () => api.previewAutopostPlanItem({ month, id: it.id }), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin", "autopost-jobs"] }); void qc.invalidateQueries({ queryKey: ["admin", "autopost-run"] }); } });
   const [future] = useState(() => Date.parse(`${it.day}T${it.time}:00+05:30`) > Date.now());   // read once: Date.now() is not for render
@@ -313,6 +345,19 @@ function PlanItemRow({ month, it, onDone }: { month: string; it: AutopostPlanIte
       <span className="text-[13px]">{it.idea}</span>
       {it.hook && <span className="text-[12.5px] text-muted">Hook: {it.hook}</span>}
       {it.why && <span className="text-[12px] text-muted">Why: {it.why}</span>}
+      {it.script && !scriptOpen && <span className="line-clamp-2 text-[12.5px]"><Badge tone="brand">My script</Badge> {it.script}</span>}
+      {scriptOpen && (
+        <div className="grid gap-2">
+          <textarea className="min-h-32 rounded-lg border border-border bg-surface px-3 py-2 text-[13px]" value={script} maxLength={6000} aria-label="Your own script for this day"
+            placeholder="Write or paste what the video should say. Its words are kept; the AI splits it into scenes and designs every card, picture and voice line." onChange={(e) => setScript(e.target.value)} />
+          <span className="text-[12px] text-muted">{words ? `${words} words, about ${Math.max(20, Math.min(300, Math.round(words / 2.3)))} s` : "Its length follows the script: about 2.3 words a second."}</span>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={saveScript.isPending || script.trim().length < 10} onClick={() => saveScript.mutate(script.trim())}>{saveScript.isPending ? "Saving…" : "Save script"}</Button>
+            {it.script && <Button size="sm" variant="secondary" disabled={saveScript.isPending} onClick={() => { setScript(""); saveScript.mutate(""); }}>Remove script</Button>}
+            <Button size="sm" variant="secondary" onClick={() => { setScript(it.script ?? ""); setScriptOpen(false); }}>Cancel</Button>
+          </div>
+        </div>
+      )}
       {open ? (
         <div className="flex flex-wrap gap-2">
           <Input value={ask} maxLength={600} placeholder="What should this day be? e.g. a comedy about exams, in Marathi" onChange={(e) => setAsk(e.target.value)} />
@@ -322,6 +367,7 @@ function PlanItemRow({ month, it, onDone }: { month: string; it: AutopostPlanIte
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Change this day</Button>
+          {!scriptOpen && SCRIPT_KINDS.includes(it.kind) && <Button size="sm" variant="secondary" onClick={() => setScriptOpen(true)}>{it.script ? "Change my script" : "Use my own script"}</Button>}
           {future && !preview.isSuccess && <Button size="sm" variant="secondary" icon="play" disabled={preview.isPending} onClick={() => preview.mutate()}>{preview.isPending ? "Starting…" : "Make it now to see"}</Button>}
           {preview.isSuccess && <span className="text-[12.5px] text-muted">{preview.data.run?.started === false ? `Saved; the run did not start (${preview.data.run.message}): use Make a video now.` : "Being made: it shows in Videos in about 20-40 min, waiting for your approval (not posted by itself)."}</span>}
         </div>
@@ -530,6 +576,90 @@ function FilePick({ accept, files, what, onPick }: { accept: string; files: File
 }
 
 const MAX_CLIP = 95 * 1024 * 1024;
+
+// ------------------------------------------------------------------ Motion styles: learnt from the owner's trend videos
+/** a video's frames taken in the browser (about one a second, at most 16, 432 px wide JPEGs): only these are sent, never
+ * the video */
+async function framesOf(file: File, most = 16): Promise<{ frames: string[]; times: number[]; seconds: number }> {
+  const url = URL.createObjectURL(file), v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+  try {
+    await new Promise<void>((ok, bad) => { v.onloadeddata = () => ok(); v.onerror = () => bad(new Error("This video could not be opened here.")); });
+    const seconds = v.duration || 0, n = Math.max(3, Math.min(most, Math.round(seconds)));
+    const c = document.createElement("canvas"); c.width = 432; c.height = Math.round(432 * (v.videoHeight / v.videoWidth || 16 / 9));
+    const g = c.getContext("2d"); if (!g) throw new Error("This browser cannot read video frames.");
+    const frames: string[] = [], times: number[] = [];
+    for (let k = 0; k < n; k++) {
+      const t = Math.min(seconds - 0.05, (k + 0.5) * seconds / n);
+      await new Promise<void>((ok) => { v.onseeked = () => ok(); v.currentTime = Math.max(0, t); });
+      g.drawImage(v, 0, 0, c.width, c.height); frames.push(c.toDataURL("image/jpeg", 0.78)); times.push(+t.toFixed(2));
+    }
+    return { frames, times, seconds };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function MotionStyles() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["admin", "motion-styles"], queryFn: api.motionStyles });
+  const [files, setFiles] = useState<File[]>([]), [step, setStep] = useState(""), [note, setNote] = useState("");
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["admin", "motion-styles"] });
+  const learn = useMutation({ meta: { errorShown: true }, mutationFn: async () => {
+      const failed: string[] = []; let done = 0;
+      for (const [i, f] of files.entries()) {
+        try { setStep(`Reading ${f.name} (${i + 1} of ${files.length})…`); const fr = await framesOf(f);
+          setStep(`The AI is studying ${f.name}…`); await api.learnMotionStyle({ name: f.name.replace(/\.[^.]+$/, "").slice(0, 80), ...fr }); done++; refresh(); }
+        catch { failed.push(f.name); }
+      }
+      return { done, failed };
+    },
+    onSuccess: (r) => { setNote(`${r.done} learnt${r.failed.length ? `; not learnt: ${r.failed.join(", ")}` : ""}.`); setFiles([]); setStep(""); } });
+  const change = useMutation({ mutationFn: api.changeMotionStyle, onSuccess: refresh });
+  const del = useMutation({ meta: { success: "Deleted" }, mutationFn: api.deleteMotionStyle, onSuccess: refresh });
+  const styles = list.data?.styles ?? [];
+  return (
+    <div className="grid gap-4">
+      <Card className="grid gap-3">
+        <Heading as="h3">Learn from trend videos</Heading>
+        <p className="m-0 text-[13px] text-muted">Give motion-graphics Reels you like. The AI studies each one like a motion designer: its colours, what its cards are made of (checkboxes, labels, boxes, arrows, shapes, numbers), where they sit, how they come in and how fast. Every motion video then designs its own cards in the manner of the styles that are on. Only frames are sent, not the video.</p>
+        <Field label="Trend videos (as many as you like)"><FilePick accept="video/*" files={files} what="videos" onPick={(f) => { setFiles(f); setNote(""); }} /></Field>
+        {learn.isPending ? <p className="m-0 flex items-center gap-2 text-[13px]" role="status"><SpinnerIcon size={16} /> {step}</p>
+          : <Button icon="upload" disabled={!files.length} onClick={() => learn.mutate()}>{files.length ? `Learn from ${files.length} video${files.length > 1 ? "s" : ""}` : "Learn"}</Button>}
+        {note && <p className="m-0 text-[13px]">{note}</p>}
+      </Card>
+      {list.isError && <ErrorBanner message={errorMessage(list.error)} onRetry={() => void list.refetch()} />}
+      {list.isLoading && <Spinner />}
+      {list.data && !styles.length && <EmptyState icon="video" title="No styles learnt yet" hint="Until then motion videos are designed from what the AI knows of trending motion Reels." />}
+      {styles.map((m) => <MotionStyleCard key={m.id} m={m} onOn={(on) => change.mutate({ id: m.id, on })} onDelete={async () => { if (await confirmAction({ title: `Delete ${m.name}?`, body: "Motion videos stop following it.", ok: "Delete", danger: true })) del.mutate(m.id); }} />)}
+    </div>
+  );
+}
+
+function MotionStyleCard({ m, onOn, onDelete }: { m: MotionStyle; onOn: (on: boolean) => void; onDelete: () => void }) {
+  const [open, setOpen] = useState(false), s = m.style;
+  return (
+    <Card className="grid gap-2">
+      <div className="flex items-start gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={m.thumb} alt="" className="w-20 shrink-0 rounded-lg" />
+        <div className="grid min-w-0 flex-1 gap-1">
+          <b className="text-[14px]">{m.name}</b>
+          <span className="flex gap-1">{[...s.palette.bg, s.palette.accent, s.palette.soft].filter(Boolean).map((h, i) => <span key={i} title={`#${h}`} className="inline-block h-4 w-4 rounded-full border border-[var(--border)]" style={{ background: `#${h}` }} />)}</span>
+          <p className="m-0 text-[13px]">{s.summary}</p>
+          <span className="text-[12px] text-muted">{new Date(m.at).toLocaleDateString()} · {m.frames} frames · {s.examples.length} cards rebuilt</span>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Toggle on={m.on} onChange={onOn} label="Followed" />
+        <Button size="sm" variant="secondary" onClick={() => setOpen(!open)}>{open ? "Less" : "What it learnt"}</Button>
+        <Button size="sm" variant="secondary" onClick={onDelete}>Delete</Button>
+      </div>
+      {open && <div className="grid gap-1 text-[13px]">
+        <p className="m-0"><b>Cards:</b> {s.parts}</p><p className="m-0"><b>Motion:</b> {s.motion}</p><p className="m-0"><b>Text:</b> {s.text}</p>
+        {s.rules.length > 0 && <ul className="m-0 pl-5">{s.rules.map((r, i) => <li key={i}>{r}</li>)}</ul>}
+      </div>}
+    </Card>
+  );
+}
 function AutopostClips() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["admin", "autopost-clips"], queryFn: api.autopostClips });

@@ -41,7 +41,9 @@
       "why-shubix",
       "story",
       "series",
-      "comedy"
+      "comedy",
+      "podcast",
+      "motion"
     ],
     "hook": [
       "result-first",
@@ -80,8 +82,8 @@
   },
   "stories": {
     "narrator": "male",
-    "seriesStyle": "classical",
-    "storyStyle": "cinematic",
+    "seriesStyle": "3d",
+    "storyStyle": "3d",
     "devotional": true
   },
   "moodOf": {
@@ -416,6 +418,12 @@
     }
   },
   "videosPerRun": 2,
+  "handle": "@shubix_studio",
+  "cta": {
+    "english": ["Like", "Share", "Follow"],
+    "hinglish": ["Like karo", "Share karo", "Follow karo"],
+    "marathi": ["Like kara", "Share kara", "Follow kara"]
+  },
   "linkFor": {
     "instagram": "Free on Shubix: link in bio"
   }

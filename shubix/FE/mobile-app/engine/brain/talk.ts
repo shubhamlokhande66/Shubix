@@ -8,6 +8,7 @@
 // @ts-nocheck
 import { keyframesFor } from './pure';
 import { findRetakes, wordsWithout } from '@mobile/video-engine';
+import { activity } from './dub';
 
 export function createTalkBrain(ES, EH){
 const PACE = { tight: { pre: 0.08, post: 0.12, merge: 0.22 }, natural: { pre: 0.12, post: 0.2, merge: 0.42 }, relaxed: { pre: 0.18, post: 0.3, merge: 0.8 } };
@@ -80,7 +81,7 @@ async function buildTalk(){
   const mute = ES.sources.filter(s => !s.voice.has).length;
   if(!parts.length){ ES.nomake = 'We could not hear anyone talking in these clips. For a Beat Reel, choose "Beat Reel".'; ES.edit = []; return; }
   // one rate for the Reel's sound: the first voice's (the website uses its audio device's rate)
-  const sr = ES.sources.find(s => s.voice.has).voice.sr, T = parts.reduce((q,p)=>q + p.b - p.a, 0), N = Math.round(T*sr); const voice = new Float32Array(N), act = new Float32Array(N);
+  const sr = ES.sources.find(s => s.voice.has).voice.sr, T = parts.reduce((q,p)=>q + p.b - p.a, 0), N = Math.round(T*sr); let voice = new Float32Array(N), act = new Float32Array(N);
   // the voice: the parts end to end, 8 ms fades at every join (no clicks), one loudness for every clip
   const fade = Math.round(0.008*sr); let o = 0;
   for(const p of parts){
@@ -90,7 +91,11 @@ async function buildTalk(){
       act[o+i] = (v.probs[Math.floor((p.a + i/sr)/v.hop)] || 0) > 0.5 ? 1 : 0; }
     o += n; p.t1 = o/sr;
   }
-  const base = ES.sources.map(s=>EH.fpOf(s)).join(',') + '|' + ES.talkPace + '|raw|' + T.toFixed(2);
+  const orig = voice, base = ES.sources.map(s=>EH.fpOf(s)).join(',') + '|' + ES.talkPace + '|raw|' + T.toFixed(2);
+  // AI dub (dub.ts, made by nativeEngine's dubTalk): the dubbed voice in place of the person's own (same length: each
+  // sentence starts where it was said), as the website's buildTalk
+  const dubbed = !!(ES.dub && ES.dub.base === base && ES.dub.sr === sr && ES.dub.pcm.length === N);
+  if(dubbed){ voice = ES.dub.pcm; act = activity(ES.dub.pcm, sr); }
   // the music under it: the song's best part as long as the talk (repeated if the talk is longer), at one loudness,
   // stepping back while someone speaks (80 ms down, 400 ms back up)
   const mix = EH.getCtx().createBuffer(2, N, sr);
@@ -109,7 +114,7 @@ async function buildTalk(){
   if(token !== ES.talkToken) return;
   ES.buf = mix; ES.mono = new Float32Array(N); { const L = mix.getChannelData(0), R = mix.getChannelData(1); for(let i=0;i<N;i++) ES.mono[i] = (L[i] + R[i])/2; }
   ES.normGain = 1; ES.secStart = 0; ES.beats = []; ES.period = 0.5; ES.peaks = []; ES.peakS = [];
-  ES.talk = { voice, orig: voice, base, sr, parts, songKey: ES.song && ES.talkMusic > 0 ? ES.song.key : '', sig: base, retakes, mute };
+  ES.talk = { voice, orig, base, sr, parts, songKey: ES.song && ES.talkMusic > 0 ? ES.song.key : '', sig: base + (dubbed ? '|dub:' + ES.dub.lang + ':' + ES.dub.voice : ''), retakes, mute };
   // the shots: one per part; a long one is split at its quietest moment
   const shots = [];
   for(const p of parts){

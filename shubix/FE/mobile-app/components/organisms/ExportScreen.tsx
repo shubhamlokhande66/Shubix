@@ -1,7 +1,9 @@
 import { useAdPlan } from "../molecules/AdBanner";
 import { showInterstitial } from "../../lib/ads";
 import { useEffect, useState } from "react";
-import { Image, Linking, Modal, Platform, ScrollView, Switch, Text, View } from "react-native";
+import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { LinearGradient as Fill } from "expo-linear-gradient";
+import { router } from "expo-router";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { SMALL_BUFFER } from "./CreateFlow";
 import * as MediaLibrary from "expo-media-library/legacy";
@@ -155,10 +157,12 @@ export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onCl
           ) : done && (
             <>
               <IconButton icon="back" label={words("Back to your Reel")} size={40} onPress={onClose} />
-              <Text className="text-center text-[40px]">🎉</Text>
-              <Text className="text-center text-[24px] font-semibold text-foreground">{words("Reel Exported!")}</Text>
-              <View className="h-[380px] self-center overflow-hidden rounded-[18px] bg-black" style={{ aspectRatio: 9 / 16 }}><VideoView player={player} surfaceType="textureView" nativeControls contentFit="contain" style={{ flex: 1 }} /></View>
-              <View className="items-center gap-1"><Text className="text-[15px] font-semibold text-foreground">{words(saved ? "Saved to your phone" : "Your Reel is ready")}</Text><Text className="text-[12.5px] text-muted">{megabytes(done.size)}</Text>{!!notice && <Text accessibilityRole="alert" className="text-center text-[12px] text-muted">{notice}</Text>}</View>
+              {/* the mockup's "Reel ready · share": the Reel in the colour ring, its title, share to an app, the caption, make another */}
+              <View className="self-center rounded-[24px] p-[2px]" style={{ height: 384, aspectRatio: 9 / 16 }}>
+                <Fill colors={["#8b6cff", "#ff4f9a", "#ebc66e", "#2fd6f0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} />
+              <View className="flex-1 overflow-hidden rounded-[22px] bg-black"><VideoView player={player} surfaceType="textureView" nativeControls contentFit="contain" style={{ flex: 1 }} /></View></View>
+              <Text className="text-center font-display text-[28px] tracking-[-0.6px] text-foreground">{words("Your Reel is ready")}</Text>
+              <View className="items-center gap-1"><Text className="text-[14px] font-semibold text-muted">{words(saved ? "Saved to your phone" : "Ready to share")}</Text><Text className="text-[12.5px] text-muted">{megabytes(done.size)}</Text>{!!notice && <Text accessibilityRole="alert" className="text-center text-[12px] text-muted">{notice}</Text>}</View>
               {!!songTip && (
                 <View className="gap-2 rounded-2xl border border-accent/30 bg-accent/5 px-4 py-3">
                   <Text className="text-[14px] font-semibold text-foreground">{words("Add the song in Instagram")}</Text>
@@ -166,6 +170,14 @@ export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onCl
                   <Button size="sm" variant="secondary" icon="music" title={words("Open Instagram")} onPress={() => void Linking.openURL("https://www.instagram.com/")} />
                 </View>
               )}
+              <View className="flex-row justify-center gap-4">
+                {([["IG", "Instagram", ["#f58529", "#dd2a7b", "#8134af"]], ["▶", "YouTube", ["#ff0000", "#c4302b"]], ["WA", "WhatsApp", ["#25d366", "#128c7e"]], ["⋯", words("More"), ["#3a3550", "#6b5f8f"]]] as const).map(([mark, name, g]) => (
+                  <Pressable key={name} accessibilityRole="button" accessibilityLabel={`${words("Share")}: ${name}`} onPress={() => void Sharing.shareAsync(done.uri, { mimeType: "video/mp4" })} className="items-center gap-1.5 active:scale-95">
+                    <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-[18px]"><Fill colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /><Text className="text-[15px] font-extrabold text-white">{mark}</Text></View>
+                    <Text className="text-[11.5px] font-semibold text-muted">{name}</Text>
+                  </Pressable>
+                ))}
+              </View>
               <Button full size="xl" icon="upload" title={words("Share")} onPress={() => void Sharing.shareAsync(done.uri, { mimeType: "video/mp4" })} />
               <Button full size="lg" variant="secondary" icon={saved ? "check" : "download"} title={words(saved ? "Saved to Photos" : "Download")} onPress={() => void download()} />
               {!!done.caption && (
@@ -175,6 +187,7 @@ export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onCl
                   <Button variant="secondary" size="sm" title={words("Copy caption")} onPress={() => void Clipboard.setStringAsync(done.caption!).then(() => tell(words("Copied ✓"), "success"))} />
                 </View>
               )}
+              <Button full size="lg" variant="secondary" icon="plus" title={words("Make another Reel")} onPress={() => { onClose(); router.push("/create/music"); }} />
             </>
           )}
         </ScrollView>

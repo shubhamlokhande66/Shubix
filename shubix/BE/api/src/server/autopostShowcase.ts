@@ -19,7 +19,7 @@ import { getAutopostState, putAutopostState } from "./autopostJobs";
  */
 const MAX_BYTES = 95 * 1024 * 1024, PER_DAY = 3;
 const FONT = [process.env.AUTOPOST_FONT, "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "C:/Windows/Fonts/arialbd.ttf"].find((f) => f && fs.existsSync(f)) ?? "";
-interface Doc { _id: ObjectId; [OWNER]: string; handle: string; note: string; fileKey: string; size: number; dur: number; status: "new" | "approved" | "rejected"; jobId?: string; createdAt: Date; decidedAt?: Date }
+interface Doc { _id: ObjectId; [OWNER]: string; handle: string; note: string; challenge?: string; fileKey: string; size: number; dur: number; status: "new" | "approved" | "rejected"; jobId?: string; createdAt: Date; decidedAt?: Date }
 const col = async () => (await mainDb()).collection<Doc>("autopost_showcase");
 const out = (d: Doc) => ({ id: String(d._id), handle: d.handle, note: d.note, dur: d.dur, status: d.status, jobId: d.jobId ?? null, createdAt: d.createdAt.toISOString(), url: `/api/admin/autopost/showcase/${d._id}/file` });
 export type ShowcaseItem = ReturnType<typeof out>;
@@ -28,6 +28,7 @@ export const ShowcaseFields = z.object({
   consent: z.literal("yes", { message: "Say yes to Shubix posting it first." }),
   handle: z.string().trim().max(31).default("").refine((h) => !h || /^@?[A-Za-z0-9._]{1,30}$/.test(h), "An Instagram name: letters, numbers, . and _").transform((h) => h.replace(/^@/, "")),
   note: z.string().trim().max(200).default(""),
+  challenge: z.string().trim().max(120).default(""), // shared for Explore's challenge (its title)
 });
 
 /** the signed-in person's Reel, shared with their yes (3 a day at most) */
@@ -46,7 +47,7 @@ export async function submitShowcase(req: Request) {
     fs.mkdirSync(path.dirname(localPath(fileKey)), { recursive: true });
     await keepLocalCopy(f.tmp, fileKey);
     await moveFileAsync(f.tmp, localPath(fileKey));
-    const doc: Doc = { _id: id, [OWNER]: uid, handle: p.handle, note: p.note, fileKey, size: f.size, dur: Math.round(dur * 10) / 10, status: "new", createdAt: new Date() };
+    const doc: Doc = { _id: id, [OWNER]: uid, handle: p.handle, note: p.note, ...(p.challenge ? { challenge: p.challenge } : {}), fileKey, size: f.size, dur: Math.round(dur * 10) / 10, status: "new", createdAt: new Date() };
     await c.insertOne(doc);
     return { ok: true, id: String(id) };
   } finally { up.cleanup(); }

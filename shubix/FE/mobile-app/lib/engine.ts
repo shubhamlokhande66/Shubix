@@ -102,6 +102,7 @@ export const engine = {
   /** Copy a Reel: the Reel to match is read (its cuts, transitions, moves and look: video-engine refReader.ts, as the website) */
   /** Copy a Reel's "Copy its texts": on, its texts with their words; off, none of them */
   refWords: (on: boolean) => call("refWords", { on }).catch(() => undefined),
+  smoothSlow: (on: boolean) => call("smoothSlow", { on }).catch(() => undefined),
   ref: (uri: string, name: string) => call<{ cuts: number; shots: number; bpm: number; trans: Record<string, number> }>("ref", { path: pathOf(uri), name }),
   /** the Reel's choices, as the website's buttons: length (0 = the whole song), clip order, format, style */
   choose: (c: { length?: number; order?: "mix" | "order"; text?: "auto" | "none"; aspect?: string; mode?: "auto" | "smooth" | "fast"; template?: string }) => call<{ start: number }>("choose", c),
@@ -112,7 +113,7 @@ export const engine = {
   /** the clips: the website reads them (motion, scenes, faces) and makes the Reel on the beats */
   clips: (list: { uri: string; name: string }[]) => call<{ clips: number; names: string[] }>("clips", { paths: list.map((c) => ({ path: pathOf(c.uri), name: c.name })) }),
   /** a Talking Reel, as the website makes it: the clips' voice with its pauses cut, the song quietly under it, captions */
-  talk: (o: { pace?: "tight" | "natural" | "relaxed" | "off"; music?: number; captions?: boolean } = {}) =>
+  talk: (o: { pace?: "tight" | "natural" | "relaxed" | "off"; music?: number; captions?: boolean; lang?: string; words?: boolean; dub?: string } = {}) =>
     call<{ duration: number; shots: number; parts: number; retakes: number; mute: number; captions: boolean }>("talk", o),
   /** a Talking Reel's sound (its voice and the song under it) as a WAV file on the phone; null: not a Talking Reel */
   talkMix: (name: string) => call<{ path: string | null }>("talkMix", { name }).then((r) => r.path),

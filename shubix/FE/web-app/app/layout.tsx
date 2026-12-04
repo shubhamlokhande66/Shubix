@@ -12,6 +12,8 @@ import { THEME_SCRIPT } from "@/lib/theme";
 // One file for both: headings use it through --font-display (globals.css), so it is declared and preloaded once. The mono
 // face (times, sizes) is small and rare: not preloaded, it comes when a page uses it.
 const body = localFont({ src: "./fonts/manrope.woff2", variable: "--font-body", weight: "200 800", display: "swap" });
+// the headings' face (the 2026 design): Bricolage Grotesque, latin, variable; Hindi and Marathi fall back to the body's
+const display = localFont({ src: "./fonts/bricolage-grotesque.woff2", variable: "--font-bricolage", weight: "200 800", display: "swap" });
 const geistMono = localFont({ src: "./fonts/geist-mono.woff2", variable: "--font-geist-mono", weight: "100 900", display: "swap", preload: false });
 
 // phones: use the whole screen (the bottom bar keeps clear of the home indicator with safe-area padding)
@@ -43,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${body.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${body.variable} ${display.variable} ${geistMono.variable} h-full antialiased`}>
       <head>
         {/* the saved (or system) theme is applied before the first paint: no flash of the other theme */}
         <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

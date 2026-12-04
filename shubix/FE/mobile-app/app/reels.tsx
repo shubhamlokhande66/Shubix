@@ -1,7 +1,8 @@
 import { safeMessage } from "@mobile/utils";
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, Modal, Pressable, Share, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Modal, Pressable, Share, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useQuery } from "@tanstack/react-query";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -35,10 +36,33 @@ export default function ReelsScreen() {
   return (
     <Page>
       <View className="gap-4">
-        <Text className="text-[13.5px] leading-[19.6px] text-muted">{text("reels.sub")}</Text>
+        {/* the mockup "My Reels": welcome, the big title, three numbers, then the tabs; the trend band at the end */}
+        <View className="gap-1">
+          <Text className="text-[11px] font-extrabold uppercase tracking-[1.8px] text-accent">{text("reels.welcome")}</Text>
+          <Text className="font-display text-[30px] leading-[34px] tracking-[-0.8px] text-foreground">{text("nav.reels")}</Text>
+          <Text className="text-[13.5px] leading-[19.6px] text-muted">{text("reels.sub")}</Text>
+        </View>
+        <View className="flex-row gap-2.5">
+          {([
+            [text("reels.drafts"), drafts ? String(drafts.length) : "–"],
+            [text("reels.saved"), saved.data ? String(saved.data.reels.length) : "–"],
+            [text("reels.spaceTitle"), saved.data?.usage.limit ? `${saved.data.usage.used}/${saved.data.usage.limit}` : "–"],
+          ] as const).map(([label, n]) => (
+            <View key={label} className="flex-1 gap-0.5 rounded-[18px] border border-foreground/10 bg-surface px-3 py-3">
+              <Text className="font-display text-[22px] text-foreground">{n}</Text>
+              <Text numberOfLines={1} className="text-[11.5px] font-semibold text-muted">{label}</Text>
+            </View>
+          ))}
+        </View>
         <AdBanner place="reels" />
         <Segmented value={tab} onChange={setTab} options={[{ value: "drafts", label: text("reels.drafts"), count: drafts?.length }, { value: "saved", label: text("reels.saved"), count: saved.data?.reels.length }]} />
         {tab === "drafts" ? <Drafts drafts={drafts} /> : <Saved query={saved} />}
+        <Pressable onPress={() => open("/create/copy")} accessibilityRole="button" className="gap-2 overflow-hidden rounded-[22px] border border-accent/30 p-4 active:opacity-80">
+          <Fill colors={["rgba(139,108,255,.28)", "rgba(255,79,154,.2)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <Text className="text-[17px] font-extrabold text-foreground">{text("reels.trendTitle")}</Text>
+          <Text className="text-[13px] text-muted">{text("reels.trendText")}</Text>
+          <Text className="text-[13px] font-extrabold text-accent">{text("reels.trendButton")} →</Text>
+        </Pressable>
       </View>
     </Page>
   );

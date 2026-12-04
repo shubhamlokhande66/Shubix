@@ -9,6 +9,8 @@ import { initAuto } from "@/components/studio/auto";
 import { initFlow } from "@/components/studio/flow";
 import { useAdmin, useTexts, useText } from "@/hooks/useApi";
 import { STUDIO_KEYS } from "@shubix/core/lib/texts-all";
+import { STUDIO_WORDS } from "@shubix/core/lib/studio-words";
+import { useLang } from "@/lib/useLang";
 import { startTextSwap } from "@/components/studio/textSwap";
 import { ErrorBanner } from "@/components/molecules";
 import "./studio.css";
@@ -46,12 +48,14 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
   const { admin, required } = useAdmin();
   const text = useText();
   // the administrator's wording for the studio (Admin → CMS → Studio …): swapped where it shows
-  const texts = useTexts().data;
+  const texts = useTexts().data, lang = useLang();
   useEffect(() => {
     const swaps = new Map<string, string>();
     for (const [words, key] of STUDIO_KEYS) if (texts?.[key] !== undefined && texts[key] !== words) swaps.set(words, texts[key]);
+    // Hindi / Marathi (the language switch): their words win over the administrator's English wording
+    if (lang !== "en") for (const [words, to] of STUDIO_WORDS[lang]) swaps.set(words, to);
     return root.current ? startTextSwap(root.current, swaps) : undefined;
-  }, [texts]);
+  }, [texts, lang]);
   // the style library (teaching the AI new styles) is the administrator's; plans open only for a real administrator
   // (an admin key or email set up), not for everyone on a server without one
   useEffect(() => {
@@ -109,9 +113,12 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
         // the clips sent from Vlog / Talking video (/create/talking?from=clips): a moment cut out of a long video, or the
         // creator's own talking clips; they wait in this browser and are put in as the clips
         if (!engine && new URLSearchParams(location.search).get("from") === "clips") {
-          const clips = await import("@/lib/clips/media").then((m) => m.takeForStudio());
+          const media = await import("@/lib/clips/media"), clips = await media.takeForStudio();
           const input = root.current?.querySelector<HTMLInputElement>("#vfile");
           if (clips.length && input && !cancelled) {
+            // the choices made on the Vlog page (captions, language, pictures, dub): the studio does them by itself
+            const prefs = media.takeTalkPrefs();
+            if (prefs) (root.current as unknown as { __studio?: { setTalkPrefs?: (p: unknown) => void } }).__studio?.setTalkPrefs?.(prefs);
             const dt = new DataTransfer(); for (const c of clips) dt.items.add(c); input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true }));
             // one tap: the Reel is made as soon as the clip is read (the Generate button presses itself, once)
             const gen = root.current?.querySelector<HTMLButtonElement>("#fgen");

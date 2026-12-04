@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
-import { useText } from "@mobile/hooks";
+import { useText, useUiLang } from "@mobile/hooks";
+import { UI_LANGS } from "@mobile/core/lib/lang";
+import { chooseLang } from "../../lib/lang";
 import { Card, Chip, Heading, Icon, useTheme, type ThemePref } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
 
@@ -32,6 +34,35 @@ export function ThemeChoice() {
       <View className="flex-row flex-wrap gap-2">
         {CHOICES.map(([value, key, icon]) => <Chip key={value} on={pref === value} onPress={() => setPref(value)} label={text(key)} icon={<Icon name={icon} size={14} />} />)}
       </View>
+    </Card>
+  );
+}
+
+/** EN / हिन्दी / मराठी (the website's LangSwitch): every word of the app in that language, kept on this phone. */
+export function LangSwitch() {
+  const text = useText(), lang = useUiLang();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={text("lang.label")} className="flex-row gap-1.5 rounded-full border border-accent/15 bg-surface p-1">
+      {UI_LANGS.map((l) => {
+        const on = lang === l.id;
+        return (
+          <Pressable key={l.id} onPress={() => chooseLang(l.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={l.name}
+            className={`h-9 flex-1 items-center justify-center rounded-full px-3 ${on ? "bg-accent" : ""}`}>
+            <Text className={`text-[13px] font-bold ${on ? "text-on-accent" : "text-muted"}`}>{l.name}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** My account: the language, as a card like the look's */
+export function LangChoice() {
+  const text = useText();
+  return (
+    <Card className="gap-2.5">
+      <Heading size="section">{text("lang.title")}</Heading>
+      <LangSwitch />
     </Card>
   );
 }

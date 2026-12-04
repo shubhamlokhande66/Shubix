@@ -7,6 +7,7 @@ export const ACCESS_PAGES = [
   { path: "/guides", label: "Guides" },
   { path: "/pricing", label: "Pricing & plans" },
   { path: "/templates", label: "Templates" },
+  { path: "/explore", label: "Explore" },
   { path: "/create/music", label: "Beat Reel" },
   { path: "/create/talking", label: "Talking Reel" },
   { path: "/create/clips", label: "Clips from a Video" },

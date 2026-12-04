@@ -22,7 +22,7 @@ import kotlin.math.sqrt
 
 /** The song as the editor hears it, on the phone: the same steps and numbers as the website's songAnalysis (Shared/core
  * engine/studio/song.ts). scripts/song-parity.mjs compares the two. Nothing here needs Android, so a computer can run it. */
-class SongOptions(val beats: List<Double>? = null, val forceBeats: List<Double>? = null, val forceSource: String? = null, val altFast: Double = 0.55)
+class SongOptions(val beats: List<Double>? = null, val forceBeats: List<Double>? = null, val forceSource: String? = null, val altFast: Double = 0.62)
 
 class JudgeResult(val accent: Double, val steady: Double, val score: Double)
 class BeatJudge(val own: JudgeResult, val ai: JudgeResult, var alt: Double? = null)
@@ -55,7 +55,7 @@ fun songFromRequest(body: ByteArray): JSONObject {
   fun list(k: String) = o.optJSONArray(k)?.let { x -> (0 until x.length()).map { x.getDouble(it) } }
   val mono = FloatArray((body.size - 4 - headLength) / 4)
   ByteBuffer.wrap(body, 4 + headLength, mono.size * 4).slice().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(mono)
-  return songAnalysis(mono, o.getInt("sr"), SongOptions(list("beats"), list("forceBeats"), o.optString("forceSource").ifEmpty { null }, o.optDouble("altFast", 0.55))).toJson()
+  return songAnalysis(mono, o.getInt("sr"), SongOptions(list("beats"), list("forceBeats"), o.optString("forceSource").ifEmpty { null }, o.optDouble("altFast", 0.62))).toJson()
 }
 
 private const val DRUM_MIN = 0.7

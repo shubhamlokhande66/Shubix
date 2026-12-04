@@ -8,10 +8,11 @@ import { NotificationBell } from "@/components/molecules/NotificationBell";
 import { ProPill } from "@/components/molecules/ProPill";
 import { InstallBanner } from "@/components/molecules/InstallBanner";
 import { useText } from "@/hooks/useApi";
+import { LangSwitch, ThemeButton } from "@/components/molecules/LangSwitch";
 
 /** The computers' header (UI/ design): search the templates, the plan pill, the credits, the bell and the account
  * menu. Phones have the top bar instead (AppShell). */
-export function DesktopHeader({ email, credits, admin, onSignOut }: { email?: string; credits: { balance: number; planName: string; plan?: string } | null; admin: boolean; onSignOut?: () => void }) {
+export function DesktopHeader({ email, credits, admin, onSignOut, signedOut = false }: { email?: string; credits: { balance: number; planName: string; plan?: string } | null; admin: boolean; onSignOut?: () => void; signedOut?: boolean }) {
   const text = useText();
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -44,9 +45,9 @@ export function DesktopHeader({ email, credits, admin, onSignOut }: { email?: st
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={text("templates.headerSearch")} aria-label={text("templates.search")} className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted" />
       </form>
       <div className="ml-auto flex shrink-0 items-center gap-1.5 lg:gap-2.5">
-        {/* a narrow window (a tablet): search is an icon, the install pill waits for more room, the plan pill is its crown */}
+        {/* a narrow window (a tablet): search is an icon, the plan pill is its crown; the install pill only on a wide screen (at 1366 px it pushed the account button off) */}
         <a href="/templates" aria-label={text("templates.search")} title={text("templates.search")} className="grid h-10 w-10 place-items-center rounded-full text-foreground transition-colors hover:bg-surface-2 lg:hidden"><Icon name="search" size={19} /></a>
-        <span className="hidden lg:contents"><InstallBanner /></span>
+        <span className="hidden 2xl:contents"><InstallBanner /></span>
         <span className="contents xl:hidden"><ProPill plan={credits?.planName} planId={credits?.plan} compact /></span>
         <span className="hidden xl:contents"><ProPill plan={credits?.planName} planId={credits?.plan} /></span>
         {credits && (
@@ -55,9 +56,16 @@ export function DesktopHeader({ email, credits, admin, onSignOut }: { email?: st
             {credits.balance.toLocaleString("en-IN")}<span className="hidden capitalize text-muted lg:inline"> {text("nav.credits")}</span>
           </a>
         )}
+        <span className="hidden lg:contents"><LangSwitch /></span>
+        <ThemeButton />
         <NotificationBell />
-        {/* the account menu: the person's initial, or a person when accounts are off (a local studio) */}
-        <MoreMenu
+        {/* signed out: Sign in and Start free, as on Home; signed in: the account menu (the person's initial, or a person when accounts are off) */}
+        {signedOut ? (
+          <span className="flex items-center gap-2">
+            <a href="/login" className="inline-flex h-10 items-center rounded-full border border-[color-mix(in_srgb,var(--accent)_35%,var(--line))] px-4 text-[13.5px] font-bold text-foreground transition-colors hover:border-accent hover:text-accent">{text("auth.signIn")}</a>
+            <a href="/create/music" className="hidden h-10 items-center rounded-full px-4 text-[13.5px] font-bold text-on-accent shadow-[0_10px_24px_-12px_var(--brand-glow)] transition-transform hover:-translate-y-px [background:var(--gold-gradient)] lg:inline-flex">{text("pricing.startFree")}</a>
+          </span>
+        ) : <MoreMenu
           items={menu}
           header={email ? (
             // who is signed in: the email (the avatar shows only its first letter), and the plan
@@ -80,7 +88,7 @@ export function DesktopHeader({ email, credits, admin, onSignOut }: { email?: st
               <Icon name="down" size={16} />
             </>
           }
-        />
+        />}
       </div>
     </header>
   );

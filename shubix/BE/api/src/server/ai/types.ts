@@ -39,6 +39,8 @@ export interface Message { role: "user" | "assistant"; content: string; images?:
 export interface AIRequest {
   system: string; user?: string; messages?: Message[] | null; images?: (Buffer | string)[]; audio?: { data: Buffer; mime: string } | null; schema?: z.ZodType | null; jsonMode?: boolean;
   temperature?: number | null; task?: string; maxOutputTokens?: number | null;
+  /** a quick answer: the reasoning models think less (OpenAI reasoning effort "low"); for many small calls under the time limit */
+  quick?: boolean;
 }
 export const wantsJson = (r: AIRequest) => Boolean(r.jsonMode || r.schema);
 export const isVision = (r: AIRequest) => Boolean(r.images?.length) || Boolean(r.messages?.some((m) => m.images?.length));
@@ -135,7 +137,7 @@ export async function runStructured<S extends z.ZodType>(provider: Generator, re
 // ------------------------------------------------------------------ tasks
 export interface TaskSpec { id: string; kind: "text" | "vision"; essential: boolean; label: string }
 export const TASKS: Record<string, TaskSpec> = Object.fromEntries(([
-  ["shot_ranking", "vision", false, "AI shot picking"], ["studio_director", "text", false, "AI director"], ["song_understanding", "text", false, "Hearing the song (Gemini)"], ["studio_translate", "text", false, "Caption translation"], ["studio_moments", "text", false, "Clips from a long video"], ["studio_broll", "text", false, "Pictures for what is said"],
+  ["shot_ranking", "vision", false, "AI shot picking"], ["studio_director", "text", false, "AI director"], ["song_understanding", "text", false, "Hearing the song (Gemini)"], ["studio_translate", "text", false, "Caption translation"], ["studio_moments", "text", false, "Clips from a long video"], ["studio_broll", "text", false, "Pictures for what is said"], ["studio_captions_plan", "text", false, "Captions designed by Shubix AI"],
   ["clip_understanding", "vision", false, "Trend video analysis"], ["support_chat", "text", false, "Help chat (support)"], ["test", "text", true, "Connection test"], ["general", "text", true, "Other"],
 ] as const).map(([id, kind, essential, label]) => [id, { id, kind, essential, label }]));
 export const getTask = (task: string | null | undefined) => TASKS[task || "general"] ?? TASKS.general;

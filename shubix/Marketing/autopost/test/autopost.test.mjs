@@ -55,7 +55,7 @@ describe("the day's flow", () => {
     assert.equal(new Date(nextSlot(config(), [], now)).toISOString(), "2026-11-30T13:30:00.000Z");   // 19:00 in India
     const s = state({ dryRun: false }), j = plan(s, now, () => 0.9);
     ready(s, j.jobId, "https://cdn/v.mp4", 14, "Raw clips to a Reel in 10 s");
-    assert.equal(j.status, "waiting"); assert.match(j.caption, /shubix\.in[\s\S]*#x/);
+    assert.equal(j.status, "waiting"); assert.equal(j.caption, "Raw clips to a Reel in 10 s\n\n#x");   // the link is put in when posted (captionFor)
     const P = { name: "instagram", publish: async () => ({ remoteId: "IG1" }) };
     await publish(s, [P], { now: j.postAt + 1, log: () => {} });
     assert.equal(s.posts.length, 0);   // not approved: nothing posted
