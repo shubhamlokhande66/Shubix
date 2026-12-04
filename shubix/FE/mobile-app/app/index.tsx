@@ -1,9 +1,10 @@
 import { useRef, type ComponentRef } from "react";
 import { router } from "expo-router";
-import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useApi, useText } from "@mobile/hooks";
-import { Badge, Button, CreateCard, DraftCard, EmptyState, LockBadge, Page, Scroller, SectionHeader, TemplatePoster, TipCard, TipsBanner, colors } from "@mobile/ui-mobile";
-import type { IconName, Tone } from "@mobile/ui-core";
+import { Badge, Button, DraftCard, Icon, EmptyState, LockBadge, Page, Scroller, SectionHeader, TemplatePoster, TipCard, TipsBanner, colors } from "@mobile/ui-mobile";
+import type { IconName } from "@mobile/ui-core";
 import { linkOn } from "@mobile/core/lib/features-list";
 import { templateTag, type StudioTemplate } from "@mobile/core/lib/studio-templates";
 import { clock, formatRelative } from "@mobile/utils";
@@ -58,20 +59,28 @@ const templateWidth = (width: number) => Math.min(150, Math.max(108, width * 0.3
 
 /** The ways to start (and My Reels): the administrator's cards (Admin → CMS → Home), as far as their page is on. Two
  * a row; the Music Reel and a last odd card take the whole row. */
+// each way's colours, as the mockups' tiles (FE/web-app/app/sx.css .g-*)
+const TILE: Record<string, readonly [string, string]> = { music: ["#7a4dff", "#c13bff"], copy: ["#ff4f9a", "#ff7a59"], talk: ["#1e8bff", "#2fd6f0"], photo: ["#ff8a1f", "#ffc23d"],
+  story: ["#13b98a", "#7be36a"], template: ["#b23cff", "#ff4f9a"], recreate: ["#3a3550", "#6b5f8f"], brand: ["#7a4dff", "#c13bff"], neutral: ["#3a3550", "#6b5f8f"] };
 function CreateSection({ width }: { width: number }) {
   const text = useText(), features = useFeatures(), lockOf = useLockCheck();
   const cards = useList("home.cards").filter((c) => c.title && c.link && (!c.link.startsWith("/") || linkOn(c.link, features)));
-  const column = (width - 32 - 12) / 2;
+  const column = (width - 32 - 20) / 3;
   return (
     <View className="gap-3">
       <SectionHeader title={text("home.createTitle")} />
-      <View className="flex-row flex-wrap gap-3">
-        {cards.map((card, i) => {
-          const music = card.link === "/create/music", locked = !!lockOf?.(card.link);
+      <View className="flex-row flex-wrap gap-2.5">
+        {cards.map((card) => {
+          const locked = !!lockOf?.(card.link), g = TILE[card.tone || "brand"] ?? TILE.brand;
           return (
-            <CreateCard key={card.id} icon={(card.icon || "sparkle") as IconName} title={card.title} text={card.text} tone={(card.tone || "brand") as Tone} big={music}
-              width={music || (i === cards.length - 1 && cards.length % 2 === 1) ? width - 32 : column}
-              lock={locked ? <LockBadge card label={text("plan.lockTagApp")} /> : undefined} onPress={() => open(card.link, locked)} />
+            <Pressable key={card.id} onPress={() => open(card.link, locked)} accessibilityRole="button" accessibilityLabel={card.title} style={{ width: column }}
+              className="aspect-square overflow-hidden rounded-[18px] p-3 active:scale-95">
+              <Fill colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+              <View className="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-white/15" />
+              <View className="h-9 w-9 items-center justify-center rounded-[11px] bg-white/20"><Icon name={(card.icon || "sparkle") as IconName} size={18} color="#fff" /></View>
+              <Text numberOfLines={2} className="mt-auto text-[13px] font-extrabold leading-[15px] text-white">{card.title}</Text>
+              {locked && <View className="absolute right-2 top-2"><LockBadge card label={text("plan.lockTagApp")} /></View>}
+            </Pressable>
           );
         })}
       </View>

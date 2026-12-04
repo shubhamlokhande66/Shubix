@@ -18,10 +18,10 @@ const VARIANT: Record<ButtonVariant, { box: string; text: string; color: ColorNa
   destroy: { box: "border border-transparent bg-danger", text: "text-white", color: "#fff" as ColorName },
 };
 const SIZE: Record<ButtonSize, { box: string; text: string; icon: number }> = {
-  sm: { box: "h-9 rounded-[10px] px-3", text: "text-[12px]", icon: 15 },
-  md: { box: "h-10 rounded-xl px-3.5", text: "text-[13px]", icon: 16 },
-  lg: { box: "h-12 rounded-xl px-5", text: "text-[14px]", icon: 18 },
-  xl: { box: "h-[52px] rounded-[14px] px-5", text: "text-[16px]", icon: 20 }, // the phones' bottom button (the studio's phoneBottomButton)
+  sm: { box: "h-9 rounded-full px-4", text: "text-[12px]", icon: 15 },
+  md: { box: "h-11 rounded-full px-5", text: "text-[13px]", icon: 16 },
+  lg: { box: "h-[52px] rounded-full px-7", text: "text-[15px] font-extrabold", icon: 18 },
+  xl: { box: "h-[56px] rounded-full px-6", text: "text-[16px]", icon: 20 }, // the phones' bottom button (the studio's phoneBottomButton)
 };
 
 /* The button pressed a moment ago is busy (spinner, no second press) while the calls it started run, with no code on each
