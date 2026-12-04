@@ -19,7 +19,7 @@ export function SidePanel({ open, onClose, title, where, badge, footer, wide = f
   if (!open) return null;
   return (
     <div data-popup className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="absolute inset-0 bg-[var(--overlay)] backdrop-blur-[2px]" onClick={onClose} />
+      <div className="absolute inset-0 bg-[var(--overlay)] backdrop-blur-[6px] animate-[sx-fade_.2s_ease]" onClick={onClose} />
       <div className={cn("absolute inset-y-0 right-0 flex w-full animate-sheet flex-col border-l border-border bg-background shadow-2xl", wide ? "max-w-[860px]" : "max-w-[680px]")}>
         <div className="flex items-center gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0 flex-1">

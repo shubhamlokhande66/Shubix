@@ -1,48 +1,54 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import type { ComponentType, ReactElement } from "react";
+import MaskedViewClass from "@react-native-masked-view/masked-view";
 import Svg, { Defs, Ellipse, LinearGradient, Polygon } from "react-native-svg";
 import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useText } from "@mobile/hooks";
 import { Button, Gold, GoldText, Icon, Paint, cssLine, mix, places, stopsOf, useColors } from "@mobile/ui-mobile";
 import { heroArt } from "@mobile/ui-core";
 
-/** Home's hero (the website's components/organisms/home/HomeHero.tsx): the tag, the three-line title, the line, the
- * Create button and the three steps, then the studio picture: a 9:16 Reel at sunset, the soundtrack's bars moving to
- * the beat, the clips and the progress line. The picture's colours and shapes: Shared/ui-core heroArt. */
+// the mockup's headline gradient (Shared/ui-web sx.css .sx-grad): gold, pink, violet
+const GRAD = ["#f5d88e", "#ebc66e", "#ff4f9a", "#8b6cff"] as const;
+const MaskedView = MaskedViewClass as unknown as ComponentType<{ style?: object; maskElement: ReactElement; children: ReactElement }>;
+export function GradText({ text, className }: { text: string; className: string }) {
+  return (
+    <View>
+      <Text className={className} style={{ color: "transparent" }}>{text}</Text>
+      <MaskedView style={StyleSheet.absoluteFill} maskElement={<Text className={className} style={{ color: "#000" }}>{text}</Text>}>
+        <Fill colors={GRAD} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.4 }} style={StyleSheet.absoluteFill} />
+      </MaskedView>
+    </View>
+  );
+}
+
+/** Home's hero, as the phone mockup (PhoneHome.dc.html): the glowing ground, the live tag, the two-line title (the second
+ * line in the gold-pink-violet gradient) and the gold "Make a Reel". The studio picture stays below for wide screens. */
 export function HomeHero({ onCreate }: { onCreate: () => void }) {
   const text = useText(), look = useColors();
   const ground = { angle: 135, stops: [mix(look.surface, look.background, 0.92), look.background], glows: heroArt.glows };
   return (
-    <View accessibilityLabel="Make a Reel" className="-mx-4 -mt-4 gap-6 overflow-hidden border-b border-border px-4 pb-6 pt-6">
+    <View accessibilityLabel="Make a Reel" className="-mx-4 -mt-4 gap-5 overflow-hidden px-4 pb-4 pt-7">
       <Paint paint={ground} />
+      <View pointerEvents="none" className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#5b3df5] opacity-30" />
+      <View pointerEvents="none" className="absolute -right-24 top-6 h-64 w-64 rounded-full bg-[#c2307a] opacity-25" />
       <View className="items-start gap-4">
-        <View className="flex-row items-center gap-2 rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5">
-          <Icon name="music" size={14} color="accent" />
-          <Text className="text-[10px] font-bold uppercase tracking-[1.8px] text-accent">{text("home.heroTag")}</Text>
+        <View className="flex-row items-center gap-2 rounded-full border border-[#2ee6b0]/30 bg-[#2ee6b0]/12 px-3 py-1.5">
+          <View className="h-1.5 w-1.5 rounded-full bg-[#2ee6b0]" />
+          <Text className="text-[11px] font-bold text-[#2ee6b0]">{text("home.heroTag")}</Text>
         </View>
         <View accessibilityRole="header" className="self-stretch">
-          <Text className="text-[30px] font-semibold leading-[30.6px] tracking-[-1.35px] text-foreground">{text("home.hero1")}</Text>
-          <GoldText text={text("home.hero2")} className="text-[30px] font-semibold leading-[30.6px] tracking-[-1.35px]" />
-          <Text className="text-[30px] font-semibold leading-[30.6px] tracking-[-1.35px] text-foreground/80">{text("home.hero3")}</Text>
+          <Text className="font-display text-[36px] leading-[40px] tracking-[-1.2px] text-foreground">{text("home.hero2")}</Text>
+          <GradText text={text("home.hero3")} className="font-display text-[36px] leading-[40px] tracking-[-1.2px]" />
         </View>
-        <Text className="text-[13.5px] leading-[22px] text-muted">{text("home.heroText")}</Text>
-        <Button size="lg" icon="plus" iconAfter="send" title={text("home.heroButton")} onPress={onCreate} className="w-full max-w-[280px]" />
-        <View className="flex-row flex-wrap items-center gap-x-4 gap-y-2 pt-1">
-          {(["home.step1", "home.step2", "home.step3"] as const).map((key, i) => (
-            <View key={key} className="flex-row items-center gap-1.5">
-              <View className={`h-1.5 w-1.5 rounded-full ${["bg-accent", "bg-accent/70", "bg-accent/45"][i]}`} />
-              <Text className="text-[11px] font-semibold text-muted">{text(key)}</Text>
-            </View>
-          ))}
-        </View>
+        <Button size="lg" icon="plus" title={text("reels.makeReel")} onPress={onCreate} className="w-full" />
       </View>
-      <StudioPicture />
     </View>
   );
 }
 
 /** The studio picture beside the hero's words (decoration: hidden from screen readers). */
-function StudioPicture() {
+export function StudioPicture() {
   const text = useText();
   const label = "text-[9px] font-bold uppercase tracking-[1.2px]";
   return (

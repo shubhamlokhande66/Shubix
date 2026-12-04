@@ -5,13 +5,13 @@ import { cn } from "@/lib/cn";
 export type CardVariant = "default" | "interactive" | "glass";
 
 const VARIANT: Record<CardVariant, string> = {
-  default: "border border-border bg-surface shadow-[var(--shadow)]",
-  interactive: "border border-border bg-surface shadow-[var(--shadow)] transition-[border-color,translate,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-[0_18px_40px_-26px_var(--brand-glow)]",
+  default: "border border-[color-mix(in_srgb,var(--foreground)_9%,transparent)] bg-surface shadow-[var(--shadow)]",
+  interactive: "border border-[color-mix(in_srgb,var(--foreground)_9%,transparent)] bg-surface shadow-[var(--shadow)] transition-[border-color,translate,box-shadow] duration-300 hover:-translate-y-1 hover:border-accent/60 hover:shadow-[0_18px_40px_-26px_var(--brand-glow)]",
   glass: "border border-white/15 bg-white/10 shadow-[0_18px_44px_-28px_rgba(0,0,0,.65)] backdrop-blur-md",
 };
 
 export function cardClass({ variant = "default", className }: { variant?: CardVariant; className?: string } = {}) {
-  return cn("rounded-2xl", VARIANT[variant], className);
+  return cn("rounded-[18px]", VARIANT[variant], className);
 }
 
 export function Card({ variant = "default", className = "", children, as: Tag = "div", ...rest }: { variant?: CardVariant; className?: string; children: React.ReactNode; as?: "div" | "section" | "article" | "li" | "nav" } & Omit<React.HTMLAttributes<HTMLElement>, "onSubmit">) {

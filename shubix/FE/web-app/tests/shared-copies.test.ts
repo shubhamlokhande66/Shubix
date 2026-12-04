@@ -38,3 +38,11 @@ describe("the shared files the website and the Android app both have", () => {
     expect(inBoth.length).toBeGreaterThan(20);
   });
 });
+
+/** AI dub's pure parts: the website's components/studio/dub.ts, copied into the Android engine (engine/brain/dub.ts)
+ * so both dub a talk alike */
+describe("the AI dub's parts the website and the Android app both have", () => {
+  it("are the same text in both copies", () => {
+    expect(text(path.join(root, "FE/mobile-app/engine/brain/dub.ts"))).toBe(text(path.join(root, "FE/web-app/components/studio/dub.ts")));
+  });
+});

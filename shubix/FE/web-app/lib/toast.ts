@@ -1,5 +1,4 @@
-/** Messages in a popup at the centre of the screen, closed by its OK: what went wrong or must be read. A success says
- * nothing: its result is on the screen.
+/** Messages as small pop-ups (never a browser alert): how an action went, what went wrong. They close by themselves.
  * React code calls toast.success / toast.error; the studio engine (plain script) can send the same note with
  * window.dispatchEvent(new CustomEvent("shubix-toast", { detail: { kind, text } })). <Toaster/> shows them. */
 export type ToastKind = "success" | "error" | "info";
@@ -22,7 +21,7 @@ export function dismissToast(id: number) {
 }
 
 function push(kind: ToastKind, text: string) {
-  if (!text || kind === "success") return;
+  if (!text) return;
   // the same note twice in a row (two parts of a page failing alike) shows once
   if (items.some((t) => t.text === text && t.kind === kind)) return;
   items = [...items, { id: next++, kind, text }];

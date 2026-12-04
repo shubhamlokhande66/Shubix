@@ -10,7 +10,7 @@ import { AppError } from "./errors";
 
 export const COOKIE = "reel_session", SESSION_DAYS = 30;
 // /api/autopost/: the marketing maker, which checks its own key (server/autopostSongs.ts)
-const PUBLIC_PATHS = ["/api/cron/", "/api/contact", "/api/help", "/api/boot", "/api/offer", "/api/marketing/click", "/api/marketing/visit", "/api/autopost/", "/api/health", "/api/auth/", "/api/admin/session", "/api/public/", "/api/partner/", "/api/plans", "/api/site", "/api/texts", "/api/content", "/api/plan-locks", "/api/features", "/api/access",
+const PUBLIC_PATHS = ["/api/cron/", "/api/contact", "/api/help", "/api/boot", "/api/offer", "/api/marketing/click", "/api/marketing/visit", "/api/autopost/", "/api/health", "/api/auth/", "/api/admin/session", "/api/public/", "/api/partner/", "/api/plans", "/api/site", "/api/texts", "/api/content", "/api/plan-locks", "/api/features", "/api/access", "/api/explore", "/api/explore/",
   // connecting YouTube / Instagram from the Android app happens in the phone's browser, where nobody is signed in: these
   // check who is connecting themselves (the app's sealed ticket, or the session when there is one), server/social.ts
   "/api/social/youtube/connect", "/api/social/instagram/connect", "/api/social/youtube/callback", "/api/social/instagram/callback"];

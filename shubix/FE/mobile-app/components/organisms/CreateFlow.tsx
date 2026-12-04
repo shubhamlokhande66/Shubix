@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { engine, type SongAnalysis } from "../../lib/engine";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ActivityIndicator, Animated, Image, PanResponder, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from "react-native-svg";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import type { ImagePickerAsset } from "expo-image-picker";
 import type { MediaPick } from "@mobile/video-engine";
@@ -15,6 +15,10 @@ import { clock } from "@mobile/utils";
 import { forgetSong, type Song } from "../../lib/songs";
 import { useThumb } from "../../lib/thumbs";
 import { GetSongs } from "../molecules/GetSongs";
+import { useQuery } from "@tanstack/react-query";
+import { mobileApi } from "../../lib/api";
+import { fetchWithToken } from "../../lib/device";
+import { songLength } from "../../lib/songs";
 
 /** The website's phone Create flow (FE/web-app/components/studio/flow.ts and markup.ts), one screen at a time: the
  * intro, Choose Music, Adjust Music, Add Your Clips and Analysing. The words are the studio's (Admin → CMS → Create
@@ -92,6 +96,40 @@ export function FlowIntro({ kind }: { kind: FlowKind }) {
 
 /** Choose Music: Choose song (a spinner while it is read), what can be chosen, and the recent songs as cards.
  * Copy a Reel: the Reel to copy instead (its sound is the song), or a different song. */
+/** Shubix's song library in the song step (the mockup "Pick a song"): name, BPM and mood; a tap downloads it and uses it. */
+function LibrarySongs({ busy, song, onPick }: { busy: boolean; song: Song | null; onPick: (s: Song) => void }) {
+  const words = useStudioText();
+  const q = useQuery({ queryKey: ["library-songs"], queryFn: mobileApi.librarySongs, staleTime: 300_000, retry: false });
+  const [getting, setGetting] = useState("");
+  const list = (q.data?.songs ?? []).slice(0, 8);
+  if (!list.length) return null;
+  const use = async (s: (typeof list)[number]) => {
+    if (busy || getting) return; setGetting(s.id);
+    try { const uri = await fetchWithToken(mobileApi.absoluteAsset(s.url), `song-${s.id}.mp3`); onPick({ uri, name: s.artist ? `${s.name} - ${s.artist}` : s.name, duration: s.dur || (await songLength(uri)) }); }
+    catch { /* the picker's own message shows on the next try */ }
+    finally { setGetting(""); }
+  };
+  return (
+    <View className="gap-2">
+      <Label>{words("Shubix songs")}</Label>
+      {list.map((s) => {
+        const on = !!song && song.name.startsWith(s.name);
+        return (
+          <Pressable key={s.id} onPress={() => void use(s)} disabled={busy || !!getting} accessibilityRole="button" accessibilityState={{ selected: on }}
+            className={`flex-row items-center gap-3 rounded-2xl border px-3 py-2.5 active:opacity-80 ${on ? "border-accent bg-accent/10" : "border-foreground/10 bg-surface"}`}>
+            <View className="h-10 w-10 items-center justify-center rounded-xl bg-accent/15"><Text className="text-[18px] text-accent">♪</Text></View>
+            <View className="min-w-0 flex-1">
+              <Text numberOfLines={1} className="text-[14px] font-bold text-foreground">{s.name}{s.artist ? ` · ${s.artist}` : ""}</Text>
+              <Text numberOfLines={1} className="text-[12px] text-muted">{[s.bpm ? `${s.bpm} BPM` : "", s.moods[0] ?? "", s.dur ? clock(s.dur) : ""].filter(Boolean).join(" · ")}</Text>
+            </View>
+            {getting === s.id ? <ActivityIndicator /> : on ? <Icon name="check" size={18} color="accent" /> : <Icon name="plus" size={18} color="muted" />}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRecent, onForget }: { kind: FlowKind; song: Song | null; recent: Song[]; busy: boolean; onPick: () => void; onPickReel: () => void; onRecent: (s: Song) => void; onForget: (uri: string) => void }) {
   const words = useStudioText();
   return (
@@ -112,6 +150,8 @@ export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRec
         {/* most people have the song only in a video (a Reel they saved, a WhatsApp video): its sound is the song (the review with ChatGPT, 2026-11-20) */}
         {kind !== "copy" && <Button full variant="secondary" icon="video" disabled={busy} title={words("Use the song from a video")} onPress={onPickReel} />}
         {kind !== "copy" && <Text className="text-[12.5px] leading-[18px] text-muted">{words("A Reel you saved, a WhatsApp video, any video on your phone: Shubix uses its sound. Only its sound is used, not the video.")}</Text>}
+        {/* the mockup "PhoneMake": Shubix's own songs (Admin → Songs), one tap to use */}
+        {kind !== "copy" && <LibrarySongs busy={busy} song={song} onPick={onRecent} />}
         {/* no song yet: where to find one (Instagram trending, free songs), saved on the phone, then Add your song */}
         <GetSongs disabled={busy} />
         {recent.length > 0 && (
@@ -270,7 +310,13 @@ export function FlowAdjust({ song, music, length, start, onLength, onStart, lock
 export type ClipOrder = "mix" | "order";
 export type Aspect = "9:16" | "4:5" | "1:1" | "16:9" | "3:4" | "4:3" | "2:1" | "2.35:1";
 export type TalkPace = "tight" | "natural" | "relaxed" | "off";
-export type ClipSettings = { order: ClipOrder; aspect: Aspect; pace: TalkPace; under: string; fit: boolean; text?: "auto" | "none" };
+export type ClipSettings = { order: ClipOrder; aspect: Aspect; pace: TalkPace; under: string; fit: boolean; text?: "auto" | "none";
+  /** a Talking Reel's choices before it is made (the website's Vlog page): captions, the language spoken, pictures for what is said */
+  captions?: boolean; capLang?: string; broll?: boolean; dub?: string };
+/** AI dub: the talk said again in another language by an AI voice (the website's list, engine/brain/dub.ts) */
+const DUBS = [["", "Off"], ["hi", "Hindi"], ["mr", "Marathi"], ["en", "English"], ["hinglish", "Hinglish"], ["gu", "Gujarati"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"], ["pa", "Punjabi"]] as const;
+/** the language spoken (the website's Captions language): "" lets the server hear it */
+const CAP_LANGS = [["", "Auto"], ["en", "English"], ["hi", "Hindi"], ["mr", "Marathi"], ["gu", "Gujarati"], ["pa", "Punjabi"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"]] as const;
 
 /** Add Your Clips: Videos / Photos, the tap-to-add area, the clips as squares (their length, remove), the clip order,
  * a Talking Reel's pauses and music, and the format. */
@@ -344,6 +390,37 @@ export function FlowClips({ kind, pick, onTab, media, states, bests, onAdd, onRe
         <>
           <Row label={words("Pauses")}><Segmented small value={settings.pace} onChange={(pace) => onSettings({ pace })} options={(["tight", "natural", "relaxed", "off"] as TalkPace[]).map((v) => ({ value: v, label: words({ tight: "Tight", natural: "Natural", relaxed: "Relaxed", off: "Keep all" }[v]) }))} /></Row>
           <Row label={words("Music under voice")}><Segmented small value={settings.under} onChange={(under) => onSettings({ under })} options={[["0", "Off"], ["0.05", "Soft"], ["0.09", "Medium"], ["0.16", "Loud"]].map(([v, l]) => ({ value: v, label: words(l) }))} /></Row>
+          {/* chosen before the Reel is made, not looked for after it (the owner, 2026-12-03); all still in the editor */}
+          <View className="flex-row items-center gap-3">
+            <View className="min-w-0 flex-1">
+              <Text className="text-[13px] font-semibold text-foreground">{words("Captions")}</Text>
+              <Text className="text-[12px] text-muted">{words("What you say, word by word")}</Text>
+            </View>
+            <Switch value={settings.captions !== false} onValueChange={(captions) => onSettings({ captions })} trackColor={{ true: look.accent }} />
+          </View>
+          <Row label={words("Language spoken")}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {CAP_LANGS.map(([v, l]) => { const on = (settings.capLang ?? "") === v; return (
+                <Pressable key={v} onPress={() => onSettings({ capLang: v })} accessibilityRole="button" accessibilityState={{ selected: on }} className={`rounded-full border px-3 py-1.5 ${on ? "border-accent bg-accent" : "border-border"}`}>
+                  <Text className={`text-[12px] font-semibold ${on ? "text-black" : "text-foreground"}`}>{words(l)}</Text>
+                </Pressable>); })}
+            </ScrollView>
+          </Row>
+          <View className="flex-row items-center gap-3">
+            <View className="min-w-0 flex-1">
+              <Text className="text-[13px] font-semibold text-foreground">{words("Pictures for what you say")}</Text>
+              <Text className="text-[12px] text-muted">{words("Shubix AI puts a picture over you where it fits what you say. Credits per picture.")}</Text>
+            </View>
+            <Switch value={!!settings.broll} onValueChange={(broll) => onSettings({ broll })} trackColor={{ true: look.accent }} />
+          </View>
+          <Row label={words("AI dub: your talk in another language")} note={settings.dub ? words("An AI voice says it, each sentence where you said it. Credits per sentence.") : undefined}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {DUBS.map(([v, l]) => { const on = (settings.dub ?? "") === v; return (
+                <Pressable key={v} onPress={() => onSettings({ dub: v })} accessibilityRole="button" accessibilityState={{ selected: on }} className={`rounded-full border px-3 py-1.5 ${on ? "border-accent bg-accent" : "border-border"}`}>
+                  <Text className={`text-[12px] font-semibold ${on ? "text-black" : "text-foreground"}`}>{words(l)}</Text>
+                </Pressable>); })}
+            </ScrollView>
+          </Row>
         </>
       ) : (
         <Row label={words("Clip order")} note={words(settings.order === "mix" ? "Shubix picks and arranges the best moments from all your clips" : "Your clips stay in your order. Shubix cuts them on the beat")}>
@@ -355,6 +432,7 @@ export function FlowClips({ kind, pick, onTab, media, states, bests, onAdd, onRe
           <Segmented small value={settings.text ?? "none"} onChange={(text) => onSettings({ text })} options={[{ value: "auto" as const, label: words("Auto") }, { value: "none" as const, label: words("None") }]} />
         </Row>
       )}
+      {kind !== "talking" && <SmoothSlow />}
       <Row label={words("Format")}><Segmented small value={settings.aspect} onChange={(aspect) => onSettings({ aspect })} options={(["9:16", "4:5", "1:1", "16:9", "3:4", "4:3", "2:1", "2.35:1"] as Aspect[]).map((a) => ({ value: a, label: a === "9:16" ? words("9:16 Reel") : a }))} /></Row>
       {kind !== "talking" && (
         <View className="gap-2.5 border-t border-border pt-3">
@@ -386,13 +464,15 @@ export function FlowAnalyse({ pct, done, status, title = "Analysing Clips", step
   const words = useStudioText(), look = useColors(), r = 52, len = 2 * Math.PI * r;
   return (
     <View className="items-center gap-4 py-2">
-      <Text className="text-[22px] font-semibold text-foreground">{words(title)}</Text>
-      <View className="h-[150px] w-[150px] items-center justify-center">
-        <Svg width={150} height={150} viewBox="0 0 120 120" style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
+      <View className="flex-row items-center gap-2 rounded-full border border-[#2ee6b0]/30 bg-[#2ee6b0]/12 px-3 py-1.5"><View className="h-1.5 w-1.5 rounded-full bg-[#2ee6b0]" /><Text className="text-[11px] font-bold text-[#2ee6b0]">{words("Working on your phone")}</Text></View>
+      <Text className="text-center font-display text-[30px] leading-[34px] tracking-[-0.8px] text-foreground">{words(title)}</Text>
+      <View className="h-[170px] w-[170px] items-center justify-center">
+        <Svg width={170} height={170} viewBox="0 0 120 120" style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
+          <Defs><SvgGradient id="mkring" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#8b6cff" /><Stop offset="0.55" stopColor="#ff4f9a" /><Stop offset="1" stopColor="#ebc66e" /></SvgGradient></Defs>
           <Circle cx={60} cy={60} r={r} stroke={look.border} strokeWidth={8} fill="none" />
-          <Circle cx={60} cy={60} r={r} stroke={look.accent} strokeWidth={8} fill="none" strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - pct)} />
+          <Circle cx={60} cy={60} r={r} stroke="url(#mkring)" strokeWidth={8} fill="none" strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - pct)} />
         </Svg>
-        <Text className="text-[34px] font-semibold text-foreground">{Math.round(pct * 100)}%</Text>
+        <Text className="text-[38px] font-extrabold tracking-[-1px] text-foreground">{Math.round(pct * 100)}%</Text>
       </View>
       <View className="items-center gap-0.5"><Text className="text-center text-[16px] font-semibold text-foreground">{status}</Text>{sub ? <Text className="text-center text-[13px] text-muted">{sub}</Text> : null}</View>
       <View className="w-full gap-2">
@@ -400,16 +480,32 @@ export function FlowAnalyse({ pct, done, status, title = "Analysing Clips", step
           const s = i < done ? "ok" : i === done ? "now" : "";
           return (
             <View key={t} className="flex-row items-center gap-2.5 py-1">
-              <View className={`h-[30px] w-[30px] items-center justify-center rounded-[9px] border ${s === "ok" ? "border-transparent bg-accent" : `border-accent/45 ${s === "now" ? "border-dashed" : ""}`}`}><Icon name={icon} size={17} color={s === "ok" ? "#fff" : "accent"} /></View>
+              <View className={`h-[30px] w-[30px] items-center justify-center rounded-full border ${s === "ok" ? "border-transparent bg-[#2ee6b0]" : `border-accent/45 ${s === "now" ? "border-dashed" : ""}`}`}><Icon name={icon} size={17} color={s === "ok" ? "#fff" : "accent"} /></View>
               <Text className={`flex-1 text-[13.5px] font-medium ${s ? "text-foreground" : "text-muted"}`}>{words(t)}</Text>
               <View className={`h-2 w-2 rounded-full ${s === "ok" ? "bg-success" : s === "now" ? "bg-accent" : "bg-border"}`} />
             </View>
           );
         })}
       </View>
+      <View className="w-full gap-1 rounded-[18px] border border-accent/25 bg-accent/10 px-4 py-3"><Text className="text-[11px] font-extrabold uppercase tracking-[1.5px] text-accent">{words("Tip")}</Text><Text className="text-[13px] leading-[19px] text-foreground">{words("Put your best clip first: Shubix opens on the strongest moment.")}</Text></View>
       <View className="w-full flex-row items-center justify-center gap-1.5 rounded-[14px] border border-border bg-surface-2 px-3.5 py-3">
         <Icon name="lock" size={15} color="muted" /><Text className="flex-1 text-[12.5px] text-muted">{words("This happens on your phone. Your videos are never uploaded.")}</Text>
       </View>
+    </View>
+  );
+}
+
+/** "Smooth slow motion" (the 2026 design's switch; the website's #fsmooth): on unless turned off, kept on the phone. Off,
+ * slowed shots keep their real pictures (the brain's ES.smoothAuto). */
+function SmoothSlow() {
+  const words = useStudioText();
+  const [on, setOn] = useState(true);
+  useEffect(() => { void AsyncStorage.getItem("shubix.smoothSlow").then((v) => { const o = v !== "0"; setOn(o); void engine.smoothSlow(o); }).catch(() => undefined); }, []);
+  const flip = (o: boolean) => { setOn(o); void engine.smoothSlow(o); void AsyncStorage.setItem("shubix.smoothSlow", o ? "1" : "0").catch(() => undefined); };
+  return (
+    <View className="flex-row items-center gap-3 rounded-2xl border border-foreground/10 bg-surface px-3.5 py-3">
+      <View className="flex-1"><Text className="text-[14px] font-bold text-foreground">{words("Smooth slow motion")}</Text><Text className="text-[12px] text-muted">{words("Slowed shots glide instead of stepping")}</Text></View>
+      <Switch value={on} onValueChange={flip} accessibilityLabel={words("Smooth slow motion")} trackColor={{ true: "#ebc66e", false: "#5a5566" }} thumbColor="#fff" />
     </View>
   );
 }

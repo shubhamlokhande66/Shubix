@@ -16,6 +16,8 @@ import { adviceLine, boxFit, boxWords, mediaKindOf, pickTakes, shortReelFor, SHO
 import { forgetKeptFiles, keepPickedAssets, keepPickedFile, removeProject, saveProject, takeNewReelSeed } from "../../lib/projects";
 import { askNotify, notifyAway } from "../../lib/notify";
 import { pickSong, recentSongs, songLength, type Song } from "../../lib/songs";
+import { fetchWithToken } from "../../lib/device";
+import { mobileApi } from "../../lib/api";
 import { AskShubix, styleFromWords } from "../../components/organisms/AskShubix";
 import { pickInOrder } from "../../components/organisms/Gallery";
 import { FlowAdjust, FlowChoose, FlowClips, FlowHead, FlowIntro, PartPlay, KINDS, ORDER, type ClipSettings, type ClipState, type FlowKind, type FlowStep } from "../../components/organisms/CreateFlow";
@@ -29,7 +31,7 @@ export default function CreateScreen() {
   return <PlanGate href={`/create/${kind}`}><CreateFlowScreen /></PlanGate>;
 }
 function CreateFlowScreen() {
-  const params = useLocalSearchParams<{ kind: string; templateId?: string }>();
+  const params = useLocalSearchParams<{ kind: string; templateId?: string; ref?: string; song?: string }>();
   // Vlog / Talking video and its old link (the website's one entry for talking videos) are the app's Talking Reel
   const asked = params.kind === "vlog" || params.kind === "clips" ? "talking" : params.kind;
   const kind: FlowKind = (["music", "talking", "photo", "copy"] as const).find((k) => k === asked) ?? "music";
@@ -108,6 +110,21 @@ function CreateFlowScreen() {
     setReading(true);
     try { const s = await pick(); if (s) { setSong(s); hearLater(s); setRecent(await recentSongs()); } } catch (e) { tell(errorMessage(e), "danger"); } finally { setReading(false); }
   }
+  // from Explore (the website's ?ref= / ?song=): "Remix with my clips" opens Copy a Reel with that Reel; a trending song
+  // or the challenge's song opens a Beat Reel with it
+  const fromLink = useRef(false);
+  useEffect(() => {
+    if (fromLink.current) return;
+    const ref = params.ref ?? "", sid = params.song ?? "";
+    if (kind === "copy" && /^\/api\/explore\/[0-9a-f]{24}\/file$/.test(ref)) {
+      fromLink.current = true;
+      void choose(async () => { const uri = await fetchWithToken(mobileApi.absoluteAsset(ref), `explore-${ref.split("/")[3]}.mp4`); refUri.current = uri; return { uri, name: words("Reel from Explore"), duration: await songLength(uri) }; });
+    } else if (kind !== "copy" && kind !== "talking" && /^[0-9a-f]{24}$/.test(sid)) {
+      fromLink.current = true;
+      void choose(async () => { const uri = await fetchWithToken(mobileApi.absoluteAsset(`/api/songs/${sid}/file`), `song-${sid}.mp3`); return { uri, name: words("Song"), duration: await songLength(uri) }; });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, from the link
+  }, [kind]);
   async function pickRecent(s: Song) {
     setSong(s.duration ? s : { ...s, duration: await songLength(s.uri) }); hearLater(s);
   }
@@ -327,7 +344,7 @@ function CreateFlowScreen() {
         tasks.start("flow", "ai", words("Shubix at work"), words("Getting your Reel ready…"));
         await engine.choose({ aspect: settings.aspect });
         if (again) await engine.newReel();
-        await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0 });
+        await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0, captions: settings.captions !== false, lang: settings.capLang ?? "", words: !!settings.broll, dub: settings.dub ?? "" });
         const went = await engine.ai();
         if (!went && again && making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return void keepOldReel(old); }
         if (!went || !making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return; }
@@ -355,7 +372,7 @@ function CreateFlowScreen() {
       void AsyncStorage.removeItem(DRAFT);
       await queryClient.invalidateQueries({ queryKey: ["drafts"] }); making.current = false; tasks.clear("flow"); tasks.unlock();
       notifyAway(words("Your Reel is ready"), words("Open Shubix to see it"), "/");
-      setStep("clips"); router.push({ pathname: "/editor", params: { id, made: "1" } }); // back from the editor: the clips again (made: Shubix just made it)
+      setStep("clips"); router.push({ pathname: "/editor", params: { id, made: "1", ...(talkAudio && settings.broll ? { broll: "1" } : {}) } }); // back from the editor: the clips again (made: Shubix just made it)
     } catch (e) {
       const gone = !making.current; making.current = false; tasks.clear("flow"); tasks.unlock(); setStep("clips");
       // a popup with Retry (Make Reel again, from where it is) and Close (the clips, nothing lost)

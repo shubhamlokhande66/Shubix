@@ -5,9 +5,9 @@ import { Pressable, Text, View } from "react-native";
 export function Chip({ label, on = false, onPress, icon, count, tall = false }: { label: string; on?: boolean; onPress: () => void; icon?: ReactNode; count?: number; tall?: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
-      className={`flex-row items-center gap-1.5 rounded-full border px-3.5 active:opacity-80 ${tall ? "h-9" : "h-[34px]"} ${on ? "border-accent bg-chip-on" : "border-border bg-surface"}`}>
+      className={`flex-row items-center gap-1.5 rounded-full border px-3.5 active:opacity-80 ${tall ? "h-9" : "h-[34px]"} ${on ? "border-accent bg-accent" : "border-foreground/15 bg-transparent"}`}>
       {icon}
-      <Text numberOfLines={1} className={`font-semibold text-foreground ${tall ? "text-[11.5px]" : "text-[12.5px]"}`}>{label}</Text>
+      <Text numberOfLines={1} className={`font-semibold ${on ? "text-on-accent" : "text-muted"} ${tall ? "text-[11.5px]" : "text-[12.5px]"}`}>{label}</Text>
       {count !== undefined && <View className="rounded-full bg-surface-2 px-1.5"><Text className="text-[10px] text-muted">{count}</Text></View>}
     </Pressable>
   );
@@ -17,13 +17,13 @@ export function Chip({ label, on = false, onPress, icon, count, tall = false }: 
  * whole width, shared. */
 export function Segmented<T extends string>({ value, options, onChange, small = false, full = false }: { value: T; options: { value: T; label: string; count?: number }[]; onChange: (v: T) => void; small?: boolean; full?: boolean }) {
   return (
-    <View className={`flex-row flex-wrap gap-[3px] rounded-[14px] border border-border bg-surface-2 p-[3px] ${full ? "w-full" : "self-start"}`}>
+    <View className={`flex-row flex-wrap gap-[3px] rounded-full border border-foreground/10 bg-surface p-1 ${full ? "w-full" : "self-start"}`}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }}
-            className={`items-center justify-center rounded-[10px] border ${on ? "border-accent/55 bg-chip-on" : "border-transparent"} ${small ? "px-2.5 py-1.5" : "px-3.5 py-[9px]"} ${full ? "flex-1" : ""}`}>
-            <Text numberOfLines={1} className={`font-semibold ${on ? "text-foreground" : "text-muted"} ${small ? "text-[12px]" : "text-[13px]"}`}>{o.label}{o.count !== undefined && <Text className="text-[11px] text-muted">  {o.count}</Text>}</Text>
+            className={`items-center justify-center rounded-full border ${on ? "border-accent bg-accent" : "border-transparent"} ${small ? "px-2.5 py-1.5" : "px-3.5 py-[9px]"} ${full ? "flex-1" : ""}`}>
+            <Text numberOfLines={1} className={`font-semibold ${on ? "text-on-accent" : "text-muted"} ${small ? "text-[12px]" : "text-[13px]"}`}>{o.label}{o.count !== undefined && <Text className="text-[11px] text-muted">  {o.count}</Text>}</Text>
           </Pressable>
         );
       })}

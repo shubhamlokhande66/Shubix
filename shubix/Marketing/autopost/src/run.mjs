@@ -86,11 +86,18 @@ export function plan(state, now = Date.now(), rand = Math.random) {
   state.jobs.push(job); return job;
 }
 
-export function ready(state, jobId, videoUrl, seconds, title, caption, more = []) {
+/** a song's or picture's credit as the last, small line ('Music: "T" by A (CC BY 3.0)' -> "🎵 T · A · CC BY 3.0"):
+ * CC BY wants the title, the artist and the licence, not a line at the top of the caption */
+export const shortCredit = (credit) => String(credit || "").split("\n").map((l) => l.trim()).filter(Boolean)
+  .map((l) => l.replace(/^Music: "(.+?)" by (.+?) \((CC[^)]*)\)$/, "🎵 $1 · $2 · $3").replace(/^Pictures: (.+) \((Wikimedia Commons)\)$/, "🖼 $1 · $2")).join("\n");
+
+export function ready(state, jobId, videoUrl, seconds, title, caption, more = [], credit = "") {
   const j = state.jobs.find((x) => x.jobId === jobId); if (!j) throw new Error(`no plan ${jobId}`);
-  // this video's own hashtags (the AI's) first, then the brand's; each once, at most 12
-  const C = state.config, seen = new Set(), tags = [...more, ...(C.hashtags || [])].filter((t) => { const k = String(t).toLowerCase(); return /^#\S+$/.test(t) && !seen.has(k) && seen.add(k); }).slice(0, 12).join(" "), link = C.link ? `\n${C.link}` : "";
-  Object.assign(j, { videoUrl, seconds: +seconds, title: String(title).slice(0, 100), caption: `${caption || title}${link}\n\n${tags}`.trim(), status: C.mode === "auto" ? "approved" : "waiting" });
+  // this video's own hashtags (the AI's) first, then the brand's; each once, at most 12. The link is not kept in the
+  // caption: each platform's own is put in when it is posted (captionFor), so the owner never reads "?src={src}"
+  const C = state.config, seen = new Set(), tags = [...more, ...(C.hashtags || [])].filter((t) => { const k = String(t).toLowerCase(); return /^#\S+$/.test(t) && !seen.has(k) && seen.add(k); }).slice(0, 12).join(" ");
+  const c = shortCredit(credit);
+  Object.assign(j, { videoUrl, seconds: +seconds, title: String(title).slice(0, 100), caption: `${caption || title}\n\n${tags}${c ? `\n\n${c}` : ""}`.trim(), status: C.mode === "auto" ? "approved" : "waiting" });
   return j;
 }
 
@@ -101,19 +108,31 @@ export function addPlanned(state, it) {
   if (state.jobs.some((j) => j.jobId === jobId && j.status !== "failed")) return null;
   state.jobs = state.jobs.filter((j) => j.jobId !== jobId);
   const job = { jobId, status: "planned", createdAt: Date.now(), postAt: it.postAt, why: { plan: it.why || "the month plan" },
-    plan: { kind: it.kind, lang: it.lang, topic: it.topic || "", idea: it.idea, planHook: it.hook, seconds: it.seconds, hour: it.time, fromPlan: true, hook: "result-first" } };
+    plan: { kind: it.kind, lang: it.lang, topic: it.topic || "", idea: it.idea, planHook: it.hook, seconds: it.seconds, hour: it.time, fromPlan: true, hook: "result-first", ...(it.script ? { script: it.script } : {}) } };
   state.jobs.push(job); return job;
 }
 
 export function approve(state, jobId) { const j = state.jobs.find((x) => x.jobId === jobId); if (!j || !j.videoUrl) throw new Error(`no ready video ${jobId}`); j.status = "approved"; return j; }
 
 const SHORT = { instagram: "ig", facebook: "fb", youtube: "yt" };
+/** posted on every platform it goes to (YouTube left out when its song may not go there): the server deletes its file */
+export function allPosted(j, posts) {
+  if (j.status !== "posted") return false;
+  const done = new Set(posts.filter((p) => p.jobId === j.jobId && p.remoteId).map((p) => p.platform));
+  return ["instagram", "facebook", ...(j.noYoutube ? [] : ["youtube"])].every((p) => done.has(p));
+}
 /** the caption as this platform gets it: its own link line (brand.json linkFor: Instagram captions cannot hold a link),
  * and {src} -> ap-<platform>-<job>, so a visit says which post it came from */
 export function captionFor(caption, C, platform, jobId) {
   let c = String(caption || "");
-  const own = C.linkFor?.[platform];
-  if (own && C.link && c.includes(C.link)) c = c.split(C.link).join(own);
+  const own = C.linkFor?.[platform], link = own || C.link || "";
+  if (C.link && c.includes(C.link)) { if (own) c = c.split(C.link).join(own); }
+  else if (link && !c.includes(link)) {
+    // a caption kept without its link (ready): the link line after the words, before the hashtags
+    const parts = c.split("\n\n"), at = parts.findIndex((p, i) => i > 0 && p.trim().startsWith("#"));
+    parts[at > 0 ? at - 1 : 0] += `\n${link}`;
+    c = parts.join("\n\n");
+  }
   return c.split("{src}").join(`ap-${SHORT[platform] || platform}-${jobId}`);
 }
 
@@ -171,7 +190,10 @@ async function main() {
   // the posting times set in Admin → Autopost ("13:00", "19:30"), over brand.json's hours: plans go to them, and the
   // hour learned is chosen among them
   // Admin → Autopost → Live posting decides whether anything is posted (off: a dry run); not read: brand.json's (dry)
-  if (api?.settings) try { const S = await api.settings(); if (typeof S.live === "boolean") { config.dryRun = !S.live; log(`live posting: ${S.live ? "on" : "off (dry run)"}`); }
+  if (api?.settings) try { const S = await api.settings();
+    // Admin → Autopost Off: nothing is made or posted (the run ends here)
+    if (S.on === false && ["make", "publish", "collect"].includes(cmd)) { log("Autopost is off (Admin → Autopost): nothing made or posted"); return; }
+    if (typeof S.live === "boolean") { config.dryRun = !S.live; log(`live posting: ${S.live ? "on" : "off (dry run)"}`); }
     const t = S.times; if (Array.isArray(t) && t.length) { const hs = t.map(toHour).filter((h) => h >= 0 && h < 24);
     if (hs.length) { config.hours = hs; config.choices = { ...config.choices, hour: hs.map(hourLabel) }; } } }
   catch (e) { log(`posting times not read (${e.message}): brand.json's`); }
@@ -192,34 +214,41 @@ async function main() {
     catch (e) { log(`no trends today: ${e.message}`); }
     // next month's plan, drafted 15 days before it starts (the owner approves it in Admin → Autopost → Month plan)
     if (api.ensurePlan) try { const r = await api.ensurePlan(); if (r.made) log(`month plan ${r.month}: drafted, waiting for approval`); } catch (e) { log(`month plan not drafted: ${e.message}`); }
-    // the approved plan's videos of today (still to come) and tomorrow: each made the day before it is posted
-    const day = (t) => new Date(t + (config.utcOffsetMinutes ?? 330) * 60000).toISOString().slice(0, 10);
+    // only the approved plan's videos of TODAY (still to come): made at 6 in the morning on their own day, never a day
+    // ahead (the owner, 2026-12-02)
+    const off = (config.utcOffsetMinutes ?? 330) * 60000, day = (t) => new Date(t + off).toISOString().slice(0, 10);
+    const dayEnd = Date.parse(`${day(Date.now())}T00:00:00Z`) - off + DAY;
     let planned = [];
-    if (api.planDay) try { for (const d of [day(Date.now()), day(Date.now() + DAY)]) planned.push(...await api.planDay(d)); } catch (e) { log(`month plan not read: ${e.message}`); planned = []; }
+    if (api.planDay) try { planned.push(...await api.planDay(day(Date.now()))); } catch (e) { log(`month plan not read: ${e.message}`); planned = []; }
     planned = planned.filter((it) => it.postAt > Date.now() + 15 * 60000);
     if (planned.length) await withState((st) => { for (const it of planned) addPlanned(st, it); });
     // remakes first (a skipped video or one with the owner's comment: also one whose time has passed, within a day),
     // then the planned ones not made yet
-    const work = (st) => st.jobs.filter((j) => (j.status === "remake" && j.postAt > Date.now() - DAY) || (j.status === "planned" && !j.videoUrl && j.postAt > Date.now() + 10 * 60000 && j.postAt < Date.now() + 2 * DAY))
+    const work = (st) => st.jobs.filter((j) => (j.status === "remake" && j.postAt > Date.now() - DAY) || (j.status === "planned" && !j.videoUrl && j.postAt > Date.now() + 10 * 60000 && j.postAt < dayEnd))
       .sort((a, b) => (a.status === "remake" ? 0 : 1) - (b.status === "remake" ? 0 : 1) || a.postAt - b.postAt);
     const asked = (await api.getState()).state.jobs?.some((j) => j.status === "remake");
     const rounds = planned.length ? 6 : Math.max(1, Math.min(4, config.videosPerRun || 1));
-    for (let n = 0; n < rounds; n++) {
+    // a remake asked for while this run works (the owner rejected a video or wrote what to change) is made in this
+    // run too: remakes do not count against the rounds (at most 10 videos a run)
+    for (let n = 0, fresh = 0; n < 10; n++) {
       // 1. the job: a remake asked for, a planned one not made yet, or (no month plan) a new plan (saved at once, short)
-      const job = await withState((st) => work(st)[0] || (planned.length || asked ? null : plan(st)));
+      const job = await withState((st) => { const w = work(st).filter((j) => j.status === "remake" || fresh < rounds)[0];
+        return w || (planned.length || asked || fresh >= rounds ? null : plan(st)); });
       if (!job) break;
+      if (job.status !== "remake") fresh++;
       const now0 = await api.getState(), stockUsed = new Set(now0.state.stockUsed || []);
       // copy-style copies the brand's newest video already made (never someone else's Reel)
-      const refUrl = (now0.state.jobs || []).filter((j) => j.videoUrl && j.jobId !== job.jobId && j.plan?.kind !== "copy-style").map((j) => j.videoUrl).pop() || null;
+      // (a posted one is taken off the list with its files: BE/api autopostJobs.ts retirePosted)
+      const refUrl = (now0.state.jobs || []).filter((j) => j.videoUrl && j.jobId !== job.jobId && j.plan?.kind !== "copy-style" && !allPosted(j, now0.state.posts || [])).map((j) => j.videoUrl).pop() || null;
       log(`making ${job.jobId}: ${JSON.stringify(job.plan)}, posted at ${new Date(job.postAt).toISOString()}`);
       // 2. the video (long: no state held meanwhile)
       let made;
       try { made = await makeVideo({ job, config, api, env, tmp: path.join(env.RUNNER_TEMP || dir, "autopost-make", job.jobId), runMaker: runMakerCommand(config.maker, dir, env), log, stockUsed, refUrl, recentSongs: (now0.state.jobs || []).filter((j) => j.song?.id).slice(-3).map((j) => j.song.id) }); }
       catch (e) { failed++; log(`${job.jobId}: FAILED ${e.message}`); await withState((st) => { const j = st.jobs.find((x) => x.jobId === job.jobId); if (j) { j.status = "failed"; j.error = String(e.message).slice(0, 300); } }); continue; }
-      // 3. told to the state: waiting for approval (or approved: mode "auto", or the approved month plan's video, posted at
-      // its time unless the owner skips it or asks for a change)
-      await withState((st) => { const j = ready(st, job.jobId, made.videoUrl, made.seconds, made.title, made.caption, made.hashtags);
-        if (job.plan?.fromPlan && !job.plan?.preview) j.status = "approved";   // a preview (Admin → Make it now to see) waits
+      // 3. told to the state: approved, so it is posted at its time unless the owner rejects it (Skip: a new one is made
+      // in its place) or writes what to change (Remake) (the owner, 2026-12-02); a preview (Admin → Make it now to see) waits
+      await withState((st) => { const j = ready(st, job.jobId, made.videoUrl, made.seconds, made.title, made.caption, made.hashtags, made.credit);
+        if (!job.plan?.preview) j.status = "approved";
         if (j.postAt <= Date.now()) j.status = "waiting";   // its time has passed (a late remake): the owner posts it (Post now)
         delete j.remakeNote;
         Object.assign(j, { plan: made.plan, hook: made.hook, say: made.say, noMusicUrl: made.noMusicUrl || undefined, song: made.song, noYoutube: made.noYoutube, clips: made.clips, madeAt: Date.now() });

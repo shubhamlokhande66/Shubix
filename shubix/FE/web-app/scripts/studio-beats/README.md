@@ -44,7 +44,7 @@ A song with no `.beats.txt`, or with under 8 beats marked, is skipped and named;
 
 ## Results
 
-Measured 2026-11-14 (`baseline.json`). "Own" is the studio's own tracker alone; "both" is what the studio uses: its own
+Measured 2026-11-14, "both" again 2026-12-03 (`baseline.json`). "Own" is the studio's own tracker alone; "both" is what the studio uses: its own
 tracker and the neural tracker Beat This!, the analysis keeping the better of the two (`docs/fast-studio.md`).
 
 ```
@@ -57,8 +57,8 @@ node bench.mjs --check baseline.json out/set1 out/set2 out/set3 out/deg1 out/deg
 | own, F70 | 99.7% | 100% | 86.9% | 90.7% | 87.9% | 79.5% |
 | own, F40 | 99.7% | 99.8% | 86.7% | 90.7% | 86.3% | 79.2% |
 | Beat This! alone, F70 | 96.0% | 98.4% | 80.3% | 92.0% | 87.7% | 79.0% |
-| **both, F70** | **99.3%** | **98.6%** | **92.5%** | **95.4%** | **94.4%** | **93.7%** |
-| **both, F40** | **99.3%** | **98.6%** | **92.5%** | **95.4%** | **94.4%** | **93.4%** |
+| **both, F70** | **99.3%** | **98.9%** | **99.7%** | **95.4%** | **94.5%** | **99.7%** |
+| **both, F40** | **99.3%** | **98.9%** | **99.5%** | **95.4%** | **94.5%** | **99.7%** |
 
 Where the own tracker is wrong, it is the tempo, not the timing: the beats it finds sit 0 to 11 ms (median) from the
 true ones, but `pop_triplet_808_135`, `tabla_kaharwa_84`, phone `fast_174`, `trap_70_halftime` and
@@ -69,10 +69,15 @@ up on the attacks (`refineBeats`) moved whole stretches of them 60 to 90 ms off 
 `reggaeton_95`: 100% with either tracker alone, 85% (F40 64%) together; now 100%. Set 2 together: 96.5% -> 98.6% (F40
 93.5% -> 98.6%); no set lower.
 
-Still wrong together, not changed (the rules that choose a tracker were tuned on real songs, and these are synthetic):
-- `tabla_kaharwa_84`: the own tracker counts twice too fast and is kept (67%); Beat This! alone has it right.
-- `bhajan_accelerando_90_140` and `change_140_100`: Beat This! is kept (75%, 94%) where the own tracker is right.
-- phone `trap_70_halftime`: neither has it (72%).
+Fixed 2026-12-03 ("both" rows above, measured on all 6 sets): when one tracker counts twice as fast as the other, the
+faster grid is kept only when its in-between beats are at least 0.62 as strong as its beats (it was 0.55; `altFast`).
+`tabla_kaharwa_84` (0.56, phone 0.59) and `bhajan_accelerando_90_140` (0.60) were counted twice too fast, half their
+cuts between the beats: now 100%. Phone `fast_174` (0.65) and phone `pop_triplet_808_135` (0.67) really are the faster
+grid and stay right (0.65 or more would lose them). Set 3: 92.5 -> 99.7%, phone set 3: 93.7 -> 99.7%; no song worse.
+
+Still wrong together:
+- `change_140_100`: Beat This! is kept (95%) where the own tracker is right (100%).
+- phone `slow_72` (77%), phone `trap_70_halftime` (73%), phone `tempo_change_95_128` (94%).
 
 These numbers are lower than the table in `docs/fast-studio.md` (99.7% / 100% / 99.7%), which was measured earlier
 with a script no longer in the repository; here the song reaches Beat This! through ffmpeg's resampler, in the app

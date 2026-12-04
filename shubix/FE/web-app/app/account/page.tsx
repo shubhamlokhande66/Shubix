@@ -194,11 +194,25 @@ export default function AccountPage() {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+    <div className="mx-auto grid w-full max-w-6xl gap-5 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start">
+      {/* the mockup's left card: who you are, your plan, and every part of your account */}
+      <aside className="sx-panel sx-rise grid gap-1 p-4 max-lg:hidden lg:sticky lg:top-24">
+        <div className="mb-3 flex items-center gap-3 border-b border-[var(--line1)] pb-4">
+          <Avatar email={name} size={52} />
+          <div className="min-w-0"><b className="block truncate font-[family-name:var(--font-display)] text-[17px] font-extrabold capitalize">{name}</b>
+            <span className="sx-badge mt-1">{c ? text("nav.planSuffix", { plan: c.planName }) : text("plan.free")}</span></div>
+        </div>
+        {([["#profile", "user", text("account.navProfile")], ["#plan", "coins", text("account.navPlan")], ["/brands", "star", text("nav.brands")], ["/voices", "mic", text("nav.voices")], ["/rewards", "gift", text("nav.rewardsLink")], ["#settings", "gear", text("account.navSettings")]] as const).map(([href, icon, label]) => (
+          <a key={href} href={href} className="group flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-[14px] font-semibold text-muted transition-colors hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] hover:text-foreground">
+            <Icon name={icon} size={18} className="text-accent transition-transform group-hover:scale-110" />{label}</a>
+        ))}
+        <button type="button" onClick={() => void signOut()} className="mt-2 flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-left text-[14px] font-semibold text-[var(--danger)] transition-colors hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)]"><Icon name="signout" size={18} />{text("nav.signOut")}</button>
+      </aside>
+      <div className="flex min-w-0 flex-col gap-4">
       <PageHeader title={text("nav.myAccount")} />
 
       {/* who you are, and your plan */}
-      <Card className="relative flex flex-col gap-4 overflow-hidden sm:flex-row sm:items-center">
+      <Card id="profile" className="scroll-mt-24 relative flex flex-col gap-4 overflow-hidden sm:flex-row sm:items-center">
         <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 h-44 w-44 rounded-full bg-[radial-gradient(closest-side,rgba(216,189,123,.2),transparent)]" />
         <div className="relative flex min-w-0 flex-1 items-center gap-4">
           <Avatar email={name} size={64} />
@@ -218,7 +232,7 @@ export default function AccountPage() {
 
       {/* your credits */}
       {c && (
-        <Card className="grid divide-y divide-border p-0 md:grid-cols-3 md:divide-x md:divide-y-0 md:p-0">
+        <Card id="plan" className="scroll-mt-24 grid divide-y divide-border p-0 md:grid-cols-3 md:divide-x md:divide-y-0 md:p-0">
           {([
             ["bolt", text("account.statCredits"), c.balance.toLocaleString("en-IN"), c.monthly ? text("account.monthly", { n: c.monthly.toLocaleString("en-IN") }) : ""],
             ["crown", text("account.statPlan"), c.planName, paid && c.planEnds ? text("account.until", { date: day(c.planEnds) }) : text("account.forever")],
@@ -226,7 +240,7 @@ export default function AccountPage() {
           ] as const).map(([icon, label, value, note]) => (
             <div key={label} className="flex min-w-0 flex-col gap-1 px-3 py-3.5 sm:px-4">
               <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-muted"><Icon name={icon} size={13} className="hidden text-accent sm:block" /><span className="truncate">{label}</span></span>
-              <b className="truncate font-[family-name:var(--font-display)] text-[20px] font-semibold leading-tight tracking-[-0.01em] sm:text-[22px]">{value}</b>
+              <b className="truncate font-[family-name:var(--font-display)] text-[22px] font-extrabold leading-tight tracking-[-0.03em] sm:text-[26px]">{value}</b>
               {note && <span className="truncate text-[11px] text-muted">{note}</span>}
             </div>
           ))}
@@ -236,7 +250,7 @@ export default function AccountPage() {
       <AdSlot place="account" />
 
       {/* the account's settings */}
-      <section aria-label={text("account.security")} className="flex flex-col gap-2">
+      <section id="settings" aria-label={text("account.security")} className="scroll-mt-24 flex flex-col gap-2">
         <span className="px-1 text-[11px] font-bold uppercase tracking-[0.2em] text-muted">{text("account.security")}</span>
         <Card className="overflow-hidden p-0 md:p-0">
           {row("password", "key", text("account.changeTitle"), text("account.rowPassword"))}
@@ -252,7 +266,8 @@ export default function AccountPage() {
         <Card className="overflow-hidden border-danger/30 p-0 md:p-0">{row("delete", "trash", text("account.deleteTitle"), text("account.rowDelete"), true)}</Card>
       </section>
 
-      <Button variant="secondary" icon="signout" onClick={() => void signOut()} className="self-center">{text("nav.signOut")}</Button>
+      <Button variant="secondary" icon="signout" onClick={() => void signOut()} className="self-center lg:hidden">{text("nav.signOut")}</Button>
+      </div>
 
       <SidePanel open={panel === "password"} onClose={() => setPanel(null)} title={text("account.changeTitle")} where={text("nav.myAccount")}>
         <ChangePassword email={user.email} onDone={() => setPanel(null)} />

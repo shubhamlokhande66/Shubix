@@ -33,6 +33,36 @@ export async function speakOptions(planAi: boolean) {
 
 export const speechKey = (p: SpeakInput) => crypto.createHash("sha1").update(`${p.voice}|${p.style}|${p.text}`).digest("hex").slice(0, 24);
 
+/** Story Maker's narration: every sentence of one story spoken in one go and charged once for the whole story
+ * (story_render), not per sentence (a 10-line story was 10 pieces of speech). The same story in the same voice again
+ * is free (reopening, Make another with the same words). */
+export const STORY_COST = "story_render";
+export const StoryVoiceIn = z.object({
+  sentences: z.array(z.string().trim().min(1).max(600)).min(1).max(80).refine((s) => s.join(" ").length <= 4000, "This story is too long: keep it under 4000 letters."),
+  voice: z.string().min(3).max(60),
+  style: z.enum(STYLES).default("neutral"),
+});
+export async function speakStory(p: z.infer<typeof StoryVoiceIn>, synth?: (ssml: string, voice: string, out: string) => Promise<void>): Promise<{ parts: Buffer[]; charged: number }> {
+  if (!synth) {
+    if (!(await aiVoices()).some((v) => v.id === p.voice)) throw new ValidationFailed("This voice is not available. Choose another voice.", { code: "VOICE_NOT_FOUND" });
+    synth = (s, v, o) => voiceProvider().synthesize(s, v, o);
+  }
+  const key = crypto.createHash("sha1").update(`${p.voice}|${p.style}|${p.sentences.join("\n")}`).digest("hex").slice(0, 24);
+  const c = await chargeOnce(STORY_COST, `voice:${key}`, "Story Maker: the story's narration");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "story_tts_")), parts: Buffer[] = [];
+  try {
+    for (let i = 0; i < p.sentences.length; i++) {
+      const out = path.join(dir, `s${i}.wav`);
+      await synth(buildSsml(p.sentences[i], speech({ emotion: p.style }), "en-US"), p.voice, out);
+      parts.push(fs.readFileSync(out));
+    }
+    return { parts, charged: c.taken };
+  } catch (e) {
+    if (c.taken) await refund(c.ref);
+    throw e;
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
 /** The speech as a WAV. `synth` is the voice engine (tests give their own). */
 export async function speak(p: SpeakInput, synth?: (ssml: string, voice: string, out: string) => Promise<void>): Promise<{ wav: Buffer; charged: number }> {
   if (!synth) {

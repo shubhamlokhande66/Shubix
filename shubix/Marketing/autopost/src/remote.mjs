@@ -29,7 +29,7 @@ export function remote({ base, key, brand, fetchImpl = globalThis.fetch }) {
     /** a song's or clip's file saved to `to` */
     download: async (path, to) => { const r = await call(path, {}, { json: false, timeoutMs: 300000 }); fs.writeFileSync(to, Buffer.from(await r.arrayBuffer())); return to; },
     /** the hook spoken by the server's AI voice (an Indian one first), saved to `to` (a WAV) */
-    voice: async (text, lang, to, { gender, mood } = {}) => { const r = await call("/api/autopost/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang, gender, mood }) }, { json: false, timeoutMs: 120000 });
+    voice: async (text, lang, to, { gender, mood, pace, tone, voice } = {}) => { const r = await call("/api/autopost/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang, gender, mood, pace, tone, voice }) }, { json: false, timeoutMs: 120000 });
       fs.writeFileSync(to, Buffer.from(await r.arrayBuffer())); return to; },
     /** today's trend report (researched by the server's AI once a day, kept day by day): { day, report: { words, ... } } */
     trends: () => call("/api/autopost/trends", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brand }) }, { timeoutMs: 330000 }),

@@ -62,7 +62,7 @@ export default {
       ":root, .noir:not(.brs)": cssVars(dark),
       ':root[data-theme="light"]': cssVars(light),
       ".noir:not(.brs)": { colorScheme: "dark", color: v("foreground") }, // a part of a page that stays dark
-      html: { colorScheme: "dark", "--font-display": v("font-body") }, // headings: the text's face, heavier
+      html: { colorScheme: "dark", "--font-display": `var(--font-bricolage, "Bricolage Grotesque"), ${v("font-body")}` }, // headings: the text's face, heavier
       'html[data-theme="light"]': { colorScheme: "light" },
       "html, body": { overflowX: "clip" }, // never a sideways-scrolling page
       body: { color: v("foreground"), fontFamily: "var(--font-sans)", letterSpacing: "0.005em", background: v("background") },

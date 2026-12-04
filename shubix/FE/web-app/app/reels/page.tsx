@@ -13,7 +13,7 @@ import { confirmAction } from "@/components/molecules/ConfirmDialog";
 import { MoreMenu } from "@/components/molecules/MoreMenu";
 import { PublishDialog } from "@/components/organisms/PublishDialog";
 import { Badge, Button, Card, DurationTag, Icon, IconButton, Photo, Spinner } from "@/components/atoms";
-import { EmptyState, ErrorBanner, PageHeader, Segmented } from "@/components/molecules";
+import { EmptyState, ErrorBanner } from "@/components/molecules";
 import { cloudReelUrl, deleteCloudReel, listCloudReels, shareCloudReel, type CloudReel, type CloudUsage } from "@/lib/cloudReels";
 
 /**
@@ -261,18 +261,49 @@ function MyReels() {
     return () => { live = false; };
   }, [tries]); // eslint-disable-line react-hooks/exhaustive-deps -- t only words the error
 
-  const count = (n: number | undefined) => (n === undefined ? "" : <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 text-[11px] text-muted">{n}</span>);
+  const used = saved?.usage.used, limit = saved?.usage.limit;
+  const stats: [string, string, string][] = [
+    ["projects", text("reels.drafts"), drafts ? String(drafts.length) : "–"],
+    ["upload", text("reels.saved"), saved ? String(saved.reels.length) : "–"],
+    ["reels", text("reels.spaceTitle"), used !== undefined && limit ? text("reels.space", { used, limit }) : "–"],
+  ];
+  const tabs: ["drafts" | "saved", string, number | undefined][] = [["drafts", text("reels.drafts"), drafts?.length], ["saved", text("reels.saved"), saved?.reels.length]];
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-      <PageHeader title={text("nav.reels")} subtitle={text("reels.sub")} desktopOnly action={<Button href="/create/music" reload icon="plus">{text("nav.newReel")}</Button>} />
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 md:gap-6">
+      <header className="sx-rise flex flex-wrap items-end justify-between gap-4">
+        <div className="grid gap-2">
+          <p className="sx-eyebrow m-0">{text("reels.welcome")}</p>
+          <h1 className="m-0 font-[family-name:var(--font-display)] text-[clamp(30px,4.4vw,48px)] font-extrabold leading-[1.02] tracking-[-0.03em]">{text("nav.reels")}</h1>
+          <p className="sx-muted m-0 text-[14px] md:text-[15px]">{text("reels.sub")}</p>
+        </div>
+        <a href="/create/music" className="sx-btn sx-btn-gold max-md:hidden">+ {text("nav.newReel")}</a>
+      </header>
+      <div className="sx-rise sx-d1 grid grid-cols-3 gap-2.5 md:gap-4">
+        {stats.map(([icon, label, value]) => (
+          <div key={label} className="sx-panel flex min-w-0 items-center gap-3 p-3 md:p-4">
+            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-accent max-sm:hidden"><Icon name={icon} size={19} /></span>
+            <span className="grid min-w-0"><span className="sx-dim truncate text-[11.5px] font-semibold">{label}</span><b className="truncate font-[family-name:var(--font-display)] text-[17px] font-extrabold md:text-[20px]">{value}</b></span>
+          </div>
+        ))}
+      </div>
       <AdSlot place="reels" />
-      <Segmented label={text("nav.reels")} value={tab} onChange={pick} className="self-start"
-        options={[{ value: "drafts", label: <>{text("reels.drafts")}{count(drafts?.length)}</> }, { value: "saved", label: <>{text("reels.saved")}{count(saved?.reels.length)}</> }]} />
+      <div role="tablist" aria-label={text("nav.reels")} className="flex gap-2">
+        {tabs.map(([k, label, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => pick(k)} className={`sx-chip ${tab === k ? "on" : ""}`}>{label}{n !== undefined && <span className="opacity-60">{n}</span>}</button>
+        ))}
+      </div>
       <div role="tabpanel">
         {tab === "drafts"
           ? <Drafts drafts={drafts} onGone={(ids) => setGone((g) => [...g, ...ids])} />
           : <Saved data={saved} error={error} retry={() => setTries((n) => n + 1)} setData={setSaved} />}
       </div>
+      <a href="/create/copy" className="sx-ring group block">
+        <div className="flex flex-wrap items-center gap-4 p-5 md:p-6">
+          <div className="sx-beats" aria-hidden>{[1, 2, 3, 4, 5, 6, 7, 8].map((i) => <i key={i} />)}</div>
+          <div className="grid min-w-0 flex-1 gap-1"><b className="font-[family-name:var(--font-display)] text-[18px] font-extrabold md:text-[20px]">{text("reels.trendTitle")}</b><span className="sx-muted text-[13.5px]">{text("reels.trendText")}</span></div>
+          <span className="sx-btn sx-btn-gold sx-btn-sm">{text("reels.trendButton")} →</span>
+        </div>
+      </a>
     </div>
   );
 }

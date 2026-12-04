@@ -19,6 +19,31 @@ async function keep(key: string, wav: ArrayBuffer) {
   try { await (await caches.open(CACHE)).put(key, new Response(wav, { headers: { "content-type": "audio/wav" } })); } catch { /* private window: not kept */ }
 }
 
+/** Story Maker's narration: every sentence in one request, charged once for the story (/api/studio/story/voice);
+ * each sentence's sound as PCM, in order. */
+export async function speakStory(sentences: string[], voice: string): Promise<{ pcm: Float32Array; sr: number }[]> {
+  let r: Response | null = null;
+  for (let n = 1; n <= 3; n++) {
+    try { r = await fetch("/api/studio/story/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sentences, voice }) }); }
+    catch { r = null; }
+    if (r && (r.ok || (r.status < 500 && r.status !== 429))) break;
+    if (n < 3) await new Promise((ok) => setTimeout(ok, 1500 * n));
+  }
+  if (!r) throw new Error("No connection. Check your internet and try again.");
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 402) window.dispatchEvent(new CustomEvent("credits:needed", { detail: j?.error?.message }));
+  if (!r.ok) throw new Error(j?.error?.message || (r.status === 402 ? "The narration needs credits. Top up or choose a plan." : `The narration could not be made (${r.status}). Please try again.`));
+  const out: { pcm: Float32Array; sr: number }[] = [];
+  for (const b64 of (j.parts ?? []) as string[]) {
+    const bin = atob(b64), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const b = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(u.buffer);
+    out.push({ pcm: b.getChannelData(0).slice(), sr: b.sampleRate });
+  }
+  if (out.length !== sentences.length) throw new Error("The narration could not be made. Please try again.");
+  return out;
+}
+
 /** The voices, or null when this server has none (no OpenAI / Gemini key) or cannot be reached quickly. */
 export async function loadTts(): Promise<Tts | null> {
   let info: { available?: boolean; voices?: TtsVoice[] } = {};

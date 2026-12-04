@@ -7,7 +7,7 @@ import { useAuthForm } from "@mobile/hooks";
 import { Button, Card, ErrorBanner, Eyebrow, Field, Gold, Icon, Input, PasswordInput } from "@mobile/ui-mobile";
 import { Logo } from "../atoms/Logo";
 import { KeyboardScroll } from "../molecules/KeyboardScroll";
-import { SoundBars } from "./HomeHero";
+import { GradText, SoundBars } from "./HomeHero";
 
 // the website's legal links under the form (components/molecules/Legal.tsx, compact): the pages the app has
 const LEGAL = [["/terms", "legal.terms"], ["/privacy", "legal.privacy"], ["/contact", "legal.contact"]] as const;
@@ -29,8 +29,9 @@ export function SignInForm({ initial = "signin", back = false, next }: { initial
   return (
     <KeyboardScroll className="flex-1 bg-background" showsVerticalScrollIndicator={false}>
       <View className="min-h-[260px] overflow-hidden px-5 pb-10" style={{ paddingTop: Math.max(20, insets.top) }}>
-        <LinearGradient colors={["#111110", "#171613", "#252117"]} locations={[0, 0.57, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", inset: 0 }} />
-        <View className="absolute -right-24 -top-28 h-[340px] w-[340px] rounded-full border border-[rgba(240,217,155,0.09)]" />
+        <LinearGradient colors={["#0d0a1c", "#1a1033", "#2a1030"]} locations={[0, 0.57, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", inset: 0 }} />
+        <View className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#5b3df5] opacity-30" />
+        <View className="absolute -right-24 top-10 h-64 w-64 rounded-full bg-[#c2307a] opacity-25" />
         <View className="flex-row items-center justify-between gap-3">
           <Logo height={44} />
           <View className="flex-row items-center gap-[7px] rounded-full border border-white/10 bg-white/5 px-[11px] py-[7px]">
@@ -38,12 +39,11 @@ export function SignInForm({ initial = "signin", back = false, next }: { initial
             <Text className="text-[10px] font-bold uppercase tracking-[1px] text-white/70">{text("nav.music")}</Text>
           </View>
         </View>
-        <View className="mt-5">
-          <View className="flex-row items-center gap-2"><Icon name="sparkle" size={13} color="#d8bd7b" /><Eyebrow className="text-[#d8bd7b]">{text("nav.create")}</Eyebrow></View>
-          <Text className="mt-3 text-[30px] font-semibold leading-[31px] tracking-[-1.3px] text-[#f4f0e7]">
-            {text("home.hero1")}{"\n"}<Text className="text-[#dfc47e]">{text("home.hero2")}</Text>{"\n"}{text("home.hero3")}
-          </Text>
-          <Text className="mt-3 max-w-[300px] text-[13px] leading-5 text-white/70">{text("home.heroText")}</Text>
+        <View className="mt-6">
+          {/* the mockup "AppWelcome": the three-line title, its last line in the gold-pink-violet gradient */}
+          <Text className="font-display text-[36px] leading-[40px] tracking-[-1.2px] text-[#f4f0e7]">{`${text("auth.welcome1")}\n${text("auth.welcome2")}`}</Text>
+          <GradText text={text("auth.welcome3")} className="font-display text-[36px] leading-[40px] tracking-[-1.2px]" />
+          <Text className="mt-3 max-w-[300px] text-[14px] leading-[21px] text-white/75">{text("auth.welcomeSub")}</Text>
         </View>
         <View className="absolute bottom-7 right-5 w-[118px] opacity-70"><SoundBars height={20} /></View>
       </View>

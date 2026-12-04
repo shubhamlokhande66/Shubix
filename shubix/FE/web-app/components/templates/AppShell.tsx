@@ -2,21 +2,22 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSelectedLayoutSegment } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { AdminCode } from "@/components/organisms/admin/AdminGate";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { applyTheme } from "@/lib/theme";
 import { useTheme } from "@/lib/useTheme";
 import { ThemeToggle } from "@/components/molecules/ThemeToggle";
-import { ConfirmHost } from "@/components/molecules/ConfirmDialog";
+import { LangSwitch } from "@/components/molecules/LangSwitch";
+import { applyLang, useLang } from "@/lib/useLang";
 import { afterSignOut, noteLast } from "@/lib/returnTo";
 import { SignInDialog } from "@/components/organisms/SignInDialog";
 import { ReviewPrompt } from "@/components/organisms/ReviewPrompt";
 import { Icon } from "@/components/atoms/Icon";
 import { Logo } from "@/components/atoms/Logo";
 import { GlobalActivity } from "@/components/molecules/GlobalActivity";
-import { LegalFooter } from "@/components/molecules/Legal";
+import { HomeFooter } from "@/components/organisms/home/HomeStory";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { BottomNav } from "@/components/molecules/BottomNav";
 import { ProPill } from "@/components/molecules/ProPill";
@@ -56,6 +57,15 @@ export { GROUPS, isActive };
 // a bottom tab bar on Home, Projects and Editor, and a Noir menu drawer. An administrator sees one Admin dashboard
 // button (server/core/admin.ts decides who); the admin tools below are listed in the dashboard, not in the menu.
 
+const FOLD_KEY = "shubix-side-folded";
+const foldListeners = new Set<() => void>();
+const readFold = () => { try { return localStorage.getItem(FOLD_KEY) === "1"; } catch { return false; } };
+/** whether the computer's sidebar is folded to its strip of icons (kept on this device) */
+function useSidebarFold(): [boolean, (v: boolean) => void] {
+  const v = useSyncExternalStore((fn) => { foldListeners.add(fn); return () => foldListeners.delete(fn); }, readFold, () => false);
+  return [v, (next: boolean) => { try { localStorage.setItem(FOLD_KEY, next ? "1" : "0"); } catch { /* private mode */ } foldListeners.forEach((fn) => fn()); }];
+}
+
 const PARTNER_PAGE = "/affiliate"; // the partner dashboard: its own page, with its own sign-in (by an emailed code)
 
 /** A page on a higher plan (lib/plan-locks.ts "page:…"): its tag ("Upgrade"), or "". */
@@ -64,38 +74,47 @@ function useNavLock() {
   return (href: string) => { const need = PAGE_LOCK[href] && check ? check(PAGE_LOCK[href]) : ""; return need ? lockTag(need) : ""; };
 }
 
-/** The sidebar's and the drawer's page list. */
-export function NavGroups({ groups, pathname, onNavigate }: { groups: typeof GROUPS; pathname: string; onNavigate?: () => void }) {
+type NavItemDef = (typeof GROUPS)[number]["items"][number];
+/** One page of the menu (the sidebar, its folded strip and the phone drawer): an icon tile and the name; the page
+ * you are on has a glowing gold mark, a filled tile and bold words. `side-lbl`: hidden while the strip is folded. */
+function NavItem({ item, pathname, onNavigate, lock, big = false }: { item: NavItemDef; pathname: string; onNavigate?: () => void; lock: string; big?: boolean }) {
+  const text = useText(), active = isActive(pathname, item.href), name = item.tk ? text(item.tk) : item.label;
+  const Tag = item.fullLoad && !lock ? "a" : Link;
+  return (
+    <Tag
+      href={lock ? "/pricing?need=" + encodeURIComponent(item.href) : item.href}
+      onClick={onNavigate}
+      title={name}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "group relative flex items-center gap-3 rounded-2xl px-1.5 text-[13px] transition-[background,color,box-shadow] duration-200",
+        big ? "min-h-[48px]" : "min-h-[44px]",
+        "before:absolute before:-left-1.5 before:top-1/2 before:h-0 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-accent before:shadow-[0_0_12px_var(--accent)] before:transition-[height] before:duration-300 before:content-['']",
+        active
+          ? "bg-[linear-gradient(100deg,color-mix(in_srgb,var(--accent)_16%,transparent),transparent_85%)] font-bold text-foreground before:h-6"
+          : "text-muted hover:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] hover:text-foreground hover:before:h-3",
+      )}
+    >
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl transition-[background,color,transform,box-shadow] duration-200 group-active:scale-90",
+        active ? "text-on-accent shadow-[0_8px_20px_-8px_var(--brand-glow)] [background:var(--gold-gradient)]" : "bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] group-hover:scale-105 group-hover:text-accent")}>
+        <Icon name={item.icon} size={18} stroke={1.9} />
+      </span>
+      <span className="side-lbl min-w-0 flex-1 truncate whitespace-nowrap">{name}</span>
+      {lock && <span className="side-lbl"><LockBadge /></span>}
+    </Tag>
+  );
+}
+
+/** The sidebar's and the drawer's page list, by group. */
+export function NavGroups({ groups, pathname, onNavigate, big = false }: { groups: typeof GROUPS; pathname: string; onNavigate?: () => void; big?: boolean }) {
   const lockOf = useNavLock(), text = useText();
   return (
     <>
       {groups.map((g) => (
-        <div key={g.title} className="flex flex-col gap-1">
-          <Eyebrow className="px-2.5 pb-1 pt-4 first:pt-1 text-[10px] font-extrabold tracking-[.18em] text-muted/75">{g.tk ? text(g.tk) : g.title}</Eyebrow>
-          {g.items.map((item) => {
-            const active = isActive(pathname, item.href), lock = lockOf(item.href);
-            const Tag = item.fullLoad && !lock ? "a" : Link;
-            return (
-              <Tag
-                key={item.href}
-                href={lock ? "/pricing?need=" + encodeURIComponent(item.href) : item.href}
-                onClick={onNavigate}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "group relative flex min-h-[42px] items-center gap-2.5 rounded-[13px] border px-2 text-[12.5px] transition-[background,border-color,color,box-shadow,transform] duration-200",
-                  active
-                    ? "border-[color-mix(in_srgb,var(--accent)_24%,var(--line))] bg-[linear-gradient(100deg,color-mix(in_srgb,var(--accent)_13%,var(--surface)),color-mix(in_srgb,var(--accent)_5%,var(--surface)))] font-bold text-foreground shadow-[0_8px_24px_-20px_var(--brand-glow)]"
-                    : "border-transparent text-muted hover:translate-x-0.5 hover:border-[color-mix(in_srgb,var(--accent)_12%,var(--line))] hover:bg-[color-mix(in_srgb,var(--accent)_5%,var(--surface))] hover:text-foreground",
-                )}
-              >
-                <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-[10px] transition-colors duration-200", active ? "bg-accent/12 text-accent" : "text-muted group-hover:bg-accent/8 group-hover:text-accent")}>
-                  <Icon name={item.icon} size={17} stroke={1.8} />
-                </span>
-                <span className="min-w-0 truncate">{item.tk ? text(item.tk) : item.label}</span>
-                {lock && <LockBadge />}
-              </Tag>
-            );
-          })}
+        <div key={g.title} className="flex flex-col gap-0.5">
+          <Eyebrow className="side-lbl px-2 pb-1.5 pt-4 first:pt-1 text-[10px] font-extrabold tracking-[.2em] text-muted/70">{g.tk ? text(g.tk) : g.title}</Eyebrow>
+          <span aria-hidden className="side-rule mx-auto my-2.5 hidden h-px w-8 bg-border" />
+          {g.items.map((item) => <NavItem key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} lock={lockOf(item.href)} big={big} />)}
         </div>
       ))}
     </>
@@ -125,31 +144,7 @@ function Drawer({ open, onClose, groups, pathname, admin, email, credits, onSign
 }) {
   // the computer's sidebar list, by group (Studio, Library, Account with Pricing & plans), then the Admin dashboard button
   const main = groups.filter((g) => !g.admin);
-  const lockOf = useNavLock(), text = useText();
-  const link = (item: (typeof GROUPS)[number]["items"][number]) => {
-    const active = isActive(pathname, item.href), lock = lockOf(item.href);
-    const Tag = item.fullLoad && !lock ? "a" : Link;
-    return (
-      <Tag
-        key={item.href}
-        href={lock ? "/pricing?need=" + encodeURIComponent(item.href) : item.href}
-        onClick={onClose}
-        aria-current={active ? "page" : undefined}
-        className={cn(
-          "group relative flex min-h-[44px] items-center gap-2.5 rounded-[13px] border px-2 text-[12.5px] transition-[background,border-color,color,box-shadow,transform] duration-200",
-          active
-            ? "border-[color-mix(in_srgb,var(--accent)_24%,var(--line))] bg-[linear-gradient(100deg,color-mix(in_srgb,var(--accent)_13%,var(--surface)),color-mix(in_srgb,var(--accent)_5%,var(--surface)))] font-bold text-foreground shadow-[0_8px_24px_-20px_var(--brand-glow)]"
-            : "border-transparent text-muted hover:translate-x-0.5 hover:border-[color-mix(in_srgb,var(--accent)_12%,var(--line))] hover:bg-[color-mix(in_srgb,var(--accent)_5%,var(--surface))] hover:text-foreground",
-        )}
-      >
-        <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-[10px] transition-colors duration-200", active ? "bg-accent/12 text-accent" : "text-muted group-hover:bg-accent/8 group-hover:text-accent")}>
-          <Icon name={item.icon} size={17} stroke={1.8} />
-        </span>
-        <span className="min-w-0 truncate">{item.tk ? text(item.tk) : item.label}</span>
-        {lock && <LockBadge />}
-      </Tag>
-    );
-  };
+  const text = useText();
   return (
     <div className={`fixed inset-0 z-50 md:hidden ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
       <div className={`absolute inset-0 bg-black/55 backdrop-blur-sm transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`} onClick={onClose} />
@@ -176,17 +171,13 @@ function Drawer({ open, onClose, groups, pathname, admin, email, credits, onSign
             </div>
           )}
           <nav aria-label="Pages" className="flex flex-col border-t border-[color-mix(in_srgb,var(--accent)_10%,var(--line))] pt-1">
-            {main.map((g) => (
-              <div key={g.title} className="flex flex-col gap-1">
-                <Eyebrow className="px-2.5 pb-1 pt-4 first:pt-2 text-[10px] font-extrabold tracking-[.18em] text-muted/75">{g.tk ? text(g.tk) : g.title}</Eyebrow>
-                {g.items.map(link)}
-              </div>
-            ))}
+            <NavGroups groups={main} pathname={pathname} onNavigate={onClose} big />
           </nav>
           <div className="flex-1" />
           {admin && <AdminButton onClick={onClose} />}
           <div className="flex flex-col gap-2 border-t border-[color-mix(in_srgb,var(--accent)_12%,var(--line))] pt-3">
             <ThemeToggle />
+            <LangSwitch full />
             <InstallApp />
             <StoreBadges compact />
           </div>
@@ -252,6 +243,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     applyTheme(pref);
   }, [pref, pathname]);
+  const lang = useLang();
+  useEffect(() => applyLang(lang), [lang]);
   const [navPath, setNavPath] = useState(pathname);
   if (navPath !== pathname) {
     // a new page: the menu closes
@@ -309,6 +302,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const features = useFeatures();
   const offKey = pageFeature(pathname, features);
   const off = offKey && !features[offKey] ? FEATURE_LIST.find((f) => f.key === offKey)! : null;
+  // the computer's sidebar: folded to icons or pinned open (the person's choice); Home's own menu button opens the drawer
+  const [fold, setFold] = useSidebarFold();
+  useEffect(() => { const open = () => setDrawer(true); window.addEventListener("shubix-menu", open); return () => window.removeEventListener("shubix-menu", open); }, []);
   if (enginePage) return <main className="rm min-h-screen">{children}</main>;
   // who is signed in is not known yet (or the server cannot be reached): no page of the app until it is
   if (!me.data && !authPage && !publicPage) return (
@@ -331,8 +327,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <main className="rm min-h-screen">
         <GlobalActivity />
-        <ConfirmHost />
-        {children}
+                {children}
       </main>
     );
   }
@@ -341,8 +336,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <main className="rm min-h-screen">
         <GlobalActivity />
-        <ConfirmHost />
-        {children}
+                {children}
       </main>
     );
   }
@@ -373,17 +367,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const studio = isStudio(pathname), tabs = showTabs(pathname);
   // every page but Home has Back (to the screen before; none: Home); the studio has its own
   const back = meta.back ?? (pathname === "/" || studio ? undefined : "/");
+  const folded = studio || fold; // the computer's sidebar: the person's choice, always folded in the studio
+  // Home is the mockup's page: full width with its own top bar (computers: no sidebar; phones: its menu button opens
+  // the drawer, the tab bar stays)
+  const home = pathname === "/";
 
   return (
-    <div className="rm min-h-screen md:flex">
+    <div className="rm relative isolate min-h-screen md:flex">
+      {!home && !studio && <div aria-hidden className="sx-aurora page"><i /><i /><i /></div>}
       <GlobalActivity />
-      <ConfirmHost />
-      <SignInDialog />
+            <SignInDialog />
       <ReviewPrompt />
       <HelpChat raised={tabs} />
 
       {/* phones: the top bar */}
-      <header className="relative isolate sticky top-0 z-30 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-[color-mix(in_srgb,var(--accent)_16%,var(--line))] bg-[color-mix(in_srgb,var(--bar)_90%,transparent)] px-3.5 pb-2.5 pt-[max(10px,env(safe-area-inset-top))] shadow-[0_12px_30px_-28px_rgba(0,0,0,.85)] backdrop-blur-2xl md:hidden before:absolute before:inset-x-8 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-accent/45 before:to-transparent before:content-['']">
+      <header className={`${home ? "hidden" : ""} relative isolate sticky top-0 z-30 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-[color-mix(in_srgb,var(--accent)_16%,var(--line))] bg-[color-mix(in_srgb,var(--bar)_90%,transparent)] px-3.5 pb-2.5 pt-[max(10px,env(safe-area-inset-top))] shadow-[0_12px_30px_-28px_rgba(0,0,0,.85)] backdrop-blur-2xl md:hidden before:absolute before:inset-x-8 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-accent/45 before:to-transparent before:content-['']`}>
         <span className="flex items-center">
           {back && <IconButton icon="back" plain label={text("common.back")} onClick={() => (window.history.length > 1 ? router.back() : router.push(back))} />}
           <IconButton icon="menu" plain iconSize={22} label={text("common.openMenu")} aria-expanded={drawer} onClick={() => setDrawer(true)} />
@@ -425,42 +423,58 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onSignOut={signOut}
       />
 
-      {/* computers: the Noir sidebar */}
-      <aside className="relative hidden border-r border-[color-mix(in_srgb,var(--accent)_12%,var(--line))] text-foreground [background:var(--sidebar)] md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-60 md:flex-col md:gap-3 md:overflow-y-auto md:px-3.5 md:py-4 [&>*]:shrink-0">
-        <Link href="/" className="group relative flex h-[128px] items-center justify-center overflow-hidden rounded-[17px] border border-[color-mix(in_srgb,var(--accent)_17%,var(--line))] bg-[color-mix(in_srgb,var(--surface)_58%,transparent)] shadow-[0_12px_30px_-26px_rgba(0,0,0,.8)] transition-[border-color,background] duration-200 hover:border-accent/35 hover:bg-surface/80" aria-label="Shubix home">
-          <span aria-hidden className="pointer-events-none absolute -right-5 -top-9 h-20 w-20 rounded-full bg-accent/10 blur-2xl transition-transform duration-300 group-hover:scale-125" />
-          <Logo height={112} className="relative max-w-full" />
-        </Link>
-        <Button href="/create/music" reload icon="plus" full size="md" className="!h-11 !rounded-[14px] !text-[12.5px] !shadow-[0_12px_30px_-18px_var(--brand-glow)]">
-          {text("nav.newReel")}
+      {/* computers: the sidebar. Folded, it is a strip of icons that opens over the page while the pointer is on it;
+          the pin keeps it open (remembered on this device). The studio always folds it, to give the Reel the room. */}
+      <aside data-folded={folded} className={`side group/side hidden ${home ? "md:hidden!" : ""} text-foreground md:fixed md:inset-y-0 md:left-0 md:z-40 md:flex md:flex-col md:gap-2.5 md:overflow-x-hidden md:overflow-y-auto md:px-3 md:py-4 [&>*]:shrink-0`}>
+        <span aria-hidden className="pointer-events-none absolute -left-16 -top-20 size-56 rounded-full bg-accent/14 blur-3xl" />
+        <div className="relative flex h-12 items-center gap-2">
+          <Link href="/" aria-label="Shubix home" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl">
+            {/* eslint-disable-next-line @next/next/no-img-element -- the small S emblem */}
+            <img src="/icon.png" alt="" width={44} height={44} className="size-11 shrink-0 rounded-[14px] shadow-[0_10px_26px_-12px_var(--brand-glow)]" />
+            <span className="side-lbl min-w-0"><Logo height={38} /></span>
+          </Link>
+          {!studio && (
+            <button type="button" onClick={() => setFold(!fold)} aria-pressed={!fold} title={text(fold ? "nav.pin" : "nav.fold")} aria-label={text(fold ? "nav.pin" : "nav.fold")}
+              className="side-lbl grid size-8 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-accent">
+              <Icon name={fold ? "next" : "prev"} size={16} />
+            </button>
+          )}
+        </div>
+        <Button href="/create/music" reload icon="plus" full size="md" className="!h-11 !rounded-2xl !px-0 !text-[13px] !shadow-[0_14px_30px_-16px_var(--brand-glow)]">
+          <span className="side-lbl">{text("nav.newReel")}</span>
         </Button>
-        <nav aria-label="Main" className="flex flex-col border-t border-[color-mix(in_srgb,var(--accent)_10%,var(--line))] pt-1">
+        <nav aria-label="Main" className="relative flex flex-col">
           <NavGroups groups={groups} pathname={pathname} />
         </nav>
         <div className="flex-1" />
-        {!paid && <ProBanner compact />}
-        {adminLink && <AdminButton />}
-        <div className="flex flex-col gap-2 border-t border-[color-mix(in_srgb,var(--accent)_12%,var(--line))] pt-3">
-          <ThemeToggle />
-          <InstallApp />
-          <StoreBadges compact />
+        {!paid && (
+          <Link href="/pricing" title={text("plan.bannerButton")} aria-label={text("plan.bannerButton")}
+            className="side-strip relative mx-auto size-[52px] place-items-center overflow-hidden rounded-2xl bg-[linear-gradient(140deg,#f5d88e,#ebc66e_45%,#ff4f9a)] text-[#1a1206] shadow-[0_14px_30px_-14px_rgba(235,198,110,.8)] transition-transform hover:-translate-y-0.5">
+            <Icon name="crown" size={24} />
+          </Link>
+        )}
+        <div className="side-hide flex flex-col gap-2.5">
+          {!paid && <ProBanner compact />}
+          {adminLink && <AdminButton />}
+          <div className="flex flex-col gap-2 border-t border-border pt-3">
+            <ThemeToggle />
+            <LangSwitch full />
+            <InstallApp />
+            <StoreBadges compact />
+          </div>
+          {credits && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-[color-mix(in_srgb,var(--surface)_58%,transparent)] p-2">
+              <CreditPill balance={credits.balance} full />
+              <span className="truncate text-[10px] text-muted">{text("nav.planSuffix", { plan: credits.planName })}</span>
+            </div>
+          )}
+          {me.data?.user && (
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-[10px] text-muted">
+              <span className="truncate" title={me.data.user.email}>{me.data.user.email}</span>
+              <button type="button" className="shrink-0 font-bold hover:text-accent" onClick={signOut}>{text("nav.signOut")}</button>
+            </div>
+          )}
         </div>
-        {credits && (
-          <div className="flex items-center justify-between gap-2 rounded-[13px] border border-[color-mix(in_srgb,var(--accent)_12%,var(--line))] bg-[color-mix(in_srgb,var(--surface)_58%,transparent)] p-2">
-            <CreditPill balance={credits.balance} full />
-            <span className="truncate text-[10px] text-muted">{text("nav.planSuffix", { plan: credits.planName })}</span>
-          </div>
-        )}
-        {me.data?.user && (
-          <div className="flex items-center justify-between gap-2 border-t border-[color-mix(in_srgb,var(--accent)_10%,var(--line))] pt-2 text-[10px] text-muted">
-            <span className="truncate" title={me.data.user.email}>
-              {me.data.user.email}
-            </span>
-            <button type="button" className="shrink-0 font-bold hover:text-accent" onClick={signOut}>
-              {text("nav.signOut")}
-            </button>
-          </div>
-        )}
       </aside>
 
       {/* phones: the bottom tab bar */}
@@ -473,10 +487,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <main className={`min-w-0 flex-1 px-4 pt-4 md:ml-60 md:px-8 md:pb-10 md:pt-5 max-lg:has-[.fpost]:px-0! max-lg:has-[.fpost]:pt-0! ${tabs ? "pb-28" : "pb-10"}`}>
-        <DesktopHeader email={me.data?.user?.email} credits={credits} admin={adminLink} onSignOut={signOut} />
+      <main className={`min-w-0 flex-1 ${home ? "px-0 pt-0" : `px-4 pt-4 ${folded ? "md:ml-[76px]" : "md:ml-64"} md:px-8 md:pt-5`} md:transition-[margin] md:duration-300 md:pb-10 max-lg:has-[.fpost]:px-0! max-lg:has-[.fpost]:pt-0! ${tabs ? "pb-28" : "pb-10"}`}>
+        {!home && <DesktopHeader email={me.data?.user?.email} credits={credits} admin={adminLink} onSignOut={signOut} signedOut={!!me.data?.authEnabled && !me.data?.user} />}
         {/* "Get the Shubix app" until it is installed (not over the studio while a Reel is made) */}
-        <div className="mx-auto w-full max-w-6xl">
+        <div className={home ? "w-full" : "mx-auto w-full max-w-6xl"}>
           {back && (
             <button
               type="button"
@@ -508,7 +522,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {children}
             </>
           )}
-          <LegalFooter className="mt-12 border-t border-border pt-5" />
+          {/* the same footer as Home on every page (its link columns; the editor itself hides it, studio.css) */}
+          {!home && <div className="shell-foot -mx-4 mt-12 md:-mx-8"><HomeFooter features={features} /></div>}
         </div>
       </main>
     </div>

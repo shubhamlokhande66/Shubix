@@ -240,14 +240,25 @@ export type AutopostSong = { id: string; name: string; royaltyFree: boolean; sou
 /** a free song found on Openverse (CC0 / CC BY), not added yet or already */
 export type FreeSong = { id: string; title: string; creator: string; licence: string; credit: string; dur: number; preview: string; source: string; added: boolean };
 /** the brand's own raw clip for the marketing videos */
+/** a motion style learnt from one of the owner's trend videos (Admin → Autopost → Motion styles) */
+export type MotionStyle = { id: string; name: string; on: boolean; at: number; seconds: number; frames: number; thumb: string; style: { summary: string; parts: string; motion: string; text: string; rules: string[]; palette: { bg: string[]; accent: string; soft: string; text: string }; decor: string[]; examples: { about: string }[] } };
 export type AutopostClip = { id: string; name: string; topic: string; dur: number; width: number; height: number; on: boolean; uses: number; lastUsed: string | null; createdAt: string; url: string };
 /** a marketing video (shubix/Marketing/autopost): planned, made (waiting), approved, posted, skipped, missed, failed */
 export interface AutopostRunStatus { known: boolean; busy: boolean; what?: string; startedAt?: number; stage?: string; expectMin?: number; last?: { what: string; startedAt: number; endedAt: number; ok: boolean } }
-export interface AutopostSettings { runner: "github" | "cloudflare"; times: string[]; live: boolean; updatedAt: number | null }
+/** Admin → Autopost → AI & limits (BE autopostAiSettings.ts) */
+export interface AutopostAi {
+  wordsModel: string; reviewModel: string; trendsModel: string; effort: "minimal" | "low" | "medium" | "high";
+  scriptTries: number; passScore: number; maxAiRupees: number; maxVoiceLetters: number; maxPictures: number;
+  prices: { model: string; input: number; output: number }[]; rupeesPerDollar: number;
+  voiceModel: string; voices: { name: string; about: string; gender: "male" | "female"; on: boolean }[]; maleVoice: string; femaleVoice: string;
+}
+export interface AutopostSettings { runner: "github" | "cloudflare"; times: string[]; live: boolean; /** Autopost On (false: nothing made or posted) */ on: boolean; updatedAt: number | null }
 export type AutopostJob = { jobId: string; status: string; postAt: number; plan?: Record<string, string | number | boolean>; remakeNote?: string; remakes?: { title?: string; comment?: string; at: number }[]; title?: string; caption?: string; hook?: string; videoUrl?: string; noMusicUrl?: string; say?: string; seconds?: number; error?: string; retryNow?: number;
+  /** posted on every platform: its files were taken off the storage */
+  videoGone?: boolean;
   noYoutube?: boolean; song?: { name: string; royaltyFree: boolean; credit: string }; posts: { platform: string; remoteId?: string; error?: string; at: number; day?: { views?: number; likes?: number }; score?: number }[] };
 /** Admin → Autopost → Month plan: the AI's plan for a month (a draft until approved) */
-export type AutopostPlanItem = { id: string; day: string; time: string; kind: string; lang: string; idea: string; hook: string; topic: string; seconds: number; why: string; change?: string; edited?: boolean };
+export type AutopostPlanItem = { id: string; day: string; time: string; kind: string; lang: string; idea: string; hook: string; topic: string; seconds: number; why: string; change?: string; edited?: boolean; script?: string };
 export type AutopostPlan = { month: string; status: "draft" | "approved"; summary: string; items: AutopostPlanItem[]; createdAt: number; approvedAt: number | null };
 type TrendLang = { hooks: { screen: string; say: string }[]; captions: string[]; tips: string[][] };
 /** one day's trend report (Admin → Autopost → Trends), researched by the AI each morning */
@@ -257,6 +268,14 @@ export type TrendDay = { day: string; model: string; createdAt: string; sources:
 export type ShowcaseItem = { id: string; handle: string; note: string; dur: number; status: "new" | "approved" | "rejected"; jobId: string | null; createdAt: string; url: string };
 export type AutopostTraffic = { visits: number; signups: number; paying: number; rupees: number };
 export type AutopostSongChange = { on?: boolean; royaltyFree?: boolean; name?: string; moods?: string[] };
+
+/** Explore (BE/api server/explore.ts): Reels shared with their yes and approved, the challenge, your week, trending songs */
+export interface Explore {
+  feed: { id: string; handle: string; note: string; dur: number; likes: number; liked: boolean; url: string; at: string }[];
+  challenge: { title: string; text: string; endsAt: string | null; song: string; joined: number } | null;
+  week: { days: boolean[]; streak: number } | null;
+  songs: { id: string; name: string; artist: string; bpm: number | null; uses: number }[];
+}
 
 export const api = {
   health: () => request<Health>("/api/health"),
@@ -407,7 +426,13 @@ export const api = {
   /** per marketing link (?src=): visits, sign-ups, paying people, ₹ */
   autopostTraffic: (days = 30) => request<{ days: number; total: AutopostTraffic; sources: (AutopostTraffic & { src: string })[] }>(`/api/admin/autopost/traffic?days=${days}`),
   /** Admin → Autopost → From people: Reels people shared to be featured; approve (queued) or reject */
+  explore: () => request<Explore>("/api/explore"),
+  exploreLike: (id: string) => request<{ liked: boolean; likes: number }>(`/api/explore/${encodeURIComponent(id)}/like`, { method: "POST" }),
   showcase: () => request<{ items: ShowcaseItem[] }>("/api/admin/autopost/showcase"),
+  motionStyles: () => request<{ styles: MotionStyle[] }>("/api/admin/autopost/motion-styles"),
+  learnMotionStyle: (v: { name: string; frames: string[]; times: number[]; seconds: number }) => request<MotionStyle>("/api/admin/autopost/motion-styles", { method: "POST", body: JSON.stringify(v) }, 300_000),
+  changeMotionStyle: (v: { id: string; on?: boolean; name?: string }) => request<{ ok: boolean }>("/api/admin/autopost/motion-styles", { method: "PATCH", body: JSON.stringify(v) }),
+  deleteMotionStyle: (id: string) => request<{ ok: boolean }>("/api/admin/autopost/motion-styles", { method: "DELETE", body: JSON.stringify({ id }) }),
   trends: (days = 60) => request<{ days: TrendDay[] }>(`/api/admin/autopost/trends?days=${days}`),
   researchTrends: () => request<TrendDay>("/api/admin/autopost/trends", { method: "POST", body: JSON.stringify({ force: true }) }, 330_000),
   decideShowcase: (id: string, action: "approve" | "reject") => request<{ ok: boolean; jobId?: string }>(`/api/admin/autopost/showcase/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ action }) }, 300_000),
@@ -415,16 +440,22 @@ export const api = {
   /** Admin → Autopost: where it runs, GitHub Actions or Cloudflare (both are scheduled; only this one makes and posts),
    * and the posting times (India time, "13:00") */
   autopostSettings: () => request<AutopostSettings>("/api/admin/autopost/runner"),
+  autopostAi: () => request<AutopostAi>("/api/admin/autopost/ai"),
+  setAutopostAi: (v: Partial<AutopostAi>) => request<AutopostAi>("/api/admin/autopost/ai", { method: "PUT", body: JSON.stringify(v) }),
   /** Admin → Autopost → Make a video now / Post now: the scheduled run started at once, where Autopost runs */
   /** Admin → Autopost → Run now: what is running on Cloudflare now, its stage, and how the last run ended */
   autopostRunStatus: () => request<AutopostRunStatus>("/api/admin/autopost/run"),
   runAutopostNow: (what: "make" | "publish") => request<{ started: boolean; on: AutopostSettings["runner"]; open?: string; message: string }>("/api/admin/autopost/run", { method: "POST", body: JSON.stringify({ what }) }, 120_000),
-  setAutopostSettings: (v: { runner?: AutopostSettings["runner"]; times?: string[]; live?: boolean }) => request<AutopostSettings>("/api/admin/autopost/runner", { method: "PUT", body: JSON.stringify(v) }),
+  /** Admin → Autopost → Stop now: the video being made (or the posting run) stopped at once */
+  stopAutopost: () => request<{ stopped: boolean; message: string }>("/api/admin/autopost/stop", { method: "POST" }, 90_000),
+  setAutopostSettings: (v: { runner?: AutopostSettings["runner"]; times?: string[]; live?: boolean; on?: boolean }) => request<AutopostSettings>("/api/admin/autopost/runner", { method: "PUT", body: JSON.stringify(v) }),
   deleteAutopostJob: (id: string) => request<{ ok: boolean }>(`/api/admin/autopost/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
   autopostPlan: (month: string) => request<{ plan: AutopostPlan | null }>(`/api/admin/autopost/plan?month=${encodeURIComponent(month)}`),
   makeAutopostPlan: (v: { month: string; ask?: string }) => request<{ plan: AutopostPlan }>("/api/admin/autopost/plan", { method: "POST", body: JSON.stringify(v) }, 660_000),
-  changeAutopostPlanItem: (v: { month: string; id: string; ask?: string }) => request<AutopostPlanItem>("/api/admin/autopost/plan/item", { method: "POST", body: JSON.stringify(v) }, 180_000),
+  changeAutopostPlanItem: (v: { month: string; id: string; ask?: string; script?: string }) => request<AutopostPlanItem>("/api/admin/autopost/plan/item", { method: "POST", body: JSON.stringify(v) }, 180_000),
   previewAutopostPlanItem: (v: { month: string; id: string }) => request<{ jobId: string; run: { started: boolean; message: string } | null }>("/api/admin/autopost/plan/preview", { method: "POST", body: JSON.stringify(v) }),
+  /** Admin → Month plan → Make ideas stronger: the coming days' weak ideas rewritten by the AI */
+  improveAutopostPlan: (month: string) => request<{ plan: AutopostPlan; changed: number }>("/api/admin/autopost/plan/improve", { method: "POST", body: JSON.stringify({ month }) }),
   approveAutopostPlan: (month: string) => request<{ plan: AutopostPlan }>("/api/admin/autopost/plan/approve", { method: "POST", body: JSON.stringify({ month }) }),
   autopostLessons: () => request<{ lessons: { id: string; text: string; at: number; jobId?: string }[] }>("/api/admin/autopost/lessons"),
   deleteAutopostLesson: (id: string) => request<{ ok: boolean }>("/api/admin/autopost/lessons", { method: "DELETE", body: JSON.stringify({ id }) }),

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { getProvider } from "../ai";
 import { settings as cfg } from "../core/config";
 import { AppError, ValidationFailed } from "../core/errors";
-import { chargeOnce, refund } from "../credits";
+import { chargeOnce, costOf, refund } from "../credits";
+import { planCards } from "./storyCards";
 
 /** Story Maker from words alone: each sentence becomes a scene with a picture, found or made here, cheapest first:
  * a free-licence painting or photo on Wikimedia Commons, then free AI (Cloudflare FLUX, when connected), then paid AI
@@ -15,6 +16,7 @@ export const ART_STYLES: ArtStyle[] = [
   { id: "classical", name: "Classical painting", prompt: "classical Indian oil painting in the style of Raja Ravi Varma, rich deep colours, soft golden light, fine detail", commons: "painting" },
   { id: "photo", name: "Real photos", prompt: "realistic photograph, natural light, sharp detail, documentary style", commons: "photo" },
   { id: "cinematic", name: "Cinematic", prompt: "cinematic realistic film still, dramatic lighting, epic scale, shallow depth of field, rich colour grade", commons: "" },
+  { id: "3d", name: "3D animated", prompt: "3D animated feature film still, expressive stylised characters with true adult proportions for adults (children only when the story has children), detailed costumes and jewellery, emotional faces, dramatic cinematic lighting, rich colours, highly detailed Indian setting", commons: "" },
   { id: "anime", name: "Anime", prompt: "detailed anime illustration, vibrant colours, soft cel shading, beautiful background art", commons: "" },
   { id: "watercolor", name: "Storybook", prompt: "soft storybook watercolour illustration, gentle colours, paper texture, warm and calm", commons: "" },
   { id: "comic", name: "Comic book", prompt: "classic Indian comic book illustration, clean ink lines, flat bright colours, expressive faces", commons: "" },
@@ -25,9 +27,12 @@ export const MAX_SCENES = 12;
 export const freeAi = () => Boolean(cfg.cloudflareAccountId && cfg.cloudflareApiToken);
 export const paidAi = () => (cfg.storyPaidImages === "gemini" && cfg.geminiApiKey ? "gemini" : cfg.storyPaidImages === "openai" && cfg.openaiApiKey ? "openai" : "");
 /** The styles this studio can show: the AI-only ones need the free or paid AI pictures connected. */
-export function storyOptions(aiPlan = true) {
+export async function storyOptions(aiPlan = true) {
   const ai = aiPlan && (freeAi() || !!paidAi()); // AI pictures: connected, and Shubix AI in the person's plan (Editor, Pro)
-  return { styles: ART_STYLES.filter((s) => s.commons || ai).map(({ id, name, commons }) => ({ id, name, free: !!commons })), aiPictures: ai, maxScenes: MAX_SCENES };
+  // what a story costs, shown before Make: the narration once per story, an AI picture per scene (free pictures cost nothing)
+  let prices = { voice: 0, picture: 0 };
+  try { prices = { voice: await costOf("story_render"), picture: await costOf("ai_picture") }; } catch { /* prices unreadable: the charge decides */ }
+  return { styles: ART_STYLES.filter((s) => s.commons || ai).map(({ id, name, commons }) => ({ id, name, free: !!commons })), aiPictures: ai, maxScenes: MAX_SCENES, looks: ["pictures", "text"], aiCards: aiPlan, prices };
 }
 
 // ------------------------------------------------------------------ the plan: what each scene shows
@@ -45,11 +50,15 @@ const simpleScene = (text: string): Scene => {
   return { text, visual: text, keywords: [...names, ...rest].slice(0, 4) };
 };
 /** Group the sentences into at most MAX_SCENES scenes (in order), then brief each. */
-export async function planStory(sentences: string[], style: string, ai = true) {
+export async function planStory(sentences: string[], style: string, ai = true, look: "pictures" | "text" = "pictures") {
   const s = sentences.map((x) => x.trim()).filter(Boolean).slice(0, 80);
   if (!s.length) throw new ValidationFailed("Write a few sentences first.", { code: "STORY_EMPTY" });
   const per = Math.ceil(s.length / MAX_SCENES), texts: string[] = [];
   for (let i = 0; i < s.length; i += per) texts.push(s.slice(i, i + per).join(" "));
+  if (look === "text") { // Text & shapes: an animated card per scene, no picture (storyCards.ts)
+    const c = await planCards(texts, ai);
+    return { scenes: texts.map((text) => ({ text, visual: "", keywords: [] as string[] })), characters: [] as { name: string; look: string }[], per, by: c.by, cards: c.cards, palette: c.palette };
+  }
   try {
     if (!ai) throw new Error("no Shubix AI on this plan"); // Free: the plain plan below (Shubix AI is Editor and Pro)
     const out = await getProvider("general").structured(SYSTEM, `Picture style: ${styleOf(style).name}.\nScenes:\n${texts.map((t, i) => `${i + 1}. ${t}`).join("\n")}`, PlanOut, { temperature: 0.4, maxOutputTokens: 2500 });
@@ -124,14 +133,23 @@ export async function commons(scene: Scene, kind: "painting" | "photo", skip: Se
   if (!best) return null;
   return { data: await bytes(best.url, { headers: { "User-Agent": agent() } }, 45_000, MAX_IMAGE_BYTES, "image/"), source: "commons", credit: best.credit, ref: best.title };
 }
-export function promptFor(scene: Scene, style: ArtStyle, characters: { name: string; look: string }[]) {
-  const looks = characters.filter((c) => c.look && scene.visual.toLowerCase().includes(c.name.toLowerCase())).map((c) => `${c.name}: ${c.look}`);
-  return [`${style.prompt}.`, scene.visual, looks.length ? `Characters: ${looks.join("; ")}.` : "", "Vertical 9:16 composition, subject in the centre. No text, no letters, no watermark."].filter(Boolean).join(" ").slice(0, 2000);
+export function promptFor(scene: Scene, style: ArtStyle, characters: { name: string; look: string }[], world = "") {
+  // a character is in the scene when any of its names is ("Devavrata (Bhishma)" is in "Devavrata raises his hand")
+  const v = scene.visual.toLowerCase(), named = (n: string) => n.toLowerCase().split(/[^\p{L}]+/u).some((w) => w.length >= 4 && v.includes(w));
+  const looks = characters.filter((c) => c.look && named(c.name)).map((c) => `${c.name} looks exactly like this: ${c.look}`);
+  // the model reads the start of a prompt most carefully: the people's looks first (the same in every scene), then the
+  // scene, then the style; nothing the scene does not ask for (a cat appeared in a lonely king's hall, qa 2026-12-02)
+  // the story's world (where, when and who the people are: "rural Bihar, 1960s, Indian villagers") in every picture, so
+  // a scene that names nobody still shows the right people (a Bihari villager drawn as a European man, qa 2026-12-02)
+  return [world ? `Setting: ${world}.` : "", looks.length ? `${looks.join(". ")}.` : "", `${scene.visual}.`, `Style: ${style.prompt}.`,
+    "Only the people and things this scene names. ONE single picture: no collage, no panels, no split screen. Vertical 9:16, the main person large and in the centre. No text, no letters, no watermark."]
+    .filter(Boolean).join(" ").slice(0, 2000);
 }
 export async function flux(p: string): Promise<Picture> {
   const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfg.cloudflareAccountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`, { method: "POST",
-    headers: { Authorization: `Bearer ${cfg.cloudflareApiToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt: p, steps: 6 }), signal: AbortSignal.timeout(90_000) });
-  if (!r.ok) throw new Error(`free AI pictures: ${r.status}`);
+    headers: { Authorization: `Bearer ${cfg.cloudflareApiToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt: p.slice(0, 2000), steps: 8 }), signal: AbortSignal.timeout(90_000) });   // flux takes at most 2048 letters
+  // Cloudflare's own reason kept (no key in it): "free AI pictures: 401 Authentication error" says what to fix
+  if (!r.ok) throw new Error(`free AI pictures: ${r.status} ${(await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200)}`);
   const result = await providerJson<{ result?: { image?: string } }>(r);
   if (!result.result?.image || result.result.image.length > Math.ceil(MAX_IMAGE_BYTES * 4 / 3)) throw new Error("AI image is missing or too large");
   return { data: Buffer.from(result.result.image, "base64"), source: "free_ai", credit: "Shubix picture", ref: "" };
