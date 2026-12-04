@@ -39,12 +39,29 @@ function room(p: CardPart) {
   if (p.kind === "number") return { w: Math.min(W * 0.9, len * s * 0.6), h: s * 1.2 };
   return null;
 }
-/** top to bottom, each part with words under the one above it with a gap, then all lifted if they ran off the bottom */
-export function unlap(parts: Partial<CardPart>[]): CardPart[] {
+/** the room a part takes as it will be drawn (its words measured on the canvas, wrapped as drawCard wraps them) */
+function measured(g: CanvasRenderingContext2D, p: CardPart) {
+  const maxW = ((p.w || (p.align === "center" ? 88 : 92 - p.x)) / 100) * W;
+  if (p.kind === "text" && p.text) { const f = fitText(g, p.text, p.size, maxW, p.style === "regular" ? 600 : 800), w = Math.max(...f.lines.map((l) => g.measureText(l).width));
+    return { w: w + (p.style === "highlight" ? 70 : 0), h: f.lines.length * f.size * 1.12 + (p.style === "highlight" || p.style === "underline" ? f.size * 0.45 : 0) }; }
+  if (p.kind === "pill" && p.text) { const f = fitText(g, p.text, Math.min(p.size, 90), maxW - 80, 800); return { w: g.measureText(f.lines.join(" ")).width + 90, h: f.size * 2.05 }; }
+  if (p.kind === "number" && p.text) { const f = fitText(g, p.text, p.size, maxW, 800); return { w: g.measureText(p.text).width, h: f.size * 1.1 }; }
+  if (p.kind === "checkbox" || p.kind === "check") { const s = Math.min(p.size, 110), f = fitText(g, p.text || " ", Math.min(p.size, 96), maxW - s - 30, 700); return { w: s + 30 + (p.text ? g.measureText(f.lines.join(" ")).width : 0), h: Math.max(s, f.size) * 1.1 }; }
+  if (p.kind === "icon") return { w: Math.max(p.size, p.text ? p.text.length * 40 : 0), h: p.size + (p.text ? 90 : 0) };
+  return null;
+}
+/** top to bottom, each part with words under the one above it with a gap, then all lifted if they ran off the bottom;
+ * with the canvas (g), measured as drawn, else estimated */
+export function unlap(parts: Partial<CardPart>[], g?: CanvasRenderingContext2D): CardPart[] {
   const ps = parts.slice(0, 12).map(normPart), boxes: { x0: number; x1: number; y0: number; y1: number; i: number }[] = [];
-  const order = ps.map((_, i) => i).filter((i) => room(ps[i])).sort((i, j) => ps[i].y - ps[j].y);
+  const size = (p: CardPart) => (g ? measured(g, p) : room(p));
+  const order = ps.map((_, i) => i).filter((i) => size(ps[i])).sort((i, j) => ps[i].y - ps[j].y);
   for (const i of order) {
-    const p = ps[i], r = room(p)!, x0 = p.align === "left" ? (p.x / 100) * W : p.align === "right" ? (p.x / 100) * W - r.w : (p.x / 100) * W - r.w / 2;
+    const p = ps[i], r = size(p)!;
+    let x0 = p.align === "left" ? (p.x / 100) * W : p.align === "right" ? (p.x / 100) * W - r.w : (p.x / 100) * W - r.w / 2;
+    // on the screen sideways too: a part running off the left or right edge is moved in
+    const dx = x0 < 30 ? 30 - x0 : x0 + r.w > W - 30 ? Math.max(30 - x0, W - 30 - (x0 + r.w)) : 0;
+    if (dx) { x0 += dx; p.x += (dx / W) * 100; }
     let y = (p.y / 100) * H;
     for (const b of boxes) if (x0 < b.x1 && x0 + r.w > b.x0 && y - r.h / 2 < b.y1 + 24 && y + r.h / 2 > b.y0 - 24) y = Math.max(y, b.y1 + 34 + r.h / 2);
     p.y = (y / H) * 100; boxes.push({ x0, x1: x0 + r.w, y0: y - r.h / 2, y1: y + r.h / 2, i });
@@ -210,8 +227,8 @@ export function drawCard(g: CanvasRenderingContext2D, parts: CardPart[], pal: Pa
 
 /** a card's parts made safe and its times fitted to the scene: the AI timed them for about 2.5 words a second; a slower
  * or faster voice moves them with it, and the last part lands by two thirds of the scene so it is seen */
-export function cardParts(card: Card, sceneMs: number): CardPart[] {
-  const ps = unlap(card.parts || []), last = Math.max(1, ...ps.map((p) => Math.max(p.at, p.tick)));
+export function cardParts(card: Card, sceneMs: number, g?: CanvasRenderingContext2D): CardPart[] {
+  const ps = unlap(card.parts || [], g), last = Math.max(1, ...ps.map((p) => Math.max(p.at, p.tick)));
   const k = Math.min(1.6, (sceneMs * 0.66) / last);
   return ps.map((p) => ({ ...p, at: Math.round(p.at * k), tick: Math.round(p.tick * k) }));
 }
@@ -219,7 +236,7 @@ export function cardParts(card: Card, sceneMs: number): CardPart[] {
 /** a still of a card, finished (for the strip of scenes while the story is made) */
 export function cardStill(card: Card, pal: Palette, width = 216): string {
   const c = document.createElement("canvas"); c.width = W; c.height = H;
-  drawCard(c.getContext("2d")!, cardParts(card, 4000), pal, 8000, 0);
+  const g = c.getContext("2d")!; drawCard(g, cardParts(card, 4000, g), pal, 8000, 0);
   const s = document.createElement("canvas"); s.width = width; s.height = Math.round((width * H) / W);
   s.getContext("2d")!.drawImage(c, 0, 0, s.width, s.height);
   return s.toDataURL("image/jpeg", 0.8);
@@ -238,7 +255,7 @@ export async function cardClip(card: Card, pal: Palette, seconds: number, t0: nu
   const vs = new mb.CanvasSource(c, { codec, bitrate: 4e6, keyFrameInterval: 1 });
   output.addVideoTrack(vs, { frameRate: FPS });
   await output.start();
-  const parts = cardParts(card, seconds * 1000), frames = Math.max(FPS, Math.ceil(seconds * FPS));
+  const parts = cardParts(card, seconds * 1000, g), frames = Math.max(FPS, Math.ceil(seconds * FPS));
   for (let k = 0; k < frames; k++) {
     drawCard(g, parts, pal, (k / FPS) * 1000, t0 + k / FPS);
     await vs.add(k / FPS, 1 / FPS);

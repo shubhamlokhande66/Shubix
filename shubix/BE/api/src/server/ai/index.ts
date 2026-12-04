@@ -91,8 +91,8 @@ export class ManagedProvider {
     return res;
   }
 
-  async structured<S extends z.ZodType>(system: string, user: string, schema: S, o: { task?: string; temperature?: number | null; messages?: Message[] | null; maxOutputTokens?: number | null } = {}): Promise<z.infer<S>> {
-    return (await runStructured(this, { system, user, messages: o.messages ?? null, temperature: o.temperature ?? null, task: o.task, maxOutputTokens: o.maxOutputTokens ?? null }, schema))[0];
+  async structured<S extends z.ZodType>(system: string, user: string, schema: S, o: { task?: string; temperature?: number | null; messages?: Message[] | null; maxOutputTokens?: number | null; quick?: boolean } = {}): Promise<z.infer<S>> {
+    return (await runStructured(this, { system, user, messages: o.messages ?? null, temperature: o.temperature ?? null, task: o.task, maxOutputTokens: o.maxOutputTokens ?? null, quick: o.quick }, schema))[0];
   }
   async audioStructured<S extends z.ZodType>(system: string, user: string, audio: { data: Buffer; mime: string }, schema: S, o: { task?: string; temperature?: number | null } = {}): Promise<z.infer<S>> {
     return (await runStructured(this, { system, user, audio, temperature: o.temperature ?? 0.2, task: o.task }, schema))[0];

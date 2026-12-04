@@ -28,13 +28,16 @@ const Palette = z.object({
   background: z.enum(["radial", "linear", "solid"]).default("radial"), pattern: z.enum(["none", "grid", "dots"]).default("none"),
 });
 export type CardPalette = z.infer<typeof Palette>;
-const CardsOut = z.object({ palette: Palette, cards: z.array(z.object({ parts: z.array(Part).max(12) })) });
+const OneCard = z.object({ parts: z.array(Part).max(10) });
+const PaletteOut = z.object({ palette: Palette });
+/** a design to try on each card in turn, so cards next to each other differ (the AI still decides) */
+const FAMILIES = ["one key word, huge with a highlight", "checkboxes ticking one by one", "comparison: two pills or boxes with an arrow between", "number counting up with a ring round it", "big question with sparkles", "sentence typed in word by word with an underline", "pills appearing one by one", "icon with a bold label"];
+const PALETTE_SYSTEM = "You choose the colours of a motion-graphics video (bold text cards on a moving gradient) for a short story: the colours of its mood, easy to read. bg: 2-3 dark hex for the background, accent, soft, text (hex like FF3366); background radial, linear or solid; pattern none, grid or dots.";
 
-const SYSTEM = `You are a top motion designer. A short story or talk becomes a vertical motion-graphics video (1080x1920): NO pictures, only bold animated text cards on a moving gradient, in time with a narrator, the way the trending Canva / After Effects Reels look. For EVERY scene (given in order) design ONE card as parts (x and y in % of the screen: 50,50 is the centre; keep everything between y 12 and 84 and x 6 and 94):
+const SYSTEM = `You are a top motion designer. A short story or talk becomes a vertical motion-graphics video (1080x1920): NO pictures, only bold animated text cards on a moving gradient, in time with a narrator, the way the trending Canva / After Effects Reels look. You design ONE scene's card as parts (x and y in % of the screen: 50,50 is the centre; keep everything between y 12 and 84 and x 6 and 94):
 text (style: bold, regular, outline, highlight = the words on a coloured box, underline; enter "type" reveals it word by word), pill (a rounded label, filled or outlined), checkbox (an empty box whose tick lands at "tick" ms, its words beside it), check (a ticked circle with words), box (a soft panel behind other parts; w and h in %), line, arrow (rotate in degrees: 0 points right, 90 down, -90 up), number (digits; enter "count" counts up to it), icon (money, time, voice, star, heart, growth, idea, fire, phone, check), shape (circle, ring, dot, plus, triangle, sparkle, star, heart, square, cross: for meaning or decoration), progress (a bar filled to value %).
 Each part: at (ms from the scene's start when it appears; the narrator says about 2.5 words a second, so the key part lands on its word, parts one after another), enter (pop, zoom, fade, slide-up, slide-down, slide-left, slide-right, type, draw, count, spin, none), colour (accent, soft, text, white, dark or a hex like FF3366), size (px: main words 90-200, labels 50-70, shapes 30-160).
-Decide for each card what fits its words: steps or things to know: checkboxes ticking one by one; a comparison: two pills or boxes with an arrow between; a number: counting up with a ring round it; a warning: a cross; a question: big, with sparkles; one key word: huge with a highlight; a feeling: a heart or a soft shape. Never the same design twice in a row; 2-8 parts on a card; at most about 8 words on a card, big and easy to read, in the SAME language and script as the scene; the card shows exactly what ITS scene says, its key words, never a new thought.
-palette: the colours of the story's mood, easy to read (bg: 2-3 dark hex for the background, accent, soft, text; background radial, linear or solid; pattern none, grid or dots).`;
+Decide for each card what fits its words: steps or things to know: checkboxes ticking one by one; a comparison: two pills or boxes with an arrow between; a number: counting up with a ring round it; a warning: a cross; a question: big, with sparkles; one key word: huge with a highlight; a feeling: a heart or a soft shape. 2-8 parts on a card; never the same words twice on a card; a shape round a number sits at the number's x and y; at most about 8 words on a card, big and easy to read, in the SAME language and script as the scene; the card shows exactly what ITS scene says, its key words, never a new thought.`;
 
 const HEX = /^[0-9A-F]{6}$/;
 const hex = (s: string | undefined, d: string) => { const h = (s ?? "").trim().replace(/^#/, "").toUpperCase(); return HEX.test(h) ? h : d; };
@@ -69,14 +72,26 @@ export function simpleCards(texts: string[]): { palette: CardPalette; cards: { p
   return { palette: DEFAULT_PALETTE, cards };
 }
 
-/** The cards of the scenes (one each, in order): designed by Shubix AI when the plan has it, else the plain ones. */
+/** The cards of the scenes (one each, in order): designed by Shubix AI when the plan has it, else the plain ones.
+ * One AI call per card, all at once (one call for a whole story took 80 s for 3 scenes: past the AI's 60 s limit, so
+ * every story fell back to plain cards, qa 2026-12-04), plus a small one for the colours. A card the AI could not
+ * design is a plain one; the rest stay the AI's. */
 export async function planCards(texts: string[], ai: boolean): Promise<{ palette: CardPalette; cards: { parts: CardPart[] }[]; by: "ai" | "simple" }> {
-  try {
-    if (!ai) throw new Error("no Shubix AI on this plan");
-    const out = await getProvider("general").structured(SYSTEM, `Scenes:\n${texts.map((t, i) => `${i + 1}. ${t}`).join("\n")}`, CardsOut, { temperature: 0.7, maxOutputTokens: 6000 });
-    if (out.cards.length !== texts.length || out.cards.some((c) => !c.parts.length)) throw new Error("card count");
-    return { palette: cleanPalette(out.palette), cards: out.cards.map((c) => ({ parts: c.parts.map(cleanPart) })), by: "ai" };
-  } catch {
-    return { ...simpleCards(texts), by: "simple" };
-  }
+  const plain = simpleCards(texts);
+  if (!ai) return { ...plain, by: "simple" };
+  const story = texts.map((t, i) => `${i + 1}. ${t}`).join("\n"), p = getProvider("general");
+  const one = async (i: number) => {
+    const out = await p.structured(SYSTEM, `The story's scenes:
+${story}
+
+Design the card of scene ${i + 1} only: "${texts[i]}". Make it look unlike the cards of the scenes next to it: here a ${FAMILIES[i % FAMILIES.length]} fits if the words allow it.`, OneCard, { temperature: 0.7, maxOutputTokens: 4000, quick: true });
+    if (!out.parts.length) throw new Error("empty card");
+    return { parts: out.parts.map(cleanPart) };
+  };
+  const [pal, ...cards] = await Promise.allSettled([p.structured(PALETTE_SYSTEM, `The story:
+${story}`, PaletteOut, { temperature: 0.6, maxOutputTokens: 1500, quick: true }), ...texts.map((_, i) => one(i))]);
+  const fails = cards.filter((c) => c.status === "rejected") as PromiseRejectedResult[];
+  if (fails.length) console.warn(`story cards: ${fails.length} of ${texts.length} cards could not be designed (plain cards there):`, String(fails[0].reason?.message ?? fails[0].reason).slice(0, 300));
+  if (fails.length === texts.length) return { ...plain, by: "simple" };
+  return { palette: pal.status === "fulfilled" ? cleanPalette(pal.value.palette) : plain.palette, cards: cards.map((c, i) => (c.status === "fulfilled" ? c.value : plain.cards[i])), by: "ai" };
 }
