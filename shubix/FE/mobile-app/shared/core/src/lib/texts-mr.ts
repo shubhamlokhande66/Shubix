@@ -475,4 +475,7 @@ export const TEXTS_MR: Record<string, string> = {
   "common.offTitle": "{page} बंद आहे",
   "common.offText": "स्टुडिओच्या अॅडमिनने अॅपचा हा भाग बंद केला आहे. बाकी सर्व नेहमीसारखं चालतं.",
   "common.offAdmin": "{page} इतर सर्वांसाठी बंद आहे. तुम्ही अॅडमिन आहात म्हणून तुम्हाला दिसतं.",
+  "account.navProfile": "प्रोफाइल",
+  "account.navPlan": "प्लॅन आणि क्रेडिट",
+  "account.navSettings": "सेटिंग्ज",
 };

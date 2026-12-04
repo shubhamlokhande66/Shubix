@@ -352,6 +352,7 @@ export const TEXT_GROUPS: TextGroup[] = [
         T("auth.noPassword", "No password", "Enter your password."), T("auth.mismatch", "Passwords differ", "The two passwords don't match."))),
   ),
   page(PAGES, "account", "My account",
+    S("Page: the left card", C("Section", T("account.navProfile", "Left card: profile", "Profile"), T("account.navPlan", "Left card: plan", "Plan & credits"), T("account.navSettings", "Left card: settings", "Settings"))),
     S("Page", C("Header", T("nav.myAccount", "Title (also in the menu)", "My account"), T("account.loading", "While loading", "Loading your account…"), T("account.signingIn", "While signing in", "Signing in…"),
       T("account.noAccounts", "Studio without accounts", "This studio runs without accounts, so there is nothing to manage here.")),
       C("Tabs", T("account.tabPassword", "Password", "Password"), T("account.tabSessions", "Sessions", "Sessions"), T("account.tabDelete", "Delete", "Delete"))),

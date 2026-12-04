@@ -475,4 +475,7 @@ export const TEXTS_HI: Record<string, string> = {
   "common.offTitle": "{page} बंद है",
   "common.offText": "स्टूडियो के एडमिन ने ऐप का यह हिस्सा बंद किया है। बाकी सब हमेशा की तरह चलता है।",
   "common.offAdmin": "{page} बाकी सबके लिए बंद है। आप एडमिन हैं इसलिए आपको दिखता है।",
+  "account.navProfile": "प्रोफ़ाइल",
+  "account.navPlan": "प्लान और क्रेडिट",
+  "account.navSettings": "सेटिंग्स",
 };
