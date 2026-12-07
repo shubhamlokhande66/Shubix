@@ -465,10 +465,9 @@ function drawMusic(){
 // a clip's reactions (cheers, laughs: video-engine reactions.ts) from its own sound; none when it has no sound or this
 // browser cannot read it (an iPhone does not decode a very big clip's sound: memory)
 async function clipReacts(src){
-  try{ if(!src.file || (IOS && src.file.size > 200e6)) return [];
-    const b = await decodeAnyAudio(src.file), x = new Float32Array(b.length);
-    for(let c = 0; c < b.numberOfChannels; c++){ const d = b.getChannelData(c); for(let i = 0; i < x.length; i++) x[i] += d[i]/b.numberOfChannels; }
-    return reactionsOf(x, b.sampleRate);
+  try{ if(!src.file) return [];
+    const m = await clipMono(src.file);
+    return reactionsOf(m.x, m.sr);
   }catch(e){ return []; }
 }
 // a Reel saved from Instagram: its sound without the card Instagram adds at its end (instaCard.ts)
@@ -508,6 +507,46 @@ async function decodeAnyAudio(file){
     const out = c.createBuffer(ch, n, sr);
     for(let k=0;k<ch;k++){ const d = out.getChannelData(k); let o = 0; for(const p of parts){ d.set(p.getChannelData(Math.min(k, p.numberOfChannels-1)), o); o += p.length; } }
     return out;
+  } finally { try{ input.dispose(); }catch(e){} }
+}
+// A clip's own sound as one mono line ({ x, sr }), read piece by piece: never the whole clip's sound in stereo at once (an
+// hour of a big video was 1.4 GB of sound decoded in the page: a phone's tab closed or froze). A long clip is kept at a
+// lower rate (a half or a quarter: the line stays under ~160 MB), plenty for its voice, cheers and the mix. A small file,
+// or a browser without an audio decoder (an iPhone before iOS 26), is read as before; there a very long one is not read.
+const MONO_MAX = 40e6;   // samples
+async function clipMono(file){
+  const isVideo = /^video\//.test(file.type) || /\.(mov|mp4|m4v|3gp|webm|mkv)$/i.test(file.name);
+  const whole = async () => { const b = await decodeAnyAudio(file), m = new Float32Array(b.length);
+    for(let c=0;c<b.numberOfChannels;c++){ const d = b.getChannelData(c); for(let i=0;i<m.length;i++) m[i] += d[i]/b.numberOfChannels; }
+    return { x: m, sr: b.sampleRate }; };
+  if(!isVideo || file.size < 60e6) return whole();
+  const mb = await loadMediabunny(), input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS });
+  try{
+    const track = await input.getPrimaryAudioTrack();
+    if(!track) throw new Error('no sound in this file');
+    const dur = await input.computeDuration().catch(() => 0);
+    if(!(await track.canDecode().catch(() => false))){
+      if(dur > 8*60) throw new Error('this long sound cannot be read on this device');
+      return whole();
+    }
+    const sr0 = track.sampleRate || 48000, k = dur*sr0 > MONO_MAX*2 ? 4 : dur*sr0 > MONO_MAX ? 2 : 1;
+    const parts = []; let n = 0, carry = 0, acc = 0, sr = sr0;
+    const it = new mb.AudioBufferSink(track).buffers();
+    for(;;){
+      let to; const r = await Promise.race([it.next(), new Promise(res=>{ to = setTimeout(()=>res(null), 8000); })]); clearTimeout(to);
+      if(!r){ try{ it.return(); }catch(e){} throw new Error('the audio decoder stopped'); }
+      if(r.done) break;
+      const b = r.value.buffer, ch = b.numberOfChannels, len = b.length, chans = []; sr = b.sampleRate / k;
+      for(let c=0;c<ch;c++) chans.push(b.getChannelData(c));
+      const out = new Float32Array(Math.ceil((len + carry) / k)); let o = 0;
+      for(let i=0;i<len;i++){ let v = 0; for(let c=0;c<ch;c++) v += chans[c][i]; acc += v/ch;
+        if(++carry === k){ out[o++] = acc/k; acc = 0; carry = 0; } }
+      parts.push(o === out.length ? out : out.slice(0, o)); n += o;
+      { const b = breatheSoon(); if(b) await b; }
+    }
+    if(!n) throw new Error('no sound in this file');
+    const x = new Float32Array(n); let o = 0; for(const p of parts){ x.set(p, o); o += p.length; }
+    return { x, sr };
   } finally { try{ input.dispose(); }catch(e){} }
 }
 // Choose song shows a spinner while the song is read and its beats found (a long song or a video takes seconds; the
@@ -1903,7 +1942,7 @@ async function denoise(pcm, sr){
       for(let k=0;k<F;k++) fr[k] = (x[i+k] || 0)*32768;
       st.processFrame(fr);
       for(let k=0;k<F;k++){ const o = i + k - D; if(o >= 0 && o < y.length) y[o] = fr[k]/32768; }
-      if((i/F) % 500 === 499) await breathe();
+      { const b = breatheSoon(); if(b) await b; }   // a pause every 30 ms of work: the page answers taps
     }
   } finally { st.destroy(); }
   return resampleTo(y, 48000, sr);
@@ -1915,15 +1954,17 @@ const PACE = { tight: { pre: 0.08, post: 0.12, merge: 0.22 }, natural: { pre: 0.
 const VOICE_RMS = 0.12;   // about -18 dBFS of speech: room for the music and the limiter
 async function voiceOf(src){
   if(src.voice) return src.voice;
-  let ab = null;
-  try{ ab = await decodeAnyAudio(src.file); }catch(e){ ab = null; if(src.edFile && src.edAudio){ try{ ab = await decodeAnyAudio(new File([src.edFile], 'copy.' + (/webm/.test(src.edFile.type) ? 'webm' : 'mp4'), { type: src.edFile.type })); }catch(e2){ ab = null; } } }
-  if(!ab || ab.duration < 0.3){ src.voice = { has: false }; return src.voice; }
-  const sr = ab.sampleRate, pcm = new Float32Array(ab.length);
-  for(let c=0;c<ab.numberOfChannels;c++){ const d = ab.getChannelData(c); for(let i=0;i<pcm.length;i++) pcm[i] += d[i]/ab.numberOfChannels; }
+  // each step's time goes to the Reel's log (Admin → Errors): where a phone stalls on a Talking Reel (an iPhone hung, 2026-12-07)
+  const vt0 = performance.now(), vt = { mb: mb2(src.file ? src.file.size : 0) }, lap = (k) => { vt[k] = Math.round(performance.now() - vt0); };
+  let ab = null;   // the clip's sound in one mono line, read piece by piece (clipMono: a long talk never whole in stereo)
+  try{ ab = await clipMono(src.file); }catch(e){ ab = null; if(src.edFile && src.edAudio){ try{ ab = await clipMono(new File([src.edFile], 'copy.' + (/webm/.test(src.edFile.type) ? 'webm' : 'mp4'), { type: src.edFile.type })); }catch(e2){ ab = null; } } }
+  if(!ab || ab.x.length / ab.sr < 0.3){ src.voice = { has: false }; return src.voice; }
+  const sr = ab.sr, pcm = ab.x; lap('soundMs'); vt.sec = Math.round(pcm.length / sr);
   let pk = 0; for(let i=0;i<pcm.length;i+=8) pk = Math.max(pk, Math.abs(pcm[i]));
   if(pk < 0.003){ src.voice = { has: false }; return src.voice; }   // a silent track
   let clean = null;
   try{ clean = await denoise(pcm, sr); }catch(e){ console.info('noise cleanup not used:', e && e.message); }
+  lap('cleanMs');
   let probs = null, hop = 512/16000, how = 'ai';
   const keptV = await keptGet('v:', src.file);   // where people speak, found before for this clip
   if(keptV && keptV.v === SCAN_V && keptV.probs){ probs = keptV.probs; hop = keptV.hop; }
@@ -1933,6 +1974,7 @@ async function voiceOf(src){
     for(let k=0;k<n;k++){ let s2 = 0; for(let i=k*w;i<(k+1)*w;i+=2) s2 += pcm[i]*pcm[i]; db[k] = 10*Math.log10(s2/(w/2) + 1e-10); }
     const floor = Float32Array.from(db).sort()[Math.floor(n*0.1)] || -60; probs = db.map(v => v > floor + 10 ? 0.9 : v > floor + 6 ? 0.4 : 0.1);
   }
+  lap('speechMs'); rlog('talk', 'Voice found in ' + src.name + ' (' + how + ')', vt, 'info', vt.speechMs);
   src.voice = { has: true, raw: pcm, clean, get pcm(){ return denoiseOn && this.clean ? this.clean : this.raw; }, sr, probs, hop, how };
   return src.voice;
 }
@@ -8941,9 +8983,8 @@ function voPcm(){ if(!vo) return null; if(au.vfx === 'none') return vo.pcm;
 // a shot's own sound, decoded once per clip (null: the clip has no sound)
 async function clipPcm(si){
   const s = sources[si]; if(!s) return null; if(s.pcm !== undefined) return s.pcm;
-  try{ const b = await decodeAnyAudio(s.file).catch(e => { if(s.edFile && s.edAudio) return decodeAnyAudio(new File([s.edFile], 'copy.' + (/webm/.test(s.edFile.type) ? 'webm' : 'mp4'), { type: s.edFile.type })); throw e; }), m = new Float32Array(b.length), ch = b.numberOfChannels;
-    for(let c=0;c<ch;c++){ const d = b.getChannelData(c); for(let i=0;i<m.length;i++) m[i] += d[i]/ch; }
-    s.pcm = { x: m, sr: b.sampleRate }; }catch(e){ s.pcm = null; }
+  // read piece by piece into one mono line (clipMono: a long clip's sound never whole in stereo in the page)
+  try{ s.pcm = await clipMono(s.file).catch(e => { if(s.edFile && s.edAudio) return clipMono(new File([s.edFile], 'copy.' + (/webm/.test(s.edFile.type) ? 'webm' : 'mp4'), { type: s.edFile.type })); throw e; }); }catch(e){ s.pcm = null; }
   return s.pcm;
 }
 const csVoiced = e => !!(e.cs && (e.cs.vol > 0 || (e.cs.kx || []).some(k => k.vol > 0)));   // the shot's own sound plays (its volume, or a volume keyframe)
@@ -9018,7 +9059,7 @@ async function ensureMix(){
   const shots = clipVoiced() ? edit.filter(e => csVoiced(e)) : [];
   for(const e of shots) await clipPcm(e.src);
   for(const c of ttsClips) if(!c.pcm) try{ await ttsMake(c, false); }catch(e){}
-  for(const L of layers){ const M = lmedia[L.m]; if(L.vol > 0 && M && M.kind === 'video' && M.pcm === undefined){ try{ const b = await decodeAnyAudio(M.file), x = new Float32Array(b.length); for(let c=0;c<b.numberOfChannels;c++){ const d = b.getChannelData(c); for(let i=0;i<x.length;i++) x[i] += d[i]/b.numberOfChannels; } M.pcm = { x, sr: b.sampleRate }; }catch(e){ M.pcm = null; } } }
+  for(const L of layers){ const M = lmedia[L.m]; if(L.vol > 0 && M && M.kind === 'video' && M.pcm === undefined){ try{ M.pcm = await clipMono(M.file); }catch(e){ M.pcm = null; } } }
   const key = JSON.stringify([au, vo && vo.key, ttsClips.map(c => [c.id, c.at, !!c.pcm]), layers.map(L => [L.id, L.t0, L.t1, L.in, L.vol]), denoiseOn, baseBuf.length, shots.map(e => [e.start, e.end, e.src, e.in, e.scaleR, speedKey(e.sp), e.cs.vol, e.cs.fin, e.cs.fout, !!e.cs.enh, e.cs.kx ? JSON.stringify(e.cs.kx.filter(k => 'vol' in k)) : 0])]);
   const key2 = key + JSON.stringify([sfxEvents(), au.sfx, au.sfxv, edit.map(e => e.cs ? [e.cs.mus, e.cs.pitch] : 0)]);
   if(key2 !== clipMixKey){ clipMixKey = key2; applyVo(); }

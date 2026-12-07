@@ -24,8 +24,10 @@ export function createHost(initial, io = {}){
   // a clip's and a layer's own sound, read by the phone (null: it has none)
   if(io.readSound){
     values.decodeAnyAudio = async (f) => { const r = await io.readSound(f.path); return soundOf(r.channels, r.sampleRate); };
+    // a video layer's own sound as one mono line, a long one at a lower rate (the website's clipMono)
+    values.clipMono = async (f) => { const r = await io.readSound(f.path, true); return { x: r.mono, sr: r.sampleRate }; };
     values.clipPcm = async (si) => { const c = ES.sources[si]; if(!c) return null; if(c.pcm !== undefined) return c.pcm;
-      try{ const r = await io.readSound(c.soundPath || c.path); c.pcm = { x: r.mono, sr: r.sampleRate }; }catch(e){ c.pcm = null; }
+      try{ const r = await io.readSound(c.soundPath || c.path, true); c.pcm = { x: r.mono, sr: r.sampleRate }; }catch(e){ c.pcm = null; }
       return c.pcm; };
   }
   // Shubix AI: its calls, its question, its words and each clip's frames come from the app

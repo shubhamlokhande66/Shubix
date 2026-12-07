@@ -49,7 +49,8 @@ export type ClipFacts = { dur: number; w: number; h: number; size?: number; fps?
 export const PREVIEW_SIDE = 960;
 export function previewCopyOf(w: number, h: number, dur: number) {
   const long = Math.max(w, h);
-  if (long <= PREVIEW_SIDE * 1.15 || dur <= 0 || dur > 1200) return null;
+  // any length (a clip of an hour, 200 GB: 2026-12-07; 20 minutes before): the copy is written to a file, not held in memory
+  if (long <= PREVIEW_SIDE * 1.15 || dur <= 0) return null;
   const k = PREVIEW_SIDE / long, even = (v: number) => Math.max(2, Math.round((v * k) / 2) * 2);
   return { w: even(w), h: even(h), bitrate: 3_000_000 };
 }
@@ -57,9 +58,10 @@ export function previewCopyOf(w: number, h: number, dur: number) {
 export function editCopyOf(f: ClipFacts) {
   const long = Math.max(f.w, f.h), size = f.size ?? 0, rate = f.dur > 0 ? (size * 8) / f.dur : 0;
   const heavy = !!f.hdr || !!f.tenBit || !!f.chroma422 || variesFrameRate(f.times ?? []) || (f.fps ?? 0) > 31 || long > 3840 || (long > 1920 && (rate > 20_000_000 || !size));
-  if (!heavy || f.dur <= 0 || f.dur > 1200 || size > 8 * 1024 ** 3) return null;
+  // any length and size (20 minutes and 8 GB before 2026-12-07: a bigger clip got no copy and the phone played it raw)
+  if (!heavy || f.dur <= 0) return null;
   const k = Math.min(1, 1920 / long), even = (v: number) => Math.max(2, Math.round((v * k) / 2) * 2);
-  const b = size ? Math.max(1_500_000, Math.min(10_000_000, Math.floor(rate * 0.9), Math.floor((400 * 1024 ** 2 * 8) / f.dur))) : 8_000_000;
+  const b = size ? Math.max(3_000_000, Math.min(10_000_000, Math.floor(rate * 0.9), Math.floor((1200 * 1024 ** 2 * 8) / f.dur))) : 8_000_000;
   return { w: even(f.w), h: even(f.h), bitrate: b };
 }
 
@@ -185,9 +187,10 @@ export function createNativeEngine(io: NativeIo) {
     return job;
   }
   const url = (path: string, q = "") => `${io.base}/${path}?k=${io.key}${q}`;
-  /** a file's sound, read by the phone (SoundReader.kt); it fails when the file has none */
-  async function readSound(path: string) {
-    const res = await io.fetch(url("sound", `&p=${encodeURIComponent(path)}`));
+  /** a file's sound, read by the phone (SoundReader.kt); it fails when the file has none. `mono`: one channel, a long clip
+   * at a lower rate (a clip of an hour stays ~160 MB in the app, not 1.4 GB) */
+  async function readSound(path: string, mono = false) {
+    const res = await io.fetch(url("sound", `&p=${encodeURIComponent(path)}${mono ? "&mono=1" : ""}`));
     if (!res.ok) throw new Error("No sound");
     return pcmOf(await res.arrayBuffer());
   }
@@ -573,7 +576,7 @@ export function createNativeEngine(io: NativeIo) {
       // its frame rate as exported (an edit copy is 30 fps): Smooth slow-mo is for footage whose own pictures do not fill a slow part
       facts: { fps: path !== from ? 30 : facts.fps ?? 30 }, edFile: false });
     // reactions in the clip's own sound (cheers, laughs: video-engine reactions.ts), read once with the clip
-    try { const s = await readSound(from); src.reacts = reactionsOf(s.mono, s.sampleRate); } catch { src.reacts = []; }
+    try { const s = await readSound(from, true); src.reacts = reactionsOf(s.mono, s.sampleRate); } catch { src.reacts = []; }
     readBefore.set(c.name, src);
     return src;
   }
