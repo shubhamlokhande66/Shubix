@@ -140,3 +140,10 @@ first, finalised, then the computer.
 - Removed: the old Beat Reel row, the scattered Beat boards, the separate Popups board, Messages, the computer row (the
   computer row is built and waits, after the phones are final).
 - Changes from now on go into these boards. Built from scripts kept outside the repo (one source for both rows).
+
+## 10. New design on its own link (owner, 2026-12-08)
+
+The old redesign canvas (https://claude.ai/artifact/968EsMuXa5PYqDppm4n2jn) is back exactly as it was before
+2026-12-08 (Beat Reel row restored, the day's Beat boards taken off). The new flow-by-flow design is a separate canvas:
+**https://claude.ai/artifact/LoAgthhmnRU1tppnRxZMWA** ("Shubix flows"). One flow at a time, finalised before the next:
+Beat Sync first, Android row and website-phone row; the computer row after those are final.
