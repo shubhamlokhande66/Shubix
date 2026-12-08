@@ -55,6 +55,7 @@
   (`Studio`, `PhoneStudio`), Export sheet (`PopExport`), Reel ready (`AppDone`), Beat Reel on a computer (`BeatReel`).
   Correction: Shubix does have its own songs ("Shubix songs", Admin → Songs, `LibrarySongs` in the Android flow); they stay on the song screen.
 - Next: the owner's OK on the boards, then the build (website phone + computer, Android) on qa.
+- Next: mockup boards for screens 0-7 on all three, then the owner's OK, then the build.
 
 ## 6. Big clips without a hang (same day)
 
