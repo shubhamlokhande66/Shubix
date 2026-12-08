@@ -46,7 +46,15 @@
 - Done before (2026-12-04): home, menus, desktop Beat/Photo/Copy flow laid out as the mockups, making screen, Look chips,
   Smooth slow motion switch, Android home hero/tiles, Android tokens. Not done: Android screen layouts of the flow,
   Bricolage on Android, editor + export redesign, Android done screen, hi/mr for the rest.
-- Next: mockup boards for screens 0-7 on all three, then the owner's OK, then the build.
+- 2026-12-08: new canvas row "Beat Sync: from the tap to the export" (phone boards serve the website on a phone AND
+  the Android app, the same design): 1 Start (`BeatIntro`), 2 Your song (`BeatMusic`: choose a song, a video's sound,
+  recent songs, beats found live), 3 Adjust music (`BeatAdjust`: the part, sections, Match my clips, length),
+  4 Your clips (`BeatClips`: ready / reading / couldn't read / big clip copying, In my order / Mix, format, opening
+  text, credits line), 8 Exporting (`BeatExporting`: ring over the Reel, real stages, time left, Cancel), 7 Export on a
+  computer (`ExportDesk`). Kept from before: Shubix AI (`PhoneBeatAI`, `BeatReelAI`), Making (`AppMaking`), Studio
+  (`Studio`, `PhoneStudio`), Export sheet (`PopExport`), Reel ready (`AppDone`), Beat Reel on a computer (`BeatReel`).
+  The old `PhoneMake` board shows a song library (Trending, Bollywood) Shubix does not have: replaced by `BeatMusic`.
+- Next: the owner's OK on the boards, then the build (website phone + computer, Android) on qa.
 
 ## 6. Big clips without a hang (same day)
 
