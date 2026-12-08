@@ -73,3 +73,42 @@ hang, the Reel made right. Branch `fix/export-stream-storage` (commit `c55780e7`
 Gemini chat compared against: "Chrome Hang Solution" (the owner's Gemini, 2026-12-07). Everything there that fits Shubix
 is in; left out on purpose: a 30-60 s clip limit (the owner wants none), chunked upload (Shubix uploads only finished
 Reels), trimming without re-encoding (every Reel is re-drawn with its effects and texts).
+
+## 7. Every popup and message in the flow (from the code, 2026-12-08)
+
+Canvas boards: `FlowMap` (the whole journey left to right, each step with its popups and messages), `AndroidFlow`
+(9 Android screens with the status bar, ← back, Android dialog, snackbar), `DeskSteps` (computer: steps rail, clips,
+order bar, warnings), `Popups` (every popup: when, words, buttons; how one looks on computer / phone web / Android),
+`Messages` (every toast: done / info / warning / error). Words are copied from `components/studio/engine.ts`,
+`markup.ts` (web) and `app/create/[kind].tsx`, `app/editor.tsx`, `ExportScreen.tsx` (Android).
+
+How a popup looks: computer = in the middle, buttons on the right; website on a phone = rises from the bottom, buttons
+full width; Android = Android dialog, buttons on the right. Gold = main button, outlined = the other, red only to delete.
+✕ / outside tap = nothing happens, nothing charged. Messages: computer bottom middle, phone web top, Android snackbar.
+
+| Step | Popup (buttons) | Where |
+|---|---|---|
+| Open | Pick up where you left off? (Continue editing / Start a new Reel) | web |
+| Open | Continue where you left off? (Continue / Start new) | Android |
+| Clips, Back | Discard this Reel? (Discard Reel / Keep working) | both |
+| Clips, 2+ added | bar: Tap your clips in the order they should play: 1, 2, 3… (Keep as is) | web |
+| Make | Analysis not done (Continue / Not now / Discard Reel) | both |
+| Make | A clip could not be read (Continue without it / Go back) | both |
+| Make | Not enough clips (Add clips / Make a N s Reel) | both |
+| Make | How should we make your Reel? (Shubix AI · N credits or Get Shubix AI / Free edit / Top up credits) | web |
+| Make | Your first Shubix AI Reel is on us 🎉 · Shubix AI will edit this Reel (Use N credits) | web |
+| Make | Not enough credits (Get more credits) · Your Shubix AI credits are used up (Get credits / Free edit) | web |
+| Make | Not enough credits (Add more credits / Free edit or Go back) | Android |
+| Make again | You changed your Reel (Make new Reel / Keep old Reel) | web |
+| Make again | Make a new version? (Make new Reel · N credits / Open my last Reel) | Android |
+| Making | Shubix AI is not available right now (Retry / Close) | web |
+| Making | Your Reel could not be made (Retry / Close) | Android |
+| Studio | A small change · free / Change the whole Reel (Make the change or Use N credits / Cancel) | web |
+| Studio | Shubix AI is ready to make a professional Reel (Get a plan / Not now) · …ready, add credits (Add credits / Not now) | web |
+| Studio | Delete this shot? (Delete / Cancel) | Android |
+| Export | sheet: Quality 720p/1080p/4K, Frame rate 25/30/60, File name, Remove Watermark (Pro), Save to My Reels, Without the song (Export to phone / Export & save to My Reels) | both |
+| Done | Reel Exported! (Share / Open Instagram / Download / Copy caption / Make another Reel / Back to your Reel) | both |
+
+Differences between web and Android to decide in the build: the credits popups have different words and buttons, the
+web has the order bar, Android asks before deleting a shot, Android says "Make a new version?" where web says "You
+changed your Reel". The owner picks one wording for both.
