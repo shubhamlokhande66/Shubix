@@ -91,7 +91,10 @@ describe("browser editor preview proxies", () => {
     expect((long!.bitrate * 900) / 8).toBeLessThanOrEqual(1200 * MB);
     // any length and size gets a copy (an hour, 200 GB: 2026-12-07), its bitrate lowered for the length
     expect(editCopyPlan({ size: 200_000 * MB, width: 3840, height: 2160, duration: 3600 * 5 })).toMatchObject({ width: 1920, height: 1080, bitrate: 3_000_000 });
-    expect(previewProxyPlan({ size: 10_000 * MB, width: 3840, height: 2160, duration: 3600, fps: 30 })).toMatchObject({ width: 960, height: 540 });
+    // 10 GB in an hour of 4K is ~23 Mbps: heavy, so its 1080p edit copy (preview, reading and export all read it)
+    expect(previewProxyPlan({ size: 10_000 * MB, width: 3840, height: 2160, duration: 3600, fps: 30 })).toMatchObject({ width: 1920, height: 1080, forExport: true });
+    // a lighter hour of 4K (~11 Mbps) gets the 960p light copy for the preview
+    expect(previewProxyPlan({ size: 5_000 * MB, width: 3840, height: 2160, duration: 3600, fps: 30 })).toMatchObject({ width: 960, height: 540 });
     // odd sizes stay even
     expect(editCopyPlan({ size: 9 * MB, width: 1081, height: 1919, duration: 3 })).toMatchObject({ width: 1082, height: 1920 });
   });

@@ -61,6 +61,7 @@ const native = files ? createNativeEngine({
   clipDone: (name, ok, best) => clipRead?.(name, ok, best),
   readBytes: async (path, at, length) => { const h = new File(`file://${path}`).open(); try { h.offset = at; return h.readBytes(length); } finally { h.close(); } },
   tell: (text) => tell(text, "danger"),
+  freeSpace: () => ShubixVideo?.freeSpace?.() ?? -1,
   task: (state, id, title, detail, kind, p) => onTask({ event: "task", id, state, p: p ?? null, title, detail, kind: kind as TaskKind | undefined }),
 }) : null;
 

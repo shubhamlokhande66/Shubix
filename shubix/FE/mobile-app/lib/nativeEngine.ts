@@ -1,4 +1,5 @@
 import { safeMessage } from "@mobile/utils";
+import { freeBytes, shortOfRoom, videoBytes } from "./space";
 import { createHost, soundOf } from "../engine/brain/host";
 import { TR_DUR } from "@mobile/core/lib/shaders";
 import initial from "../engine/brain/initial-state.json";
@@ -16,6 +17,8 @@ export type NativeIo = { base: string; key: string; fetch: Fetch; /** the pause 
   ask?: (q: { title: string; text: string; list?: string[]; bal?: number | null; ok: string; no?: string; after?: number | null }) => Promise<boolean | null>;
   /** what Shubix is doing, in its words; an error when `err` */
   stat?: (text: string, err?: boolean) => void; spent?: () => void; tell?: (text: string) => void;
+  /** bytes free on the phone where copies are written (lib/space.ts); -1 unknown */
+  freeSpace?: () => number;
   /** one clip was read, or could not be */
   clipDone?: (name: string, ok: boolean, best?: number | null) => void;
   /** a step of the work popup */
@@ -560,6 +563,9 @@ export function createNativeEngine(io: NativeIo) {
     let path = from, W = w, H = h;
     if (photo) copies.push({ name: c.name, path, w, h, photo: dur });
     if (plan) {
+      // room for the copy first (lib/space.ts): one that does not fit stops halfway, and the clip would play its heavy original
+      const short = shortOfRoom(videoBytes(dur, plan.bitrate), freeBytes(io.freeSpace), "this clip");
+      if (short) throw new Error(short);
       const made = await io.fetch(url("copy", `${p}&w=${plan.w}&h=${plan.h}&fps=30&b=${plan.bitrate}`), { method: "POST" });
       if (made.ok) { path = (await made.json() as { path: string }).path; W = plan.w; H = plan.h; copies.push({ name: c.name, path, w: plan.w, h: plan.h }); }
     }
@@ -595,7 +601,9 @@ export function createNativeEngine(io: NativeIo) {
         io.task?.("progress", "clips", undefined, `Clip ${i + 1} of ${fresh.length}`, undefined, i / fresh.length);
         // a clip that cannot be read is named on its own card: the others go on
         try { const src = await readClip(fresh[i]); io.clipDone?.(fresh[i].name, true, PHOTO.test(fresh[i].name) ? null : bestMoment(src?.samples, src?.dur, src?.faces)); }
-        catch (e) { failed.push(fresh[i].name); lastError = e; io.clipDone?.(fresh[i].name, false); }
+        catch (e) { failed.push(fresh[i].name); lastError = e; io.clipDone?.(fresh[i].name, false);
+          // too little room on the phone (lib/space.ts): said in so many words, the card alone would not tell why
+          const m = e instanceof Error ? e.message : ""; if (m.startsWith("Not enough free space")) io.tell?.(m); }
         io.onProgress?.("clips", (i + 1) / fresh.length);
       }
       if (stops === g && !host.ES.sources.length && lastError) throw lastError;

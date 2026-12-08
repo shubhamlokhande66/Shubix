@@ -212,6 +212,14 @@ class ShubixVideoModule : Module() {
       }
       Unit
     }
+    // bytes free where the app writes its files (copies and smooth parts in cacheDir, the Reel in filesDir/exports): the
+    // smaller of the two, -1 when it cannot be read. Read before a clip's copy and before an export, so a phone with too
+    // little room hears it first and not when the file stops halfway
+    Function("freeSpace") {
+      val c = appContext.reactContext
+      if (c == null) -1.0
+      else runCatching { minOf(android.os.StatFs(c.cacheDir.path).availableBytes, android.os.StatFs(c.filesDir.path).availableBytes).toDouble() }.getOrDefault(-1.0)
+    }
     // a part of a clip played backwards, as its own file; the same part is made once (ReverseCopy.kt)
     AsyncFunction("reverseCopy") { uri: String, start: Double, end: Double, promise: Promise ->
       val c = appContext.reactContext ?: throw IllegalStateException("No app")
