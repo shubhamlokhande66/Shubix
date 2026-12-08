@@ -53,7 +53,7 @@
   text, credits line), 8 Exporting (`BeatExporting`: ring over the Reel, real stages, time left, Cancel), 7 Export on a
   computer (`ExportDesk`). Kept from before: Shubix AI (`PhoneBeatAI`, `BeatReelAI`), Making (`AppMaking`), Studio
   (`Studio`, `PhoneStudio`), Export sheet (`PopExport`), Reel ready (`AppDone`), Beat Reel on a computer (`BeatReel`).
-  The old `PhoneMake` board shows a song library (Trending, Bollywood) Shubix does not have: replaced by `BeatMusic`.
+  Correction: Shubix does have its own songs ("Shubix songs", Admin → Songs, `LibrarySongs` in the Android flow); they stay on the song screen.
 - Next: the owner's OK on the boards, then the build (website phone + computer, Android) on qa.
 
 ## 6. Big clips without a hang (same day)
@@ -112,3 +112,17 @@ full width; Android = Android dialog, buttons on the right. Gold = main button, 
 Differences between web and Android to decide in the build: the credits popups have different words and buttons, the
 web has the order bar, Android asks before deleting a shot, Android says "Make a new version?" where web says "You
 changed your Reel". The owner picks one wording for both.
+
+## 8. Song and its part on one screen (owner, 2026-12-08)
+
+> "Adjust music chi ji screen ahe ti Add your song madhe merged kar, so user ne audio add kela ki lagech to play,
+> select karu shakto kiti sec pasun kiti paryant pahije."
+
+Canvas board `SongPick` (Android + website on a phone, same design): A no song yet, B song just added (the card opens
+in place with the gold window on Shubix's best part, Start / End with − / +, Play this part, Reel length), C playing
+with the End handle moved (the length follows, 27 s → 32 s), D the same on the website on a phone. "Adjust music" stops
+being its own screen; the song bar on the clips screen comes back here. Open questions for the owner: End snaps to the
+nearest beat (recommended), and whether "Match the Reel to my clips" moves here.
+
+Rule: the owner sees and approves the design before any app code changes (code started early was reverted, kept as
+a patch outside the repo).
