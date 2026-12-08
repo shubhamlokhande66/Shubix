@@ -126,3 +126,17 @@ nearest beat (recommended), and whether "Match the Reel to my clips" moves here.
 
 Rule: the owner sees and approves the design before any app code changes (code started early was reverted, kept as
 a patch outside the repo).
+
+## 9. Canvas rearranged (owner, 2026-12-08)
+
+The owner: no new board for each change; one Beat Sync section, each platform end to end, popups inside the flow
+where they appear (a separate popups section confused). One platform pair at a time: Android + website on a phone
+first, finalised, then the computer.
+
+- Beat Sync section (where "Beat Reel" was): `BS-Android` and `BS-WebPhone`. Each is the flow left to right: Start,
+  Your song (empty), Your song (part chosen: Adjust music merged in), Your clips, Making, Editor, Export, Exporting,
+  Reel Exported!, and after each screen its scenarios on top of it: purple = popup (when, words, buttons), orange =
+  warning / message. Popups that one platform does not have today are left out of that row.
+- Removed: the old Beat Reel row, the scattered Beat boards, the separate Popups board, Messages, the computer row (the
+  computer row is built and waits, after the phones are final).
+- Changes from now on go into these boards. Built from scripts kept outside the repo (one source for both rows).
