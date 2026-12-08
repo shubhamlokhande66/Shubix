@@ -38,6 +38,9 @@ import { shapeInside, SHAPE_REACH } from './refread';
 import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS } from '@shubix/video-engine';
 import { onsetCurve, alignInSong, refineAlign } from './songAlign';
 import { Button, Chip } from "./ui";
+import { blobTarget, reserveHead } from '../../lib/blobTarget';
+import { diskTarget, diskFile, diskNameOf, sweepDisk } from '../../lib/disk/diskTarget';
+import { spaceLeft, shortOfRoom, videoBytes } from '../../lib/spaceLeft';
 import { createPreviewProxy, previewProxyPlan, probeVideo, editCopyPlan, convertOnServer, SERVER_CONVERT_MAX_BYTES, hasPicture } from '../../lib/previewProxy';
 import { isHidden, whenVisible, isReclaimed, titleProgress, titleDone, askToNotify, notifyDone, holdAwake, breathe, breatheSoon, stayAlive } from '../../lib/background';
 // was the page in the background at any time since `mark` (work that failed then is tried again when the page is back)
@@ -102,16 +105,22 @@ if(lifeBefore && !toPricingBefore && Date.now() - lifeBefore.at < 10*60e3 && loc
  * open) puts them back on the clips screen instead of starting over. Cleared at the next normal start. */
 const WIP = location.pathname.startsWith('/create');
 const wipGet = fp => idb('files', 'readonly', s => s.get('w:' + fp)).catch(() => null);
-function wipKeep(f){ if(WIP && f && typeof indexedDB !== 'undefined') idb('files', 'readwrite', s => s.put(f, 'w:' + fileFp(f))).catch(() => {}); }
+// A clip over KEEP_MAX is not kept here nor with a draft (putFile): keeping it writes the whole file into the browser's
+// storage a second time (ten 10 GB clips were 100 GB more, which no phone has, and minutes of writing that held the
+// phone). Such a clip is added again after a reload; the draft says so (openProject: "not kept on this phone").
+const KEEP_MAX = 1.5 * 1024 ** 3;
+const keepable = f => !!f && (f.size || 0) <= KEEP_MAX;
+function wipKeep(f){ if(WIP && keepable(f) && typeof indexedDB !== 'undefined') idb('files', 'readwrite', s => s.put(f, 'w:' + fileFp(f))).catch(() => {}); }
 function wipNote(p){ if(WIP) life({ wip: { ...(lifeNote.wip || {}), clips: [...$('clips').children].map(c => c.__src && fileFp(c.__src.file)).filter(Boolean), seq: seqOn, ...p } }); }
 async function wipRestore(w){
   const sf = w.song ? await wipGet(w.song) : null, cf = (await Promise.all((w.clips || []).map(wipGet))).filter(Boolean);
-  if(!sf && !cf.length) return;
+  if(!sf && !cf.length){ if((w.clips || []).length) setTimeout(() => { try{ notify('Your phone reloaded the page. Big clips (over 1.5 GB) are not kept: add your clips again.'); }catch(e){} }, 800); return; }
   if(w.seq === false) setSeq(false, false);
   if(sf) loadMusic(sf);
   if(cf.length) addVideos(cf, true);
   root.dispatchEvent(new CustomEvent('studio-restored'));
-  setTimeout(() => { try{ notify('Your phone reloaded the page: your song and clips are back.'); }catch(e){} }, 800);
+  const lost = (w.clips || []).length - cf.length;   // clips over 1.5 GB are not kept (wipKeep)
+  setTimeout(() => { try{ notify(lost > 0 ? 'Your phone reloaded the page: ' + lost + ' big clip' + (lost > 1 ? 's were' : ' was') + ' not kept (over 1.5 GB). Add ' + (lost > 1 ? 'them' : 'it') + ' again.' : 'Your phone reloaded the page: your song and clips are back.'); }catch(e){} }, 800);
 }
 if(WIP && !(lifeBefore && Date.now() - lifeBefore.at < 10*60e3)) queueMicrotask(() => idb('files', 'readwrite', s => s.getAllKeys()).then(keys => (keys || []).filter(k => String(k).startsWith('w:')).length && idb('files', 'readwrite', s => { keys.filter(k => String(k).startsWith('w:')).forEach(k => s.delete(k)); })).catch(() => {}));
 let exporting = false, expCancel = false;   // expCancel: Cancel export was tapped (the fast export stops at its next frame)
@@ -514,7 +523,8 @@ async function decodeAnyAudio(file){
 // lower rate (a half or a quarter: the line stays under ~160 MB), plenty for its voice, cheers and the mix. A small file,
 // or a browser without an audio decoder (an iPhone before iOS 26), is read as before; there a very long one is not read.
 const MONO_MAX = 40e6;   // samples
-async function clipMono(file){
+// `most`: the most samples the line may have (a lower rate for a longer clip: a half, a third ... at most an eighth)
+async function clipMono(file, most = MONO_MAX){
   const isVideo = /^video\//.test(file.type) || /\.(mov|mp4|m4v|3gp|webm|mkv)$/i.test(file.name);
   const whole = async () => { const b = await decodeAnyAudio(file), m = new Float32Array(b.length);
     for(let c=0;c<b.numberOfChannels;c++){ const d = b.getChannelData(c); for(let i=0;i<m.length;i++) m[i] += d[i]/b.numberOfChannels; }
@@ -529,8 +539,9 @@ async function clipMono(file){
       if(dur > 8*60) throw new Error('this long sound cannot be read on this device');
       return whole();
     }
-    const sr0 = track.sampleRate || 48000, k = dur*sr0 > MONO_MAX*2 ? 4 : dur*sr0 > MONO_MAX ? 2 : 1;
-    const parts = []; let n = 0, carry = 0, acc = 0, sr = sr0;
+    const sr0 = track.sampleRate || 48000, k = Math.min(8, Math.max(1, Math.ceil(dur*sr0 / most)));
+    // the line made once at its size (pieces gathered and joined at the end held it twice: a 300 MB peak for a long clip)
+    let x = new Float32Array(Math.max(1024, Math.ceil(dur*sr0/k) + 4096)), n = 0, carry = 0, acc = 0, sr = sr0;
     const it = new mb.AudioBufferSink(track).buffers();
     for(;;){
       let to; const r = await Promise.race([it.next(), new Promise(res=>{ to = setTimeout(()=>res(null), 8000); })]); clearTimeout(to);
@@ -538,15 +549,13 @@ async function clipMono(file){
       if(r.done) break;
       const b = r.value.buffer, ch = b.numberOfChannels, len = b.length, chans = []; sr = b.sampleRate / k;
       for(let c=0;c<ch;c++) chans.push(b.getChannelData(c));
-      const out = new Float32Array(Math.ceil((len + carry) / k)); let o = 0;
+      if(n + Math.ceil((len + carry) / k) + 1 > x.length){ const y = new Float32Array(Math.ceil(x.length * 1.25) + len); y.set(x.subarray(0, n)); x = y; }   // longer than its header said
       for(let i=0;i<len;i++){ let v = 0; for(let c=0;c<ch;c++) v += chans[c][i]; acc += v/ch;
-        if(++carry === k){ out[o++] = acc/k; acc = 0; carry = 0; } }
-      parts.push(o === out.length ? out : out.slice(0, o)); n += o;
+        if(++carry === k){ x[n++] = acc/k; acc = 0; carry = 0; } }
       { const b = breatheSoon(); if(b) await b; }
     }
     if(!n) throw new Error('no sound in this file');
-    const x = new Float32Array(n); let o = 0; for(const p of parts){ x.set(p, o); o += p.length; }
-    return { x, sr };
+    return { x: n === x.length ? x : x.subarray(0, n), sr };
   } finally { try{ input.dispose(); }catch(e){} }
 }
 // Choose song shows a spinner while the song is read and its beats found (a long song or a video takes seconds; the
@@ -1377,14 +1386,21 @@ const footageGuess = src => sources.reduce((t, s) => t + (s === src ? 0 : s.dur 
 const READ_AT_ONCE = IOS || /Android/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') ? 2 : 3;
 let readWait = [], reading = 0, readIdle = null, commitSeq = 0, commitNext = 0;
 const commitWait = new Map();
+// a big clip (over 1 GB: long 4K / HDR footage) is read alone on a phone: each makes its copy first, and two 4K HDR decodes
+// and encodes at once are more than an iPhone's memory and hardware take (the clips still all get read, one by one)
+const bigClip = j => !!(j && j.file && j.file.size > 1e9);
+let readingBig = 0;
 function pumpReads(){
-  while(reading < READ_AT_ONCE && readWait.length){
-    const job = readWait.shift(); reading++;
+  while(readWait.length && reading < (phoneLike() && (readingBig || bigClip(readWait[0])) ? 1 : READ_AT_ONCE)){
+    const job = readWait.shift(); reading++; if(bigClip(job)) readingBig++;
+    // the screen kept on while clips are read (a locked phone stops the page: an hour of footage would stop at each lock)
+    if(!wakeLock) holdScreen();
     Promise.resolve().then(() => {
       if(!clipsStopped) return readVideo(job);
       job.unread = true; const dd = job.card && job.card.querySelector('.dd'); if(dd) dd.textContent = 'Not analysed yet';
-    }).catch(()=>{}).then(() => { commitSkip(job); reading--; pending--; batchDone++; updateQ(); pumpReads(); });
+    }).catch(()=>{}).then(() => { commitSkip(job); reading--; if(bigClip(job)) readingBig--; pending--; batchDone++; updateQ(); pumpReads(); });
   }
+  if(!reading && !readWait.length && wakeLock && !exportBusy){ const w = wakeLock; wakeLock = null; w.release().catch(() => {}); }
   if(!reading && !readWait.length && readIdle){ const r = readIdle; readIdle = null; if(!pending) finishAdding(); r(); }
 }
 // a read clip joins the Reel's clips in the order it was added (its place waits for the clips before it)
@@ -1404,7 +1420,12 @@ function addVideos(files, restored = false){
   if(!fresh.length) return;
   // a lot of video at once (over 1.5 GB, about five minutes of 4K): said once, nothing held back. Every clip is read in
   // full, so the Reel stays as accurate; it only takes longer
-  { const gb = fresh.reduce((t, f) => t + (f.size || 0), 0) / 1024 ** 3; if(gb > 1.5 && !restored) notify('Big clips (' + gb.toFixed(1) + ' GB): reading them takes a few minutes. Keep this page open.'); }
+  { const gb = fresh.reduce((t, f) => t + (f.size || 0), 0) / 1024 ** 3;
+    if(gb > 1.5 && !restored) notify('Big clips (' + gb.toFixed(1) + ' GB): reading them ' + (gb > 20 ? 'can take an hour or more on a phone' : gb > 5 ? 'can take many minutes' : 'takes a few minutes') + '. Keep this page open and the screen on; nothing is lost if it takes long.'); }
+  // room on the device (lib/spaceLeft.ts): the clips up to 1.5 GB are kept with the Reel's draft and heavy ones get
+  // copies; clearly too little room is said now, not when a copy or the export stops halfway. Only warned: nothing held back
+  // (a kept clip and its copy; a big one only its copies: ~1.2 GB at most)
+  if(!restored){ const need = fresh.reduce((t, f) => t + (keepable(f) ? (f.size || 0) * 1.2 : 1.4e9), 0); spaceLeft().then(left => { const w = shortOfRoom(need, left); if(w){ notify(w); rlog('clips', 'Low storage at add', { needMb: Math.round(need/1e6), leftMb: Math.round((left || 0)/1e6) }, 'warn'); } }); }
   const jobs = fresh.map(f=>{ const j = makeCard(f); j.card.dataset.fp = fileKey(f); return j; });
   queueClips([...unreadClips(), ...jobs]);
   fresh.forEach(wipKeep);
@@ -1535,8 +1556,15 @@ const SCAN_V = 3;
 // the saved edit copies' version: 3 since 2026-12-01, when Android stopped refusing the copy's bitrate (until then the copy
 // was recorded live from the player and missed pictures: a Reel froze 4-5 frames and jumped); older ones are made again
 const EDIT_COPY_V = 3, LIGHT_COPY_V = 2;   // light (preview-only) copies come from the same maker: 2 since then too
-async function keptGet(pre, f){ if(typeof indexedDB === 'undefined' || !f) return null; try{ return await idb('files', 'readonly', s => s.get(pre + fileFp(f))) || null; }catch(e){ return null; } }
-function keptPut(pre, f, val){ if(typeof indexedDB === 'undefined' || !f) return Promise.resolve(); return idb('files', 'readwrite', s => s.put(val, pre + fileFp(f))).catch(e => { console.info('clip reading not kept:', e && e.message); }); }
+// A copy written onto the device's disk (lib/disk/diskTarget.ts) is kept by its name, not put into IndexedDB as well (that
+// wrote every copy a second time: ten 1 GB copies were 10 GB more on a phone); read back from the disk when wanted.
+async function keptGet(pre, f){ if(typeof indexedDB === 'undefined' || !f) return null;
+  try{ const r = await idb('files', 'readonly', s => s.get(pre + fileFp(f))) || null;
+    if(r && r.disk && !r.blob) r.blob = await diskFile(r.disk, r.mime || 'video/mp4');
+    return r; }catch(e){ return null; } }
+function keptPut(pre, f, val){ if(typeof indexedDB === 'undefined' || !f) return Promise.resolve();
+  const disk = val && diskNameOf(val.blob); if(disk) val = { ...val, blob: null, disk };
+  return idb('files', 'readwrite', s => s.put(val, pre + fileFp(f))).catch(e => { console.info('clip reading not kept:', e && e.message); }); }
 async function scanGet(src){
   const k = await keptGet('a:', src.file);
   if(!(k && k.v === SCAN_V && Math.abs((k.dur || 0) - (src.fullDur || src.dur)) < 0.05 && k.w === src.w && Array.isArray(k.samples) && k.samples.length)) return null;
@@ -1549,6 +1577,9 @@ async function keptSweep(){
   try{ const keys = await idb('files', 'readonly', s => s.getAllKeys()) || [], have = new Set(keys.filter(k => String(k).startsWith('f:')).map(k => String(k).slice(2)));
     const old = keys.filter(k => /^[avp]:/.test(String(k)) && !have.has(String(k).slice(2)));
     if(old.length) await idb('files', 'readwrite', s => { old.forEach(k => s.delete(k)); });
+    // the copies on the disk no draft keeps any more (a day old at least: one being made now is never taken)
+    const kept = new Set(); for(const k of keys.filter(k => /^p:/.test(String(k)) && !old.includes(k))){ const r = await idb('files', 'readonly', s => s.get(k)).catch(() => null); if(r && r.disk) kept.add(r.disk); }
+    await sweepDisk(kept);
   }catch(e){}
 }
 let previewBatchUi = null, previewBatchCompressed = 0, previewBatchDetected = 0;
@@ -7815,6 +7846,8 @@ async function fastExport(){
   const acodec = await inTime(mb.getFirstEncodableAudioCodec(mp4 ? ['aac', 'opus'] : ['opus'], AUD), 10000, null);
   if(!acodec){ console.warn('fast export: no audio encoder for', vcodec); return false; }
   console.info('fast export:', vcodec, acodec, W + 'x' + H, fps + ' fps');
+  // too little room for the finished Reel: said before it is made (it would stop near the end); only warned (lib/spaceLeft.ts)
+  { const need = videoBytes(dur, XQ[xq.res].bitrate * (fps > 30 ? 1.5 : 1)), w = shortOfRoom(need, await inTime(spaceLeft(), 3000, null)); if(w){ notify(w); rlog('export', 'Low storage at export', { needMb: Math.round(need/1e6) }, 'warn'); } }
   stopAll();
   recording = true; latencyOn = false; ['play','remix','export','cover'].forEach(id=>$(id).disabled=true);
   setCanvas(true, XQ[xq.res].scale); await captureLoop();   // export size; the loop-back frame at that size too
@@ -7848,13 +7881,21 @@ async function fastExport(){
       for(let c=0;c<2;c++) ab.copyToChannel(audio.getChannelData(Math.min(c, audio.numberOfChannels-1)).subarray(a,b), c);
       return ab; };
 
-    const output = new mb.Output({ format: mp4 ? new mb.Mp4OutputFormat({ fastStart: 'in-memory' }) : new mb.WebMOutputFormat(), target: new mb.BufferTarget() });
+    // An MP4 Reel is written out piece by piece (lib/blobTarget.ts), not held whole in the page: 'in-memory' kept every frame
+    // until the end and then copied the file once more (a long 4K Reel is hundreds of MB: an iPhone reloads a tab past
+    // ~1.5 GB, and the Reel was lost at 100%). Its index still goes at the front (Fast Start: it plays at once when shared):
+    // room is kept there for it ('reserve'), sized by the most pictures and sound packets the Reel can have. WebM (no
+    // H.264 encoder here: rare) is written as before.
+    const vMax = Math.round(dur*fps) + 2*fps + 60, aMax = Math.ceil(dur*50) + 200;
+    // (onto the device's disk where it can be, lib/disk/diskTarget.ts: an iPhone keeps Blobs in memory)
+    const xout = mp4 ? (await diskTarget(mb, 'reel')) ?? blobTarget(mb, reserveHead(vMax, audio ? aMax : 0)) : null;
+    const output = new mb.Output({ format: mp4 ? new mb.Mp4OutputFormat({ fastStart: 'reserve' }) : new mb.WebMOutputFormat(), target: xout ? xout.target : new mb.BufferTarget() });
     // each frame made into Rec. 709 limited-range video here (lib/videoColor.ts), not by the browser: its own made the colours
     // of the export differ from the preview (crushed blacks, stronger colours), and differently on each device
     const vs = new mb.VideoSampleSource({ codec: vcodec, bitrate: XQ[xq.res].bitrate * (fps > 30 ? 1.5 : 1), keyFrameInterval: 2 });
     const as = audio ? new mb.AudioBufferSource({ codec: acodec, bitrate: 256e3 }) : null;   // no sound at all: no audio track
-    output.addVideoTrack(vs, { frameRate: fps });
-    if(as) output.addAudioTrack(as);
+    output.addVideoTrack(vs, { frameRate: fps, maximumPacketCount: vMax });
+    if(as) output.addAudioTrack(as, { maximumPacketCount: aMax });
     await output.start();
 
     // Two decoders per clip (shots alternate between them), frames scaled to what the output needs (not the full 4K),
@@ -8038,7 +8079,7 @@ async function fastExport(){
     }
     if(quality.warnings.length) console.warn('Shubix export quality warnings:', quality.warnings);
     await output.finalize();
-    const blob = new Blob([output.target.buffer], {type: mp4 ? 'video/mp4' : 'video/webm'});
+    const blob = xout ? await xout.blob('video/mp4') : new Blob([output.target.buffer], {type: 'video/webm'});
     const name = fileTitle() + '.' + (mp4 ? 'mp4' : 'webm');   // the Reel's own name (Shubix 1, or what it was renamed to)
     const sh = saveFile(blob, name);
     tasks.done('export', 'Your Reel is ready · ' + (blob.size/1e6).toFixed(1) + ' MB');
@@ -8069,7 +8110,7 @@ $('fexpcancel')?.addEventListener('click', () => { if(!exportBusy) return; expCa
     inp.addEventListener('keydown', ev => { if(ev.key === 'Enter'){ ev.preventDefault(); close(true); } else if(ev.key === 'Escape'){ ev.preventDefault(); close(false); } }, SIG);
     inp.addEventListener('blur', () => close(true), SIG);
   } }
-document.addEventListener('visibilitychange', ()=>{ if(exportBusy && !document.hidden && !wakeLock) holdScreen(); }, SIG);
+document.addEventListener('visibilitychange', ()=>{ if((exportBusy || reading > 0) && !document.hidden && !wakeLock) holdScreen(); }, SIG);
 // the preview stops when the person goes to another tab or app (the song is WebAudio: pausing the page's videos alone keeps it playing)
 document.addEventListener('visibilitychange', ()=>{ if(isHidden() && playing && !recording) stopAll(); }, SIG);
 async function autoExport(cloud = false){
@@ -8984,7 +9025,10 @@ function voPcm(){ if(!vo) return null; if(au.vfx === 'none') return vo.pcm;
 async function clipPcm(si){
   const s = sources[si]; if(!s) return null; if(s.pcm !== undefined) return s.pcm;
   // read piece by piece into one mono line (clipMono: a long clip's sound never whole in stereo in the page)
-  try{ s.pcm = await clipMono(s.file).catch(e => { if(s.edFile && s.edAudio) return clipMono(new File([s.edFile], 'copy.' + (/webm/.test(s.edFile.type) ? 'webm' : 'mp4'), { type: s.edFile.type })); throw e; }); }catch(e){ s.pcm = null; }
+  // kept for the mix, one line per clip: on a phone all of them together stay under ~240 MB (ten hour-long clips at full
+  // rate were 1.5 GB, more than an iPhone gives a tab); a long clip's own sound is then kept at a lower rate
+  const most = phoneLike() ? Math.max(4e6, Math.floor(60e6 / Math.max(1, sources.length))) : MONO_MAX;
+  try{ s.pcm = await clipMono(s.file, most).catch(e => { if(s.edFile && s.edAudio) return clipMono(new File([s.edFile], 'copy.' + (/webm/.test(s.edFile.type) ? 'webm' : 'mp4'), { type: s.edFile.type })); throw e; }); }catch(e){ s.pcm = null; }
   return s.pcm;
 }
 const csVoiced = e => !!(e.cs && (e.cs.vol > 0 || (e.cs.kx || []).some(k => k.vol > 0)));   // the shot's own sound plays (its volume, or a volume keyframe)
@@ -9542,7 +9586,7 @@ function editOf(){
 }
 function stateOf(){
   return { kind, song: song && song.file ? { fp: fileFp(song.file), name: song.name } : null, sec: { len: sec.len, auto: sec.auto, start: sec.start },
-    clips: sources.map(s => ({ fp: fileFp(s.file), name: s.name })),
+    clips: sources.map(s => ({ fp: fileFp(s.file), name: s.name, ...(keepable(s.file) ? {} : { big: true }) })),
     settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, capAi, capPlan, capPlanKey, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, reelId, aiOk: !!reelId && aiReel === reelId, chatUsed },
     overlays: overlays.map(o => { const c = { ...o }; delete c.box; return c; }),
     lmedia: lmedia.map(M => FILLS.includes(M.kind) ? { fill: M.kind, name: M.name } : ({ fp: fileFp(M.file), name: M.name })), layers: lyOf(),
@@ -9584,7 +9628,7 @@ function aiRestoreSaved(a, made){
   for(const [k, v] of a.song || []) songPace.set(k, v);
   for(const [k, v] of a.dir || []) dirCache.set(k, v);
 }
-async function putFile(f){ const k = 'f:' + fileFp(f); if(await idb('files', 'readonly', s => s.getKey(k)) === undefined) await idb('files', 'readwrite', s => s.put(f, k)); }
+async function putFile(f){ if(!keepable(f)) return; const k = 'f:' + fileFp(f); if(await idb('files', 'readonly', s => s.getKey(k)) === undefined) await idb('files', 'readwrite', s => s.put(f, k)); }
 function thumbOf(){ if(!edit.length) return ''; const c = document.createElement('canvas'), H = 240, W = Math.round(H*out.width/out.height); c.width = W; c.height = H; c.getContext('2d').drawImage(out, 0, 0, W, H); try{ return c.toDataURL('image/jpeg', 0.7); }catch(e){ return ''; } }
 let saving = false;
 async function saveProject(st, sig){
@@ -9721,7 +9765,7 @@ async function openProject(id){
     redrawFrame();
     const missing = (st.clips || []).length - clips.length + (st.song && !sf ? 1 : 0);
     const unreadable = (st.clips || []).length - sources.length;
-    say(missing ? missing + ' file(s) of this Reel are no longer on this phone' : unreadable ? unreadable + ' clip(s) could not be read on this device' : 'Opened "' + p.name + '" · saved on this phone');
+    say(missing ? missing + ' file(s) of this Reel are no longer on this phone' + ((st.clips || []).some(c => c.big) ? ' (clips over 1.5 GB are not kept with drafts: add them again)' : '') : unreadable ? unreadable + ' clip(s) could not be read on this device' : 'Opened "' + p.name + '" · saved on this phone');
   }catch(err){ console.warn('project not opened:', err); say('This Reel could not be opened.'); notify('This Reel could not be opened.', 'err'); }
   // (decided = made: a draft never made asks again on Make Reel, Free edit or Shubix AI)
   finally{ if(keepSaved && edit.length && savedMade) aiDoneSig = inputSig(); lastSig = JSON.stringify(stateOf()); restoring = false; root.classList.remove('opening');

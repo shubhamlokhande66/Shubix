@@ -10,6 +10,7 @@
 import { isHidden, nap, whenVisible } from "./background";
 import { i420Of, REC709 } from "./videoColor";
 import { blobTarget } from "./blobTarget";
+import { diskTarget } from "./disk/diskTarget";
 
 export const PREVIEW_MAX_SIDE = 960;
 export const PREVIEW_BITRATE = 2_000_000;
@@ -198,8 +199,9 @@ async function playerToEncoder(file: File, plan: PreviewProxyPlan, onProgress?: 
     await loadVideo(video);
     const dur = video.duration; if (!Number.isFinite(dur) || dur <= 0) return null;
     const mp4 = vcodec === "avc";
-    // an MP4 copy is written out piece by piece (lib/blobTarget.ts: not held whole in the page, an iPhone reloads past ~1.5 GB)
-    const out = mp4 ? blobTarget(mb) : null;
+    // an MP4 copy is written out piece by piece, onto the device's disk (lib/disk/diskTarget.ts: an iPhone keeps a Blob in
+    // memory) or, where that cannot be, into Blobs (lib/blobTarget.ts): never held whole in the page
+    const out = mp4 ? (await diskTarget(mb, "copy")) ?? blobTarget(mb) : null;
     const output = new mb.Output({ format: mp4 ? new mb.Mp4OutputFormat({ fastStart: false }) : new mb.WebMOutputFormat(), target: out ? out.target : new mb.BufferTarget() });
     const vs = new mb.VideoSampleSource({ codec: vcodec, bitrate: plan.bitrate, keyFrameInterval: KEY_EVERY });
     const fps = plan.fps || EDIT_FPS, step = 1 / fps;
@@ -250,7 +252,7 @@ async function playerToEncoder(file: File, plan: PreviewProxyPlan, onProgress?: 
     if (!slot) return null;
     await output.finalize();
     onProgress?.(1);
-    if (out) return out.blob("video/mp4");
+    if (out) return await out.blob("video/mp4");
     const buf = (output.target as InstanceType<typeof mb.BufferTarget>).buffer;
     return buf ? new Blob([buf], { type: "video/webm" }) : null;
   } finally {
@@ -361,8 +363,9 @@ export async function createPreviewProxy(
           const mp4 = vcodec === "avc";
           const acodec = mp4 ? (await mb.canEncodeAudio("aac") ? "aac" as const : await mb.canEncodeAudio("opus") ? "opus" as const : null)
             : await mb.canEncodeAudio("opus") ? "opus" as const : null;
-          // an MP4 copy is written out piece by piece (lib/blobTarget.ts), not held whole in the page's memory
-          const out = mp4 ? blobTarget(mb) : null;
+          // an MP4 copy is written out piece by piece onto the device's disk (lib/disk/diskTarget.ts), else into Blobs
+          // (lib/blobTarget.ts): never held whole in the page's memory
+          const out = mp4 ? (await diskTarget(mb, "copy")) ?? blobTarget(mb) : null;
           const output = new mb.Output({
             format: mp4 ? new mb.Mp4OutputFormat({ fastStart: false }) : new mb.WebMOutputFormat(),
             target: out ? out.target : new mb.BufferTarget(),
@@ -383,7 +386,7 @@ export async function createPreviewProxy(
           if (conversion.isValid && video) {
             conversion.onProgress = progress => onProgress?.(progress);
             await conversion.execute();
-            const made = out ? out.blob("video/mp4") : (() => { const b = (output.target as InstanceType<typeof mb.BufferTarget>).buffer; return b ? new Blob([b], { type: "video/webm" }) : null; })();
+            const made = out ? await out.blob("video/mp4") : (() => { const b = (output.target as InstanceType<typeof mb.BufferTarget>).buffer; return b ? new Blob([b], { type: "video/webm" }) : null; })();
             if (made && made.size < file.size * (plan.forExport ? 1.5 : 0.9)) return { blob: made, plan };
           }
         }
