@@ -77,7 +77,7 @@ function Chat({ root, s, place, close }: ChatProps) {
     if (bar && !bar.classList.contains("open")) press(root, "#asktoggle");   // opens the box with its messages in it
     const keep = setTimeout(() => scrollTo({ top: y, behavior: "instant" }), 120);   // (the box scrolls itself into view: here it is already)
     const inp = root.querySelector<HTMLInputElement>("#askin"), was = inp?.placeholder ?? "";
-    if (inp) inp.placeholder = place === "song" ? "Tell Shubix AI…" : "Tell Shubix AI how it should feel…";
+    if (inp) inp.placeholder = "Tell Shubix AI, or type / for commands";
     const t = setTimeout(() => inp?.focus({ preventScroll: true }), 80);
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     addEventListener("keydown", key);

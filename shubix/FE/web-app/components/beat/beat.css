@@ -180,12 +180,19 @@
 .bx-askslot #chatlog { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 0 !important; max-height: none !important; background: none !important; border: 0 !important; }
 .bx-askslot #chatlog p { max-width: 88%; margin: 0; padding: 9px 12px; font-size: 13px; line-height: 1.45; color: var(--bx-fg); }
 .bx-askslot #chatlog p.me { align-self: flex-end; border-radius: 15px 15px 5px 15px; background: var(--bx-gold-grad); color: var(--bx-on-gold); font-weight: 600; }
-.bx-askslot .askfield { display: flex !important; align-items: center; gap: 8px; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+.bx-askslot .askfield { position: relative; display: flex !important; align-items: center; gap: 8px; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
 .bx-askslot #askin { flex: 1; min-width: 0; height: 44px; border-radius: 14px; padding: 0 14px; border: 1px solid var(--bx-line) !important; background: var(--bx-soft) !important; color: var(--bx-fg); font: 500 13.5px var(--font-body), sans-serif; outline: none; }
 .bx-askslot #askin:focus { border-color: var(--bx-gold) !important; }
-.bx-askslot .askfield button { width: 44px !important; height: 44px !important; border-radius: 14px !important; display: grid !important; place-items: center; background: var(--bx-soft) !important; color: var(--bx-fg) !important; }
-.bx-askslot .askfield button[type="submit"] { background: var(--bx-gold-grad) !important; color: var(--bx-on-gold) !important; }
-.bx-askslot .askfield button[hidden] { display: none !important; }
+.bx-askslot .askfield > button { width: 44px !important; height: 44px !important; border-radius: 14px !important; display: grid !important; place-items: center; background: var(--bx-soft) !important; color: var(--bx-fg) !important; }
+.bx-askslot .askfield > button[type="submit"] { background: var(--bx-gold-grad) !important; color: var(--bx-on-gold) !important; }
+.bx-askslot .askfield > button[hidden] { display: none !important; }
+/* the studio's commands list (type /): above the box here, as the chips are under it */
+.bx-askslot .slashmenu.down { top: auto !important; bottom: calc(100% + 6px) !important; }
+.bx-askslot .slashmenu { max-height: min(176px, 32dvh) !important; z-index: 4 !important; overscroll-behavior: contain; }   /* (inside the chat: never over the site's top bar) */
+.bx-askslot .slashmenu { background: var(--bx-sheet) !important; border-color: var(--bx-line2) !important; color: var(--bx-fg); box-shadow: 0 14px 40px -12px rgba(0, 0, 0, .45); }
+.bx-askslot .slashmenu button { color: var(--bx-fg) !important; border-radius: 10px !important; }
+.bx-askslot .slashmenu button.on, .bx-askslot .slashmenu button:hover { background: rgba(var(--bx-gold-rgb), .14) !important; }
+.bx-askslot .slashmenu small { color: var(--bx-muted) !important; }
 .bx-cchips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
 .bx-cchips .bx-chip { white-space: nowrap; flex: none; }
 
