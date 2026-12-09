@@ -514,7 +514,13 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const fxh = FXH * dpr, W = Math.round(lanes.clientWidth * dpr), H = Math.round(rul + fxh + gap + rows.reduce((a, b) => a + b, 0) + gap * 3);
     if (lanes.width !== W) lanes.width = W; if (lanes.height !== H) { lanes.height = H; lanes.style.height = H / dpr + "px"; }
     const g = lanes.getContext("2d")!; g.clearRect(0, 0, W, H);
-    const ink = css("--foreground", "#f6f4ff"), muted = css("--muted", "#a3a1c9"), acc = css("--accent", "#b05cff"), chip = css("--surface-2", "#1c1c3f");
+    // the new editor on a computer (.edx): the Beat Sync boards' colours (texts violet, the song green, the voice cyan,
+    // the chosen shot in gold with its handles, each shot's length on it); the old editor keeps its own
+    const ex = root.classList.contains("edx") && matchMedia("(min-width: 1024px)").matches, exLight = document.documentElement.dataset.theme === "light";
+    const EXC = { gold: exLight ? "#8f600c" : "#ebc66e", text: "rgba(139,108,255,.42)", textLine: "rgba(139,108,255,.75)", textInk: exLight ? "#3f2f9e" : "#e6deff",
+      song: "rgba(46,230,176,.16)", songLine: "rgba(46,230,176,.45)", songBars: exLight ? "rgba(21,128,61,.55)" : "rgba(46,230,176,.55)", songInk: exLight ? "#14532d" : "#9ff3d8",
+      voice: "rgba(47,214,240,.2)", voiceLine: "rgba(47,214,240,.55)", voiceBars: "rgba(47,214,240,.75)" };
+    const ink = css("--foreground", "#f6f4ff"), muted = css("--muted", "#a3a1c9"), acc = css("--accent", "#b05cff"), chip = ex ? (exLight ? "rgba(0,0,0,.04)" : "rgba(255,255,255,.04)") : css("--surface-2", "#1c1c3f");
     const pps = (W - lab) / (D / zoom); // pixels per second
     const X = (t: number) => lab + (t - t0) * pps;
     g.font = `${11 * dpr}px system-ui, sans-serif`; g.textBaseline = "middle";
@@ -613,14 +619,18 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
         g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(x0, y, x1 - x0, h);
         g.restore();
       }
-      if (k === cur || (trim && k === trim.i)) { g.lineWidth = 2 * dpr; g.strokeStyle = acc; g.stroke(); }
+      if (ex && k === sel) { g.lineWidth = 2.5 * dpr; g.strokeStyle = EXC.gold; rr(x0, y, x1 - x0, h, 5 * dpr); g.stroke();
+        const hw = 8 * dpr; g.fillStyle = EXC.gold; rr(x0 - hw + 2 * dpr, y, hw, h, 4 * dpr); g.fill(); rr(x1 - 2 * dpr, y, hw, h, 4 * dpr); g.fill();
+        g.fillStyle = "rgba(10,9,16,.6)"; g.fillRect(x0 - hw / 2 - dpr, y + h * 0.32, 1.5 * dpr, h * 0.36); g.fillRect(x1 + hw / 2 - 2 * dpr, y + h * 0.32, 1.5 * dpr, h * 0.36); }
+      else if (k === cur || (trim && k === trim.i)) { g.lineWidth = 2 * dpr; g.strokeStyle = ex ? "rgba(255,255,255,.55)" : acc; g.stroke(); }
       // as the design: where the shot starts in a small dark chip at the top left, a play mark at the bottom right
       const vis = x1 - Math.max(x0, lab);
       if (vis > 24 * dpr) { g.save(); rr(x0, y, x1 - x0, h, 5 * dpr); g.clip();
-        const lx = Math.max(x0, lab) + 4 * dpr, txt = vis > 44 * dpr ? mmss(a) : String(k + 1);
+        const lx = Math.max(x0, lab) + 4 * dpr, txt = ex ? (b - a).toFixed(1) + "s" : vis > 44 * dpr ? mmss(a) : String(k + 1);
         g.font = `700 ${8.5 * dpr}px ui-monospace, SFMono-Regular, Menlo, monospace`; const tw = g.measureText(txt).width + 8 * dpr;
-        g.fillStyle = "rgba(0,0,0,.42)"; rr(lx, y + 4 * dpr, tw, 13 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#fff"; g.fillText(txt, lx + 4 * dpr, y + 10.5 * dpr);
-        if (vis > 56 * dpr && x1 - 14 * dpr > lab) { const px = x1 - 12 * dpr, py = y + h - 11 * dpr; g.beginPath(); g.moveTo(px, py - 4 * dpr); g.lineTo(px + 6 * dpr, py); g.lineTo(px, py + 4 * dpr); g.closePath(); g.fillStyle = "rgba(255,255,255,.9)"; g.fill(); }
+        if (ex) { g.font = `800 ${9 * dpr}px Manrope, system-ui, sans-serif`; g.fillStyle = "#fff"; g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 4 * dpr; g.fillText(txt, lx, y + h - 8 * dpr); g.shadowBlur = 0; }
+        else { g.fillStyle = "rgba(0,0,0,.42)"; rr(lx, y + 4 * dpr, tw, 13 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#fff"; g.fillText(txt, lx + 4 * dpr, y + 10.5 * dpr); }
+        if (!ex && vis > 56 * dpr && x1 - 14 * dpr > lab) { const px = x1 - 12 * dpr, py = y + h - 11 * dpr; g.beginPath(); g.moveTo(px, py - 4 * dpr); g.lineTo(px + 6 * dpr, py); g.lineTo(px, py + 4 * dpr); g.closePath(); g.fillStyle = "rgba(255,255,255,.9)"; g.fill(); }
         g.font = `${11 * dpr}px system-ui, sans-serif`; g.restore(); }
       // speed: a small box at the bottom left
       if (e.sp && e.sp.label && e.sp.label !== "1×" && x1 - Math.max(x0, lab) > 56 * dpr) tag(Math.max(x0, lab) + 4 * dpr, y + h - 16 * dpr, x1 - Math.max(x0, lab) - 8 * dpr, 13 * dpr, "⏱ " + e.sp.label, "rgba(0,0,0,.55)");
@@ -661,7 +671,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       g.lineWidth = 2.5 * dpr; g.strokeStyle = acc; rr(gx, y - 6 * dpr, w, h + 12 * dpr, 7 * dpr); g.stroke();
     }
     y += rows[0] + gap;
-    const bar = (a: number, b: number, s: string, col: string, h: number) => track(() => { const x0 = X(a), x1 = X(b); g.fillStyle = col; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, h); g.clip(); g.fillStyle = "#fff"; g.fillText(s, Math.max(x0, lab) + 6 * dpr, y + h / 2); g.restore(); });
+    const bar = (a: number, b: number, s: string, col: string, h: number) => track(() => { const x0 = X(a), x1 = X(b); g.fillStyle = ex ? EXC.text : col; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); if (ex) { g.lineWidth = dpr; g.strokeStyle = EXC.textLine; g.stroke(); } g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, h); g.clip(); g.fillStyle = ex ? EXC.textInk : "#fff"; g.fillText(s, Math.max(x0, lab) + 6 * dpr, y + h / 2); g.restore(); });
     label("Text", rows[1], "T");
     if (st.hook) bar(0, Math.min(D, 2.2), "T  " + st.hook, "#9b7443", rows[1]);
     st.overlays.forEach((o, i) => { const a0 = o.all ? 0 : o.t0, b0 = o.all ? D : o.t1; bar(a0, b0, (o.emoji ? "" : "T  ") + o.text, acc, rows[1]);
@@ -672,8 +682,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     label("Voice", rows[2], "◉");
     // the voice, as the design: a light teal band of short bars, its name on it
     if (st.vo || st.kind === "talk") track(() => { const h = rows[2], x0 = X(0), x1 = X(D), mid = y + h / 2;
-      g.fillStyle = "rgba(95,148,136,.22)"; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); g.lineWidth = dpr; g.strokeStyle = "rgba(95,148,136,.45)"; g.stroke();
-      g.fillStyle = "rgba(95,148,136,.75)"; for (let px = Math.max(lab, x0) + 6 * dpr, i = 0; px < Math.min(W, x1) - 4 * dpr; px += 5 * dpr, i++) { const hh = (0.25 + Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.37)) * 0.6) * (h / 2 - 3 * dpr); g.fillRect(px, mid - hh, 2 * dpr, hh * 2); }
+      g.fillStyle = ex ? EXC.voice : "rgba(95,148,136,.22)"; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); g.lineWidth = dpr; g.strokeStyle = ex ? EXC.voiceLine : "rgba(95,148,136,.45)"; g.stroke();
+      g.fillStyle = ex ? EXC.voiceBars : "rgba(95,148,136,.75)"; for (let px = Math.max(lab, x0) + 6 * dpr, i = 0; px < Math.min(W, x1) - 4 * dpr; px += 5 * dpr, i++) { const hh = (0.25 + Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.37)) * 0.6) * (h / 2 - 3 * dpr); g.fillRect(px, mid - hh, 2 * dpr, hh * 2); }
       g.font = `600 ${10 * dpr}px system-ui, sans-serif`; g.fillStyle = ink; g.fillText(st.kind === "talk" ? "Your voice · pauses cut" : "Voiceover", Math.max(x0, lab) + 6 * dpr, mid); g.font = `${11 * dpr}px system-ui, sans-serif`; });
     y += rows[2] + gap;
     label("Music", rows[3], "♫");
@@ -682,9 +692,9 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       const h = rows[3], mid = y + h / 2, pk = songPeaks(st.audio);
       track(() => {
         // as the design: a warm band with a border, the song's loudness as thin spaced bars, the name at the top left
-        g.fillStyle = chip; rr(X(0), y + dpr, X(D) - X(0), h - 2 * dpr, 5 * dpr); g.fill();
-        g.save(); g.globalAlpha = 0.16; g.fillStyle = acc; g.fill(); g.restore(); g.lineWidth = dpr; g.strokeStyle = line; g.stroke();
-        g.save(); g.globalAlpha = 0.6; g.fillStyle = acc;
+        g.fillStyle = ex ? EXC.song : chip; rr(X(0), y + dpr, X(D) - X(0), h - 2 * dpr, 5 * dpr); g.fill();
+        if (!ex) { g.save(); g.globalAlpha = 0.16; g.fillStyle = acc; g.fill(); g.restore(); } g.lineWidth = dpr; g.strokeStyle = ex ? EXC.songLine : line; g.stroke();
+        g.save(); g.globalAlpha = ex ? 1 : 0.6; g.fillStyle = ex ? EXC.songBars : acc;
         const bw = 2 * dpr, bs = 4 * dpr, wmid = mid + 4 * dpr, wh = h / 2 - 9 * dpr;
         for (let px = Math.max(lab, X(0)) + 2 * dpr; px < Math.min(W, X(D)) - bw; px += bs) {
           const a = Math.max(0, Math.floor((t0 + (px - lab) / pps) / PEAK_DT)), b = Math.min(pk.length, Math.ceil((t0 + (px + bs - lab) / pps) / PEAK_DT));
@@ -692,11 +702,11 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
           const hh = Math.max(dpr, m * wh); g.fillRect(px, wmid - hh, bw, hh * 2);
         }
         g.restore();
-        g.fillStyle = acc;
+        g.fillStyle = ex ? EXC.gold : acc;
         for (const bt of st.beats) if (bt >= t0 && bt <= t0 + D / zoom) g.fillRect(Math.round(X(bt)), y + h - 5 * dpr, dpr, 3 * dpr);
         g.font = `600 ${10 * dpr}px system-ui, sans-serif`;
         const nm = "♪ " + st.songName + (muted0() ? "  ·  muted" : ""), nx = Math.max(X(0), lab) + 6 * dpr, nw = Math.min(g.measureText(nm).width + 4 * dpr, W - nx - 4 * dpr);
-        g.save(); g.beginPath(); g.rect(nx, y, nw, h); g.clip(); g.fillStyle = ink; g.fillText(nm, nx, y + 10 * dpr); g.restore();
+        g.save(); g.beginPath(); g.rect(nx, y, nw, h); g.clip(); g.fillStyle = ex ? EXC.songInk : ink; g.fillText(nm, nx, y + 10 * dpr); g.restore();
         if (muted0()) { g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(Math.max(X(0), lab), y + dpr, X(D) - Math.max(X(0), lab), h - 2 * dpr); }
         g.font = `${11 * dpr}px system-ui, sans-serif`;
       });
@@ -705,7 +715,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     // the playhead: a line through every track and a marker on the ruler
     if (now >= t0 && now <= t0 + D / zoom) {
       // as the design: a thin line through every track with a dot on the ruler
-      const px = Math.round(X(now)); g.fillStyle = css("--accent-hover", acc); g.fillRect(px - 0.75 * dpr, rul - 6 * dpr, 1.5 * dpr, H);
+      const px = Math.round(X(now)); g.fillStyle = ex ? ink : css("--accent-hover", acc); g.fillRect(px - 0.75 * dpr, rul - 6 * dpr, 1.5 * dpr, H);
       g.beginPath(); g.arc(px, rul - 6 * dpr, 4 * dpr, 0, 7); g.fill();
     }
   };
