@@ -31,6 +31,8 @@ export interface StudioSnapshot {
   clips: ClipSummary;
   /** the clips one after another as added, or the best moments of all mixed (engine.ts #seq) */
   order: "order" | "mix";
+  /** Shubix's opening words on the Reel (engine.ts autoHook, #htext): on (Auto) or off (None) */
+  hook: boolean;
   /** the Videos / Photos / Mix tab the studio is on */
   media: "videos" | "photos" | "mix";
   /** Making your Reel: from Make until the Reel opens (flow.ts data-fhold); each step's state (the studio-task events),
@@ -42,7 +44,7 @@ export interface StudioSnapshot {
 
 type Studio = { aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; len: number; auto: boolean; whole: number }; part?: { drops: number[] }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
 
-const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, clips: summarizeClips([]), order: "order", media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null } };
+const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null } };
 
 export function createStudioStore(root: HTMLElement) {
   const $ = (id: string) => root.querySelector<HTMLElement>("#" + id);
@@ -96,6 +98,7 @@ export function createStudioStore(root: HTMLElement) {
         return { on, tasks: { ...tasks }, credit: root.dataset.fcredit ?? "", left, acts };
       })(),
       order: root.querySelector('#seq [data-q="mix"]')?.getAttribute("aria-pressed") === "true" ? "mix" : "order",
+      hook: root.querySelector('#htext [data-h="auto"]')?.getAttribute("aria-pressed") === "true",
       ai: (() => { const p = st?.aiPrice?.(); return p ? { on: p.on, cost: p.cost || 0, chat: p.chat || 0, balance: p.balance } : EMPTY.ai; })(),
     };
   };
@@ -114,7 +117,7 @@ export function createStudioStore(root: HTMLElement) {
     watch.observe(root, { attributes: true, attributeFilter: ["class", "data-fstep", "data-fkind", "data-fsec", "data-fhold", "data-fcredit"] });
     const clips = $("clips"); if (clips) watch.observe(clips, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     const pick = $("mpick"); if (pick) watch.observe(pick, { attributes: true, attributeFilter: ["class"] });
-    for (const id of ["seq", "ftabs", "slen"]) { const el = $(id); if (el) watch.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] }); }
+    for (const id of ["seq", "ftabs", "slen", "htext"]) { const el = $(id); if (el) watch.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] }); }
     const box = root.querySelector(":scope > [data-tasks]"); if (box) watch.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "hidden"], characterData: true });
     for (const id of ["mbpm", "mdur", "mbeatcount"]) { const el = $(id); if (el) watch.observe(el, { childList: true, characterData: true, subtree: true }); }
   };

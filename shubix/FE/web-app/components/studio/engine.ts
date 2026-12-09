@@ -1884,7 +1884,9 @@ async function readVideo(src){
     const nf = src.faces.filter(f=>f.n>0).length, shs = src.samples.map(s=>s.sh).sort((a,b)=>a-b);
     src.shMed = shs[Math.floor(shs.length/2)] || 1;
     src.bestAt = bestMoment(src.samples, src.dur, src.faces);   // its card: "Best moment 0:04" (Shared/video-engine bestMoment.ts)
-    dd.textContent = fmt(src.dur).replace(/\.\d+$/, '') + ' · ' + (src.w >= src.h ? 'Landscape' : 'Portrait') + ' · ' + (bestMomentWords(src.bestAt) || 'Ready');
+    // (the new Beat Sync screens, root.bnew, write it short as their design does: "Ready · best 0:04")
+    dd.textContent = root.classList.contains('bnew') ? ['Ready', (bestMomentWords(src.bestAt) || '').replace(/^Best moment/i, 'best')].filter(Boolean).join(' · ')
+      : fmt(src.dur).replace(/\.\d+$/, '') + ' · ' + (src.w >= src.h ? 'Landscape' : 'Portrait') + ' · ' + (bestMomentWords(src.bestAt) || 'Ready');
     dd.dataset.st = 'ok'; dd.dataset.len = fmt(src.dur).replace(/\.\d+$/, ''); setClipStatus(src,'ready','Video analysed · '+src.w+' × '+src.h+' · '+fmt(src.dur));
     src.els = [lazyPlayer(src.url), lazyPlayer(src.url), lazyPlayer(src.url)];
     commitSource(src);

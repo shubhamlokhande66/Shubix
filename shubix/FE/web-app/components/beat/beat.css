@@ -340,3 +340,9 @@ html:has(.brs.bmaking) { overflow: visible !important; }
   .bx-song, .bx-main > .bx-add, .bx-main > .bx-row, .bx-recent { max-width: 760px; }
   .bx-main:has(.bx-song), .bx-main:has(> .bx-add) { padding: 26px 60px; }
 }
+
+/* Your clips: the Your Reel box (clip order, opening text) and the song bar's Change */
+.bx-reelbox { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: var(--bx-card); border: 1px solid var(--bx-line); }
+.bx-reelbox .bx-optrow b { font-size: 13.5px; }
+.bx-reelbox .bx-chip { height: 30px; }
+.bx-songbar .bx-change { color: var(--bx-muted); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
