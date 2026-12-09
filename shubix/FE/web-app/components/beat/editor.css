@@ -1,0 +1,138 @@
+/* The editor as the Beat Sync boards draw it on a computer ("Shubix flows: Beat Sync", computer 8-13): a full window,
+   the top bar (close, the Reel's name, Saved, undo, the look, Export), the tools down the left with the open tool's panel,
+   the preview in the middle, the shot's settings on the right, play controls and the timeline across the bottom.
+   The studio's own editor (markup.ts, views.ts), placed in that grid: nothing is drawn twice and every tool works as
+   before. Only with the new screens (FastStudio adds .edx) and only on a computer; EditorChrome.tsx adds the few
+   pieces the studio has none of. */
+@media (min-width: 1024px) {
+  .brs.edx { --ex-bg: #0a0910; --ex-text: #f6f3ec; --ex-dim: rgba(246, 243, 236, .62); --ex-line: rgba(255, 255, 255, .08); --ex-soft: rgba(255, 255, 255, .08); --ex-gold: #ebc66e; --ex-gold-rgb: 235, 198, 110; --ex-on-gold: #1a1405; --ex-stage: rgba(0, 0, 0, .25); --ex-card: rgba(255, 255, 255, .05); }
+  [data-theme="light"] .brs.edx { --ex-bg: #f7f3ec; --ex-text: #1a1405; --ex-dim: rgba(26, 20, 5, .6); --ex-line: rgba(0, 0, 0, .08); --ex-soft: rgba(0, 0, 0, .06); --ex-gold: #8f600c; --ex-gold-rgb: 143, 96, 12; --ex-on-gold: #fff; --ex-stage: rgba(0, 0, 0, .05); --ex-card: rgba(0, 0, 0, .035); }
+
+  html:has(.brs.edx.made.editing) { overflow: hidden !important; }
+  .brs.edx.made.editing {
+    position: fixed !important; inset: 0 !important; z-index: 70; margin: 0 !important; padding: 0 !important; width: auto !important; max-width: none !important;
+    display: grid !important; grid-template-columns: 72px 300px minmax(0, 1fr) 300px !important; grid-template-rows: 60px minmax(0, 1fr) 44px 206px !important;
+    grid-template-areas: "top top top top" "rail panel stage insp" "rail ctl ctl ctl" "rail tl tl tl" !important; grid-auto-columns: 0 !important; grid-auto-rows: 0 !important;
+    background: var(--ex-bg) !important; color: var(--ex-text); overflow: hidden;
+  }
+  /* (no tool open: the preview takes the panel's room) */
+  .brs.edx.made.editing:is([data-tool=""], :not([data-tool])) { grid-template-columns: 72px 0 minmax(0, 1fr) 300px !important; }
+  /* the soft colour light behind, as on the boards */
+  .brs.edx.made.editing::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .7;
+    background: radial-gradient(40% 50% at 8% 0%, rgba(91, 61, 245, .35), transparent 70%), radial-gradient(40% 50% at 100% 40%, rgba(194, 48, 122, .28), transparent 70%), radial-gradient(40% 40% at 50% 100%, rgba(217, 164, 65, .14), transparent 70%); }
+  [data-theme="light"] .brs.edx.made.editing::after { opacity: .35; }
+
+  /* the parts' boxes step aside so their parts sit in the grid */
+  .brs.edx.made.editing > .wrap, .brs.edx.made.editing #s3, .brs.edx.made.editing #s3 .create, .brs.edx.made.editing #s3 .workbench,
+  .brs.edx.made.editing #s3 .tools, .brs.edx.made.editing #s3 .previewPanel { display: contents !important; }
+  .brs.edx.made.editing > :is(#fcrumbs, #savebar), .brs.edx.made.editing > .wrap > :not(#s3), .brs.edx.made.editing #s3 > :not(.create),
+  .brs.edx.made.editing #s3 .previewPanel > :not(.previewStage, .transport, #xmsg) { display: none !important; }
+  .brs.edx.made.editing #xmsg { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); z-index: 6; }
+  .brs.edx.made.editing #lockbar { position: fixed; left: 50%; bottom: 262px; transform: translateX(-50%); z-index: 6; }
+  .brs.edx.made.editing .toasts { bottom: 270px; }
+
+  /* the top bar */
+  .brs.edx.made.editing #topbar { grid-area: top !important; display: flex !important; position: static !important; inset: auto; width: auto !important; max-width: none !important; min-height: 0 !important; height: 60px;
+    margin: 0 !important; padding: 0 24px !important; gap: 14px !important; border: 0 !important; border-bottom: 1px solid var(--ex-line) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; backdrop-filter: none !important; }
+  .brs.edx.made.editing #tbback { width: 38px !important; height: 38px !important; border-radius: 12px !important; border: 0 !important; background: var(--ex-soft) !important; color: var(--ex-text) !important; font-size: 0; }
+  .brs.edx.made.editing #tbback > * { display: none; }
+  .brs.edx.made.editing #tbback::before { content: "✕"; font: 700 16px Manrope, system-ui, sans-serif; }
+  .brs.edx.made.editing #topbar > div:first-of-type { flex: 0 1 auto !important; gap: 10px !important; align-items: center !important; }
+  .brs.edx.made.editing #topbar > div:first-of-type > span:first-child { display: none !important; }
+  .brs.edx.made.editing #topbar > div:first-of-type > * { flex: none !important; }
+  .brs.edx.made.editing #topbar > div:first-of-type > span:nth-child(2) { width: max-content !important; min-width: 0 !important; max-width: 420px !important; }
+  .brs.edx.made.editing #tbrename { font: 800 21px var(--font-display, "Bricolage Grotesque"), sans-serif !important; color: var(--ex-text) !important; }
+  .brs.edx.made.editing #topbar > div:first-of-type small, .brs.edx.made.editing #topbar > div:first-of-type > span:last-child > :not(#tbrename) { display: none !important; }
+  .brs.edx.made.editing :is(#tbasp, #tbchat) { display: none !important; }
+  .brs.edx.made.editing #topbar > div:last-of-type { margin-left: auto; gap: 12px !important; }
+  .brs.edx.made.editing :is(#undo, #redo) { width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: var(--ex-text) !important; opacity: .75; }
+  .brs.edx.made.editing #topexport { height: 38px !important; padding: 0 18px !important; border-radius: 14px !important; border: 0 !important; color: #1a1405 !important;
+    background: linear-gradient(120deg, #f5d88e, #d9a441) !important; font: 800 14px Manrope, system-ui, sans-serif !important; box-shadow: 0 8px 22px -8px rgba(217, 164, 65, .7) !important; }
+  .brs.edx.made.editing #topexport svg { display: none; }
+
+  /* the tools, down the left */
+  .brs.edx.made.editing #dock { grid-area: rail !important; display: flex !important; flex-direction: column !important; align-items: center !important; gap: 2px !important; padding: 10px 0 !important;
+    position: static !important; inset: auto !important; transform: none !important; width: auto !important; height: auto !important; min-width: 0 !important; overflow-y: auto !important; overflow-x: hidden !important;
+    border: 0 !important; border-right: 1px solid var(--ex-line) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; scrollbar-width: none; }
+  .brs.edx.made.editing #dock .tool, .brs.edx.made.editing #dock .ex-ask { position: relative; flex: none; width: 62px !important; min-width: 0 !important; min-height: 0 !important; height: auto !important; padding: 7px 0 !important;
+    border: 0 !important; border-radius: 12px !important; background: transparent !important; box-shadow: none !important; display: grid !important; justify-items: center; gap: 3px !important;
+    font: 700 10px Manrope, system-ui, sans-serif !important; color: var(--ex-text) !important; opacity: .8; }
+  .brs.edx.made.editing #dock .tool svg, .brs.edx.made.editing #dock .ex-ask svg { width: 18px; height: 18px; }
+  .brs.edx.made.editing #dock .tool[aria-pressed="true"] { background: rgba(var(--ex-gold-rgb), .14) !important; color: var(--ex-gold) !important; opacity: 1; }
+  .brs.edx.made.editing #dock .tool:hover, .brs.edx.made.editing #dock .ex-ask:hover { opacity: 1; background: var(--ex-soft) !important; }
+  .brs.edx.made.editing #dock .ex-ask { order: -1; color: var(--ex-gold) !important; opacity: 1; }
+  .brs.edx.made.editing #dock .protag { display: inline-flex !important; position: absolute; top: 2px; right: 2px; margin: 0; padding: 1px 3px; border-radius: 4px; border: 0; background: var(--ex-gold); color: var(--ex-on-gold); font: 800 7px Manrope, system-ui, sans-serif; line-height: 1.2; }
+  .brs.edx.made.editing #dock .protag b { font: inherit; }
+
+  /* the open tool's panel */
+  /* (it sits in its column: no shade behind it as the old editor's popup panel had; the shot's popups keep theirs) */
+  .brs.edx.made.editing:not(:has(#shotsheet:not([hidden]), #ctpop:not([hidden])))::before { display: none !important; }
+  .brs.edx.made.editing #panels { grid-area: panel !important; display: flex !important; flex-direction: column !important; gap: 12px !important; min-width: 0; min-height: 0; padding: 16px !important;
+    position: static !important; inset: auto !important; transform: none !important; width: auto !important; height: auto !important; max-height: none !important; overflow-y: auto !important;
+    border: 0 !important; border-right: 1px solid var(--ex-line) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .brs.edx.made.editing:is([data-tool=""], :not([data-tool])) #panels { display: none !important; }
+  .brs.edx.made.editing #panels > :is(#ptabs, #pclose, .pfoot, #fapply) { display: none !important; }
+  .brs.edx.made.editing #panels .panel.on { display: flex !important; flex-direction: column; gap: 12px; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .brs.edx.made.editing #panels .sheetHeader { padding: 0 !important; border: 0 !important; background: transparent !important; }
+  .brs.edx.made.editing #panels .sheetHeading small, .brs.edx.made.editing #panels .sheetIcon { display: none !important; }
+  .brs.edx.made.editing #panels .sheetHeading b { font: 800 17px var(--font-display, "Bricolage Grotesque"), sans-serif !important; color: var(--ex-text); }
+  .brs.edx.made.editing #panels .sheetDescription { margin: 0; font-size: 12.5px; color: var(--ex-dim); }
+
+  /* the preview */
+  .brs.edx.made.editing #s3 .previewStage { grid-area: stage !important; position: relative; display: grid !important; place-items: center; min-width: 0; min-height: 0; padding: 14px !important; margin: 0 !important;
+    background: var(--ex-stage) !important; border: 0 !important; border-radius: 0 !important; overflow: hidden; height: auto !important; }
+  .brs.edx.made.editing #s3 .pvbox { position: relative; height: 100% !important; max-height: 100% !important; width: auto !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important;
+    border-radius: 12px !important; overflow: hidden; background: #000 !important; display: grid; place-items: center; line-height: 0; }
+  .brs.edx.made.editing #s3 .pvbox canvas#out { height: 100% !important; width: auto !important; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 0 !important; }
+  .brs.edx.made.editing #s3 .frameCounter { display: none !important; }
+  .brs.edx.made.editing .ex-look-tag { position: absolute; left: 10px; top: 10px; z-index: 4; padding: 3px 7px; border-radius: 6px; background: rgba(0, 0, 0, .55); color: #fff; font: 800 10px Manrope, system-ui, sans-serif; line-height: 1.3; pointer-events: none; }
+  .brs.edx.made.editing .ex-chat { position: absolute; right: 10px; bottom: 10px; z-index: 4; height: 32px; padding: 0 12px; border-radius: 11px; border: 0; display: flex; align-items: center; gap: 6px;
+    font: 800 12px Manrope, system-ui, sans-serif; line-height: 1; color: #1a1405; background: linear-gradient(120deg, #f5d88e, #d9a441); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); cursor: pointer; white-space: nowrap; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; }
+
+  /* play controls, across the bottom over the timeline */
+  .brs.edx.made.editing #s3 .transport { grid-area: ctl !important; display: flex !important; align-items: center !important; gap: 16px !important; padding: 0 16px !important; margin: 0 !important; height: 44px; min-width: 0;
+    border: 0 !important; border-top: 1px solid var(--ex-line) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font: 700 13px Manrope, system-ui, sans-serif; }
+  .brs.edx.made.editing #s3 .transport .tc { font: 700 13px Manrope, system-ui, sans-serif !important; color: var(--ex-text); }
+  .brs.edx.made.editing #s3 .transport :is(#ttot, .timeDivider) { color: var(--ex-dim); }
+  .brs.edx.made.editing #s3 .transport :is(.transportSpacer, #soundstate, #remix, #cover) { display: none !important; }
+  .brs.edx.made.editing #s3 .transport #pshot { margin-left: auto; }
+  .brs.edx.made.editing #s3 .transport #nshot { margin-right: auto; }
+  .brs.edx.made.editing #s3 .transport :is(#pshot, #nshot, #pvfull, .tr-undo button) { width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: var(--ex-text) !important; opacity: .75; }
+  .brs.edx.made.editing #s3 .transport #play { width: 34px !important; height: 34px !important; min-width: 0 !important; padding: 0 !important; border-radius: 10px !important; border: 0 !important; background: var(--ex-gold) !important; color: var(--ex-on-gold) !important; box-shadow: none !important; }
+  .brs.edx.made.editing #s3 .transport .tr-undo { display: flex !important; gap: 4px; }
+  .brs.edx.made.editing #s3 .transport #pvfull { order: 5; margin: 0 !important; }
+
+  /* the shot's settings, on the right */
+  .brs.edx.made.editing #inspector-card { grid-area: insp !important; display: flex !important; flex-direction: column !important; gap: 12px !important; min-width: 0; min-height: 0; padding: 16px !important; margin: 0 !important;
+    overflow-y: auto; border: 0 !important; border-left: 1px solid var(--ex-line) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .brs.edx.made.editing:not(.shotpick) #inspector-card > :not(.ex-none) { display: none !important; }
+  .brs.edx.made.editing.shotpick #inspector-card > .ex-none { display: none !important; }
+  .brs.edx.made.editing .ex-none { display: flex; flex-direction: column; gap: 12px; }
+  .brs.edx.made.editing .ex-none h4 { margin: 0; font: 800 15px var(--font-display, "Bricolage Grotesque"), sans-serif; }
+  .brs.edx.made.editing .ex-none p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ex-dim); }
+  .brs.edx.made.editing .ex-keys { display: grid; gap: 6px; padding: 12px; border-radius: 14px; background: var(--ex-card); border: 1px solid var(--ex-line); }
+  .brs.edx.made.editing .ex-keys b { font-size: 13px; } .brs.edx.made.editing .ex-keys span { font-size: 12px; color: var(--ex-dim); }
+  .brs.edx.made.editing #inspector-card .inspectorHead .eyebrow { display: none; }
+  .brs.edx.made.editing #inspector-card .inspectorHead h2 { font: 800 15px var(--font-display, "Bricolage Grotesque"), sans-serif !important; }
+
+  /* the timeline */
+  .brs.edx.made.editing #timelinecard { grid-area: tl !important; position: relative; display: flex !important; flex-direction: column; min-width: 0; min-height: 0; margin: 0 !important; padding: 0 !important;
+    overflow: visible !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .brs.edx.made.editing #timelinecard .timelineHeader { position: absolute; right: 64px; top: -44px; height: 44px; z-index: 2; padding: 0 !important; border: 0 !important; background: transparent !important; }
+  .brs.edx.made.editing #timelinecard :is(.timelineTitle, .timelineTime, #feditdone, #tlfit) { display: none !important; }
+  .brs.edx.made.editing #timelinecard .timelineActions { gap: 6px !important; font: 700 12px Manrope, system-ui, sans-serif; color: var(--ex-dim); }
+  .brs.edx.made.editing #timelinecard .timelineActions::before { content: "Zoom"; margin-right: 2px; }
+  .brs.edx.made.editing #timelinecard .timelineActions :is(#tlzo, #tlzi) { width: 22px; height: 22px; border: 0 !important; background: transparent !important; color: var(--ex-text); }
+  .brs.edx.made.editing #timelinecard .timelineScroll { flex: 1; min-height: 0; overflow: auto; padding: 0 !important; border: 0 !important; background: transparent !important; }
+  .brs.edx.made.editing #timelinecard .timelineFooter { display: none !important; }
+
+  /* Saved, the look menu (EditorChrome) */
+  .brs.edx.made.editing .ex-saved { font: 600 12px Manrope, system-ui, sans-serif; color: var(--ex-dim); white-space: nowrap; }
+  .brs.edx.made.editing #topexport { order: 3; }
+  .brs.edx.made.editing .ex-lookbox { order: 2; position: relative; }
+  .brs.edx.made.editing .ex-fchip { height: 32px; padding: 0 10px; border-radius: 10px; border: 0; background: var(--ex-soft); color: var(--ex-text); font: 700 12px Manrope, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+  .brs.edx.made.editing .ex-lookmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 150px; display: grid; padding: 6px; border-radius: 14px; background: var(--ex-bg); border: 1px solid var(--ex-line); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+  .brs.edx.made.editing .ex-lookmenu button { height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ex-text); text-align: left; font: 700 12.5px Manrope, system-ui, sans-serif; cursor: pointer; }
+  .brs.edx.made.editing .ex-lookmenu button:hover { background: var(--ex-soft); }
+  .brs.edx.made.editing .ex-lookmenu button[aria-checked="true"] { color: var(--ex-gold); background: rgba(var(--ex-gold-rgb), .14); }
+}

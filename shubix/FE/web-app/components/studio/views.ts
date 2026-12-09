@@ -809,7 +809,9 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       if (e.clientX - lanes.getBoundingClientRect().left < labW()) { laneTap(e.clientY, e.clientX - lanes.getBoundingClientRect().left); trim = null; pan = null; lanesKey = ""; return; }
       if (plusAt(e.clientX, e.clientY)) { $("addv").click(); trim = null; pan = null; return; }
       const hit = hitAt(e.clientX, e.clientY), k = hit ? hit.k : shotAt(e.clientX, e.clientY);
-      if (k >= 0 && phone() && !hit) { if (sel !== k) selectClip(k, false); else openShot(k, shotTab, e.clientX); } // a phone: tap = select, again = its picker
+      // the new editor on a computer (.edx, the Beat Sync boards): a click selects the shot, its settings are on the right; no popup, a second click too
+      if (k >= 0 && root.classList.contains("edx") && wide()) { if (sel !== k) selectClip(k, false); }
+      else if (k >= 0 && phone() && !hit) { if (sel !== k) selectClip(k, false); else openShot(k, shotTab, e.clientX); } // a phone: tap = select, again = its picker
       else if (k >= 0) { if (phone()) selectClip(k, false); openShot(k, hit ? hit.tab : shotTab, e.clientX); }
       else if (vn()) { if (sel >= 0) selectClip(-1); if (st.ovSel >= 0) st.ovSelect(-1); } // VN: a tap beside the clips lets go
       else void st.kfSeek(Math.max(0, Math.min(st.dur - 0.01, tAt(e.clientX))));
@@ -875,6 +877,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const st = st0, on = cur >= 0 && !!st && !!st.edit[cur] && editing && made();
     if (clipbar.hidden === on) clipbar.hidden = !on;
     root.classList.toggle("clipsel", on);
+    root.classList.toggle("shotpick", on && sel >= 0);   // a shot clicked (not only the one under the playhead): the new editor shows its settings, else "Nothing selected"
     dockIn(on && wide());
     if (!on || !st) { if (!ctpop.hidden) { ctpop.hidden = true; ctPopKey = ""; } return; }
     const e = st.edit[cur], c = st.segAt(st.now) === cur ? st.shotCs() : null;
@@ -967,7 +970,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       $("ctpopx").click(); // only Done keeps what was tried
     }
     const pnl = $("panels");
-    if (tool && pnl && !pnl.hidden && !pnl.contains(t) && !$("dock")?.contains(t)) {
+    // (the new editor on a computer, .edx: the panel sits in its own column and stays open, as on the Beat Sync boards)
+    if (tool && pnl && !pnl.hidden && !pnl.contains(t) && !$("dock")?.contains(t) && !(root.classList.contains("edx") && wide())) {
       tool = ""; apply();
     }
   }, { capture: true, ...sig });
