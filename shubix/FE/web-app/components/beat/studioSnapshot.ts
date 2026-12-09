@@ -23,13 +23,15 @@ export interface StudioSnapshot {
   clips: ClipSummary;
   /** the clips one after another as added, or the best moments of all mixed (engine.ts #seq) */
   order: "order" | "mix";
+  /** the Videos / Photos / Mix tab the studio is on */
+  media: "videos" | "photos" | "mix";
   /** Shubix AI: on for this account, what a Reel costs, the balance (null: not known yet) */
   ai: { on: boolean; cost: number; chat: number; balance: number | null };
 }
 
 type Studio = { aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; len: number; auto: boolean; whole: number }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
 
-const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, auto: true, clips: summarizeClips([]), order: "order", ai: { on: false, cost: 0, chat: 0, balance: null } };
+const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, auto: true, clips: summarizeClips([]), order: "order", media: "videos", ai: { on: false, cost: 0, chat: 0, balance: null } };
 
 export function createStudioStore(root: HTMLElement) {
   const $ = (id: string) => root.querySelector<HTMLElement>("#" + id);
@@ -55,7 +57,8 @@ export function createStudioStore(root: HTMLElement) {
     const busy = $("mpick")?.classList.contains("busy") ?? false;
     const name = st?.songName ?? "";
     return {
-      on: root.classList.contains("fopen") && root.dataset.fkind === "music",
+      // a Beat Reel, or the same flow with photos (the Photos tab makes it a Photo Reel: flow.ts #ftabs)
+      on: root.classList.contains("fopen") && (root.dataset.fkind === "music" || root.dataset.fkind === "photo"),
       step: flowStep(),
       song: busy ? "reading" : name ? "ready" : "none",
       songName: name,
@@ -65,6 +68,7 @@ export function createStudioStore(root: HTMLElement) {
       partStart: st?.section?.start ?? 0,
       auto: root.querySelector<HTMLInputElement>("#fitclips")?.checked ?? true,
       clips: summarizeClips(lines),
+      media: (root.querySelector<HTMLElement>('#ftabs [aria-pressed="true"]')?.dataset.ft as StudioSnapshot["media"]) || "videos",
       order: root.querySelector('#seq [data-q="mix"]')?.getAttribute("aria-pressed") === "true" ? "mix" : "order",
       ai: (() => { const p = st?.aiPrice?.(); return p ? { on: p.on, cost: p.cost || 0, chat: p.chat || 0, balance: p.balance } : EMPTY.ai; })(),
     };
@@ -84,7 +88,7 @@ export function createStudioStore(root: HTMLElement) {
     watch.observe(root, { attributes: true, attributeFilter: ["class", "data-fstep", "data-fkind", "data-fsec"] });
     const clips = $("clips"); if (clips) watch.observe(clips, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     const pick = $("mpick"); if (pick) watch.observe(pick, { attributes: true, attributeFilter: ["class"] });
-    const seq = $("seq"); if (seq) watch.observe(seq, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+    for (const id of ["seq", "ftabs"]) { const el = $(id); if (el) watch.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] }); }
     for (const id of ["mbpm", "mdur", "mbeatcount"]) { const el = $(id); if (el) watch.observe(el, { childList: true, characterData: true, subtree: true }); }
   };
   const onTask = () => soon();   // (the task's own line can hold a file name: never shown here)

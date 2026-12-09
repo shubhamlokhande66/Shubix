@@ -187,8 +187,9 @@ function SongScreen({ root, s, chat, setChat }: { root: HTMLElement; s: StudioSn
 
 function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElement; s: StudioSnapshot; how: MakeHow; setHow: (h: MakeHow) => void; chat: boolean; setChat: (p: ChatPlace | null) => void }) {
   const has = s.clips.total > 0;
-  const [tab, setTab] = useState<"videos" | "photos" | "mix">("videos");
-  const pickTab = (t: typeof tab) => { setTab(t); press(root, `#ftabs [data-ft="${t}"]`); };
+  const tab = s.media;   // (the studio's own tab: Photos makes it a Photo Reel, the same screens)
+  const pickTab = (t: typeof tab) => { if (t !== tab) press(root, `#ftabs [data-ft="${t}"]`); };
+  const what = tab === "photos" ? { add: "Add your photos", more: "+ Add more", one: "clip" } : tab === "mix" ? { add: "Add your videos and photos", more: "+ Add more", one: "clip" } : { add: "Add your videos", more: "+ Add more", one: "clip" };
   const cost = s.ai.cost, balance = s.ai.balance ?? 0;
   const make = <button type="button" className={"bx-btn lg " + (has ? "gold" : "off")} disabled={!has} onClick={() => { root.dataset.how = how; press(root, "#fgen"); }}>{makeButton(how)}</button>;
   const under = <p className="bx-under">{!has ? "Add your clips first" : how === "ai" && !cost ? "In your plan · a failed Reel costs nothing" : makeLine(how, cost, balance)}</p>;
@@ -197,8 +198,8 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
     : <AiStrip title="Shubix AI reads every clip" sub="It finds the best moments as soon as you add them. 5 or more clips works well." chat={() => setChat("clips")} />;
   const howBox = (
     <div className="bx-how" role="radiogroup" aria-label="How to make it">
-      <button type="button" role="radio" aria-checked={how === "ai"} className={how === "ai" ? "on" : ""} onClick={() => setHow("ai")}><span className="rd" /><span><b><span className="bx-gold">✦</span> Shubix AI <em>{cost ? plural(cost, "credit") : "In your plan"}</em></b><small>Best moments, beat transitions, captions, colour</small></span></button>
-      <button type="button" role="radio" aria-checked={how === "free"} className={how === "free" ? "on" : ""} onClick={() => setHow("free")}><span className="rd" /><span><b>Free edit <em className="fr">Free</em></b><small>A quick cut on the beat, now</small></span></button>
+      <button type="button" role="radio" aria-checked={how === "ai"} className={how === "ai" ? "on" : ""} onClick={() => setHow("ai")}><span><b><span className="bx-gold">✦</span> Shubix AI <em>{cost ? plural(cost, "credit") : "In your plan"}</em></b><small>Best moments, beat transitions, captions, colour</small></span></button>
+      <button type="button" role="radio" aria-checked={how === "free"} className={how === "free" ? "on" : ""} onClick={() => setHow("free")}><span><b>Free edit <em className="fr">Free</em></b><small>A quick cut on the beat, now</small></span></button>
     </div>
   );
   return (
@@ -212,11 +213,11 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
       <div className="bx-tabs" role="group" aria-label="Videos, photos or both">
         {(["videos", "photos", "mix"] as const).map((t) => <button key={t} type="button" aria-pressed={tab === t} className={tab === t ? "on" : ""} onClick={() => pickTab(t)}>{t === "mix" ? "Mix" : t[0].toUpperCase() + t.slice(1)}</button>)}
       </div>
-      {has && <div className="bx-sum"><b>{plural(s.clips.total, "clip")}{s.clips.seconds ? ` · ${clock(s.clips.seconds)}` : ""}</b><span><i className="g" />{s.clips.ready} ready</span>{s.clips.reading > 0 && <span><i className="y" />{s.clips.reading} reading</span>}{s.clips.bad > 0 && <span><i className="r" />{s.clips.bad} can&apos;t read</span>}</div>}
+      {has && <div className="bx-sum"><b>{plural(s.clips.total, what.one)}{s.clips.seconds ? ` · ${clock(s.clips.seconds)}` : ""}</b><span><i className="g" />{s.clips.ready} ready</span>{s.clips.reading > 0 && <span><i className="y" />{s.clips.reading} reading</span>}{s.clips.bad > 0 && <span><i className="r" />{s.clips.bad} can&apos;t read</span>}</div>}
       <div className={"bx-clips" + (has ? "" : " empty")}>
         <Live root={root} id="clips" className="bx-grid" />
         <button type="button" className="bx-addclip" onClick={() => press(root, "#addv")}>
-          {has ? "+ Add more" : <><span className="bx-addic">+</span><b>Add your videos</b><small>Pick them in the order they should play.</small><span className="bx-tag">✦ Shubix AI finds the best moment in each</span></>}
+          {has ? what.more : <><span className="bx-addic">+</span><b>{what.add}</b><small>Pick them in the order they should play.</small><span className="bx-tag">{tab === "photos" ? "✦ Shubix AI moves each photo to the beat" : "✦ Shubix AI finds the best moment in each"}</span></>}
         </button>
       </div>
       <div className="bx-phoneonly">{ai}</div>

@@ -57,7 +57,7 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
   const root = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [beatRoot, setBeatRoot] = useState<HTMLDivElement | null>(null);
-  useEffect(() => { if (kind === "music" && !engine && beatNewOn()) setBeatRoot(root.current); }, [kind, engine]);
+  useEffect(() => { if ((kind === "music" || kind === "photo") && !engine && beatNewOn()) setBeatRoot(root.current); }, [kind, engine]);   // (Photos is the same flow: its tab makes a Photo Reel)
   const { admin, required } = useAdmin();
   const text = useText();
   // the administrator's wording for the studio (Admin → CMS → Studio …): swapped where it shows
