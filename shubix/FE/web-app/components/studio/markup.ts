@@ -225,7 +225,7 @@ export const STUDIO_HTML = `
       <button class="${Button.ghost} max-lg:hidden!" id="skipmusic" type="button" hidden>Continue without music</button>
     </div>
     <div class="recent" id="recent" hidden><span class="label">Recent songs</span><div class="rlist" id="rlist"></div></div>
-    <div class="flex items-center justify-center gap-2.5 py-4 text-[13px] font-semibold text-muted" id="rwait" role="status" hidden><span class="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span>Loading your recent songs…</div>
+    <div class="flex items-center justify-center gap-2.5 py-4 text-[13px] font-semibold text-muted" id="rwait" role="status" hidden><span class="sxl sxl-sm" style="--sxl:20px" aria-hidden="true"><span class="sxl-hold"><img class="sxl-p" src="/brand/loader-s-64.webp" alt="" width="32" height="32"><i class="sxl-shine"></i></span></span>Loading your recent songs…</div>
     <button type="button" class="${phoneBottomButton} fnext hidden max-lg:in-[.fopen]:inline-flex" data-fnext="1" id="fchnext" disabled><span id="fchnt">Next</span> ${IC.arrow}</button>
     </div>
     <div class="fadjust">
@@ -276,10 +276,10 @@ export const STUDIO_HTML = `
     <div class="grid min-w-0 gap-3.5">
     <button type="button" class="${Button.secondary} lg:hidden" id="fadjust" hidden>Adjust music</button>
     <!-- phones: the Reel's length, asked here with the clips (the same controls as Adjust music, moved in: flow.ts) -->
-    <div class="flenbox lg:hidden" id="flenbox" hidden><div class="flex items-center gap-2 text-[14px] font-semibold text-foreground" id="flenwait" role="status"><span class="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span>Reading your song…</div><div class="grid gap-3" id="flenslot"></div><p class="m-0 hidden text-[12.5px] text-muted in-[.flenbox:has(#flenslot_#fitclips:checked)]:block">Untick it to choose 15 s, 30 s, 1 min or your own length.</p></div>
+    <div class="flenbox lg:hidden" id="flenbox" hidden><div class="flex items-center gap-2 text-[14px] font-semibold text-foreground" id="flenwait" role="status"><span class="sxl sxl-sm" style="--sxl:20px" aria-hidden="true"><span class="sxl-hold"><img class="sxl-p" src="/brand/loader-s-64.webp" alt="" width="32" height="32"><i class="sxl-shine"></i></span></span>Reading your song…</div><div class="grid gap-3" id="flenslot"></div><p class="m-0 hidden text-[12.5px] text-muted in-[.flenbox:has(#flenslot_#fitclips:checked)]:block">Untick it to choose 15 s, 30 s, 1 min or your own length.</p></div>
     <div class="ftabs" id="ftabs" role="group" aria-label="Videos, photos or both"><button type="button" data-ft="videos" aria-pressed="true">Videos</button><button type="button" data-ft="photos" aria-pressed="false">Photos</button><button type="button" data-ft="mix" aria-pressed="false">Mix</button></div>
     <!-- photos being made into moving shots (steps.ts): said here, it takes a second or two for each -->
-    <div class="flex items-center gap-2.5 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5 text-[13px] font-semibold text-foreground" id="photowait" role="status" hidden><span class="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span><span id="photowaitt"></span></div>
+    <div class="flex items-center gap-2.5 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5 text-[13px] font-semibold text-foreground" id="photowait" role="status" hidden><span class="sxl sxl-sm" style="--sxl:20px" aria-hidden="true"><span class="sxl-hold"><img class="sxl-p" src="/brand/loader-s-64.webp" alt="" width="32" height="32"><i class="sxl-shine"></i></span></span><span id="photowaitt"></span></div>
     <p class="hint clipwant" id="clipwant" role="status" hidden></p>
     <div class="cwbar" id="cwbar" hidden><i id="cwfill"></i></div>
     <details class="clipboxes" id="clipboxes" hidden><summary>See how long each clip should be</summary><div class="cboxes" id="cboxes" role="list" aria-label="The clips this song asks for, and how long each should be"></div><small class="hint">A longer clip is fine: Shubix keeps its best part and leaves the rest out.</small></details>
@@ -334,7 +334,7 @@ export const STUDIO_HTML = `
     </div>
     <span class="fslot" id="fsndslot"></span>
     <p class="m-0 text-center text-[12.5px] font-semibold text-muted lg:hidden" id="fcredit2" hidden></p>
-    <button type="button" class="${phoneBottomButton} fnext hidden max-lg:in-[.fopen]:inline-flex" data-fnext="1" id="fclipsnext" disabled><span class="fspin hidden size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span><span id="fclipsnt">Next</span> ${IC.arrow}</button>
+    <button type="button" class="${phoneBottomButton} fnext hidden max-lg:in-[.fopen]:inline-flex" data-fnext="1" id="fclipsnext" disabled><span class="fspin hidden sxl sxl-sm" style="--sxl:20px" aria-hidden="true"><span class="sxl-hold"><img class="sxl-p" src="/brand/loader-s-64.webp" alt="" width="32" height="32"><i class="sxl-shine"></i></span></span><span id="fclipsnt">Next</span> ${IC.arrow}</button>
     </div>
   </section>
 
@@ -351,7 +351,7 @@ export const STUDIO_HTML = `
     <div class="fprevh"><b>Your Reel</b><span class="fslot" id="faspslot"></span></div>
     <div class="fprevbox" id="fprevbox"><span class="fplay">${IC.play}</span><small id="fprevnote">Your Reel appears here</small></div>
     <p class="m-0 text-center text-[12.5px] font-semibold text-muted" id="fcredit" hidden></p>
-    <button type="button" class="${Button.primaryLarge} fgen" id="fgen" disabled><span class="fspin hidden size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span>${IC.spark}<span id="fgent">Generate Reel</span>${IC.arrow}</button>
+    <button type="button" class="${Button.primaryLarge} fgen" id="fgen" disabled><span class="fspin hidden sxl sxl-sm" style="--sxl:20px" aria-hidden="true"><span class="sxl-hold"><img class="sxl-p" src="/brand/loader-s-64.webp" alt="" width="32" height="32"><i class="sxl-shine"></i></span></span>${IC.spark}<span id="fgent">Generate Reel</span>${IC.arrow}</button>
     <ul class="fperks">
       <li><span class="fperkic">${IC.spark}</span><span><b>Shubix edits it for you</b><small>Finds the best moments and cuts them on the beat</small></span></li>
       <li><span class="fperkic">${IC.lock}</span><span><b>Private by design</b><small>Made on this device. Your videos are never uploaded.</small></span></li>

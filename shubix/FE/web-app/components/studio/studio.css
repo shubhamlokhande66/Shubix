@@ -916,7 +916,7 @@
 .brs .xtog input:focus-visible + i{outline:2px solid var(--accent);outline-offset:2px}
 .brs .xtog input:disabled + i{opacity:.45}
 /* the Create flow before it has its words (a moment while the studio starts): the loader in the middle of the screen */
-.brs.fopen:not(.flive)::before{content:"";position:fixed;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid color-mix(in srgb,var(--accent) 18%,transparent);border-top-color:var(--accent);border-right-color:var(--accent-hover);animation:busy-spin .8s linear infinite;z-index:40}
+.brs.fopen:not(.flive)::before{content:"";position:fixed;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;background:url(/brand/loader-s.webp) center/contain no-repeat;filter:drop-shadow(0 6px 18px rgba(235,198,110,.35));animation:sxlin .25s ease .3s both,sxlbeat 1s ease-in-out .3s infinite;z-index:40}
 /* Remove Watermark is for paid plans: a small "Pro" tag (to the plans) while it is locked */
 .brs .xpro{display:inline-flex;align-items:center;margin-left:6px;padding:1px 8px;border-radius:8px;font:600 11px var(--body);color:#1a1205;background:#f5c84c;vertical-align:1px;text-decoration:none}
 .brs .xpro[hidden]{display:none}
