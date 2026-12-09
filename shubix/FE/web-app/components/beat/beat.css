@@ -208,7 +208,8 @@
   .bx-foot, .bx-phoneonly { display: none; }
   .bx-side[hidden] { display: none; }
   .bx-scrim, .bx-grab { display: none; }
-  .bx-chat { position: static; width: 420px; flex: none; height: auto; max-height: none; border-radius: 0; box-shadow: none; animation: none; padding: 22px 24px; border-left: 1px solid var(--bx-line); background: var(--bx-card); }
+  /* the chat stays the height of the screen under the site's top bar, its box to type in always in sight */
+  .bx-chat { position: sticky; top: 76px; align-self: flex-start; width: 420px; flex: none; height: calc(100dvh - 166px); min-height: 380px; max-height: 760px; border-radius: 0; box-shadow: none; animation: none; padding: 22px 24px; border-left: 1px solid var(--bx-line); background: var(--bx-card); }
   .bx-chathd b { text-align: left; color: var(--bx-gold); font: 800 11px var(--font-body), sans-serif; letter-spacing: .12em; text-transform: uppercase; }
   .bx-chathd { flex-direction: row-reverse; }
   .bx-body { min-height: 600px; }
