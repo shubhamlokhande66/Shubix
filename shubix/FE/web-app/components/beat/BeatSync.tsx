@@ -293,7 +293,10 @@ export function BeatSync({ root }: { root: HTMLElement }) {
   // the new screens cover the flow's song and clip steps; Making (the old Analysing screen for now) and the editor show as they were
   const making = s.on && s.making.on;
   const mine = s.on && (making || s.step !== "analyse");
-  useLayoutEffect(() => { root.classList.toggle("bnew-on", mine); root.classList.toggle("bmaking", making); }, [root, mine, making]);
+  useLayoutEffect(() => {
+    root.classList.toggle("bnew-on", mine); root.classList.toggle("bmaking", making);
+    if (s.on) root.classList.remove("bnew-wait");   // (FastStudio hid the old flow until the studio's state is read here)
+  }, [root, mine, making, s.on]);
   return createPortal(
     <div className="bx" hidden={!mine}>
       {/* each step keeps its state while another is on screen (React 19 Activity): Back is instant, nothing is read again */}

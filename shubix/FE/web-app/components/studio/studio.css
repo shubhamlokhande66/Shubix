@@ -6,6 +6,9 @@
   color:var(--ink); font-family:var(--body); font-size:15px; line-height:1.5;
 }
 .brs *{box-sizing:border-box}
+/* Beat / Photo pages: the old Create flow is not shown while the new Beat Sync screens load (components/beat) */
+.brs.bnew-wait>:is(.wrap,#fcrumbs,#chatfab){visibility:hidden}
+.brs.bnew-wait{min-height:calc(100dvh - 120px)}
 .brs .wrap{display:grid;gap:18px}
 .brs h1{font-family:var(--display);font-weight:600;font-size:clamp(24px,3.4vw,28px);line-height:1.15;margin:0;letter-spacing:-.01em}
 .brs .sub{color:var(--muted);margin:6px 0 0;max-width:62ch}

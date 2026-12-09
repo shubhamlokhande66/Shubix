@@ -16,7 +16,11 @@ import { ErrorBanner } from "@/components/molecules";
 import "./studio.css";
 
 // the new Beat Sync screens (the 2026-12-09 design), loaded only when they are switched on (components/beat)
-const BeatSync = lazy(() => import("@/components/beat/BeatSync").then((m) => ({ default: m.BeatSync })));
+// (asked for as soon as this file runs on a Beat or Photo page, not after the first paint: the old screens never flash)
+let beatChunk: Promise<typeof import("@/components/beat/BeatSync")> | null = null;
+const loadBeat = () => (beatChunk ??= import("@/components/beat/BeatSync"));
+if (typeof location !== "undefined" && /^\/create\/(music|photo)\b/.test(location.pathname)) void loadBeat().catch(() => {});
+const BeatSync = lazy(() => loadBeat().then((m) => ({ default: m.BeatSync })));
 /** the new screens are the default; ?beat=old (kept in this browser) shows the old ones, ?beat=new back to the new */
 function beatNewOn(): boolean {
   try {
@@ -57,7 +61,16 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
   const root = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [beatRoot, setBeatRoot] = useState<HTMLDivElement | null>(null);
-  useEffect(() => { if ((kind === "music" || kind === "photo") && !engine && beatNewOn()) setBeatRoot(root.current); }, [kind, engine]);   // (Photos is the same flow: its tab makes a Photo Reel)
+  const beatPage = (kind === "music" || kind === "photo") && !engine;   // (Photos is the same flow: its tab makes a Photo Reel)
+  // the old Create flow is hidden from the first paint (class bnew-wait) until the new screens are drawn over it;
+  // shown again if the old screens were asked for (?beat=old) or the new ones could not load
+  useEffect(() => {
+    if (!beatPage) return;
+    const el = root.current;
+    if (!el) return;
+    if (!beatNewOn()) { el.classList.remove("bnew-wait"); return; }
+    loadBeat().then(() => setBeatRoot(el), () => el.classList.remove("bnew-wait"));
+  }, [beatPage]);
   const { admin, required } = useAdmin();
   const text = useText();
   // the administrator's wording for the studio (Admin → CMS → Studio …): swapped where it shows
@@ -160,7 +173,7 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
     <>
       {failed && <ErrorBanner title={text("studio.failed")} message={failed} onRetry={() => location.reload()} />}
       {beatRoot && <Suspense fallback={null}><BeatSync root={beatRoot} /></Suspense>}
-      <div ref={root} className={(kind ? "brs fopen" : "brs") + (opening ? " opening" : "")} data-fstep={kind ? "intro" : undefined} data-fkind={kind} dangerouslySetInnerHTML={{ __html: STUDIO_HTML }} />
+      <div ref={root} className={(kind ? "brs fopen" : "brs") + (opening ? " opening" : "") + (beatPage ? " bnew-wait" : "")} data-fstep={kind ? "intro" : undefined} data-fkind={kind} dangerouslySetInnerHTML={{ __html: STUDIO_HTML }} />
     </>
   );
 }
