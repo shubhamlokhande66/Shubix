@@ -66,7 +66,7 @@
 
   /* the open tool's panel */
   /* (it sits in its column: no shade behind it as the old editor's popup panel had; the shot's popups keep theirs) */
-  .brs.edx.made.editing:not(:has(#shotsheet:not([hidden]), #ctpop:not([hidden])))::before { display: none !important; }
+  .brs.edx.made.editing::before { display: none !important; }
   .brs.edx.made.editing #panels { grid-area: panel !important; display: flex !important; flex-direction: column !important; gap: 12px !important; min-width: 0; min-height: 0; padding: 16px !important;
     position: static !important; inset: auto !important; transform: none !important; width: auto !important; height: auto !important; max-height: none !important; overflow-y: auto !important;
     border: 0 !important; border-right: 1px solid var(--ex-line) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
@@ -135,4 +135,13 @@
   .brs.edx.made.editing .ex-lookmenu button { height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ex-text); text-align: left; font: 700 12.5px Manrope, system-ui, sans-serif; cursor: pointer; }
   .brs.edx.made.editing .ex-lookmenu button:hover { background: var(--ex-soft); }
   .brs.edx.made.editing .ex-lookmenu button[aria-checked="true"] { color: var(--ex-gold); background: rgba(var(--ex-gold-rgb), .14); }
+
+  /* a shot's settings (the studio's shot sheet and clip-tool popup) open in the right column, over Clip controls, as on board 9 */
+  .brs.edx.made.editing :is(#shotsheet, #ctpop):not([hidden]) { position: fixed !important; top: 60px !important; right: 0 !important; bottom: 250px !important; left: auto !important; width: 300px !important; max-width: 300px !important; height: auto !important; max-height: none !important;
+    transform: none !important; margin: 0 !important; z-index: 8 !important; border-radius: 0 !important; border: 0 !important; border-left: 1px solid var(--ex-line) !important; box-shadow: none !important; overflow-y: auto !important; animation: none !important; }
+  .brs.edx.made.editing :is(#shotsheet, #ctpop)::before, .brs.edx.made.editing :is(#shotsheet, #ctpop)::after { display: none !important; }
+  .brs.edx.made.editing #shotsheet:not([hidden]) { display: flex !important; flex-direction: column !important; overflow: hidden !important; }
+  .brs.edx.made.editing #shotsheet .ss-body { flex: 1 1 auto !important; min-height: 0 !important; max-height: none !important; height: auto !important; overflow-y: auto !important; }
+  .brs.edx.made.editing #shotsheet :is(.ss-head, .sheetFooter) { flex: none !important; }
+  .brs.edx.made.editing #shotsheet .ss-rs, .brs.edx.made.editing #shotsheet .ss-grip { display: none !important; }
 }
