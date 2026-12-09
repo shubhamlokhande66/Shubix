@@ -121,6 +121,29 @@ function Rail({ root, s }: { root: HTMLElement; s: EditorState }) {
   );
 }
 
+/** Media (board 9): Your clips / Photos, the clips as a grid of three (the studio's own cards, so dragging to reorder
+ * and removing work as before), + Add clips (the studio's own file picker); clips dropped here are added too */
+function MediaPanel({ root }: { root: HTMLElement }) {
+  const [, tick] = useState(0);
+  const kind = root.querySelector<HTMLElement>('#ftabs [aria-pressed="true"]')?.dataset.ft ?? "videos";
+  const tab = (ft: string) => { press(root, `#ftabs [data-ft="${ft}"]`); tick((n) => n + 1); };
+  const seg = "h-8 flex-1 rounded-[10px] text-[12.5px] font-bold text-muted aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-[0_2px_8px_rgba(0,0,0,.25)]";
+  return (
+    <div className="flex min-w-0 flex-col gap-3"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => { e.preventDefault(); root.querySelector("#dropzone")?.dispatchEvent(new DragEvent("drop", { dataTransfer: e.dataTransfer, bubbles: true, cancelable: true })); }}>
+      <div role="group" aria-label="Clips or photos" className="flex gap-1 rounded-[12px] bg-foreground/6 p-1">
+        <button type="button" aria-pressed={kind !== "photos"} onClick={() => tab("videos")} className={seg}>Your clips</button>
+        <button type="button" aria-pressed={kind === "photos"} onClick={() => tab("photos")} className={seg}>Photos</button>
+      </div>
+      <Live root={root} sel="#clips"
+        add="!grid !grid-cols-3 !gap-2 !p-0 !m-0 !overflow-visible [&>.clip]:!relative [&>.clip]:!m-0 [&>.clip]:!aspect-[9/16] [&>.clip]:!h-auto [&>.clip]:!w-auto [&>.clip]:!min-w-0 [&>.clip]:!overflow-hidden [&>.clip]:!rounded-[10px] [&>.clip]:!border-0 [&>.clip]:!bg-foreground/8 [&>.clip]:!p-0 [&>.clip]:!shadow-none [&>.clip]:cursor-grab [&_.th]:!absolute [&_.th]:!inset-0 [&_.th]:!size-full [&_.th]:!rounded-none [&_.th]:!object-cover [&_.cv]:!absolute [&_.cv]:!inset-0 [&_.cv]:!size-full [&_.cv]:!object-cover [&_.meta]:!hidden [&_.clip-status]:!hidden [&_.cnum]:!left-1 [&_.cnum]:!top-1 [&_.cnum]:!h-5 [&_.cnum]:!min-w-5 [&_.cnum]:!text-[10px] [&_.del]:!absolute [&_.del]:!right-1 [&_.del]:!top-1 [&_.del]:!grid [&_.del]:!size-5 [&_.del]:!place-items-center [&_.del]:!rounded-full [&_.del]:!bg-black/60 [&_.del]:!p-0 [&_.del]:!text-[13px] [&_.del]:!leading-none [&_.del]:!text-white [&_.del]:!opacity-0 [&>.clip:hover_.del]:!opacity-100" />
+      <button type="button" onClick={() => press(root, "#dropzone")}
+        className="h-10 rounded-[14px] border border-foreground/12 bg-foreground/5 text-[13.5px] font-bold hover:border-accent/60">+ Add {kind === "photos" ? "photos" : "clips"}</button>
+    </div>
+  );
+}
+
 /** the open tool's controls: the studio's own panel for that tool, here (its heading, then everything it has) */
 function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
   if (!s.tool) return <div />;
@@ -128,8 +151,8 @@ function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
   return (
     <section aria-label={name} className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-r border-foreground/8 p-4">
       <h4 className="m-0 font-display text-[17px] font-extrabold">{name}</h4>
-      <Live key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`}
-        add="!static !m-0 !flex !flex-col !gap-3 !border-0 !bg-transparent !p-0 !shadow-none [&_.sheetHeader]:!hidden" className="min-w-0" />
+      {s.tool === "media" ? <MediaPanel root={root} /> : <Live key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`}
+        add="!static !m-0 !flex !flex-col !gap-3 !border-0 !bg-transparent !p-0 !shadow-none [&_.sheetHeader]:!hidden" className="min-w-0" />}
     </section>
   );
 }
@@ -217,6 +240,83 @@ function Timeline({ root }: { root: HTMLElement }) {
   );
 }
 
+/** right-click a shot (board 9, 22): Replace (with another of the Reel's clips), Keyframe, Duplicate, Split, Delete,
+ * each with its key; the click first selects the shot under the pointer (the timeline's own click) */
+type Menu = { x: number; y: number; replace: boolean };
+function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
+  const [m, setM] = useState<Menu | null>(null);
+  useEffect(() => {
+    const box = root.querySelector<HTMLElement>(".lanesbox");
+    if (!box) return;
+    const open = (e: MouseEvent) => {
+      e.preventDefault();
+      const at = { clientX: e.clientX, clientY: e.clientY, bubbles: true, pointerId: 1, isPrimary: true, button: 0 };
+      e.target?.dispatchEvent(new PointerEvent("pointerdown", at));
+      e.target?.dispatchEvent(new PointerEvent("pointerup", at));
+      requestAnimationFrame(() => { if (root.classList.contains("shotpick")) setM({ x: Math.min(e.clientX, innerWidth - 230), y: Math.min(e.clientY, innerHeight - 290), replace: false }); });
+    };
+    box.addEventListener("contextmenu", open);
+    return () => box.removeEventListener("contextmenu", open);
+  }, [root, s.editing]);
+  useEffect(() => {
+    if (!m) return;
+    const away = (e: Event) => { if (!(e.target as Element)?.closest?.("[data-shotmenu]")) setM(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setM(null); };
+    document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", esc); window.addEventListener("blur", () => setM(null), { once: true });
+    return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc); };
+  }, [m]);
+  if (!m) return null;
+  const tool = (act: string) => { press(root, `#shottoolgrid [data-st="${act}"]`); setM(null); };
+  const st = studioOf(root) as { sources?: { name: string; removed?: boolean }[]; shotLock?: () => boolean; shotOp?: (op: string, a?: number) => boolean; edit?: { start: number; lock?: boolean }[]; segAt?: (t: number) => number; now?: number; kfSeek?: (t: number) => Promise<void> } | undefined;
+  const sources = st?.sources ?? [], locked = !!st?.edit?.[parseInt(s.shotTitle.replace(/\D/g, ""), 10) - 1]?.lock;
+  // the engine works on the shot under the playhead: it goes into the chosen shot first
+  const into = async () => { const k = parseInt(s.shotTitle.replace(/\D/g, ""), 10) - 1, e = st?.edit?.[k]; if (e && st?.segAt?.(st.now ?? 0) !== k) await st?.kfSeek?.(e.start + 0.05); };
+  const row = "flex h-[34px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px] font-bold hover:bg-foreground/8";
+  const Key = ({ k }: { k: string }) => k ? <kbd className="ml-auto rounded-[6px] bg-foreground/8 px-1.5 py-px font-sans text-[10.5px] font-bold text-muted">{k}</kbd> : null;
+  return (
+    <div data-shotmenu="" role="menu" style={{ left: m.x, top: m.y }} className="fixed z-[90] grid w-[220px] gap-0.5 rounded-[14px] border border-foreground/10 bg-background p-1.5 shadow-[0_18px_44px_rgba(0,0,0,.5)]">
+      {m.replace ? (
+        <>
+          <button type="button" className={`${row} text-muted`} onClick={() => setM({ ...m, replace: false })}>‹ Replace with</button>
+          <div className="grid max-h-[220px] gap-0.5 overflow-y-auto">
+            {sources.map((c, i) => c.removed ? null : (
+              <button key={i} type="button" role="menuitem" className={row} onClick={() => { setM(null); void into().then(() => st?.shotOp?.("replace", i)); }}>
+                <span className="grid size-5 flex-none place-items-center rounded-[6px] bg-accent text-[10px] text-on-accent">{i + 1}</span><span className="truncate">{c.name.replace(/\.[^.]+$/, "")}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" role="menuitem" className={row} onClick={() => { press(root, "#dropzone"); setM(null); }}>+ Add a clip</button>
+        </>
+      ) : (
+        <>
+          <button type="button" role="menuitem" className={row} onClick={() => setM({ ...m, replace: true })}><Sign name="Media" size={16} />Replace<span className="ml-auto text-muted">›</span></button>
+          <button type="button" role="menuitem" className={row} onClick={() => tool("kf")}><Sign name="Motion" size={16} />Keyframe<Key k="K" /></button>
+          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); void into().then(() => st?.shotLock?.()); }}><Line d={locked ? "M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5z" : "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"} size={16} />{locked ? "Unlock" : "Lock"}</button>
+          <button type="button" role="menuitem" className={row} onClick={() => tool("dup")}><Line d="M8 8h11v11H8zM5 16V5h11" size={16} />Duplicate<Key k="Ctrl D" /></button>
+          <button type="button" role="menuitem" className={row} onClick={() => tool("split")}><Line d="M12 3v18M5 8l-3 4 3 4M19 8l3 4-3 4" size={16} />Split<Key k="S" /></button>
+          <button type="button" role="menuitem" className={`${row} text-danger`} onClick={() => tool("delete")}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={16} />Delete<Key k="Del" /></button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** the keys the menu shows that the studio has no key for: K (keyframe), Ctrl D (duplicate) */
+function useShotKeys(root: HTMLElement, on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t?.closest?.("input, textarea, select, [contenteditable]") || !root.classList.contains("shotpick")) return;
+      const act = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" ? "dup" : !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "k" ? "kf" : "";
+      if (!act) return;
+      e.preventDefault(); press(root, `#shottoolgrid [data-st="${act}"]`);
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [root, on]);
+}
+
 function Shell({ children }: { children: ReactNode }) {
   return (
     <div data-popup="" className="fixed inset-0 z-[75] grid grid-cols-[72px_300px_minmax(0,1fr)_300px] grid-rows-[60px_minmax(0,1fr)_44px_206px] overflow-hidden bg-background text-foreground">
@@ -238,13 +338,22 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     if (s.editing && !s.tool && !opened.current) { opened.current = true; press(root, '#dock .tool[data-tool="media"]'); }
   }, [root, wide, s.made, s.editing, s.tool, s.editLocked]);
   const on = wide && s.made && s.editing;
+  useShotKeys(root, on);
   // while it is open: no shade from the studio's popups behind it (they open in the right column here)
   useLayoutEffect(() => {
     if (!on) return;
     root.classList.add("before:!hidden");
     return () => root.classList.remove("before:!hidden");
   }, [root, on]);
-  if (!on) return null;
+  // its own box inside the studio (the studio's styles still reach the parts moved in; React may not portal into an
+  // element whose inside it sets as HTML)
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!on) return;
+    const d = document.createElement("div"); d.dataset.neweditor = ""; root.append(d); setHost(d);
+    return () => { d.remove(); setHost(null); };
+  }, [root, on]);
+  if (!on || !host) return null;
   return createPortal(
     <Shell>
       <TopBar root={root} s={s} />
@@ -254,7 +363,8 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       <Right root={root} s={s} />
       <Controls root={root} s={s} />
       <Timeline root={root} />
+      <ShotMenu root={root} s={s} />
     </Shell>,
-    root,
+    host,
   );
 }

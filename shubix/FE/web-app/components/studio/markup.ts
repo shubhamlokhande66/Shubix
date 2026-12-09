@@ -660,7 +660,7 @@ export const STUDIO_HTML = `
   <button class="${Button.primaryLarge}" id="export" disabled>${IC.save}<span>Export</span></button>
 </div>
 <!-- a saved Reel opening (/create/edit?p=): engine.ts openProject; flow.ts shows it from the first paint -->
-<div class="openload" id="openload" role="status" aria-live="polite"><span class="openspin" aria-hidden="true"></span><b id="openh">Opening your Reel…</b><small id="openstep">Getting the song and the clips</small><a class="${Button.secondary}" href="/reels" id="openback">Back to My Reels</a></div>
+<div class="openload" id="openload" role="status" aria-live="polite"><span class="openspin sxl" style="--sxl:84px" aria-hidden="true"><i class="sxl-glow"></i><span class="sxl-hold"><img class="sxl-p sxl-l" src="/brand/loader-s.webp" alt="" width="84" height="84" decoding="async"><img class="sxl-p sxl-r" src="/brand/loader-s.webp" alt="" width="84" height="84" decoding="async"><img class="sxl-p sxl-t" src="/brand/loader-s.webp" alt="" width="84" height="84" decoding="async"><img class="sxl-p sxl-y" src="/brand/loader-s.webp" alt="" width="84" height="84" decoding="async"><img class="sxl-p sxl-s" src="/brand/loader-s.webp" alt="" width="84" height="84" decoding="async"><i class="sxl-shine"></i></span><i class="sxl-burst"></i></span><b id="openh">Opening your Reel…</b><small id="openstep">Getting the song and the clips</small><a class="${Button.secondary}" href="/reels" id="openback">Back to My Reels</a></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <!-- the shot sheet: a shot tapped on the timeline (views.ts): over the clip on a computer, from the bottom on a phone -->
 <!-- credits: asked before Shubix AI uses them (an AI Reel, a chat change); Free: the plans -->

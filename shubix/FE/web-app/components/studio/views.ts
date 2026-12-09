@@ -626,7 +626,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       // as the design: where the shot starts in a small dark chip at the top left, a play mark at the bottom right
       const vis = x1 - Math.max(x0, lab);
       if (vis > 24 * dpr) { g.save(); rr(x0, y, x1 - x0, h, 5 * dpr); g.clip();
-        const lx = Math.max(x0, lab) + 4 * dpr, txt = ex ? (b - a).toFixed(1) + "s" : vis > 44 * dpr ? mmss(a) : String(k + 1);
+        const lx = Math.max(x0, lab) + 4 * dpr, txt = ex ? ((e as { lock?: boolean }).lock ? "🔒 " : "") + (b - a).toFixed(1) + "s" : vis > 44 * dpr ? mmss(a) : String(k + 1);
         g.font = `700 ${8.5 * dpr}px ui-monospace, SFMono-Regular, Menlo, monospace`; const tw = g.measureText(txt).width + 8 * dpr;
         if (ex) { g.font = `800 ${9 * dpr}px Manrope, system-ui, sans-serif`; g.fillStyle = "#fff"; g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 4 * dpr; g.fillText(txt, lx, y + h - 8 * dpr); g.shadowBlur = 0; }
         else { g.fillStyle = "rgba(0,0,0,.42)"; rr(lx, y + 4 * dpr, tw, 13 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#fff"; g.fillText(txt, lx + 4 * dpr, y + 10.5 * dpr); }
