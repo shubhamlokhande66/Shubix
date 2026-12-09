@@ -20,7 +20,7 @@ type Studio = {
   now: number; playing: boolean; dur: number; audio: AudioBuffer | null; beats: number[]; songName: string; title: string; hook: string; capsOn: boolean;
   edit: Shot[]; overlays: Ov[]; vo: unknown; kind: string; editGen: number;
   sources: { name: string; card?: HTMLElement; strip?: { t: number; c: HTMLCanvasElement }[] }[]; shotCs: ClipApi["shotCs"]; shotSet: ClipApi["shotSet"]; shotSlip: ClipApi["shotSlip"]; shotTrim: ClipApi["shotTrim"]; shotExtract: ClipApi["shotExtract"]; shotReverse: ClipApi["shotReverse"]; shotOp: (op: "split" | "dup" | "delete" | "replace" | "freeze", arg?: number) => boolean; snap: () => unknown; unsnap: (s: unknown) => boolean; shotRipple: (i: number, to: number) => boolean; shotMove: (from: number, to: number) => boolean; shotRoll: (i: number, to: number) => boolean;
-  ovSelect: (i: number) => void; ovRefresh: () => void; ovSel: number;
+  ovSelect: (i: number) => void; ovRefresh: () => void; ovSel: number; layers?: { t0: number; t1: number; m: number }[]; lmedia?: { name: string; kind: string }[]; layerSel?: number; layerSelect?: (i: number) => unknown; layerTimes?: () => void;
   kfTarget: () => { what: string; a: number; b: number } | null;
   section: { start: number; len: number; whole: number; auto: boolean };
   segAt: (t: number) => number; kfSeek: (t: number) => Promise<void>;
@@ -449,7 +449,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // the tracks from the top (css px): the ruler, Effects, Video, Text, Voice, Music
   const FXH = 28, GAP = 6, VTOP = RUL + FXH + GAP;
   // the tracks' heights (css px): video, text, voice, music; phones get tall ones, easy to hit with a finger (as VN)
-  const ROWS = () => (lanes.clientWidth > 700 ? [46, 32, 32, 42] : [56, 30, 30, 48]);
+  const ROWS = () => (lanes.clientWidth > 700 ? [46, 32, 32, 42, 30] : [56, 30, 30, 48, 28]); // video, text, voice, music, photo
   const vidH = () => ROWS()[0];
   // phones: a tap selects a clip (its toolbar opens under the timeline); a second tap on it opens its picker
   let phoneZoomed = false, sel = -1, move: { from: number; x: number } | null = null, press: { k: number; x: number; y: number; tm: ReturnType<typeof setTimeout> } | null = null;
@@ -507,11 +507,11 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (vn() && editing && !phoneZoomed) { phoneZoomed = true; zoom = Math.max(1, D / 6); fix(); }
     if (vn()) centre();
     else if (st.playing && (now < t0 || now > t0 + span())) { t0 = now - span() * 0.1; fix(); } // follow the playhead
-    const key = [lanes.clientWidth, zoom, t0, sel, st.ovSel, ovDrag ? ovDrag.i + ":" + st.overlays[ovDrag.i]?.t0 + ":" + st.overlays[ovDrag.i]?.t1 : "", (st.sources[0]?.strip?.length ?? 0), move ? move.from + ":" + Math.round(move.x) : "", (root.querySelector<HTMLInputElement>("#mvol")?.value ?? ""), st.audio ? st.audio.length : 0, st.beats.length, trim ? trim.i + ":" + trim.to : "", st.editGen, st.edit.length, (now * 20) | 0, st.overlays.map((o) => o.t0 + "/" + o.t1 + o.text).join(), !!st.vo, st.hook, st.capsOn, st.edit.reduce((a, e) => a + (e.uk ? e.uk.length : 0), 0), root.querySelectorAll("#edl tr").length].join("|");
+    const key = [lanes.clientWidth, zoom, t0, sel, st.ovSel, st.layerSel, (st.layers ?? []).map((L) => L.t0.toFixed(2) + "-" + L.t1.toFixed(2)).join(","), ovDrag ? ovDrag.i + ":" + st.overlays[ovDrag.i]?.t0 + ":" + st.overlays[ovDrag.i]?.t1 : "", (st.sources[0]?.strip?.length ?? 0), move ? move.from + ":" + Math.round(move.x) : "", (root.querySelector<HTMLInputElement>("#mvol")?.value ?? ""), st.audio ? st.audio.length : 0, st.beats.length, trim ? trim.i + ":" + trim.to : "", st.editGen, st.edit.length, (now * 20) | 0, st.overlays.map((o) => o.t0 + "/" + o.t1 + o.text).join(), !!st.vo, st.hook, st.capsOn, st.edit.reduce((a, e) => a + (e.uk ? e.uk.length : 0), 0), root.querySelectorAll("#edl tr").length].join("|");
     if (key === lanesKey) return; lanesKey = key;
     const dpr = window.devicePixelRatio || 1, wide = lanes.clientWidth > 700, lab = labW() * dpr;
     const rows = ROWS().map((h) => h * dpr), gap = GAP * dpr, rul = RUL * dpr;
-    const fxh = FXH * dpr, W = Math.round(lanes.clientWidth * dpr), H = Math.round(rul + fxh + gap + rows.reduce((a, b) => a + b, 0) + gap * 3);
+    const fxh = FXH * dpr, W = Math.round(lanes.clientWidth * dpr), H = Math.round(rul + fxh + gap + rows.reduce((a, b) => a + b, 0) + gap * 4);
     if (lanes.width !== W) lanes.width = W; if (lanes.height !== H) { lanes.height = H; lanes.style.height = H / dpr + "px"; }
     const g = lanes.getContext("2d")!; g.clearRect(0, 0, W, H);
     // the new editor on a computer (.edx): the Beat Sync boards' colours (texts violet, the song green, the voice cyan,
@@ -671,6 +671,17 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       g.lineWidth = 2.5 * dpr; g.strokeStyle = acc; rr(gx, y - 6 * dpr, w, h + 12 * dpr, 7 * dpr); g.stroke();
     }
     y += rows[0] + gap;
+    // Photo: the photos and videos on top (Layers), each moved or stretched here as a text is
+    label("Photo", rows[4], "▣");
+    (st.layers ?? []).forEach((L, i) => {
+      const M = st.lmedia?.[L.m], name = M ? (M.kind === "photo" ? "▣  " : "▶  ") + M.name.replace(/\.[^.]+$/, "") : "Missing file";
+      const a0 = L.t0, b0 = L.t1, h = rows[4];
+      track(() => { const x0 = X(a0), x1 = X(b0); g.fillStyle = "#c97a2e"; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill();
+        g.save(); rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.clip(); g.fillStyle = "#fff"; g.font = `700 ${10 * dpr}px Manrope, system-ui, sans-serif`; g.fillText(name, Math.max(x0, lab) + 6 * dpr, y + h / 2 + 3.5 * dpr); g.restore();
+        if (i === st.layerSel) { g.lineWidth = 2.5 * dpr; g.strokeStyle = "#fff"; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.stroke();
+          g.fillStyle = "#fff"; rr(x0 - 3 * dpr, y + dpr, 7 * dpr, h - 2 * dpr, 3 * dpr); g.fill(); rr(x1 - 4 * dpr, y + dpr, 7 * dpr, h - 2 * dpr, 3 * dpr); g.fill(); } });
+    });
+    y += rows[4] + gap;
     const bar = (a: number, b: number, s: string, col: string, h: number) => track(() => { const x0 = X(a), x1 = X(b); g.fillStyle = ex ? EXC.text : col; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); if (ex) { g.lineWidth = dpr; g.strokeStyle = EXC.textLine; g.stroke(); } g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, h); g.clip(); g.fillStyle = ex ? EXC.textInk : "#fff"; g.fillText(s, Math.max(x0, lab) + 6 * dpr, y + h / 2); g.restore(); });
     label("Text", rows[1], "T");
     if (st.hook) bar(0, Math.min(D, 2.2), "T  " + st.hook, "#9b7443", rows[1]);
@@ -738,12 +749,21 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   let ovDrag: { i: number; part: "body" | "l" | "r"; x0: number; a: number; b: number; moved: boolean } | null = null;
   const ovAt = (x: number, y: number) => {
     const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st) return null;
-    const [vh, th] = ROWS(), top = VTOP + vh + GAP; if (yy < top || yy > top + th || x < r.left + labW()) return null;
+    const [vh, th, , , ph] = ROWS(), top = VTOP + vh + GAP + ph + GAP; if (yy < top || yy > top + th || x < r.left + labW()) return null;
     for (let i = st.overlays.length - 1; i >= 0; i--) { const o = st.overlays[i], a = o.all ? 0 : o.t0, b = o.all ? st.dur : o.t1, xa = xOf(a), xb = xOf(b);
       if (x < xa - 10 || x > xb + 10) continue;
       return { i, part: (i === st.ovSel && Math.abs(x - xa) < 14 ? "l" : i === st.ovSel && Math.abs(x - xb) < 14 ? "r" : "body") as "body" | "l" | "r", a, b }; }
     return null;
   };
+  const lyAt = (x: number, y: number) => {
+    const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st?.layers?.length) return null;
+    const [vh, , , , ph] = ROWS(), top = VTOP + vh + GAP; if (yy < top || yy > top + ph || x < r.left + labW()) return null;
+    for (let i = st.layers.length - 1; i >= 0; i--) { const L = st.layers[i], xa = xOf(L.t0), xb = xOf(L.t1);
+      if (x < xa - 10 || x > xb + 10) continue;
+      return { i, part: (i === st.layerSel && Math.abs(x - xa) < 14 ? "l" : i === st.layerSel && Math.abs(x - xb) < 14 ? "r" : "body") as "body" | "l" | "r", a: L.t0, b: L.t1 }; }
+    return null;
+  };
+  let lyDrag: { i: number; part: "body" | "l" | "r"; x0: number; a: number; b: number; moved: boolean } | null = null;
   // the selected clip's start (phones: a handle at each end)
   const leftEdgeAt = (x: number, y: number) => {
     const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn() || sel < 1 || !st.edit[sel]) return false;
@@ -768,6 +788,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (k >= 0) { trim = { i: k, to: st.edit[k].end }; lanesKey = ""; return; }
     const oh = ovAt(e.clientX, e.clientY);
     if (oh) { ovDrag = { ...oh, x0: e.clientX, moved: false }; return; }
+    const lh = lyAt(e.clientX, e.clientY);
+    if (lh) { lyDrag = { ...lh, x0: e.clientX, moved: false }; return; }
     pan = { x: e.clientX, t0, now: st.now, moved: false, vx: 0, lt: performance.now(), lx: e.clientX };
     const pk = st.kind === "talk" ? -1 : shotAt(e.clientX, e.clientY);
     if (pk >= 0 && st.edit.length > 1) { const x0 = e.clientX; press = { k: pk, x: x0, y: e.clientY, tm: setTimeout(() => { press = null; pan = null; move = { from: pk, x: x0 }; lanesKey = ""; try { navigator.vibrate?.(12); } catch { /* no vibration */ } }, 380) }; }
@@ -782,6 +804,12 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       if (by && vn()) scrub(st.now + by * span() * 0.03); else if (by) { t0 += by * span() * 0.03; fix(); }
       return; }
     if (pinch && pts.size === 2) { const { d } = spread(); zoom = pinch.z0 * (d / pinch.d0); fix(); if (!vn()) { t0 = pinch.tm - pinch.f * span(); fix(); } return; }
+    if (lyDrag) { const L = st.layers?.[lyDrag.i]; if (!L) return; const dt = (e.clientX - lyDrag.x0) / pxs(); if (Math.abs(e.clientX - lyDrag.x0) > 4) lyDrag.moved = true; if (!lyDrag.moved) return;
+      const D = st.dur, len = lyDrag.b - lyDrag.a;
+      if (lyDrag.part === "body") { const a = Math.max(0, Math.min(D - len, lyDrag.a + dt)); L.t0 = a; L.t1 = a + len; }
+      else if (lyDrag.part === "l") L.t0 = Math.max(0, Math.min(lyDrag.b - 0.3, lyDrag.a + dt));
+      else L.t1 = Math.max(lyDrag.a + 0.3, Math.min(D, lyDrag.b + dt));
+      lanesKey = ""; drawLanes(); return; }
     if (ovDrag) { const o = st.overlays[ovDrag.i]; if (!o) return; const dt = (e.clientX - ovDrag.x0) / pxs(); if (Math.abs(e.clientX - ovDrag.x0) > 4) ovDrag.moved = true; if (!ovDrag.moved) return;
       const D = st.dur, len = ovDrag.b - ovDrag.a; o.all = false;
       if (ovDrag.part === "body") { const a = Math.max(0, Math.min(D - len, ovDrag.a + dt)); o.t0 = a; o.t1 = a + len; }
@@ -804,6 +832,9 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       if (st && e.type === "pointerup") { const to = dropAt(e.clientX); if (to !== m.from && st.shotMove(m.from, to)) { shotKey = ""; if (phone()) selectClip(to); } else if (phone()) selectClip(m.from); }
       return; }
     if (pinch) { if (pts.size < 2) pinch = null; pan = null; return; }
+    if (lyDrag) { const d = lyDrag; lyDrag = null; lanesKey = "";
+      if (st && e.type === "pointerup") { if (d.moved) st.layerTimes?.(); else { void st.layerSelect?.(d.i); if (sel >= 0) selectClip(-1, false); if (!wide() && tool !== "layers") { tool = "layers"; apply(); } } }
+      return; }
     if (ovDrag) { const d = ovDrag; ovDrag = null; lanesKey = "";
       if (st && e.type === "pointerup") { if (d.moved) st.ovRefresh(); else { st.ovSelect(d.i); if (sel >= 0) selectClip(-1, false); if (!wide() && tool !== "text") { tool = "text"; apply(); } } }
       return; }
@@ -842,11 +873,12 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // a tap on a track's head ("+ Add"): Effects → the shot's effects, Video → more clips, Text / Voice / Music → that tool
   const laneTap = (y: number, x = 0) => {
     const st = S(), yy = y - lanes.getBoundingClientRect().top; if (!st) return;
-    const [vh, th, oh] = ROWS(), text = VTOP + vh + GAP, voice = text + th + GAP, music = voice + oh + GAP;
+    const [vh, th, oh, , ph] = ROWS(), photo = VTOP + vh + GAP, text = photo + ph + GAP, voice = text + th + GAP, music = voice + oh + GAP;
     // the Music head: its sound on / off (a computer: the speaker; "+ Add" there opens Music)
     if (yy >= music && (!wide() || (x > labW() - 54 && x < labW() - 34))) { muteMusic(); return; } // phones: the whole lane; computers: its speaker
     if (yy >= RUL && yy < RUL + FXH) { const k = Math.max(0, st.segAt(st.now)); openShot(k, 1, xOf((st.edit[k].start + st.edit[k].end) / 2)); }
-    else if (yy >= VTOP && yy < text) $("addv").click();
+    else if (yy >= VTOP && yy < photo) $("addv").click();
+    else if (yy >= photo && yy < text) { const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="layers"]'); if (b && tool !== "layers") b.click(); }
     else { const t = yy < voice ? "text" : yy < music ? "voice" : "music"; const b = root.querySelector<HTMLButtonElement>(`.tool[data-tool="${t}"]`); if (b && tool !== t) b.click(); }
   };
   // the music on / off (the Music track's head): its volume to 0 and back to what it was
