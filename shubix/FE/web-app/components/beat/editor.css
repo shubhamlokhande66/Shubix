@@ -144,4 +144,21 @@
   .brs.edx.made.editing #shotsheet .ss-body { flex: 1 1 auto !important; min-height: 0 !important; max-height: none !important; height: auto !important; overflow-y: auto !important; }
   .brs.edx.made.editing #shotsheet :is(.ss-head, .sheetFooter) { flex: none !important; }
   .brs.edx.made.editing #shotsheet .ss-rs, .brs.edx.made.editing #shotsheet .ss-grip { display: none !important; }
+
+  /* a clicked shot: "Shot 3 · 2.1 s" and its tools as chips (board 9: Speed, Volume, Transition, Effect, Adjust first) */
+  .brs.edx.made.editing #inspector-card .inspectorHead { display: flex !important; align-items: baseline !important; justify-content: flex-start !important; gap: 6px !important; padding: 0 !important; border: 0 !important; background: transparent !important; }
+  .brs.edx.made.editing #inspector-card .durationPill { padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; font: 700 13px Manrope, system-ui, sans-serif !important; color: var(--ex-dim) !important; }
+  .brs.edx.made.editing #inspector-card .durationPill::before { content: "· "; }
+  .brs.edx.made.editing #shottoolgrid { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; grid-template-columns: none !important; max-height: none !important; overflow: visible !important; }
+  .brs.edx.made.editing #shottoolgrid > button { min-height: 0 !important; height: 32px !important; width: auto !important; padding: 0 11px !important; border-radius: 10px !important; display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 0 !important;
+    font: 700 12.5px Manrope, system-ui, sans-serif !important; color: var(--ex-text) !important; background: var(--ex-card) !important; border: 1px solid var(--ex-line) !important; box-shadow: none !important; opacity: 1 !important; }
+  .brs.edx.made.editing #shottoolgrid > button svg { display: none !important; }
+  .brs.edx.made.editing #shottoolgrid > button:hover { border-color: rgba(var(--ex-gold-rgb), .6) !important; }
+  .brs.edx.made.editing #shottoolgrid > button[aria-pressed="true"], .brs.edx.made.editing #shottoolgrid > button.on { background: rgba(var(--ex-gold-rgb), .18) !important; color: var(--ex-gold) !important; border-color: rgba(var(--ex-gold-rgb), .5) !important; }
+  .brs.edx.made.editing #shottoolgrid > button:disabled { opacity: .4 !important; }
+  .brs.edx.made.editing #shottoolgrid > button[data-danger] { color: #ff6b6b !important; }
+  .brs.edx.made.editing #shottoolgrid > [data-st="sp"] { order: -6; } .brs.edx.made.editing #shottoolgrid > [data-st="vol"] { order: -5; }
+  .brs.edx.made.editing #shottoolgrid > [data-st="tr"] { order: -4; } .brs.edx.made.editing #shottoolgrid > [data-st="fx"] { order: -3; }
+  .brs.edx.made.editing #shottoolgrid > [data-st="adjust"] { order: -2; } .brs.edx.made.editing #shottoolgrid > [data-st="smooth"] { order: -1; }
+  .brs.edx.made.editing #inspect-tool-note { display: none !important; }
 }
