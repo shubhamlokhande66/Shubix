@@ -525,8 +525,8 @@ export const STUDIO_HTML = `
           </section>
 
           <section class="panel" data-panel="text">${panelHead("text")}
-            <label class="label" for="hook">Hook text (3-5 words, first 2 seconds)</label>
-            <input id="hook" type="text" maxlength="40" placeholder="e.g. WAIT FOR THE DROP">
+            <label class="label" for="hook">Opening text</label>
+            <input id="hook" type="text" maxlength="40" placeholder="A short line, e.g. Wait for it">
             <span class="label">Text style</span>
             <div class="${Segmented.normal}" id="tstyle"><button data-t="pop" aria-pressed="true">Pop</button><button data-t="karaoke" aria-pressed="false">Karaoke</button><button data-t="box" aria-pressed="false">Box</button><button data-t="clean" aria-pressed="false">Clean</button></div>
             <span class="label">Text &amp; stickers</span>
@@ -538,19 +538,19 @@ export const STUDIO_HTML = `
             <div class="row" id="ovshapes" role="group" aria-label="Shapes"><span class="fname">Shapes:</span>${SHAPES.map((s) => `<button type="button" class="${Button.small}" data-shape="${s}">${s}</button>`).join("")}</div>
             <div class="emojis" id="emojis" hidden></div>
             <div class="ovlist" id="ovlist"></div>
-            <p class="hint" id="ovhint" hidden>Drag a text or sticker on the preview to move it; pinch it with two fingers, or drag its yellow corner, to make it bigger or smaller. Pause the preview where it should start or end.</p>
+            <p class="hint" id="ovhint" hidden>Drag a text on the picture to move it. Drag its corner to resize.</p>
           </section>
 
           <section class="panel" data-panel="captions">${panelHead("captions")}
-            <label class="tog" id="capwrap" hidden><input type="checkbox" id="caps"> Captions: the words, word by word</label>
-            <p class="hint capnone">Captions appear here once a song with words or a talking video is in.</p>
+            <label class="tog" id="capwrap" hidden><input type="checkbox" id="caps"> Show captions</label>
+            <p class="hint capnone">Captions show here when your song or video has words.</p>
             <div class="row" id="caprow" hidden><select id="caplang" aria-label="Language of the song"><option value="">Language: detect</option><option value="hi">Hindi</option><option value="mr">Marathi</option><option value="en">English</option><option value="gu">Gujarati</option><option value="pa">Punjabi</option><option value="bn">Bengali</option><option value="ta">Tamil</option><option value="te">Telugu</option></select><select id="captr" aria-label="Also show the captions in"><option value="">Translation: off</option><option value="mr">+ मराठी (Marathi)</option><option value="hi">+ हिंदी (Hindi)</option><option value="en">+ English</option><option value="hinglish">+ Hinglish</option><option value="gu">+ ગુજરાતી</option><option value="bn">+ বাংলা</option><option value="ta">+ தமிழ்</option><option value="te">+ తెలుగు</option><option value="pa">+ ਪੰਜਾਬੀ</option></select><label class="tog" id="trwrap" hidden><input type="checkbox" id="tronly"> Only the translation</label><span class="fname" id="capstat"></span><label class="tog" id="kwwrap"><input type="checkbox" id="kwon" checked> Key words + zoom (talking, voiceover)</label><label class="tog talkonly" id="capaiwrap" title="Each line its own place, style, key words, shapes and colours (a small Shubix AI charge per video)"><input type="checkbox" id="capai" checked> Shubix AI designs the captions <span class="fname" id="capainote"></span></label></div>
             <div class="row talkonly" id="brollrow" hidden><button type="button" class="${Button.secondary}" id="brollauto">${IC.plus}Add pictures for what you say</button><span class="hint" id="brollnote">Shubix AI picks the moments and makes a picture for each (B-roll over you for 3 s). Credits per picture.</span></div>
             <div class="row talkonly" id="dubrow" hidden><select id="dublang" aria-label="AI dub: the talk in another language"><option value="">AI dub: off (your own voice)</option><option value="hi">AI dub: Hindi</option><option value="mr">AI dub: Marathi</option><option value="en">AI dub: English</option><option value="hinglish">AI dub: Hinglish</option><option value="gu">AI dub: Gujarati</option><option value="bn">AI dub: Bengali</option><option value="ta">AI dub: Tamil</option><option value="te">AI dub: Telugu</option><option value="pa">AI dub: Punjabi</option></select><select id="dubvoice" aria-label="Voice of the dub (AI voice)"></select></div>
           </section>
 
           <section class="panel" data-panel="look">${panelHead("look")}
-            <label class="tog aitog"><input type="checkbox" id="aitouch" checked> Shubix touch-ups: fit wide clips, fix dark shots, keep voices, one reversed drop, fade out at the end</label>
+            <label class="tog aitog"><input type="checkbox" id="aitouch" checked> Auto touch-ups</label>
             <div class="${Segmented.normal}" id="look"><button data-l="natural" aria-pressed="false">Natural</button><button data-l="vivid" aria-pressed="true">Vivid</button><button data-l="cine" aria-pressed="false">Cinematic</button><button data-l="mono" aria-pressed="false">B&amp;W</button><button data-l="copy" aria-pressed="false" hidden>Copied</button></div>
             <div class="row" id="finrow" role="group" aria-label="Finish"><label class="tog"><input type="checkbox" id="fxbars"> Cinematic bars</label><label class="tog"><input type="checkbox" id="fxtint"> Colour flash on the beat</label><label class="tog"><input type="checkbox" id="fxbw"> Black and white until the drop</label></div>
           </section>

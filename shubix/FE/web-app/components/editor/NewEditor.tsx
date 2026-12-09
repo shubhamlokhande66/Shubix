@@ -144,6 +144,93 @@ function MediaPanel({ root }: { root: HTMLElement }) {
   );
 }
 
+type ShotApi = { edit?: { start: number; src: number }[]; segAt?: (t: number) => number; now?: number; kfSeek?: (t: number) => Promise<void>;
+  shotCs?: () => Record<string, number | undefined> | null; shotSet?: (p: Record<string, number | boolean | undefined>) => void;
+  sources?: { card?: HTMLElement }[] };
+/** the shot the tools work on: the chosen one (the playhead goes into it first), else the one under the playhead */
+async function intoShot(root: HTMLElement, st: ShotApi | undefined) {
+  const t = root.querySelector("#inspect-shot-title")?.textContent ?? "", k = root.classList.contains("shotpick") ? parseInt(t.replace(/\D/g, ""), 10) - 1 : -1, e = st?.edit?.[k];
+  if (e && st?.segAt?.(st.now ?? 0) !== k) await st?.kfSeek?.(e.start + 0.05);
+}
+
+/** Filters (board 10, 26): Filters / Adjust. A filter is a colour recipe on the shot (its own colour settings, so
+ * every shot can have its own), with Strength and Apply to all shots; Adjust: four sliders and the Reel's extras */
+const FILTERS: { name: string; css: string; v: Record<string, number> }[] = [
+  { name: "None", css: "none", v: {} },
+  { name: "Warm", css: "sepia(.35) saturate(1.25)", v: { warm: 0.5, sat: 0.1, bri: 0.03 } },
+  { name: "Film", css: "contrast(.85) saturate(.75) sepia(.2)", v: { con: -0.15, sat: -0.25, warm: 0.15, vig: 0.35 } },
+  { name: "Vivid", css: "saturate(1.6) contrast(1.12)", v: { sat: 0.45, con: 0.15 } },
+  { name: "Mono", css: "grayscale(1) contrast(1.1)", v: { sat: -1, con: 0.1 } },
+  { name: "Teal", css: "hue-rotate(-18deg) saturate(1.25)", v: { warm: -0.45, sat: 0.15, con: 0.1 } },
+  { name: "Fade", css: "contrast(.75) brightness(1.08) saturate(.8)", v: { con: -0.3, bri: 0.08, sat: -0.15 } },
+  { name: "Bright", css: "brightness(1.18) saturate(1.1)", v: { bri: 0.18, sat: 0.1 } },
+];
+const COLOUR_KEYS = ["bri", "con", "sat", "warm", "vig"];
+function recipe(f: number, amt: number) { const o: Record<string, number> = {}; for (const k of COLOUR_KEYS) o[k] = +((FILTERS[f].v[k] ?? 0) * amt).toFixed(3); return o; }
+function FiltersPanel({ root }: { root: HTMLElement }) {
+  const [tab, setTab] = useState<"f" | "a">("f");
+  const [pick, setPick] = useState(0), [amt, setAmt] = useState(70), [, tick] = useState(0);
+  const st = studioOf(root) as ShotApi | undefined;
+  const set = (p: Record<string, number | boolean | undefined>) => { void intoShot(root, st).then(() => { st?.shotSet?.(p); tick((n) => n + 1); }); };
+  const shot = st?.edit?.[st?.segAt?.(st.now ?? 0) ?? 0];
+  const th = (() => { try { return st?.sources?.[shot?.src ?? 0]?.card?.querySelector<HTMLCanvasElement>(".th")?.toDataURL("image/jpeg", 0.6) ?? ""; } catch { return ""; } })();
+  const c = st?.shotCs?.() ?? {};
+  const seg = "h-8 flex-1 rounded-[10px] text-[12.5px] font-bold text-muted aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-[0_2px_8px_rgba(0,0,0,.25)]";
+  const sw = (id: string, name: string) => {
+    const box = root.querySelector<HTMLInputElement>("#" + id);
+    if (!box) return null;
+    return (
+      <label key={id} className="flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-[12px] bg-foreground/5 px-3 text-[13px] font-bold">
+        <span>{name}</span>
+        <input type="checkbox" role="switch" defaultChecked={box.checked} onChange={() => box.click()} className="size-4 accent-[var(--accent)]" />
+      </label>
+    );
+  };
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div role="group" aria-label="Filters or adjust" className="flex gap-1 rounded-[12px] bg-foreground/6 p-1">
+        <button type="button" aria-pressed={tab === "f"} onClick={() => setTab("f")} className={seg}>Filters</button>
+        <button type="button" aria-pressed={tab === "a"} onClick={() => setTab("a")} className={seg}>Adjust</button>
+      </div>
+      {tab === "f" ? (
+        <>
+          <div className="grid grid-cols-4 gap-2">
+            {FILTERS.map((f, i) => (
+              <button key={f.name} type="button" aria-pressed={pick === i} onClick={() => { setPick(i); set(recipe(i, amt / 100)); }}
+                className="group grid min-w-0 justify-items-center gap-1 text-[11px] font-bold text-muted aria-pressed:text-foreground">
+                <span className="block aspect-square w-full rounded-[10px] border-2 border-transparent bg-foreground/10 bg-cover bg-center group-aria-pressed:border-accent"
+                  style={{ backgroundImage: th ? `url(${th})` : undefined, filter: f.css }} />
+                <span className="truncate">{f.name}</span>
+              </button>
+            ))}
+          </div>
+          <label className="grid gap-1.5">
+            <span className="flex justify-between text-[13px] font-bold">Strength<span className="text-[12px] text-muted">{amt}%</span></span>
+            <input type="range" min={0} max={100} value={amt} disabled={pick === 0} onChange={(e) => { const v = +e.target.value; setAmt(v); set(recipe(pick, v / 100)); }} className="w-full accent-[var(--accent)] disabled:opacity-40" />
+          </label>
+          <button type="button" onClick={() => set({ ...recipe(pick, amt / 100), all: true })} className="self-start text-[12.5px] font-bold text-muted hover:text-foreground">Apply to all shots</button>
+        </>
+      ) : (
+        <>
+          {([["bri", "Brightness"], ["con", "Contrast"], ["sat", "Colour"], ["warm", "Warmth"]] as const).map(([k, n]) => (
+            <label key={k} className="grid gap-1.5 rounded-[12px] bg-foreground/5 p-3">
+              <span className="flex justify-between text-[13px] font-bold">{n}<span className="text-[12px] text-muted">{Math.round((c[k] ?? 0) * 100)}</span></span>
+              <input type="range" min={-1} max={1} step={0.05} value={c[k] ?? 0} onChange={(e) => set({ [k]: +e.target.value })} className="w-full accent-[var(--accent)]" />
+            </label>
+          ))}
+          <button type="button" onClick={() => set({ bri: c.bri, con: c.con, sat: c.sat, warm: c.warm, all: true })} className="self-start text-[12.5px] font-bold text-muted hover:text-foreground">Apply to all shots</button>
+          <b className="mt-1 text-[12px] font-extrabold tracking-[.08em] text-muted uppercase">Whole Reel</b>
+          {sw("aitouch", "Auto touch-ups")}{sw("fxbars", "Movie bars")}{sw("fxtint", "Colour flash on beats")}{sw("fxbw", "Black & white till the drop")}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** a studio panel in the new editor: its own heading and long description line go (the column has the tool's name),
+ * and one set of text sizes everywhere, so no field, placeholder or note is bigger than the rest */
+const PANEL_TEXT = "!static !m-0 !flex !flex-col !gap-3 !border-0 !bg-transparent !p-0 !text-[13px] !shadow-none [&_.sheetHeader]:!hidden [&_.sheetDescription]:!hidden [&_.label]:!m-0 [&_.label]:!mt-1 [&_.label]:!text-[11.5px] [&_.label]:!tracking-[.06em] [&_.tog]:!text-[13px] [&_.tog]:!leading-[1.4] [&_.fname]:!text-[12px] [&_p]:!text-[12px] [&_p]:!leading-[1.45] [&_.hint]:!text-[12px] [&_button]:!text-[12.5px] [&_input]:!text-[13.5px] [&_input::placeholder]:!text-[13px] [&_textarea]:!text-[13.5px] [&_textarea::placeholder]:!text-[13px] [&_select]:!h-10 [&_select]:!text-[13px] [&_select]:!min-w-0 [&_select]:!max-w-full [&_.row]:!flex-wrap [&_.row]:!gap-2 [&_[aria-pressed]]:!h-8 [&_[aria-pressed]]:!min-h-0 [&_[aria-pressed]]:!px-2.5 [&_[aria-pressed]]:!py-0 [&_[aria-pressed]]:!text-[12.5px] [&_[role=group]]:!flex-wrap [&_[role=group]]:!gap-1 [&_[aria-pressed]]:!min-w-fit [&_[aria-pressed]]:!flex-auto [&_[data-shape]]:!size-8 [&_[data-shape]]:!min-h-0 [&_[data-shape]]:!p-0 [&_.ovlist_input]:!h-10 [&_.ovlist_button]:!min-h-0";
+
 /** the open tool's controls: the studio's own panel for that tool, here (its heading, then everything it has) */
 function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
   if (!s.tool) return <div />;
@@ -151,8 +238,8 @@ function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
   return (
     <section aria-label={name} className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-r border-foreground/8 p-4">
       <h4 className="m-0 font-display text-[17px] font-extrabold">{name}</h4>
-      {s.tool === "media" ? <MediaPanel root={root} /> : <Live key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`}
-        add="!static !m-0 !flex !flex-col !gap-3 !border-0 !bg-transparent !p-0 !shadow-none [&_.sheetHeader]:!hidden" className="min-w-0" />}
+      {s.tool === "media" ? <MediaPanel root={root} /> : s.tool === "look" ? <FiltersPanel root={root} /> : <Live key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`}
+        add={PANEL_TEXT} className="min-w-0" />}
     </section>
   );
 }
@@ -238,7 +325,7 @@ function Right({ root, s }: { root: HTMLElement; s: EditorState }) {
   const open = (k: string) => {
     if (k === act) { setAct(""); root.querySelector<HTMLElement>("#shotsheet")?.setAttribute("hidden", ""); root.querySelector<HTMLElement>("#ctpop")?.setAttribute("hidden", ""); return; }
     setAct(k);
-    if (k === "filters") { press(root, '#dock .tool[data-tool="filters"]'); return; }
+    if (k === "filters") { press(root, '#dock .tool[data-tool="look"]'); return; }
     const pops = ["#shotsheet", "#ctpop"].map((id) => root.querySelector<HTMLElement>(id)).filter((x): x is HTMLElement => !!x);
     const was = pops.map((x) => !x.hidden), sel = `#shottoolgrid [data-st="${k}"]`;
     press(root, sel);
@@ -264,7 +351,7 @@ function Right({ root, s }: { root: HTMLElement; s: EditorState }) {
           <h4 className="m-0 flex flex-none items-baseline gap-1.5 font-display text-[15px] font-extrabold">{s.shotTitle}<span className="font-sans text-[13px] font-bold text-muted">· {s.shotLen}</span></h4>
           <div className="flex flex-none flex-wrap gap-1.5">
             {tools.map((t) => (
-              <button key={t.act} type="button" disabled={t.off} aria-pressed={t.act === "filters" ? act === "filters" && s.tool === "filters" : act === t.act && !!s.sheet} onClick={() => open(t.act)}
+              <button key={t.act} type="button" disabled={t.off} aria-pressed={t.act === "filters" ? act === "filters" && s.tool === "look" : act === t.act && !!s.sheet} onClick={() => open(t.act)}
                 className={`h-8 rounded-[10px] border border-foreground/10 bg-foreground/5 px-[11px] text-[12.5px] font-bold hover:border-accent/60 disabled:opacity-40 aria-pressed:border-transparent aria-pressed:bg-gold aria-pressed:text-[#1a1405] ${t.act === "delete" ? "text-danger" : ""}`}>{t.name}</button>
             ))}
           </div>
