@@ -1431,7 +1431,7 @@ export const STUDIO_TEXTS: [key: string, text: string, page: string, section: st
   ["studio.0a3d4c14", "Bottom right", "Editor tools", "Layers", "Titles & buttons"],
   ["studio.22b5f34a", "Bottom", "Editor tools", "Layers", "Titles & buttons"],
   ["studio.1e9e9f85", "Right", "Editor tools", "Layers", "Titles & buttons"],
-  ["studio.9ad2489c", "Place", "Editor tools", "Layers", "Titles & buttons"],
+  ["studio.9dfffce9", "Drag it on the picture to move it. Drag its corner to resize.", "Editor tools", "Layers", "Lines & messages"],
   ["studio.745b05b9", "Corners", "Editor tools", "Layers", "Titles & buttons"],
   ["studio.b61e45f1", "Ellipse", "Editor tools", "Layers", "Titles & buttons"],
   ["studio.8e37f629", "Polygon", "Editor tools", "Layers", "Titles & buttons"],
