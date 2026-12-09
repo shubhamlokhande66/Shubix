@@ -302,7 +302,7 @@ export function initFlow(root: HTMLElement): () => void {
         a.className = "grid gap-0.5 rounded-2xl border border-line bg-surface-2 px-4 py-3 no-underline transition-[background-color,border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-accent hover:bg-accent/10 hover:shadow-[0_8px_24px_-12px_var(--accent)] focus-visible:border-accent focus-visible:bg-accent/10 focus-visible:outline-none";
         a.href = x.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.dataset.site = x.id;
         head.className = "flex items-center gap-2 font-semibold text-ink"; name.textContent = x.name;
-        tag.className = "rounded-full px-2 py-0.5 text-[11px] " + (x.free ? "bg-accent/15 text-accent" : "bg-line text-muted");
+        tag.className = "rounded-[8px] px-2 py-0.5 text-[11px] " + (x.free ? "bg-accent/15 text-accent" : "bg-line text-muted");
         tag.textContent = x.free ? "Free to use" : "Trending";
         note.className = "text-[12.5px] leading-snug text-muted"; note.textContent = x.note;
         head.append(name, tag); a.append(head); if (x.note) a.append(note);

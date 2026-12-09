@@ -43,9 +43,9 @@ export function LogsTab() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <code className="break-all text-[13px] font-bold">{r.reelId}</code>
               <span className="flex gap-1.5 text-[11px] font-bold">
-                {r.errors > 0 && <span className="rounded-full bg-[var(--danger)] px-2 py-0.5 text-white">{r.errors} error{r.errors === 1 ? "" : "s"}</span>}
-                {r.warns > 0 && <span className="rounded-full bg-gold px-2 py-0.5 text-on-accent">{r.warns} warning{r.warns === 1 ? "" : "s"}</span>}
-                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-muted">{r.lines} lines</span>
+                {r.errors > 0 && <span className="rounded-[8px] bg-[var(--danger)] px-2 py-0.5 text-white">{r.errors} error{r.errors === 1 ? "" : "s"}</span>}
+                {r.warns > 0 && <span className="rounded-[8px] bg-gold px-2 py-0.5 text-on-accent">{r.warns} warning{r.warns === 1 ? "" : "s"}</span>}
+                <span className="rounded-[8px] bg-surface-2 px-2 py-0.5 text-muted">{r.lines} lines</span>
               </span>
             </div>
             <p className="m-0 mt-1 text-xs text-muted">{r.user ?? "Guest"} · started {when(r.first)} · last {ago(r.last)}</p>
@@ -81,7 +81,7 @@ function ReelLog({ reelId, onBack }: { reelId: string; onBack: () => void }) {
         <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Show">
           {["all", "problems", ...steps].map((s) => (
             <button key={s} type="button" aria-pressed={only === s} onClick={() => setOnly(s)}
-              className={cn("rounded-full border px-3 py-1 text-xs font-bold", only === s ? "border-accent bg-accent text-on-accent" : "border-border bg-surface text-muted hover:text-foreground")}>
+              className={cn("rounded-[10px] border px-3 py-1 text-xs font-bold", only === s ? "border-accent bg-accent text-on-accent" : "border-border bg-surface text-muted hover:text-foreground")}>
               {s === "all" ? `All (${lines.length})` : s === "problems" ? `Problems (${lines.filter((l) => l.level !== "info").length})` : `${STEP[s] ?? s} (${lines.filter((l) => l.step === s).length})`}
             </button>
           ))}

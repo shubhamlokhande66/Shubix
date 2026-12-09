@@ -19,6 +19,13 @@ export interface StudioSnapshot {
   beats: string;
   /** the part of the song, from (seconds) */
   partStart: number;
+  /** the part's length and the whole song's (seconds); where the song's first drop is in the whole song (null: none) */
+  partLen: number;
+  whole: number;
+  drop: number | null;
+  /** the length picked when Auto is off (engine #slen: "15" | "30" | "60" | "c" custom | "0" the whole song), and the custom seconds */
+  len: string;
+  custom: number;
   /** Auto: the song as long as the clips */
   auto: boolean;
   clips: ClipSummary;
@@ -33,9 +40,9 @@ export interface StudioSnapshot {
   ai: { on: boolean; cost: number; chat: number; balance: number | null };
 }
 
-type Studio = { aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; len: number; auto: boolean; whole: number }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
+type Studio = { aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; len: number; auto: boolean; whole: number }; part?: { drops: number[] }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
 
-const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, auto: true, clips: summarizeClips([]), order: "order", media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null } };
+const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, clips: summarizeClips([]), order: "order", media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null } };
 
 export function createStudioStore(root: HTMLElement) {
   const $ = (id: string) => root.querySelector<HTMLElement>("#" + id);
@@ -67,10 +74,15 @@ export function createStudioStore(root: HTMLElement) {
       step: flowStep(),
       song: busy ? "reading" : name ? "ready" : "none",
       songName: name,
-      bpm: text("mbpm"),
-      songLength: text("mdur"),
+      bpm: text("mbpm") && String(Math.round(Number(text("mbpm"))) || text("mbpm")),   // 128, not 128.0 (as the design)
+      songLength: text("mdur").replace(/\.\d+$/, ""),   // 1:12, not 1:12.00
       beats: text("mbeatcount"),
       partStart: st?.section?.start ?? 0,
+      partLen: st?.section?.len ?? 0,
+      whole: st?.section?.whole ?? 0,
+      drop: name ? (st?.part?.drops?.[0] ?? null) : null,
+      len: root.querySelector<HTMLElement>('#slen [aria-pressed="true"]')?.dataset.l ?? "0",
+      custom: Number(root.querySelector<HTMLInputElement>("#slenc")?.value) || 45,
       auto: root.querySelector<HTMLInputElement>("#fitclips")?.checked ?? true,
       clips: summarizeClips(lines),
       media: (root.querySelector<HTMLElement>('#ftabs [aria-pressed="true"]')?.dataset.ft as StudioSnapshot["media"]) || "videos",
@@ -102,7 +114,7 @@ export function createStudioStore(root: HTMLElement) {
     watch.observe(root, { attributes: true, attributeFilter: ["class", "data-fstep", "data-fkind", "data-fsec", "data-fhold", "data-fcredit"] });
     const clips = $("clips"); if (clips) watch.observe(clips, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     const pick = $("mpick"); if (pick) watch.observe(pick, { attributes: true, attributeFilter: ["class"] });
-    for (const id of ["seq", "ftabs"]) { const el = $(id); if (el) watch.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] }); }
+    for (const id of ["seq", "ftabs", "slen"]) { const el = $(id); if (el) watch.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] }); }
     const box = root.querySelector(":scope > [data-tasks]"); if (box) watch.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "hidden"], characterData: true });
     for (const id of ["mbpm", "mdur", "mbeatcount"]) { const el = $(id); if (el) watch.observe(el, { childList: true, characterData: true, subtree: true }); }
   };
@@ -128,11 +140,16 @@ export function createStudioStore(root: HTMLElement) {
         root.addEventListener("studio-ready", () => { watchAll(); soon(); }, { signal: ac.signal });
         root.addEventListener("studio-quiet", soon, { signal: ac.signal });
         root.addEventListener("change", soon, { signal: ac.signal });
+        // the credits and prices arrive from the server with nothing changing on the page: read again now and then
+        const tick = setInterval(soon, 2000);
+        ac.signal.addEventListener("abort", () => clearInterval(tick));
         soon();
       }
       listeners.add(l);
       return () => { listeners.delete(l); if (listeners.size === 0) { watch.disconnect(); ac.abort(); cancelAnimationFrame(frame); frame = 0; } };
     },
+    /** read again now (after a press that changes nothing on the studio's page, as Start − / +) */
+    poke: () => setTimeout(soon, 60),
     get: () => snap,
     getServer: () => EMPTY,
   };

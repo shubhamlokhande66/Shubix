@@ -9889,6 +9889,20 @@ root.__studio = { get previewStats(){ return previewStats; }, aiPrice, askShort,
 // the preview stops (the page or the screen is left); an export going on is never stopped by it
 // the editor's plan tools (views.ts): Pricing the same way as Make Reel's, the Reel saved and Back opens it again (2026-11-28)
 root.__studio.toPricing = where => toPricing(where);
+// the song's part for Beat Sync's Your song (components/beat): Play this part, Start − / +, where the drops are (whole song)
+root.__studio.part = {
+  play(){ if(!song || !song.r) return; if(partSrc){ stopPart(true); return; } if(playing) stopAll(); playPart(partPos); },
+  get on(){ return !!partSrc; },
+  nudge(d){ if(!song || !song.r || recording || !sec.len) return; stopPart(); remakeOk(); sec.start = Math.max(0, Math.min(song.buf.duration - secLenNow(), secStart + d)); sec.auto = false; useSection(); },
+  /** where the part being heard is (seconds in the song), or null */
+  get at(){ return partSrc ? partNow() : partPos; },
+  /** the song's loudness in n bars (0..1, the loudest is 1), for Beat Sync's own waveform; kept for the song */
+  peaks(n){ if(!song || !song.buf) return []; if(song.peaksN === n && song.peaks) return song.peaks;
+    const d = song.buf.getChannelData(0), step = Math.max(1, Math.floor(d.length / n)), out = new Array(n).fill(0); let top = 1e-9;
+    for(let i = 0; i < n; i++){ let m = 0; const a = i * step, b = Math.min(d.length, a + step); for(let j = a; j < b; j += 16){ const v = Math.abs(d[j]); if(v > m) m = v; } out[i] = m; if(m > top) top = m; }
+    song.peaks = out.map(v => v / top); song.peaksN = n; return song.peaks; },
+  get drops(){ if(!song || !song.r) return []; const r = song.r, pt = partsOfSong(); return pt && pt.length ? pt.filter(x => x.ty === 'drop').map(x => x.t) : (r.cuts || []).filter((c, k) => r.cutType[k] === 'drop'); },
+};
 root.__studio.stopPreview = () => { if(!recording && !exporting && !exportBusy && (playing || starting)) stopAll(); };
 // another page of the website (a link, Back): nothing of the Reel goes on playing there
 { const off = () => root.__studio.stopPreview(); addEventListener('pagehide', off, SIG); }

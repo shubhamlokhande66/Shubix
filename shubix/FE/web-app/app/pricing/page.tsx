@@ -170,13 +170,13 @@ export default function PricingPage() {
               aria-checked={yearly === y}
               onClick={() => setYearly(y)}
               className={cn(
-                "inline-flex h-10 items-center gap-2 rounded-full px-5 text-[14px] font-bold transition-colors",
+                "inline-flex h-10 items-center gap-2 rounded-[14px] px-5 text-[14px] font-bold transition-colors",
                 yearly === y ? "text-on-accent [background:var(--gold-gradient)] shadow-[0_8px_20px_-10px_var(--brand-glow)]" : "text-muted hover:text-foreground",
               )}
             >
               {text(y ? "pricing.yearly" : "pricing.monthly")}
               {y && freeMonths > 0 && (
-                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-extrabold", yearly ? "bg-white/20 text-white" : "bg-success/15 text-[color-mix(in_srgb,var(--success)_75%,var(--foreground))]")}>
+                <span className={cn("rounded-[8px] px-2 py-0.5 text-[11px] font-extrabold", yearly ? "bg-white/20 text-white" : "bg-success/15 text-[color-mix(in_srgb,var(--success)_75%,var(--foreground))]")}>
                   {text("pricing.monthsFree", { n: freeMonths })}
                 </span>
               )}

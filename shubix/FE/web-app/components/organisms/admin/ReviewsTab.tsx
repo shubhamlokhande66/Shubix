@@ -32,7 +32,7 @@ export function ReviewsTab() {
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">
           {FILTERS.map((f) => (
             <button key={f.id} type="button" aria-pressed={status === f.id} onClick={() => setStatus(f.id)}
-              className={cn("rounded-full border px-3 py-1 text-xs font-bold", status === f.id ? "border-accent bg-accent text-on-accent" : "border-border bg-surface text-muted hover:text-foreground")}>
+              className={cn("rounded-[10px] border px-3 py-1 text-xs font-bold", status === f.id ? "border-accent bg-accent text-on-accent" : "border-border bg-surface text-muted hover:text-foreground")}>
               {f.label}{f.id !== "all" && counts[f.id] ? ` (${counts[f.id]})` : ""}
             </button>
           ))}
@@ -47,7 +47,7 @@ export function ReviewsTab() {
             <Stars value={r.rating} size={16} />
             <b className="text-[14px]">{r.name}</b>
             <span className="text-xs text-muted">{r.email ?? ""} · {ago(r.at)}</span>
-            <span className={cn("ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold", TONE[r.status])}>{FILTERS.find((f) => f.id === r.status)?.label}</span>
+            <span className={cn("ml-auto rounded-[8px] px-2 py-0.5 text-[11px] font-bold", TONE[r.status])}>{FILTERS.find((f) => f.id === r.status)?.label}</span>
           </div>
           {r.comment ? <p className="m-0 mt-2 whitespace-pre-wrap break-words text-[14px]">&ldquo;{r.comment}&rdquo;</p> : <p className="m-0 mt-2 text-[13px] italic text-muted">No comment (stars only).</p>}
           {r.improvement && (

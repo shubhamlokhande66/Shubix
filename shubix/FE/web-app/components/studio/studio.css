@@ -51,7 +51,7 @@
 .brs th{position:sticky;top:0;background:var(--surface);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .brs td.t{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .brs tr.cur td{background:color-mix(in srgb,var(--drop) 14%,var(--surface))}
-.brs .pill{display:inline-block;padding:1px 7px;border-radius:999px;font:600 11px var(--mono);color:#fff}
+.brs .pill{display:inline-block;padding:1px 7px;border-radius:8px;font:600 11px var(--mono);color:#fff}
 .brs .note{font-size:14px;color:var(--muted);margin:0}
 .brs .msg{font-size:14px;border-radius:10px;padding:10px 12px;background:var(--chip);border:1px solid var(--line)}
 .brs .msg.err{border-color:var(--drop)}
@@ -98,7 +98,7 @@
 .brs .tplrow{margin:0 0 14px;align-items:center;gap:10px}
 .brs .recent{display:grid;gap:6px}
 .brs .rlist{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
-.brs .rsong{display:flex;align-items:center;flex:0 0 auto;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+.brs .rsong{display:flex;align-items:center;flex:0 0 auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .brs .rsong.cur{border-color:var(--accent)}
 .brs .rpick{display:flex;gap:8px;align-items:baseline;border:0;background:transparent;color:var(--ink);padding:7px 4px 7px 12px;cursor:pointer;font:600 13px var(--body);max-width:220px}
 .brs .rn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -342,7 +342,7 @@
 .brs .toast:before{content:"";display:block;flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent),0 0 16px color-mix(in srgb,var(--accent) 40%,transparent)}
 .brs .toast.in{opacity:1;transform:translateY(0) scale(1)}
 .brs .toast.resume{pointer-events:auto;flex-wrap:wrap}.brs .toast.resume span{flex:1 1 180px}
-.brs .toast.resume a,.brs .toast.resume button{font:700 12.5px/1 var(--body);border-radius:999px;padding:9px 14px;cursor:pointer;text-decoration:none}
+.brs .toast.resume a,.brs .toast.resume button{font:700 12.5px/1 var(--body);border-radius:14px;padding:9px 14px;cursor:pointer;text-decoration:none}
 .brs .toast.resume a{color:var(--on-accent,#fff);background:var(--gold-gradient,var(--accent))}.brs .toast.resume button{color:var(--ink);background:transparent;border:1px solid var(--line)}
 .brs .toast.ok{border-color:color-mix(in srgb,var(--ok) 30%,var(--line))}
 .brs .toast.ok:before{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 14%,transparent),0 0 16px color-mix(in srgb,var(--ok) 38%,transparent)}
@@ -391,13 +391,13 @@
 .brs .aostory:not([hidden]){display:grid}
 .brs .aocol{display:grid;gap:14px;align-content:start;min-width:0}
 .brs .aorow{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.brs .aocount{font:600 12px var(--body);color:var(--muted);background:var(--chip);border-radius:999px;padding:3px 9px;font-variant-numeric:tabular-nums}
+.brs .aocount{font:600 12px var(--body);color:var(--muted);background:var(--chip);border-radius:8px;padding:3px 9px;font-variant-numeric:tabular-nums}
 .brs .aolabel{display:inline-flex;align-items:center;gap:6px}
 .brs .aolabel svg{width:15px;height:15px;color:var(--accent)}
 .brs .aowrite textarea{min-height:190px;line-height:1.55}
 .brs .aowrite textarea:focus,.brs .aostory select:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:1px;border-color:var(--accent)}
 .brs .aoex{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
-.brs .aochip{border:1px solid var(--line);background:var(--background);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 12.5px var(--body);cursor:pointer;transition:border-color .15s,background .15s}
+.brs .aochip{border:1px solid var(--line);background:var(--background);color:var(--ink);border-radius:10px;padding:6px 12px;font:600 12.5px var(--body);cursor:pointer;transition:border-color .15s,background .15s}
 .brs .aochip:hover{border-color:var(--accent)}
 .brs .aochip em{font:600 10px var(--body);font-style:normal;color:var(--accent);margin-left:2px}
 .brs .aochip[aria-checked=true]{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:var(--accent);color:var(--accent)}
@@ -441,7 +441,7 @@
 .brs .aoic1{background:var(--gold-gradient)}.brs .aoic2{background:linear-gradient(135deg,#7187a1,#33445a)}
 .brs .aotx{flex:1;min-width:0;display:grid;gap:3px}
 .brs .aotx b{font:600 15px var(--body)}
-.brs .aotx b em{font:600 11px var(--body);font-style:normal;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.brs .aotx b em{font:600 11px var(--body);font-style:normal;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:2px}
 .brs .aotx > span{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brs .aochev{color:var(--muted);flex:none}
 .brs .aonote{display:flex;align-items:center;gap:8px;margin:0;color:var(--muted);font-size:13px}
@@ -502,7 +502,7 @@
 .brs .aovidwrap{display:grid;place-items:center;width:100%;padding:14px;border-radius:24px;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%),var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
 .brs .aodone video{display:block;height:min(72vh,680px);max-width:100%;aspect-ratio:9/16;border-radius:16px;background:#000;box-shadow:0 24px 50px -24px rgba(0,0,0,.55)}
 .brs .aoside{display:grid;gap:8px;width:100%;align-content:start}
-.brs .aoready{justify-self:start;display:inline-flex;align-items:center;gap:5px;font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--success,#16a34a);background:color-mix(in srgb,var(--success,#16a34a) 13%,transparent);border-radius:999px;padding:4px 10px 4px 8px}
+.brs .aoready{justify-self:start;display:inline-flex;align-items:center;gap:5px;font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--success,#16a34a);background:color-mix(in srgb,var(--success,#16a34a) 13%,transparent);border-radius:8px;padding:4px 10px 4px 8px}
 .brs .aoready svg{width:13px;height:13px;stroke-width:2.6}
 .brs .aodone h1{font-size:clamp(22px,4vw,26px)}
 .brs .aometa{margin:0;font:600 12.5px var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
@@ -602,7 +602,7 @@
 .brs.fopen .clips{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
 .brs.fopen .clip{border-radius:14px;border:0;background:transparent;position:relative}
 .brs.fopen .clip .th{aspect-ratio:1/1;border-radius:14px;object-fit:cover}
-.brs.fopen .clip .meta{position:absolute;inset:auto 6px 6px auto;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.65);display:block}
+.brs.fopen .clip .meta{position:absolute;inset:auto 6px 6px auto;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.65);display:block}
 .brs.fopen .clip .meta :is(.nm,canvas){display:none}
 .brs.fopen .clip .dd{font:600 11px var(--body);color:#fff}
 .brs.fopen .clip .del{width:24px;height:24px;font-size:14px;background:rgba(0,0,0,.7)}
@@ -918,7 +918,7 @@
 /* the Create flow before it has its words (a moment while the studio starts): the loader in the middle of the screen */
 .brs.fopen:not(.flive)::before{content:"";position:fixed;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid color-mix(in srgb,var(--accent) 18%,transparent);border-top-color:var(--accent);border-right-color:var(--accent-hover);animation:busy-spin .8s linear infinite;z-index:40}
 /* Remove Watermark is for paid plans: a small "Pro" tag (to the plans) while it is locked */
-.brs .xpro{display:inline-flex;align-items:center;margin-left:6px;padding:1px 8px;border-radius:999px;font:600 11px var(--body);color:#1a1205;background:#f5c84c;vertical-align:1px;text-decoration:none}
+.brs .xpro{display:inline-flex;align-items:center;margin-left:6px;padding:1px 8px;border-radius:8px;font:600 11px var(--body);color:#1a1205;background:#f5c84c;vertical-align:1px;text-decoration:none}
 .brs .xpro[hidden]{display:none}
 .brs .xtog:has(input:disabled){cursor:default}
 
@@ -947,7 +947,7 @@
 .brs .protag b{font:inherit}   /* its plan (or the administrator): the tool is simply there */
 /* Edit (the full editor) on a plan below its own: the big button carries the plan's tag at its corner, and opens the plans */
 .brs #fedit{position:relative}
-.brs #fedit .protag{position:static;margin-left:2px;padding:3px 8px;border-radius:999px;font-size:11px;line-height:1.2;letter-spacing:.06em;background:#10100f;color:#e8cf8f;box-shadow:inset 0 0 0 1px rgba(232,207,143,.45)}   /* inside the button, after "Edit" (the button clips its edges) */
+.brs #fedit .protag{position:static;margin-left:2px;padding:3px 8px;border-radius:8px;font-size:11px;line-height:1.2;letter-spacing:.06em;background:#10100f;color:#e8cf8f;box-shadow:inset 0 0 0 1px rgba(232,207,143,.45)}   /* inside the button, after "Edit" (the button clips its edges) */
 .brs.v-one:not(.fopen) #out{max-height:min(52vh,520px)}
 .brs.v-one label.safe{display:none}
 
@@ -1552,7 +1552,7 @@
 .brs .chatideas{padding:0 16px 6px;font:600 10.5px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .brs .chatideas a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 .brs .chatchips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px;max-height:76px;overflow:auto;scrollbar-width:none}
-.brs .chatchips button{flex-shrink:0;font:600 12.5px var(--body);padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--background);color:var(--ink);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.brs .chatchips button{flex-shrink:0;font:600 12.5px var(--body);padding:6px 11px;border-radius:10px;border:1px solid var(--line);background:var(--background);color:var(--ink);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
 .brs .chatfield{position:relative}
 .brs .slashmenu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:2px;max-height:min(300px,50vh);overflow:auto;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 18px 40px -18px rgba(0,0,0,.55)}
 .brs .slashmenu.down{bottom:auto;top:calc(100% + 6px)}
@@ -1745,7 +1745,7 @@
 .brs .askfield input::placeholder{color:var(--muted)}
 .brs .askchips{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;font-size:12.5px;color:var(--muted)}
 .brs .askchips::-webkit-scrollbar{display:none}
-.brs .askchips button{flex-shrink:0;font:600 12.5px var(--body);padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--background);color:var(--ink);cursor:pointer;transition:border-color .15s,color .15s}
+.brs .askchips button{flex-shrink:0;font:600 12.5px var(--body);padding:6px 11px;border-radius:10px;border:1px solid var(--line);background:var(--background);color:var(--ink);cursor:pointer;transition:border-color .15s,color .15s}
 .brs .askchips button:hover{border-color:var(--accent);color:var(--accent)}
 @media (max-width:1023px){
   .brs.fopen .askbar{margin:12px 0 4px;padding:14px}
@@ -2031,7 +2031,7 @@
     background:#000;box-shadow:0 24px 50px -24px rgba(0,0,0,.75),0 0 0 6px color-mix(in srgb,var(--accent) 10%,transparent)}
   .brs .xsheet .xsh-h h2{font:600 19px var(--display);letter-spacing:-.01em}
   .brs .xsheet .xsh-l{margin:8px 0 0;font:600 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-  .brs .xsheet .xsh-size{justify-self:start;margin:2px 0 0;padding:4px 10px;border-radius:999px;background:var(--surface-2);font:600 12px var(--body);color:var(--muted)}
+  .brs .xsheet .xsh-size{justify-self:start;margin:2px 0 0;padding:4px 10px;border-radius:8px;background:var(--surface-2);font:600 12px var(--body);color:var(--muted)}
   .brs .xsheet .xsh-size:empty{display:none}
   .brs .xsheet .xtog{min-height:46px;padding:4px 12px;margin:0;font:600 13.5px var(--body);border:1px solid var(--line);border-radius:0;background:var(--surface)}
   .brs .xsheet .xtog + .xtog{border-top:0}
@@ -2106,7 +2106,7 @@
 .brs .cconf.upsell #cconfno{min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:14px}
 .brs .cconf.upsell #cconfno:hover{background:var(--surface-2)}
 
-.brs .cconfbal{font:600 12.5px var(--body) !important;color:var(--muted) !important;background:var(--surface-2);padding:5px 10px;border-radius:999px}
+.brs .cconfbal{font:600 12.5px var(--body) !important;color:var(--muted) !important;background:var(--surface-2);padding:5px 10px;border-radius:8px}
 .brs .cconfbal:empty{display:none}
 .brs .cconfl{width:auto;justify-self:center}
 /* a pop-up open (the AI / credits question, Export): the page behind it does not scroll */
@@ -3726,7 +3726,7 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-behavior:none}
 .brs.fopen #clips{overscroll-behavior-x:contain}
 /* "Done editing" keeps its words in the timeline's small head (its round 26 px buttons are for − + only) */
-.brs.made.editing .timelineActions button.feditdone{width:auto !important;height:auto !important;min-height:28px;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.brs.made.editing .timelineActions button.feditdone{width:auto !important;height:auto !important;min-height:28px;padding:4px 10px;border-radius:10px;font-size:12.5px;font-weight:700;white-space:nowrap}
 .brs .lockbar{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--background));font:500 12.5px var(--body);color:var(--ink)}
 .brs .lockbar[hidden]{display:none}
 .brs .lockbar span{flex:1;min-width:0}
@@ -3826,7 +3826,7 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
   .brs.fopen:not(.made) #fsub{display:none}
   /* the steps: pills like the mockup's "1 Clips · 2 Song · 3 Style" */
   .brs #fsteps{gap:8px;align-items:center}
-  .brs #fsteps li{display:inline-flex!important;flex-direction:row;align-items:center;gap:6px;min-width:0;height:34px;padding:0 14px 0 6px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);color:var(--muted);font-size:13px}
+  .brs #fsteps li{display:inline-flex!important;flex-direction:row;align-items:center;gap:6px;min-width:0;height:34px;padding:0 14px 0 6px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);color:var(--muted);font-size:13px}
   .brs #fsteps li::before{display:none!important}
   .brs #fsteps li i{width:22px!important;height:22px!important;font-size:11px;box-shadow:none!important}
   .brs #fsteps li[data-s=on]{background:#ebc66e;border-color:#ebc66e;color:#1a1405}
@@ -3844,7 +3844,7 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
   .brs #s2 .drop b{font:800 24px/1.15 var(--display);letter-spacing:-.02em;color:var(--ink)}
   .brs #s2 .drop span{font-size:14px;color:var(--muted)}
   .brs #s2 .drop small{display:none}
-  .brs #s2 .drop .dropbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;margin-top:4px;border-radius:999px;font:700 15px var(--body);color:#1a1405;background:linear-gradient(180deg,#f5d88e,#ebc66e 55%,#c99a3b);box-shadow:0 10px 30px -10px rgba(235,198,110,.6)}
+  .brs #s2 .drop .dropbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;margin-top:4px;border-radius:14px;font:700 15px var(--body);color:#1a1405;background:linear-gradient(180deg,#f5d88e,#ebc66e 55%,#c99a3b);box-shadow:0 10px 30px -10px rgba(235,198,110,.6)}
   .brs #s2 .drop:hover{transform:translateY(-2px)}
   /* the song card: a gradient music tile and beat bars, like the mockup */
   .brs .fsong{display:flex;align-items:center;gap:16px}
@@ -3857,7 +3857,7 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
   /* the side panel: "Your Reel", the preview, the big gold Make my Reel and a line under it */
   .brs .fprev{padding:20px;border-radius:22px;border:1px solid color-mix(in srgb,var(--ink) 9%,transparent);background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(14px)}
   .brs .fprevh b{font:800 17px var(--display)!important}
-  .brs .fgen{min-height:56px!important;border-radius:999px!important;font-size:17px!important}
+  .brs .fgen{min-height:56px!important;border-radius:14px!important;font-size:17px!important}
   .brs .fgen::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.5) 50%,transparent 70%);transform:translateX(-120%);animation:sx-sheen 3.2s ease-in-out infinite;pointer-events:none}
   .brs .fgen{position:relative;overflow:hidden}
   .brs .fprev::after{content:"About 1 minute · you can change every cut after";display:block;text-align:center;font-size:12px;color:var(--muted);order:3}
@@ -3894,7 +3894,7 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
 
 /* the create flow's Look chips and Smooth slow motion switch (2026 design) */
 .brs .flook{display:flex;flex-wrap:wrap;gap:8px}
-.brs .flook>button{height:36px;padding:0 16px;border-radius:999px;border:1px solid color-mix(in srgb,var(--foreground) 15%,transparent);background:transparent;color:var(--muted);font-weight:700;font-size:13px;transition:transform .15s,background .2s,color .2s}
+.brs .flook>button{height:36px;padding:0 16px;border-radius:10px;border:1px solid color-mix(in srgb,var(--foreground) 15%,transparent);background:transparent;color:var(--muted);font-weight:700;font-size:13px;transition:transform .15s,background .2s,color .2s}
 .brs .flook>button:hover{transform:translateY(-1px);color:var(--foreground)}
 .brs .flook>button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a1206)}
 .brs .fsmooth{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--foreground) 10%,transparent);background:color-mix(in srgb,var(--surface) 70%,transparent);cursor:pointer}
@@ -3908,7 +3908,7 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
 .brs .fstyle{display:grid;gap:10px;padding:16px;border-radius:20px;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,#ff4f9a 14%,transparent),transparent 60%),color-mix(in srgb,var(--surface) 80%,transparent)}
 .brs .fstyle[hidden]{display:none}
 .brs .fsty-h{display:flex;align-items:center;justify-content:space-between;gap:10px}.brs .fsty-h b{font-size:16px;font-weight:800}
-.brs .fsty-m{padding:4px 12px;border-radius:999px;background:linear-gradient(90deg,#ebc66e,#ff4f9a);color:#1a1206;font-weight:800;font-size:12.5px}
+.brs .fsty-m{padding:4px 12px;border-radius:10px;background:linear-gradient(90deg,#ebc66e,#ff4f9a);color:#1a1206;font-weight:800;font-size:12.5px}
 .brs .fsty-rows{display:grid;gap:6px;margin:0}.brs .fsty-rows>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--foreground) 8%,transparent)}
 .brs .fsty-rows dt{color:var(--muted);font-size:13px}.brs .fsty-rows dd{margin:0;font-weight:700;font-size:13px;text-align:right}
 .brs .fsty-n{color:var(--muted);font-size:12px}

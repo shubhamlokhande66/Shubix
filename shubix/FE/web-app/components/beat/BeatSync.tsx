@@ -43,7 +43,7 @@ const Ic = {
 };
 
 function Beats({ n = 8, h = 24 }: { n?: number; h?: number }) {
-  return <span className="bx-beats" style={{ height: h }} aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 4) * -0.18}s` }} />)}</span>;
+  return <span className="bx-beats" style={{ height: h }} aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>;
 }
 
 function Steps({ at }: { at: number }) {
@@ -108,13 +108,16 @@ function Chat({ root, s, place, close }: ChatProps) {
   );
 }
 
-function Screen({ title, onBack, back, step, side, foot, chat, children }: { title: string; onBack: () => void; back?: string; step: number | null; side?: ReactNode; foot?: ReactNode; chat?: ReactNode; children: ReactNode }) {
+function Screen({ title, onBack, back, step, credits, side, foot, chat, children }: { title: string; onBack: () => void; back?: string; step: number | null; credits?: number | null; side?: ReactNode; foot?: ReactNode; chat?: ReactNode; children: ReactNode }) {
   return (
     <section className="bx-screen">
       <header className="bx-top">
         <button type="button" className="bx-bk" onClick={onBack} aria-label={back ? "Cancel" : "Back"}>{back ?? Ic.back}</button>
         <b className="bx-title">{title}</b>
+        <span className="bx-grow" />
         {step !== null && <Steps at={step} />}
+        <span className="bx-grow" />
+        {credits != null && <span className="bx-badge">{plural(credits, "credit")}</span>}
       </header>
       <div className="bx-body">
         <div className="bx-main">{children}</div>
@@ -126,27 +129,93 @@ function Screen({ title, onBack, back, step, side, foot, chat, children }: { tit
   );
 }
 
-function StartScreen({ root }: { root: HTMLElement }) {
+function StartScreen({ root, credits }: { root: HTMLElement; credits: number | null }) {
   return (
-    <Screen title="Beat Reel" onBack={() => press(root, "#fback")} step={null}>
+    <Screen title="Beat Reel" onBack={() => press(root, "#fback")} step={null} credits={credits}>
       <div className="bx-start">
-        <div className="bx-hero" aria-hidden="true"><i className="r1" /><i className="r2" /><i className="r3" /></div>
+        <div className="bx-hero" aria-hidden="true">
+          <div className="bx-reel r1"><i className="s1" /></div>
+          <div className="bx-reel r3"><i className="s3" /></div>
+          <div className="bx-ringc"><div className="bx-reel"><i className="s2" /><span className="bx-person" /></div></div>
+        </div>
         <div className="bx-start-t">
           <Beats n={10} h={26} />
           <h1>Your clips,<br /><span className="bx-gold">cut on the beat</span></h1>
           <ul className="bx-checks">{["Add your own song", "Add your videos or photos", "Shubix edits on the beat", "Preview, make changes and export"].map((t) => <li key={t}><span>✓</span>{t}</li>)}</ul>
-          <button type="button" className="bx-btn gold lg" onClick={() => press(root, "#fintro [data-fnext], [data-fnext]")}>Let&apos;s start</button>
+          <button type="button" className="bx-btn gold lg bx-startbtn" onClick={() => press(root, "#fintro [data-fnext], [data-fnext]")}>Let&apos;s start</button>
         </div>
       </div>
     </Screen>
   );
 }
 
-function SongScreen({ root, s, chat, setChat }: { root: HTMLElement; s: StudioSnapshot; chat: boolean; setChat: (p: ChatPlace | null) => void }) {
+type Part = { play(): void; readonly on: boolean; readonly at: number | null; nudge(d: number): void; peaks(n: number): number[] };
+const partOf = (root: HTMLElement) => (root as unknown as { __studio?: { part?: Part } }).__studio?.part;
+
+/** The song's waveform as the design draws it: gold bars from the song's own sound, the chosen part in a gold window
+ * (dashed while Auto picks it) with its handle, the drop marked, a line where it is playing. The studio's own waveform
+ * lies over it, unseen, so a tap plays and a drag moves the part exactly as before. */
+function SongWave({ root, s, playing, poke }: { root: HTMLElement; s: StudioSnapshot; playing: boolean; poke: () => void }) {
+  "use memo";
+  const cv = useRef<HTMLCanvasElement>(null), line = useRef<HTMLElement>(null);
+  const a = s.whole ? s.partStart / s.whole : 0, w = s.whole ? Math.min(1 - a, (s.partLen || s.whole) / s.whole) : 1;
+  useEffect(() => {
+    const c = cv.current;
+    if (!c) return;
+    const draw = () => {
+      const r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      if (!r.width) return;
+      c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+      const g = c.getContext("2d"); if (!g) return;
+      const gold = getComputedStyle(c).color, n = Math.floor(r.width / 5), pk = partOf(root)?.peaks(n) ?? [];
+      g.clearRect(0, 0, c.width, c.height);
+      for (let i = 0; i < n; i++) {
+        const v = pk[i] ?? 0.3, h = Math.max(0.1, v) * r.height * 0.92, x = i * 5, inPart = i / n >= a && i / n <= a + w;
+        g.globalAlpha = inPart ? 1 : 0.45; g.fillStyle = gold;
+        g.fillRect(x * dpr, ((r.height - h) / 2) * dpr, 2 * dpr, h * dpr);
+      }
+    };
+    draw();
+    const ro = new ResizeObserver(draw); ro.observe(c);
+    return () => ro.disconnect();
+  }, [root, a, w, s.songName, s.whole]);
+  // the line where the part is playing
+  useEffect(() => {
+    if (!playing) return;
+    let f = 0;
+    const tick = () => { const t = partOf(root)?.at, el = line.current; if (el && t != null && s.whole) { el.style.left = `${(t / s.whole) * 100}%`; el.hidden = false; } f = requestAnimationFrame(tick); };
+    f = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(f); if (line.current) line.current.hidden = true; };
+  }, [playing, root, s.whole]);
+  return (
+    <div className="bx-wv" onPointerUp={() => { poke(); setTimeout(poke, 400); }}>
+      <canvas ref={cv} className="bx-wavec" aria-hidden="true" />
+      <span className={"bx-win" + (s.auto ? " auto" : "")} style={{ left: `${a * 100}%`, width: `${w * 100}%` }} aria-hidden="true"><i className="bx-hd" /></span>
+      <i ref={line} className="bx-phd" hidden aria-hidden="true" />
+      {s.drop != null && s.whole > 0 && <span className="bx-drop" style={{ left: `${(s.drop / s.whole) * 100}%` }}>DROP</span>}
+      <Live root={root} id="mwave" className="bx-wave" />
+    </div>
+  );
+}
+
+function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: StudioSnapshot; chat: boolean; setChat: (p: ChatPlace | null) => void; poke: () => void }) {
+  "use memo";
   const ready = s.song === "ready";
+  // Play this part: the studio plays it (engine playPart); its state is read while it may be playing
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => { if (!partOf(root)?.on) setPlaying(false); }, 250);
+    return () => clearInterval(t);
+  }, [playing, root]);
+  const play = () => { const p = partOf(root); if (!p) return; p.play(); setPlaying(p.on); };
+  const nudge = (d: number) => { partOf(root)?.nudge(d); poke(); };
+  const pickLen = (l: string) => press(root, `#slen [data-l="${l}"]`);
+  const setCustom = (v: number) => { const inp = root.querySelector<HTMLInputElement>("#slenc"); if (!inp) return; inp.disabled = false; inp.value = String(v); inp.dispatchEvent(new Event("change", { bubbles: true })); poke(); };
+  const dropIn = s.drop != null && s.partLen > 0 && s.drop >= s.partStart && s.drop <= s.partStart + s.partLen;
   const next = <button type="button" className={"bx-btn lg " + (ready ? "gold" : "off")} disabled={!ready} onClick={() => press(root, "#fchnext")}>Next: your clips</button>;
   return (
-    <Screen title="Beat Reel" onBack={() => press(root, "#fback")} step={0}
+    <Screen title="Beat Reel" onBack={() => press(root, "#fback")} step={0} credits={s.ai.balance}
       side={<><p className="bx-eyebrow">{ready ? "Reel length" : "Next"}</p><p className="bx-muted">{ready ? (s.auto ? "✦ Auto is on: the song plays as long as your clips." : "Auto is off: pick how long the Reel is.") : "Add a song first. Shubix finds its beats and picks the best part."}</p><span className="bx-grow" /><div className="bx-sidebtn">{next}</div></>}
       foot={next} chat={chat && <Chat root={root} s={s} place="song" close={() => setChat(null)} />}>
       <h2 className="bx-h">Your song</h2>
@@ -169,15 +238,24 @@ function SongScreen({ root, s, chat, setChat }: { root: HTMLElement; s: StudioSn
       ) : (
         <div className="bx-song">
           <div className="bx-songhd"><span className="bx-disc" aria-hidden="true" /><div><b>{s.songName}</b><small>{[s.bpm && `${s.bpm} BPM`, s.songLength].filter(Boolean).join(" · ")}</small></div><button type="button" className="bx-link" onClick={() => press(root, "#mpick")}>Change</button></div>
-          <AiStrip title="Shubix AI picked the best part" sub={[s.bpm && `${s.bpm} BPM`, s.beats && `${s.beats} beats`, `from ${clock(s.partStart)}`].filter(Boolean).join(" · ")} />
-          <Live root={root} id="mwave" className="bx-wave" />
+          <AiStrip title="Shubix AI picked the best part" sub={[s.bpm && `${s.bpm} BPM`, s.beats && `${s.beats} beats`, dropIn ? `the drop at ${clock(s.drop!)} goes on your best moment` : `from ${clock(s.partStart)}`].filter(Boolean).join(" · ")} />
+          <SongWave root={root} s={s} playing={playing} poke={poke} />
+          <div className="bx-tm">
+            <div className="bx-tbox"><small>Start</small><div><button type="button" onClick={() => nudge(-1)} aria-label="Start 1 second earlier" disabled={s.partLen <= 0 || s.partLen >= s.whole}>−</button><b>{clock(s.partStart)}</b><button type="button" onClick={() => nudge(1)} aria-label="Start 1 second later" disabled={s.partLen <= 0 || s.partLen >= s.whole}>+</button></div></div>
+            <div className="bx-tbox"><small>End</small><div>{s.auto ? <b className="bx-gold">Auto</b> : <b>{clock(s.partStart + s.partLen)}</b>}</div></div>
+          </div>
+          <div className="bx-playrow">
+            <button type="button" className="bx-btn gold sm" onClick={play} aria-pressed={playing}>{playing ? "❚❚ Pause" : "▶ Play this part"}</button>
+            <b className={s.auto ? "bx-gold" : ""}>{s.auto ? "Auto" : clock(s.partLen)}</b>
+          </div>
           <div className="bx-autorow">
             <div><b>✦ Auto</b><small>{s.auto ? "The song is as long as your clips" : "Pick a length below"}</small></div>
             <button type="button" role="switch" aria-checked={s.auto} className={"bx-switch" + (s.auto ? " on" : "")} onClick={() => press(root, "#fitclips")} aria-label="Auto: the song as long as the clips" />
           </div>
           <div className={"bx-lens" + (s.auto ? " dim" : "")} role="group" aria-label="Reel length">
-            {[["15", "15 s"], ["30", "30 s"], ["60", "1 min"]].map(([l, t]) => <button key={l} type="button" disabled={s.auto} onClick={() => press(root, `#slen [data-l="${l}"]`)}>{t}</button>)}
+            {[["15", "15 s"], ["30", "30 s"], ["60", "1 min"], ["c", "Custom"]].map(([l, t]) => <button key={l} type="button" disabled={s.auto} aria-pressed={!s.auto && s.len === l} className={!s.auto && s.len === l ? "on" : ""} onClick={() => pickLen(l)}>{t}</button>)}
           </div>
+          {!s.auto && s.len === "c" && <label className="bx-custom">Length <input type="number" inputMode="numeric" min={5} max={180} step={1} defaultValue={s.custom} onChange={(e) => { const v = +e.currentTarget.value; if (v >= 5 && v <= 180) setCustom(v); }} /> seconds</label>}
           <p className="bx-muted bx-small">{s.auto ? "Switch Auto off to pick 15 s, 30 s, 1 min or your own length." : "Drag on the waveform to choose the part yourself."}</p>
         </div>
       )}
@@ -203,7 +281,7 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
     </div>
   );
   return (
-    <Screen title="Beat Reel" onBack={() => press(root, "#fback")} step={1}
+    <Screen title="Beat Reel" onBack={() => press(root, "#fback")} step={1} credits={s.ai.balance}
       side={<><p className="bx-eyebrow">Your Reel</p>{ai}{has && <><p className="bx-eyebrow">How to make it</p>{howBox}</>}<span className="bx-grow" /><div className="bx-sidebtn">{make}{under}</div></>}
       foot={<>{make}{under}</>} chat={chat && <Chat root={root} s={s} place="clips" close={() => setChat(null)} />}>
       <h2 className="bx-h">Add your clips</h2>
@@ -253,7 +331,7 @@ function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; 
     </div>
   );
   return (
-    <Screen title="Making your Reel" onBack={() => cancel && actBtn(cancel.i)} back="✕" step={2} side={tips} foot={buttons}>
+    <Screen title="Making your Reel" onBack={() => cancel && actBtn(cancel.i)} back="✕" step={2} credits={s.ai.balance} side={tips} foot={buttons}>
       <div className="bx-mkhead">
         <div className="bx-ring" style={{ "--p": pct } as CSSProperties}>
           <div className="in">{poster && <img src={poster} alt="" />}<i className="scan" /><b>{pct}%</b></div>
@@ -299,10 +377,11 @@ export function BeatSync({ root }: { root: HTMLElement }) {
   }, [root, mine, making, s.on]);
   return createPortal(
     <div className="bx" hidden={!mine}>
+      <div className="bx-aurora" aria-hidden="true"><i /><i /><i /></div>
       {/* each step keeps its state while another is on screen (React 19 Activity): Back is instant, nothing is read again */}
       {making && <MakingScreen root={root} s={s} how={root.dataset.how === "free" || !s.ai.on ? "free" : how} />}
-      <Activity mode={!making && s.step === "intro" ? "visible" : "hidden"}><StartScreen root={root} /></Activity>
-      <Activity mode={!making && (s.step === "choose" || s.step === "adjust") ? "visible" : "hidden"}><SongScreen root={root} s={s} chat={chat === "song"} setChat={setChat} /></Activity>
+      <Activity mode={!making && s.step === "intro" ? "visible" : "hidden"}><StartScreen root={root} credits={s.ai.balance} /></Activity>
+      <Activity mode={!making && (s.step === "choose" || s.step === "adjust") ? "visible" : "hidden"}><SongScreen root={root} s={s} chat={chat === "song"} setChat={setChat} poke={store.poke} /></Activity>
       <Activity mode={!making && s.step === "clips" ? "visible" : "hidden"}><ClipsScreen root={root} s={s} how={how} setHow={setHow} chat={chat === "clips"} setChat={setChat} /></Activity>
     </div>,
     host,

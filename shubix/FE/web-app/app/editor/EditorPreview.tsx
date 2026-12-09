@@ -101,7 +101,7 @@ export function EditorPreview({ projectId }: { projectId?: string } = {}) {
             </div>
             <div className="absolute right-3 bottom-[15px] left-3 text-center [font:600_15px_var(--font-display),Georgia,serif] tracking-[.015em] text-[#fff7e9] [text-shadow:0_2px_10px_rgba(0,0,0,.55)]">golden hour <span className="[font:11px_var(--font-body),sans-serif] text-[#f1d48f]">✦</span></div>
             <button aria-label="Play preview" onClick={() => setPlaying(!playing)} className="absolute top-1/2 left-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/36 bg-[rgba(22,22,18,.44)] pl-[3px] text-white backdrop-blur-[10px] transition-[background,transform,scale] duration-200 hover:scale-[1.06] hover:bg-[color:color-mix(in_srgb,var(--accent)_68%,rgba(15,15,13,.4))]"><Glyph name={playing ? "Freeze" : "play"} size={20} /></button>
-            <div className={cn("absolute top-2.5 right-2.5 rounded-full border border-white/20 bg-black/28 px-[7px] py-1 text-white/90 backdrop-blur-[5px]", MONO["9b"])}>{shotNo} / 08</div>
+            <div className={cn("absolute top-2.5 right-2.5 rounded-[8px] border border-white/20 bg-black/28 px-[7px] py-1 text-white/90 backdrop-blur-[5px]", MONO["9b"])}>{shotNo} / 08</div>
           </div>
         </div>
         <div className={cn("flex min-h-[42px] items-center gap-2 text-muted max-[680px]:min-h-10 max-[680px]:gap-1.5", MONO["11"])}>
@@ -118,7 +118,7 @@ export function EditorPreview({ projectId }: { projectId?: string } = {}) {
       <aside className={cn(PANEL, "flex min-w-0 flex-col rounded-[19px] p-4 max-[900px]:order-4 max-[900px]:p-[13px] max-[680px]:rounded-2xl")}>
         <div className="flex items-center justify-between gap-2">
           <div><span className={EYEBROW}>CLIP CONTROLS</span><h2 className="mt-[5px] mb-0 [font:600_20px/1.1_var(--font-display),var(--font-body),sans-serif] tracking-[-.035em] max-[680px]:text-[18px]">Shot {shotNo}</h2></div>
-          <span className={cn("rounded-full border border-[color:color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-[color:color-mix(in_srgb,var(--accent)_10%,var(--surface))] px-[9px] py-1.5 text-accent-hover", MONO["10b"])}>10.7 s</span>
+          <span className={cn("rounded-[10px] border border-[color:color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-[color:color-mix(in_srgb,var(--accent)_10%,var(--surface))] px-[9px] py-1.5 text-accent-hover", MONO["10b"])}>10.7 s</span>
         </div>
         <div className="grid grid-cols-4 gap-1.5 max-[900px]:gap-[5px] max-[680px]:gap-1.5 max-[380px]:grid-cols-3">{tools.map((name) => <button key={name} onClick={() => { setTool(name); setOpen(name); }}
           className={cn(`flex min-h-[58px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[11px] border border-transparent bg-[color:color-mix(in_srgb,var(--surface-2)_55%,transparent)] px-[3px] py-1.5 text-center [font:500_9px/1.1_var(--font-body),sans-serif] text-muted transition-[color,border-color,background,transform] ${EASE} hover:-translate-y-px hover:border-(--ed-line) hover:bg-[color:color-mix(in_srgb,var(--accent)_8%,var(--surface))] hover:text-foreground max-[900px]:min-h-[54px] max-[900px]:text-[10px] max-[680px]:min-h-[58px] max-[680px]:text-[10px] [&_svg]:text-[color:color-mix(in_srgb,var(--accent)_76%,var(--muted))]`,

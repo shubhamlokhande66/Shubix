@@ -64,7 +64,7 @@ function Challenge({ c }: { c: NonNullable<Explore["challenge"]> }) {
       <h2 className="m-0 mt-2 font-[family-name:var(--font-display)] text-[26px] font-extrabold tracking-[-0.02em] md:text-[32px]">{c.title}</h2>
       {c.text && <p className="sx-muted m-0 mt-2 max-w-[60ch] text-[15px] leading-relaxed">{c.text}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <a href={href} onClick={join} className="inline-flex h-12 items-center gap-2 rounded-full bg-[linear-gradient(140deg,#f5d88e,#ebc66e_50%,#d9a94e)] px-6 text-[15px] font-extrabold text-[#1a1206] shadow-[0_16px_34px_-16px_rgba(235,198,110,.9)] transition-transform hover:-translate-y-0.5">
+        <a href={href} onClick={join} className="inline-flex h-12 items-center gap-2 rounded-[14px] bg-[linear-gradient(140deg,#f5d88e,#ebc66e_50%,#d9a94e)] px-6 text-[15px] font-extrabold text-[#1a1206] shadow-[0_16px_34px_-16px_rgba(235,198,110,.9)] transition-transform hover:-translate-y-0.5">
           <Icon name="plus" size={18} /> {text("explore.join")}
         </a>
         {c.joined > 0 && <span className="sx-muted text-[13px] font-semibold">{text("explore.joined", { n: c.joined })}</span>}
@@ -82,7 +82,7 @@ function Feed({ feed }: { feed: Explore["feed"] }) {
         <div className="sx-panel grid place-items-center gap-3 p-8 text-center">
           <span className="grid size-14 place-items-center rounded-[18px] bg-[linear-gradient(140deg,#7a4dff,#c13bff)] text-white"><Icon name="video" size={26} /></span>
           <p className="sx-muted m-0 max-w-[44ch] text-[14px]">{text("explore.empty")}</p>
-          <a href="/create/music" className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-[14px] font-extrabold text-[var(--on-accent,#1a1206)]"><Icon name="plus" size={16} /> {text("nav.newReel")}</a>
+          <a href="/create/music" className="inline-flex h-11 items-center gap-2 rounded-[14px] bg-accent px-5 text-[14px] font-extrabold text-[var(--on-accent,#1a1206)]"><Icon name="plus" size={16} /> {text("nav.newReel")}</a>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
@@ -116,7 +116,7 @@ function FeedItem({ r, ad }: { r: Explore["feed"][number]; ad: boolean }) {
           <span className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/75 to-transparent" />
           {r.handle && <span className="pointer-events-none absolute bottom-2.5 left-2.5 text-[12.5px] font-bold text-white">@{r.handle}</span>}
           <button type="button" onClick={like} aria-pressed={liked} aria-label={text("explore.like")}
-            className={cn("absolute bottom-2 right-2 inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-extrabold backdrop-blur transition-transform active:scale-90", liked ? "bg-[#ff4f9a] text-white" : "bg-black/45 text-white")}>
+            className={cn("absolute bottom-2 right-2 inline-flex h-8 items-center gap-1 rounded-[10px] px-2.5 text-[12px] font-extrabold backdrop-blur transition-transform active:scale-90", liked ? "bg-[#ff4f9a] text-white" : "bg-black/45 text-white")}>
             ♥ {likes}
           </button>
         </div>
@@ -134,7 +134,7 @@ function Week({ week }: { week: Explore["week"] }) {
     <section aria-label={text("explore.week")} className="sx-panel grid gap-3 p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 font-[family-name:var(--font-display)] text-[18px] font-extrabold">{text("explore.week")}</h2>
-        {week && week.streak > 0 && <span className="rounded-full bg-[linear-gradient(90deg,#ebc66e,#ff4f9a)] px-3 py-1 text-[12px] font-extrabold text-[#1a1206]">🔥 {text("explore.streak", { n: week.streak })}</span>}
+        {week && week.streak > 0 && <span className="rounded-[10px] bg-[linear-gradient(90deg,#ebc66e,#ff4f9a)] px-3 py-1 text-[12px] font-extrabold text-[#1a1206]">🔥 {text("explore.streak", { n: week.streak })}</span>}
       </div>
       {week ? (
         <>
@@ -165,7 +165,7 @@ function Songs({ songs }: { songs: Explore["songs"] }) {
             <b className="truncate text-[14px]">{s.name}{s.artist ? ` · ${s.artist}` : ""}</b>
             <small className="sx-muted text-[12px]">{text("explore.songUses", { n: s.uses })}{s.bpm ? ` · ${s.bpm} BPM` : ""}</small>
           </span>
-          <a href={`/create/music?song=${s.id}`} className="inline-flex h-8 items-center rounded-full border border-[color-mix(in_srgb,var(--foreground)_15%,transparent)] px-3 text-[12px] font-bold hover:border-accent hover:text-accent">{text("explore.useSong")}</a>
+          <a href={`/create/music?song=${s.id}`} className="inline-flex h-8 items-center rounded-[10px] border border-[color-mix(in_srgb,var(--foreground)_15%,transparent)] px-3 text-[12px] font-bold hover:border-accent hover:text-accent">{text("explore.useSong")}</a>
         </div>
       ))}
     </section>
@@ -194,7 +194,7 @@ function Invite() {
   return (
     <section className="relative overflow-hidden rounded-[20px] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] bg-[linear-gradient(160deg,color-mix(in_srgb,var(--accent)_18%,var(--surface)),var(--surface))] p-5">
       <b className="block text-[15px] font-extrabold">🎁 {text("explore.invite")}</b>
-      <Link href="/rewards" className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-[13.5px] font-extrabold text-[var(--on-accent,#1a1206)]">{text("explore.inviteButton")} <Icon name="send" size={14} /></Link>
+      <Link href="/rewards" className="mt-3 inline-flex h-10 items-center gap-2 rounded-[14px] bg-accent px-5 text-[13.5px] font-extrabold text-[var(--on-accent,#1a1206)]">{text("explore.inviteButton")} <Icon name="send" size={14} /></Link>
     </section>
   );
 }

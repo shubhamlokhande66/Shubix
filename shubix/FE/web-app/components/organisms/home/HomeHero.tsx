@@ -21,7 +21,7 @@ export function HomeHero({ href, reload }: { href: string; reload: boolean }) {
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={{ background: ground }} />
       <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(280px,.9fr)] md:gap-8 xl:gap-12">
         <div className="flex min-w-0 flex-col items-start gap-4">
-          <span className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent/8 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-accent">
+          <span className="inline-flex items-center gap-2 rounded-[10px] border border-accent/25 bg-accent/8 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-accent">
             <Icon name="music" size={14} /> {text("home.heroTag")}
           </span>
           <h1 className="m-0 max-w-[13ch] font-[family-name:var(--font-display)] text-[clamp(30px,7.5vw,48px)] font-semibold leading-[1.02] tracking-[-0.045em]">
@@ -44,7 +44,7 @@ export function HomeHero({ href, reload }: { href: string; reload: boolean }) {
           <div className="relative aspect-[9/16] overflow-hidden rounded-[18px] border border-white/15 shadow-[0_16px_34px_-16px_rgba(0,0,0,.8)]" style={{ background: paintCss(heroArt.sky) }}>
             <span className="absolute left-[18%] top-[18%] size-[46%] rounded-full blur-[1px]" style={{ background: heroArt.sun }} />
             {heroArt.hills.map((hill) => <span key={hill.height} className="absolute inset-x-0 bottom-0" style={{ height: `${hill.height}%`, background: paintCss(hill.paint), clipPath: polygon(hill.points) }} />)}
-            <span className="absolute left-2.5 top-2.5 rounded-full border border-white/25 bg-black/25 px-2 py-1 text-[10px] font-bold tracking-[.12em] text-white/90 backdrop-blur">{text("home.mockPreview")}</span>
+            <span className="absolute left-2.5 top-2.5 rounded-[8px] border border-white/25 bg-black/25 px-2 py-1 text-[10px] font-bold tracking-[.12em] text-white/90 backdrop-blur">{text("home.mockPreview")}</span>
             <span className="absolute inset-0 grid place-items-center"><i className="grid size-9 place-items-center rounded-full border border-white/55 bg-black/25 text-white shadow-lg backdrop-blur"><Icon name="play" size={16} /></i></span>
             <span className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center gap-1.5 text-[10px] font-semibold tracking-[.1em] text-white/80"><Icon name="sparkle" size={11} /> {text("home.mockMove")}</span>
           </div>
