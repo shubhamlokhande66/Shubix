@@ -17,12 +17,12 @@ import "./studio.css";
 
 // the new Beat Sync screens (the 2026-12-09 design), loaded only when they are switched on (components/beat)
 const BeatSync = lazy(() => import("@/components/beat/BeatSync").then((m) => ({ default: m.BeatSync })));
-/** the switch while the new screens are checked on qa: ?beat=new (kept in this browser), ?beat=old turns it off */
+/** the new screens are the default; ?beat=old (kept in this browser) shows the old ones, ?beat=new back to the new */
 function beatNewOn(): boolean {
   try {
     const q = new URLSearchParams(location.search).get("beat");
     if (q === "new" || q === "old") localStorage.setItem("shubix-beat", q);
-    return localStorage.getItem("shubix-beat") === "new";
+    return localStorage.getItem("shubix-beat") !== "old";   // on by default (qa); ?beat=old for the old screens while they remain
   } catch { return false; }
 }
 
