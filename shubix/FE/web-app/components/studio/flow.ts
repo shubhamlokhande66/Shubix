@@ -249,11 +249,12 @@ export function initFlow(root: HTMLElement): () => void {
     if (sectionsOn && !desk && revealed) for (const id of ["s1", "s2"]) { setClass($(id), "folded", true); setAttr($(id).querySelector(".sh")!, "aria-expanded", "false"); }
     sectionsOn = desk;
     if (desk && openSec === null) { openSec = songDone ? "s2" : "s1"; songWas = songDone; }
-    if (desk && songDone && !songWas && !songTimer) songTimer = setTimeout(() => { songTimer = undefined; if (songDoneNow() && !songWas) { songWas = true; toClips(); } }, 700);   // (the beat check may start right after the song; a timer already waiting is not started again: apply() runs many times a second while clips are read, and each one put it off, so Music never folded: QA 2026-11-18)
+    // (the new Beat Sync screens, components/beat, class "bnew": they go on only on their own Next, or to the clips of a Reel opened again)
+    if (desk && songDone && !songWas && !songTimer && (!has("bnew") || step === "clips")) songTimer = setTimeout(() => { songTimer = undefined; if (songDoneNow() && !songWas) { songWas = true; toClips(); } }, 700);   // (the beat check may start right after the song; a timer already waiting is not started again: apply() runs many times a second while clips are read, and each one put it off, so Music never folded: QA 2026-11-18)
     if (!songDone) { clearTimeout(songTimer); songTimer = undefined; if (desk && songWas) openSec = "s1"; songWas = false; }
     // the clips done: they minimise too and the page goes on to Shubix Edit
     const clipsDone = clipsDoneNow();
-    if (desk && clipsDone && !clipsWas && !clipsTimer) { clipsTimer = setTimeout(() => { clipsTimer = undefined; if (clipsDoneNow() && !clipsWas) { clipsWas = true; if (songDoneNow()) openSection("fai"); else apply(); } }, 700); }
+    if (desk && clipsDone && !clipsWas && !clipsTimer && !has("bnew")) { clipsTimer = setTimeout(() => { clipsTimer = undefined; if (clipsDoneNow() && !clipsWas) { clipsWas = true; if (songDoneNow()) openSection("fai"); else apply(); } }, 700); }
     if (!clipsDone) { clearTimeout(clipsTimer); clipsTimer = undefined; if (desk && clipsWas) openSec = songDone ? "s2" : "s1"; clipsWas = false; }
     for (const id of ["s1", "s2"] as const) {
       const s = $(id), head = s.querySelector<HTMLElement>(".sh")!, num = head.firstElementChild as HTMLElement, fold = desk && openSec !== id, tick = desk && done(id) && (id !== "s1" || songDone);
@@ -411,6 +412,8 @@ export function initFlow(root: HTMLElement): () => void {
     setText($("fptitle"), { intro: "", choose: copy && !own ? "Music" : "Add your song", adjust: "Adjust Music", clips: has("photomode") ? "Add Your Photos" : "Add Your Clips", analyse: "" }[step]);
     place(true);
     sections(on);
+    // the new Beat Sync screens read the open section (components/beat/studioSnapshot.ts)
+    if (openSec && root.dataset.fsec !== openSec) root.dataset.fsec = openSec;
     // the header's steps: Music · Clips · AI Edit · Preview & Export
     const cur = !songDoneNow() ? 1 : !clipsDoneNow() ? 2 : 3;
     const mob = { intro: 1, choose: 1, adjust: 1, clips: 2, analyse: 3 }[step];

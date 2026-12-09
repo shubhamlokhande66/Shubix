@@ -1,7 +1,7 @@
 "use client";
 import { reportError } from "@/lib/useErrorReport";
 
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { STUDIO_HTML } from "@/components/studio/markup";
 import { initViews } from "@/components/studio/views";
 import { initSteps } from "@/components/studio/steps";
@@ -14,6 +14,17 @@ import { useLang } from "@/lib/useLang";
 import { startTextSwap } from "@/components/studio/textSwap";
 import { ErrorBanner } from "@/components/molecules";
 import "./studio.css";
+
+// the new Beat Sync screens (the 2026-12-09 design), loaded only when they are switched on (components/beat)
+const BeatSync = lazy(() => import("@/components/beat/BeatSync").then((m) => ({ default: m.BeatSync })));
+/** the switch while the new screens are checked on qa: ?beat=new (kept in this browser), ?beat=old turns it off */
+function beatNewOn(): boolean {
+  try {
+    const q = new URLSearchParams(location.search).get("beat");
+    if (q === "new" || q === "old") localStorage.setItem("shubix-beat", q);
+    return localStorage.getItem("shubix-beat") === "new";
+  } catch { return false; }
+}
 
 /**
  * Fast Studio: song + clips -> a finished, beat-synced Reel made entirely on this device (analysis, edit, GPU preview and a
@@ -45,6 +56,8 @@ function loadScript(src: string): Promise<void> {
 export function FastStudio({ kind, engine = false, opening = false }: { kind?: "music" | "talking" | "photo" | "copy"; engine?: boolean; opening?: boolean } = {}) {
   const root = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [beatRoot, setBeatRoot] = useState<HTMLDivElement | null>(null);
+  useEffect(() => { if (kind === "music" && !engine && beatNewOn()) setBeatRoot(root.current); }, [kind, engine]);
   const { admin, required } = useAdmin();
   const text = useText();
   // the administrator's wording for the studio (Admin → CMS → Studio …): swapped where it shows
@@ -146,6 +159,7 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
   return (
     <>
       {failed && <ErrorBanner title={text("studio.failed")} message={failed} onRetry={() => location.reload()} />}
+      {beatRoot && <Suspense fallback={null}><BeatSync root={beatRoot} /></Suspense>}
       <div ref={root} className={(kind ? "brs fopen" : "brs") + (opening ? " opening" : "")} data-fstep={kind ? "intro" : undefined} data-fkind={kind} dangerouslySetInnerHTML={{ __html: STUDIO_HTML }} />
     </>
   );

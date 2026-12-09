@@ -127,8 +127,8 @@ export const chatLine = (c: ChatCost, place: "song" | "clips" | "editor") =>
 /** the suggestions under the chat box, by where the chat is open */
 export const CHAT_SUGGESTIONS = {
   song: ["Start from the drop", "Use the intro", "Calm song part", "Shorter Reel"],
-  clips: ["Calmer start", "More of the beach", "No opening text", "Shorter Reel"],
-  editor: ["Faster cuts", "More of the beach", "Warmer colours", "Shorter Reel"],
+  clips: ["Fast and fun", "Calm and cinematic", "Zoom on the drop", "Slow-mo ending"],
+  editor: ["Faster cuts", "Calmer start", "Warmer colours", "Shorter Reel"],
 } as const;
 
 /** what Auto (on by default) does to the song: it plays as long as the clips, never longer than the part chosen,
