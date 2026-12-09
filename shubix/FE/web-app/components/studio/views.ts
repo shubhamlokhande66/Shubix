@@ -949,7 +949,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // the new editor's right-click menu (components/editor/NewEditor.tsx): what is under the pointer on the timeline (a text,
   // a photo, a shot's effect or a shot), and a shot's effect changed the studio's own way
   (root as HTMLElement & { __lanes?: unknown }).__lanes = {
-    hit(x: number, y: number): { kind: "text" | "photo" | "effect" | "shot"; i: number } | null {
+    hit(x: number, y: number): { kind: "text" | "photo" | "effect" | "move" | "shot"; i: number } | null {
       const st = S(); if (!st || !made()) return null;
       const o = ovAt(x, y); if (o) return { kind: "text", i: o.i };
       const l = lyAt(x, y); if (l) return { kind: "photo", i: l.i };
@@ -957,10 +957,12 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       if (k < 0 || x < r.left + labW()) return null;
       const e = st.edit[k];
       if (yy >= RUL && yy < RUL + FXH && e.efx && e.efx !== "none") return { kind: "effect", i: k };
+      if (yy >= RUL && yy < RUL + FXH && e.ak && e.ak.length) return { kind: "move", i: k };
       if (yy >= VTOP && yy < VTOP + vidH()) return { kind: "shot", i: k };
       return null;
     },
     async effect(k: number, v: string) { await into(k); forward(1, v); lanesKey = ""; },
+    async motion(k: number) { await into(k); const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="motion"]'); if (b && tool !== "motion") b.click(); },
     openEffect(k: number) { void into(k).then(() => openShot(k, 1, xOf((S()!.edit[k].start + S()!.edit[k].end) / 2))); },
   };
   const ctPopRender = () => { const st = S(), c = st?.shotCs(); if (!c || !ctPopKey) return; $("ctpopb").innerHTML = clipToolsHtml(c, ctPopKey); };

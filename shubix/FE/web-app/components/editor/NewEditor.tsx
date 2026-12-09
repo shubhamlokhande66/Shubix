@@ -401,15 +401,15 @@ function Timeline({ root }: { root: HTMLElement }) {
 }
 
 /** right-click on the timeline (board 9, 22): a shot (Replace, Keyframe, Lock, Duplicate, Split, Delete), a text (Edit,
- * Duplicate, Delete), a photo (Duplicate, Delete) or a shot's effect (Change, Remove); each with its key where it has one */
-type Hit = { kind: "text" | "photo" | "effect" | "shot"; i: number };
+ * Duplicate, Delete), a photo (Edit, Duplicate, Delete), a shot's effect or camera move (Change, Remove); each with its key where it has one */
+type Hit = { kind: "text" | "photo" | "effect" | "move" | "shot"; i: number };
 type Menu = { x: number; y: number; hit: Hit; replace: boolean };
-type Lanes = { hit: (x: number, y: number) => Hit | null; effect: (k: number, v: string) => Promise<void>; openEffect: (k: number) => void };
+type Lanes = { hit: (x: number, y: number) => Hit | null; effect: (k: number, v: string) => Promise<void>; openEffect: (k: number) => void; motion: (k: number) => Promise<void> };
 type Ov = { t0: number; t1: number; all?: boolean };
 type MenuApi = { sources?: { name: string; removed?: boolean }[]; shotLock?: () => boolean; shotOp?: (op: string, a?: number) => boolean;
   edit?: { start: number; lock?: boolean }[]; segAt?: (t: number) => number; now?: number; dur?: number; kfSeek?: (t: number) => Promise<void>;
   overlays?: Ov[]; ovSelect?: (i: number) => void; ovRefresh?: () => void;
-  layers?: { t0: number; t1: number }[]; layerSelect?: (i: number) => unknown; layerDelete?: () => unknown; layerTimes?: () => void };
+  layers?: { t0: number; t1: number }[]; layerSelect?: (i: number) => unknown; layerDelete?: () => unknown; layerTimes?: () => void; moveOff?: (i: number) => boolean };
 const lanesOf = (root: HTMLElement) => (root as HTMLElement & { __lanes?: Lanes }).__lanes;
 function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   const [m, setM] = useState<Menu | null>(null);
@@ -423,7 +423,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
       const place = () => setM({ x: Math.min(e.clientX, innerWidth - 230), y: Math.min(e.clientY, innerHeight - (hit.kind === "shot" ? 290 : 160)), hit, replace: false });
       if (hit.kind === "text") { st?.ovSelect?.(hit.i); place(); return; }
       if (hit.kind === "photo") { void st?.layerSelect?.(hit.i); place(); return; }
-      if (hit.kind === "effect") { place(); return; }
+      if (hit.kind === "effect" || hit.kind === "move") { place(); return; }
       const at = { clientX: e.clientX, clientY: e.clientY, bubbles: true, pointerId: 1, isPrimary: true, button: 0 };
       e.target?.dispatchEvent(new PointerEvent("pointerdown", at));
       e.target?.dispatchEvent(new PointerEvent("pointerup", at));
@@ -454,6 +454,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
     if (m!.hit.kind === "text") { st?.overlays?.splice(k, 1); st?.ovSelect?.(-1); st?.ovRefresh?.(); }
     else if (m!.hit.kind === "photo") { void Promise.resolve(st?.layerSelect?.(k)).then(() => st?.layerDelete?.()); }
     else if (m!.hit.kind === "effect") void lanesOf(root)?.effect(k, "none");
+    else if (m!.hit.kind === "move") st?.moveOff?.(k);
   }
   const dup = () => {
     setM(null);
@@ -462,7 +463,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   };
   const row = "flex h-[34px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px] font-bold hover:bg-foreground/8";
   const Key = ({ k: t }: { k: string }) => t ? <kbd className="ml-auto rounded-[6px] bg-foreground/8 px-1.5 py-px font-sans text-[10.5px] font-bold text-muted">{t}</kbd> : null;
-  const DelRow = () => <button type="button" role="menuitem" className={`${row} text-danger`} onClick={del}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={16} />{m.hit.kind === "effect" ? "Remove effect" : "Delete"}<Key k="Del" /></button>;
+  const DelRow = () => <button type="button" role="menuitem" className={`${row} text-danger`} onClick={del}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={16} />{m.hit.kind === "effect" ? "Remove effect" : m.hit.kind === "move" ? "Remove move" : "Delete"}<Key k="Del" /></button>;
   const DupRow = () => <button type="button" role="menuitem" className={row} onClick={dup}><Line d="M8 8h11v11H8zM5 16V5h11" size={16} />Duplicate</button>;
   return (
     <div data-shotmenu="" role="menu" style={{ left: m.x, top: m.y }} className="fixed z-[90] grid w-[220px] gap-0.5 rounded-[14px] border border-foreground/10 bg-background p-1.5 shadow-[0_18px_44px_rgba(0,0,0,.5)]">
@@ -475,6 +476,11 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
         <>
           <button type="button" role="menuitem" className={row} onClick={() => { setM(null); press(root, '#dock .tool[data-tool="layers"]'); }}><Line d="M4 20h4L19 9l-4-4L4 16z" size={16} />Edit photo</button>
           <DupRow /><DelRow />
+        </>
+      ) : m.hit.kind === "move" ? (
+        <>
+          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); void lanesOf(root)?.motion(k); }}><Sign name="Motion" size={16} />Change move</button>
+          <DelRow />
         </>
       ) : m.hit.kind === "effect" ? (
         <>
