@@ -7,9 +7,9 @@
  * done twice and nothing is slower. Words: Shared/core/src/lib/beat-sync.ts (the Android app draws the same).
  *
  * Behind a switch while it is checked on qa (FastStudio: ?beat=new, or localStorage "shubix-beat" = "new"). */
-import { Activity, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BEAT_STEPS, CHAT_SUGGESTIONS, STEP_NAMES, chatLine, clock, makeButton, makeLine, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
+import { BEAT_STEPS, CHAT_SUGGESTIONS, MAKING_STEPS, MAKING_TIPS, STEP_NAMES, chatLine, clock, makeButton, makeLine, makingPercent, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
 import { createStudioStore, type StudioSnapshot } from "./studioSnapshot";
 import "./beat.css";
 
@@ -108,11 +108,11 @@ function Chat({ root, s, place, close }: ChatProps) {
   );
 }
 
-function Screen({ title, onBack, step, side, foot, chat, children }: { title: string; onBack: () => void; step: number | null; side?: ReactNode; foot?: ReactNode; chat?: ReactNode; children: ReactNode }) {
+function Screen({ title, onBack, back, step, side, foot, chat, children }: { title: string; onBack: () => void; back?: string; step: number | null; side?: ReactNode; foot?: ReactNode; chat?: ReactNode; children: ReactNode }) {
   return (
     <section className="bx-screen">
       <header className="bx-top">
-        <button type="button" className="bx-bk" onClick={onBack} aria-label="Back">{Ic.back}</button>
+        <button type="button" className="bx-bk" onClick={onBack} aria-label={back ? "Cancel" : "Back"}>{back ?? Ic.back}</button>
         <b className="bx-title">{title}</b>
         {step !== null && <Steps at={step} />}
       </header>
@@ -229,6 +229,55 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
   );
 }
 
+/** Making your Reel (step 3): the studio's own work, shown as the design draws it. Its buttons are the studio popup's own
+ * (tasks.ts: Stop = Cancel, nothing is lost; Retry when Shubix AI stalls), pressed from here. */
+function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; how: MakeHow }) {
+  "use memo";
+  const steps = MAKING_STEPS[how], m = s.making;
+  const pct = makingPercent(steps.map(([id]) => id), m.tasks);
+  const running = steps.reduce((at, [id], i) => (m.tasks[id]?.run ? i : at), -1);
+  const [tip, setTip] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTip((n) => (n + 1) % MAKING_TIPS.length), 4500); return () => clearInterval(t); }, []);
+  // the first clip's picture in the ring, as the design shows it
+  const [poster, setPoster] = useState("");
+  useEffect(() => { try { const c = root.querySelector<HTMLCanvasElement>("#clips .clip canvas.th"); if (c && c.width) setPoster(c.toDataURL("image/jpeg", 0.7)); } catch { /* no picture: the ring is plain */ } }, [root]);
+  const actBtn = (i: number) => press(root, `:scope > [data-tasks] [data-acts] button:nth-child(${i + 1})`);
+  const acts = m.acts.map((a, i) => ({ ...a, i })).filter((a) => !/discard/i.test(a.label));
+  const cancel = acts.find((a) => /stop/i.test(a.label));
+  const buttons = <div className="bx-mkacts">{acts.map((a) => <button key={a.i} type="button" className={"bx-btn lg " + (/stop/i.test(a.label) ? "ghost" : "gold")} disabled={a.off} onClick={() => actBtn(a.i)}>{/stop/i.test(a.label) ? "Cancel" : a.label}</button>)}</div>;
+  const note = m.credit || (how === "ai" ? "Keep Shubix open and the screen on. If it fails, no credits are used." : "Free edit · no credits used · made on this device, no internet needed.");
+  const tips = (
+    <div className="bx-tips"><p className="bx-eyebrow">While you wait</p>
+      <div className="bx-tip" key={tip}><b>{MAKING_TIPS[tip][0]}</b> {MAKING_TIPS[tip][1]}</div>
+      <div className="bx-dots" aria-hidden="true">{MAKING_TIPS.map((_, i) => <i key={i} className={i === tip ? "on" : ""} />)}</div>
+    </div>
+  );
+  return (
+    <Screen title="Making your Reel" onBack={() => cancel && actBtn(cancel.i)} back="✕" step={2} side={tips} foot={buttons}>
+      <div className="bx-mkhead">
+        <div className="bx-ring" style={{ "--p": pct } as CSSProperties}>
+          <div className="in">{poster && <img src={poster} alt="" />}<i className="scan" /><b>{pct}%</b></div>
+        </div>
+        <div><p className="bx-eyebrow">Shubix Studio</p><h2 className="bx-mkh">Crafting your Reel</h2><p className="bx-muted">Every beat, every clip, every moment.{m.left ? ` · ${m.left}` : ""}</p></div>
+      </div>
+      <ol className="bx-stages" aria-label="Steps">
+        {steps.map(([id, words], i) => {
+          const t = m.tasks[id], ok = !!t?.done || (!t?.run && i < running), now = !!t?.run && !ok;
+          return (
+            <li key={id} className={ok ? "ok" : now ? "now" : "wt"}>
+              <span className="mk" aria-hidden="true">{ok ? "✓" : ""}</span>
+              {now ? <div className="bx-stnow"><b>{words}</b>{t.detail && <small>{t.detail}</small>}{t.p !== null && <span className="bar"><i style={{ width: `${Math.round((t.p ?? 0) * 100)}%` }} /></span>}</div> : <span>{words}</span>}
+            </li>
+          );
+        })}
+      </ol>
+      <div className="bx-phoneonly">{tips}</div>
+      <p className="bx-muted bx-small bx-mknote">{note}</p>
+      <div className="bx-deskonly">{buttons}</div>
+    </Screen>
+  );
+}
+
 export function BeatSync({ root }: { root: HTMLElement }) {
   "use memo";
   const store = useMemo(() => createStudioStore(root), [root]);
@@ -242,14 +291,16 @@ export function BeatSync({ root }: { root: HTMLElement }) {
     return () => { host.remove(); root.classList.remove("bnew"); };
   }, [root, host]);
   // the new screens cover the flow's song and clip steps; Making (the old Analysing screen for now) and the editor show as they were
-  const mine = s.on && s.step !== "analyse";
-  useLayoutEffect(() => { root.classList.toggle("bnew-on", mine); }, [root, mine]);
+  const making = s.on && s.making.on;
+  const mine = s.on && (making || s.step !== "analyse");
+  useLayoutEffect(() => { root.classList.toggle("bnew-on", mine); root.classList.toggle("bmaking", making); }, [root, mine, making]);
   return createPortal(
     <div className="bx" hidden={!mine}>
       {/* each step keeps its state while another is on screen (React 19 Activity): Back is instant, nothing is read again */}
-      <Activity mode={s.step === "intro" ? "visible" : "hidden"}><StartScreen root={root} /></Activity>
-      <Activity mode={s.step === "choose" || s.step === "adjust" ? "visible" : "hidden"}><SongScreen root={root} s={s} chat={chat === "song"} setChat={setChat} /></Activity>
-      <Activity mode={s.step === "clips" ? "visible" : "hidden"}><ClipsScreen root={root} s={s} how={how} setHow={setHow} chat={chat === "clips"} setChat={setChat} /></Activity>
+      {making && <MakingScreen root={root} s={s} how={root.dataset.how === "free" || !s.ai.on ? "free" : how} />}
+      <Activity mode={!making && s.step === "intro" ? "visible" : "hidden"}><StartScreen root={root} /></Activity>
+      <Activity mode={!making && (s.step === "choose" || s.step === "adjust") ? "visible" : "hidden"}><SongScreen root={root} s={s} chat={chat === "song"} setChat={setChat} /></Activity>
+      <Activity mode={!making && s.step === "clips" ? "visible" : "hidden"}><ClipsScreen root={root} s={s} how={how} setHow={setHow} chat={chat === "clips"} setChat={setChat} /></Activity>
     </div>,
     host,
   );

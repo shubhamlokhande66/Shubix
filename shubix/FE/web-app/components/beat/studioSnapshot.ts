@@ -4,8 +4,9 @@
  * Fast on purpose: it watches only the few places that change what is drawn (the root's step, the clip cards, the song
  * button, the song numbers), batches every change into one read per frame, and hands React the same object while
  * nothing drawn has changed, so a busy engine (it redraws its own page all the time) never re-renders the screens. */
-import { summarizeClips, type ClipLine, type ClipSummary } from "@shubix/core/lib/beat-sync";
+import { summarizeClips, withoutFileNames, type ClipLine, type ClipSummary } from "@shubix/core/lib/beat-sync";
 
+export type TaskState = { run: boolean; done: boolean; p: number | null; detail: string };
 export type FlowStep = "intro" | "choose" | "adjust" | "clips" | "analyse";
 export interface StudioSnapshot {
   /** the Create flow is on screen (not the editor) */
@@ -25,18 +26,22 @@ export interface StudioSnapshot {
   order: "order" | "mix";
   /** the Videos / Photos / Mix tab the studio is on */
   media: "videos" | "photos" | "mix";
+  /** Making your Reel: from Make until the Reel opens (flow.ts data-fhold); each step's state (the studio-task events),
+   * the line on what Shubix AI uses (data-fcredit), and the popup's own buttons (tasks.ts: Stop, Discard Reel, Retry…) */
+  making: { on: boolean; tasks: Record<string, TaskState>; credit: string; left: string; acts: { label: string; off: boolean }[] };
   /** Shubix AI: on for this account, what a Reel costs, the balance (null: not known yet) */
   ai: { on: boolean; cost: number; chat: number; balance: number | null };
 }
 
 type Studio = { aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; len: number; auto: boolean; whole: number }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
 
-const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, auto: true, clips: summarizeClips([]), order: "order", media: "videos", ai: { on: false, cost: 0, chat: 0, balance: null } };
+const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, auto: true, clips: summarizeClips([]), order: "order", media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null } };
 
 export function createStudioStore(root: HTMLElement) {
   const $ = (id: string) => root.querySelector<HTMLElement>("#" + id);
   const text = (id: string) => { const t = $(id)?.textContent?.trim() ?? ""; return t === "—" ? "" : t; };
-  let snap = EMPTY, key = "", frame = 0;
+  let snap = EMPTY, key = "", frame = 0, held = false;
+  const tasks: Record<string, TaskState> = {};
   const listeners = new Set<() => void>();
 
   // phones go step by step (data-fstep); computers keep one page with one section open (data-fsec, flow.ts)
@@ -69,6 +74,15 @@ export function createStudioStore(root: HTMLElement) {
       auto: root.querySelector<HTMLInputElement>("#fitclips")?.checked ?? true,
       clips: summarizeClips(lines),
       media: (root.querySelector<HTMLElement>('#ftabs [aria-pressed="true"]')?.dataset.ft as StudioSnapshot["media"]) || "videos",
+      making: (() => {
+        const on = root.dataset.fhold === "1";
+        if (on && !held) delete tasks.ai;   // a new Make: Shubix AI's step starts again (the song, beats and clips may be done already)
+        held = on;
+        const acts = [...root.querySelectorAll<HTMLButtonElement>(":scope > [data-tasks] [data-acts] button")].map((b) => ({ label: b.textContent?.trim() ?? "", off: b.disabled }));
+        // the time left, as the popup works it out (tasks.ts: from this device's own last Reels)
+        const left = /almost done|about \d+ (?:s|min) left|\d+(?:–\d+)? (?:s|min)/.exec(root.querySelector(":scope > [data-tasks] [data-list]")?.textContent ?? "")?.[0] ?? "";
+        return { on, tasks: { ...tasks }, credit: root.dataset.fcredit ?? "", left, acts };
+      })(),
       order: root.querySelector('#seq [data-q="mix"]')?.getAttribute("aria-pressed") === "true" ? "mix" : "order",
       ai: (() => { const p = st?.aiPrice?.(); return p ? { on: p.on, cost: p.cost || 0, chat: p.chat || 0, balance: p.balance } : EMPTY.ai; })(),
     };
@@ -85,13 +99,24 @@ export function createStudioStore(root: HTMLElement) {
   const watch = new MutationObserver(soon);
   const watchAll = () => {
     watch.disconnect();
-    watch.observe(root, { attributes: true, attributeFilter: ["class", "data-fstep", "data-fkind", "data-fsec"] });
+    watch.observe(root, { attributes: true, attributeFilter: ["class", "data-fstep", "data-fkind", "data-fsec", "data-fhold", "data-fcredit"] });
     const clips = $("clips"); if (clips) watch.observe(clips, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     const pick = $("mpick"); if (pick) watch.observe(pick, { attributes: true, attributeFilter: ["class"] });
     for (const id of ["seq", "ftabs"]) { const el = $(id); if (el) watch.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] }); }
+    const box = root.querySelector(":scope > [data-tasks]"); if (box) watch.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "hidden"], characterData: true });
     for (const id of ["mbpm", "mdur", "mbeatcount"]) { const el = $(id); if (el) watch.observe(el, { childList: true, characterData: true, subtree: true }); }
   };
-  const onTask = () => soon();   // (the task's own line can hold a file name: never shown here)
+  const onTask = (e: Event) => {
+    const d = (e as CustomEvent<{ id: string; state: string; p: number | null; detail?: string }>).detail;
+    if (d?.id) {
+      const t = tasks[d.id] ?? { run: false, done: false, p: null, detail: "" };
+      if (d.state === "start" || d.state === "progress") Object.assign(t, { run: true, done: false, p: d.p ?? t.p, detail: withoutFileNames(d.detail ?? "") });   // (never a file name on screen)
+      else if (d.state === "done") Object.assign(t, { run: false, done: true, p: 1, detail: "" });
+      else Object.assign(t, { run: false, detail: "" });
+      tasks[d.id] = t;
+    }
+    soon();
+  };
   let ac = new AbortController();
 
   return {
@@ -101,6 +126,7 @@ export function createStudioStore(root: HTMLElement) {
         watchAll();
         root.addEventListener("studio-task", onTask, { signal: ac.signal });
         root.addEventListener("studio-ready", () => { watchAll(); soon(); }, { signal: ac.signal });
+        root.addEventListener("studio-quiet", soon, { signal: ac.signal });
         root.addEventListener("change", soon, { signal: ac.signal });
         soon();
       }

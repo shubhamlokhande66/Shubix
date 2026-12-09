@@ -153,6 +153,39 @@
 .bx-how em { font: normal 800 10px var(--font-body), sans-serif; padding: 2px 6px; border-radius: 6px; background: rgba(var(--bx-gold-rgb), .2); color: var(--bx-gold); }
 .bx-how em.fr { background: rgba(46, 230, 176, .18); color: var(--bx-teal); }
 
+
+/* Making your Reel: the studio's own popup (tasks.ts) is hidden while this screen shows it (its buttons are pressed from here) */
+.brs.bmaking > [data-tasks] { display: none !important; }
+html:has(.brs.bmaking) { overflow: visible !important; }
+.bx-btn.ghost { background: transparent !important; color: var(--bx-fg) !important; }
+.bx-mkacts { display: grid; gap: 8px; }
+.bx-deskonly { display: none; }
+.bx-mkhead { display: flex; align-items: center; gap: 14px; }
+.bx-mkh { font: 800 22px var(--font-display), sans-serif; margin: 2px 0; }
+.bx-ring { --p: 0; position: relative; width: 92px; height: 92px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--bx-gold) calc(var(--p) * 1%), var(--bx-soft) 0); transition: background .4s; }
+.bx-ring .in { position: relative; width: 80px; height: 80px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #2fd6f0, #14405a 55%, #0c1424); }
+.bx-ring img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bx-ring .in::after { content: ""; position: absolute; inset: 0; background: rgba(10, 9, 16, .45); }
+.bx-ring .scan { position: absolute; z-index: 1; left: 0; right: 0; height: 30%; background: linear-gradient(transparent, rgba(var(--bx-gold-rgb), .45), transparent); animation: bxscan 2.2s ease-in-out infinite; }
+@keyframes bxscan { 0% { top: -30%; } 100% { top: 100%; } }
+.bx-ring b { position: relative; z-index: 2; color: #fff; font: 800 22px var(--font-display), sans-serif; }
+.bx-stages { list-style: none; margin: 0; padding: 12px 14px; display: grid; gap: 9px; border-radius: 16px; background: var(--bx-card); border: 1px solid var(--bx-line); }
+.bx-stages li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.bx-stages li.wt { color: var(--bx-dim); }
+.bx-stages .mk { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; border: 1.5px solid var(--bx-line2); }
+.bx-stages li.ok .mk { border: 0; background: var(--bx-teal); color: #fff; }
+.bx-stages li.now { align-items: flex-start; }
+.bx-stages li.now .mk { border: 2px solid var(--bx-gold); border-right-color: transparent; animation: busyspin .9s linear infinite; }
+.bx-stnow { flex: 1; display: grid; gap: 5px; }
+.bx-stnow small { color: var(--bx-dim); font-size: 11.5px; }
+.bx-stnow .bar { height: 4px; border-radius: 2px; background: var(--bx-soft); overflow: hidden; }
+.bx-stnow .bar i { display: block; height: 100%; background: var(--bx-gold); transition: width .3s; }
+.bx-tips { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(120deg, rgba(var(--bx-gold-rgb), .12), rgba(185, 166, 255, .08)); border: 1px solid rgba(var(--bx-gold-rgb), .28); }
+.bx-tip { font-size: 13px; line-height: 1.45; animation: bxfade .4s ease; }
+.bx-dots { display: flex; gap: 5px; } .bx-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--bx-line2); transition: width .2s; } .bx-dots i.on { width: 16px; background: var(--bx-gold); }
+.bx-mknote { text-align: center; }
+
 /* the studio's own Ask Shubix pill is not shown on these screens: they have their own chat buttons */
 .brs.bnew-on > #chatfab { display: none !important; }
 .bx-main { position: relative; }
@@ -213,6 +246,13 @@
   /* the Next / Make button stays in sight at the bottom of the screen, however many clips (it was below the fold) */
   .bx-sidebtn { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 6px; margin: 0 -28px -26px; padding: 14px 28px calc(18px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bx-bg) 22%); }
   .bx-foot, .bx-phoneonly { display: none; }
+  .bx-deskonly { display: block; }
+  .bx-deskonly .bx-mkacts { grid-template-columns: 200px; }
+  .bx-mkhead { gap: 20px; }
+  .bx-mkh { font-size: 32px; }
+  .bx-ring { width: 130px; height: 130px; } .bx-ring .in { width: 114px; height: 114px; } .bx-ring b { font-size: 30px; }
+  .bx-stages { padding: 16px 18px; gap: 11px; max-width: 640px; }
+  .bx-mknote { text-align: left; font-size: 12.5px; }
   .bx-side[hidden] { display: none; }
   .bx-scrim, .bx-grab { display: none; }
   /* the chat stays the height of the screen under the site's top bar, its box to type in always in sight */

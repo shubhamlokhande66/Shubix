@@ -143,3 +143,25 @@ export const REEL_LENGTHS = [15, 30, 60] as const;
 /** how many clips a phone shows before the box scrolls: 2 rows of 4 (6 on a computer) */
 export const CLIP_ROWS = 2;
 export const clipColumns = (computer: boolean) => (computer ? 6 : 4);
+
+/** Making your Reel: its steps (the studio's task ids, in order), Shubix AI or the Free edit */
+export const MAKING_STEPS = {
+  ai: [["song", "Reading your song"], ["beats", "Checking every beat"], ["clips", "Preparing and analysing your clips"], ["ai", "Shubix AI editing your Reel"]],
+  free: [["song", "Reading your song"], ["beats", "Finding every beat"], ["clips", "Cutting your clips on the beat"], ["ai", "Putting your Reel together"]],
+} as const satisfies Record<MakeHow, readonly (readonly [string, string])[]>;
+/** what to read while the Reel is made, one after another */
+export const MAKING_TIPS = [
+  ["Change it in your words.", "In the editor, chat with Shubix AI: \"make it faster\" or \"calmer start\"."],
+  ["Post with the song as its own sound.", "Export \"Without the song\", then add the song in Instagram."],
+  ["Want a shorter Reel?", "On Your song, switch Auto off and pick 15 s or 30 s."],
+] as const;
+/** how far the whole Reel is, 0 to 100: each step counts the same, the one running by its own share */
+export function makingPercent(steps: readonly string[], state: Record<string, { done: boolean; run: boolean; p: number | null }>): number {
+  let sum = 0;
+  for (const id of steps) { const t = state[id]; sum += t?.done ? 1 : t?.run ? Math.min(1, Math.max(0, t.p ?? 0)) : 0; }
+  return Math.round((sum / Math.max(1, steps.length)) * 100);
+}
+/** a line the studio says about its work, without any file name in it (memory: safe UI messages) */
+export const withoutFileNames = (t: string) => t.split(/\s*·\s*/)
+  .map((part) => part.split(/\s+/).filter((w) => !/\.(mp4|mov|m4v|3gp|webm|mkv|avi|jpe?g|png|webp|heic|heif|gif|mp3|m4a|aac|wav|ogg|flac)$/i.test(w)).join(" "))
+  .filter(Boolean).join(" · ").trim();

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { BEAT_MESSAGES, BEAT_POPUPS, autoSongSeconds, canChat, chatLine, clock, makeButton, makeLine, summarizeClips } from "@shubix/core/lib/beat-sync";
+import { BEAT_MESSAGES, BEAT_POPUPS, autoSongSeconds, canChat, chatLine, clock, makeButton, makeLine, makingPercent, MAKING_STEPS, summarizeClips, withoutFileNames } from "@shubix/core/lib/beat-sync";
 
 /** Beat Sync's shared rules and words (Shared/core/src/lib/beat-sync.ts), which the website and the Android app both draw. */
 describe("Beat Sync shared rules", () => {
@@ -33,5 +33,18 @@ describe("Beat Sync shared rules", () => {
   it("never shows a file name, a path or a system error (memory: safe UI messages)", () => {
     const all = JSON.stringify([BEAT_POPUPS, BEAT_MESSAGES]);
     expect(all).not.toMatch(/\.(mp4|mov|ts|js)\b|[A-Z]:\|Error:|undefined|null\b(?!,)/);
+  });
+
+  it("Making: each step counts the same, the running one by its share", () => {
+    const ids = MAKING_STEPS.ai.map(([id]) => id);
+    expect(makingPercent(ids, {})).toBe(0);
+    expect(makingPercent(ids, { song: { done: true, run: false, p: 1 }, beats: { done: true, run: false, p: 1 }, clips: { done: false, run: true, p: 0.5 } })).toBe(63);
+    expect(makingPercent(ids, Object.fromEntries(ids.map((id) => [id, { done: true, run: false, p: 1 }])))).toBe(100);
+  });
+
+  it("Making: a step's line never shows a file name", () => {
+    expect(withoutFileNames("Clip 1 of 5 · clip3.mp4")).toBe("Clip 1 of 5");
+    expect(withoutFileNames("Reading IMG_2041.HEIC · 40%")).toBe("Reading · 40%");
+    expect(withoutFileNames("Shot 9 of 15")).toBe("Shot 9 of 15");
   });
 });
