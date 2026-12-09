@@ -191,7 +191,7 @@
 
 /* computers: the steps at the top, a side panel with the next button, no bottom bar */
 @media (min-width: 1024px) {
-  .bx { border-radius: 18px; overflow: hidden; border: 1px solid var(--bx-line); }
+  .bx { border-radius: 18px; overflow: clip; border: 1px solid var(--bx-line); }   /* (clip, not hidden: hidden stops the sticky bars) */
   .bx-top { height: 60px; padding: 0 24px; border-bottom: 1px solid var(--bx-line); }
   .bx-title { font-size: 21px; }
   .bx-steps { display: flex; gap: 8px; align-items: center; margin: 0 auto; padding: 0; list-style: none; font: 700 12.5px var(--font-body), sans-serif; }
@@ -203,6 +203,8 @@
   .bx-main { padding: 26px 32px; gap: 16px; }
   .bx-side { display: flex; flex-direction: column; gap: 14px; width: 360px; flex: none; padding: 26px 28px; border-left: 1px solid var(--bx-line); background: var(--bx-card); }
   .bx-side .bx-how { grid-template-columns: 1fr; }
+  /* the Next / Make button stays in sight at the bottom of the screen, however many clips (it was below the fold) */
+  .bx-sidebtn { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 6px; margin: 0 -28px -26px; padding: 14px 28px calc(18px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bx-bg) 22%); }
   .bx-foot, .bx-phoneonly { display: none; }
   .bx-side[hidden] { display: none; }
   .bx-scrim, .bx-grab { display: none; }
