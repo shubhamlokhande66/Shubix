@@ -21,7 +21,7 @@ let beatChunk: Promise<typeof import("@/components/beat/BeatSync")> | null = nul
 const loadBeat = () => (beatChunk ??= import("@/components/beat/BeatSync"));
 if (typeof location !== "undefined" && /^\/create\/(music|photo)\b/.test(location.pathname)) void loadBeat().catch(() => {});
 const BeatSync = lazy(() => loadBeat().then((m) => ({ default: m.BeatSync })));
-const EditorChrome = lazy(() => import("@/components/beat/EditorChrome").then((m) => ({ default: m.EditorChrome })));
+const NewEditor = lazy(() => import("@/components/editor/NewEditor").then((m) => ({ default: m.NewEditor })));
 /** the new screens are the default; ?beat=old (kept in this browser) shows the old ones, ?beat=new back to the new */
 function beatNewOn(): boolean {
   try {
@@ -72,7 +72,7 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
     if (!beatNewOn()) { el.classList.remove("bnew-wait"); return; }
     loadBeat().then(() => setBeatRoot(el), () => el.classList.remove("bnew-wait"));
   }, [beatPage]);
-  // the editor as the Beat Sync boards draw it (components/beat/editor.css): with the new screens, on every studio page but the phone app's
+  // the new editor (components/editor/NewEditor.tsx, the Beat Sync boards): with the new screens, on every studio page but the phone app's
   const [edRoot, setEdRoot] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = root.current;
@@ -182,7 +182,7 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
     <>
       {failed && <ErrorBanner title={text("studio.failed")} message={failed} onRetry={() => location.reload()} />}
       {beatRoot && <Suspense fallback={null}><BeatSync root={beatRoot} /></Suspense>}
-      {edRoot && <Suspense fallback={null}><EditorChrome root={edRoot} /></Suspense>}
+      {edRoot && <Suspense fallback={null}><NewEditor root={edRoot} /></Suspense>}
       <div ref={root} className={(kind ? "brs fopen" : "brs") + (opening ? " opening" : "") + (beatPage ? " bnew-wait" : "")} data-fstep={kind ? "intro" : undefined} data-fkind={kind} dangerouslySetInnerHTML={{ __html: STUDIO_HTML }} />
     </>
   );
