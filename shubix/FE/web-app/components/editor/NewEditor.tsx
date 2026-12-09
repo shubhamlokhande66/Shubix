@@ -171,14 +171,85 @@ function Stage({ root, s }: { root: HTMLElement; s: EditorState }) {
   );
 }
 
-/** the right column: "Nothing selected", or the clicked shot's tools (chips) and the open tool's options under them */
-const FIRST = ["sp", "vol", "tr", "fx", "adjust", "smooth"];
+/** the right column (boards 9, 10): "Nothing selected", or the clicked shot: its name and length, six tools as chips
+ * (Speed, Volume, Transition, Effect, Filters, Adjust; the open one gold), that tool's options under them (the studio's
+ * own, without their popup's heading), and "All tools for this shot" */
+const FIRST = ["sp", "vol", "tr", "fx", "filters", "adjust"];
+const SHEET_BARE = "!static !inset-auto !m-0 !flex !h-auto !min-h-0 !max-h-none !w-full !max-w-none ![transform:none] !flex-col !gap-3 !rounded-none !border-0 !bg-transparent !p-0 !shadow-none !animate-none [&_.ss-head]:!hidden [&_.ssh]:!hidden [&_.ctpoph]:!hidden [&_.sheetDescription]:!hidden [&_.sslab]:!hidden [&_.ctrow]:!hidden [&_.sheetFooter]:!hidden [&_.ss-body]:!overflow-visible [&_.ss-body]:!p-0 [&_.ctpopb]:!p-0 [&_.ctbody]:!flex [&_.ctbody]:!flex-col [&_.ctbody]:!gap-2.5 [&_.ctbody]:!p-0 [&_.cslide]:!grid [&_.cslide]:!grid-cols-[1fr_auto] [&_.cslide]:!items-center [&_.cslide]:!gap-x-2 [&_.cslide]:!gap-y-2 [&_.cslide]:!rounded-[12px] [&_.cslide]:!bg-foreground/5 [&_.cslide]:!p-3 [&_.cslide>span]:!text-[13px] [&_.cslide>span]:!font-bold [&_.cslide>output]:!col-start-2 [&_.cslide>output]:!row-start-1 [&_.cslide>output]:!text-[12px] [&_.cslide>output]:!font-bold [&_.cslide>output]:!text-muted [&_.cslide>input]:!col-span-2 [&_.cslide>input]:!w-full [&_.cnote]:!text-[12px] [&_.cnote]:!leading-[1.45] [&_.cnote]:!text-muted [&_.sstiles]:!grid [&_.sstiles]:!grid-cols-4 [&_.sstiles]:!gap-1.5 [&_.sstile]:!h-auto [&_.sstile]:!min-w-0 [&_.sstile]:!flex-col [&_.sstile]:!items-stretch [&_.sstile]:!gap-1 [&_.sstile]:!rounded-[10px] [&_.sstile]:!p-1 [&_.sstile]:!whitespace-normal [&_.sstimg]:!aspect-square [&_.sstimg]:!h-auto [&_.sstimg]:!w-full [&_.sstimg]:!rounded-[7px] [&_.sstt]:!line-clamp-2 [&_.sstt]:!text-center [&_.sstt]:!text-[10px] [&_.sstt]:!font-bold [&_.sstt]:!leading-tight [&_.sstile>svg]:!hidden";
+/** under Volume (board 10): Fade in, Fade out (the shot's own fades, as its Fade tool sets them) and Apply to all shots */
+type Cs = { vol?: number; mus?: number; fin?: number; fout?: number };
+function VolumeExtras({ root }: { root: HTMLElement }) {
+  const [, tick] = useState(0);
+  const st = studioOf(root) as { shotCs?: () => Cs | null; shotSet?: (p: Cs & { all?: boolean }) => void } | undefined;
+  const c = st?.shotCs?.();
+  if (!c) return null;
+  const set = (p: Cs & { all?: boolean }) => { st?.shotSet?.(p); tick((n) => n + 1); };
+  const chip = "h-8 rounded-[10px] border border-foreground/10 bg-foreground/5 px-[11px] text-[12.5px] font-bold hover:border-accent/60 aria-pressed:border-transparent aria-pressed:bg-gold aria-pressed:text-[#1a1405]";
+  return (
+    <div className="flex flex-none flex-wrap items-center gap-1.5">
+      <button type="button" aria-pressed={(c.fin ?? 0) > 0} onClick={() => set({ fin: (c.fin ?? 0) > 0 ? 0 : 0.5 })} className={chip}>Fade in</button>
+      <button type="button" aria-pressed={(c.fout ?? 0) > 0} onClick={() => set({ fout: (c.fout ?? 0) > 0 ? 0 : 1 })} className={chip}>Fade out</button>
+      <span className="flex-1" />
+      <button type="button" onClick={() => set({ vol: c.vol, mus: c.mus, fin: c.fin, fout: c.fout, all: true })} className="text-[12.5px] font-bold text-muted hover:text-foreground">Apply to all shots</button>
+    </div>
+  );
+}
+
+/** Effect (board 10): Popular, Glitch, Light, Retro over the studio's own effect tiles (the rest under All) */
+const FX_TABS: [string, RegExp][] = [
+  ["Popular", /^(—|Shake|Photo snap|Zoom punch|Blur pulse|RGB split|Light leak|VHS|Hook zoom|Ken Burns \(soft\)|Beat bounce|Soft zoom|Punch-in)/i],
+  ["Glitch", /RGB|glitch|VHS|CRT|8-bit|Chromatic|Strobe|Negative|Shake|X-ray|Thermal|Swirl|Fisheye/i],
+  ["Light", /light|glow|Bokeh|Sparkles|Rainbow|Snow|Rain|Blur|vignette|sweep|Tilt-shift/i],
+  ["Retro", /VHS|Film grain|Halftone|8-bit|CRT|Duotone|Sketch|Comic|Negative|pixels/i],
+  ["All", /./],
+];
+function EffectTabs({ root }: { root: HTMLElement }) {
+  const [tab, setTab] = useState(0);
+  useEffect(() => {
+    const sheet = root.querySelector<HTMLElement>("#shotsheet");
+    if (!sheet) return;
+    const apply = () => sheet.querySelectorAll<HTMLElement>(".sstile").forEach((b) => {
+      const hide = b.getAttribute("aria-pressed") !== "true" && !FX_TABS[tab][1].test(b.querySelector(".sstt")?.textContent ?? "");
+      if (b.hidden !== hide) b.hidden = hide;
+    });
+    apply();
+    const mo = new MutationObserver(apply);
+    mo.observe(sheet, { childList: true, subtree: true });
+    return () => { mo.disconnect(); sheet.querySelectorAll<HTMLElement>(".sstile").forEach((b) => { b.hidden = false; }); };
+  }, [root, tab]);
+  return (
+    <div role="group" aria-label="Kinds of effect" className="flex flex-none gap-1 rounded-[12px] bg-foreground/6 p-1">
+      {FX_TABS.map(([n], i) => (
+        <button key={n} type="button" aria-pressed={tab === i} onClick={() => setTab(i)}
+          className="h-7 flex-1 rounded-[9px] text-[11.5px] font-bold text-muted aria-pressed:bg-gold aria-pressed:text-[#1a1405]">{n}</button>
+      ))}
+    </div>
+  );
+}
+
 function Right({ root, s }: { root: HTMLElement; s: EditorState }) {
   const [all, setAll] = useState(false);
-  const main = s.shotTools.filter((t) => FIRST.includes(t.act)).sort((a, b) => FIRST.indexOf(a.act) - FIRST.indexOf(b.act));
+  const [act, setAct] = useState("");
+  const shot = s.picked ? s.shotTitle : "";
+  useEffect(() => { setAct(""); setAll(false); }, [shot]);
+  const byAct = new Map(s.shotTools.map((t) => [t.act, t]));
+  const main = FIRST.map((k) => k === "filters" ? { act: k, name: "Filters", off: false } : byAct.get(k)).filter((t): t is NonNullable<typeof t> => !!t);
   const tools = all ? [...main, ...s.shotTools.filter((t) => !FIRST.includes(t.act))] : main;
+  const open = (k: string) => {
+    if (k === act) { setAct(""); root.querySelector<HTMLElement>("#shotsheet")?.setAttribute("hidden", ""); root.querySelector<HTMLElement>("#ctpop")?.setAttribute("hidden", ""); return; }
+    setAct(k);
+    if (k === "filters") { press(root, '#dock .tool[data-tool="filters"]'); return; }
+    const pops = ["#shotsheet", "#ctpop"].map((id) => root.querySelector<HTMLElement>(id)).filter((x): x is HTMLElement => !!x);
+    const was = pops.map((x) => !x.hidden), sel = `#shottoolgrid [data-st="${k}"]`;
+    press(root, sel);
+    requestAnimationFrame(() => {
+      if (pops.every((x) => x.hidden)) press(root, sel);   // it was open on this tool: the press closed it
+      // one popup at a time here: the one opened before this press goes
+      requestAnimationFrame(() => { if (pops.filter((x) => !x.hidden).length > 1) pops.forEach((x, i) => { if (was[i]) x.hidden = true; }); });
+    });
+  };
   return (
-    <aside aria-label="The shot's settings" className={`flex min-h-0 min-w-0 flex-col gap-3 border-l border-foreground/8 p-4 ${s.sheet ? "overflow-hidden" : "overflow-y-auto"}`}>
+    <aside aria-label="The shot's settings" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-l border-foreground/8 p-4">
       {!s.picked ? (
         <>
           <h4 className="m-0 font-display text-[15px] font-extrabold">Nothing selected</h4>
@@ -193,16 +264,18 @@ function Right({ root, s }: { root: HTMLElement; s: EditorState }) {
           <h4 className="m-0 flex flex-none items-baseline gap-1.5 font-display text-[15px] font-extrabold">{s.shotTitle}<span className="font-sans text-[13px] font-bold text-muted">· {s.shotLen}</span></h4>
           <div className="flex flex-none flex-wrap gap-1.5">
             {tools.map((t) => (
-              <button key={t.act} type="button" disabled={t.off} onClick={() => press(root, `#shottoolgrid [data-st="${t.act}"]`)}
-                className={`h-8 rounded-[10px] border border-foreground/10 bg-foreground/5 px-[11px] text-[12.5px] font-bold hover:border-accent/60 disabled:opacity-40 ${t.act === "delete" ? "text-danger" : ""}`}>{t.name}</button>
+              <button key={t.act} type="button" disabled={t.off} aria-pressed={t.act === "filters" ? act === "filters" && s.tool === "filters" : act === t.act && !!s.sheet} onClick={() => open(t.act)}
+                className={`h-8 rounded-[10px] border border-foreground/10 bg-foreground/5 px-[11px] text-[12.5px] font-bold hover:border-accent/60 disabled:opacity-40 aria-pressed:border-transparent aria-pressed:bg-gold aria-pressed:text-[#1a1405] ${t.act === "delete" ? "text-danger" : ""}`}>{t.name}</button>
             ))}
           </div>
-          {s.sheet ? (
-            <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex min-h-0 flex-1 flex-col"
-              add="!static !inset-auto !m-0 !flex !h-auto !min-h-0 !max-h-none !w-full !max-w-none ![transform:none] !flex-1 !flex-col !rounded-[14px] !border !border-foreground/8 !bg-foreground/[.03] !p-0 !shadow-none !animate-none [&_.ss-body]:!min-h-0 [&_.ss-body]:!flex-1 [&_.ss-body]:!overflow-y-auto [&_.ss-grip]:!hidden [&_.ss-rs]:!hidden [&_.ss-head]:!hidden [&_#ssx]:!hidden [&_.sheetFooter]:!px-3 [&_.sheetFooter]:!py-2" />
-          ) : (
-            <button type="button" onClick={() => setAll((a) => !a)} className="flex-none self-start text-[12.5px] font-bold text-accent">{all ? "Fewer tools ‹" : "All tools for this shot ›"}</button>
+          {s.sheet === "shot" && act === "fx" && <EffectTabs root={root} />}
+          {s.sheet && (
+            <Live key={s.sheet + act} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-none flex-col" add={SHEET_BARE} />
           )}
+          {s.sheet === "tool" && act === "vol" && <VolumeExtras root={root} />}
+          {s.sheet === "shot" && act === "fx" && <p className="m-0 flex-none text-[12px] leading-[1.45] text-muted">On the beat: the effect hits on the song&apos;s beats in this shot.</p>}
+          <span className="flex-1" />
+          <button type="button" onClick={() => setAll((a) => !a)} className="flex-none self-start text-[12.5px] font-bold text-muted hover:text-foreground">{all ? "Fewer tools ‹" : "All tools for this shot ›"}</button>
         </>
       )}
     </aside>
