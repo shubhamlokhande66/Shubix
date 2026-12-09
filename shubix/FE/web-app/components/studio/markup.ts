@@ -580,10 +580,7 @@ export const STUDIO_HTML = `
             <div class="lyedit" id="lyedit" hidden>
               <span class="label">Layout</span>
               <div class="chips"><button type="button" class="${Chip}" data-lay="tl"><i class="lyic lay-tl" aria-hidden="true"></i><span>Top left</span></button><button type="button" class="${Chip}" data-lay="tr"><i class="lyic lay-tr" aria-hidden="true"></i><span>Top right</span></button><button type="button" class="${Chip}" data-lay="bl"><i class="lyic lay-bl" aria-hidden="true"></i><span>Bottom left</span></button><button type="button" class="${Chip}" data-lay="br"><i class="lyic lay-br" aria-hidden="true"></i><span>Bottom right</span></button><button type="button" class="${Chip}" data-lay="top"><i class="lyic lay-top" aria-hidden="true"></i><span>Top</span></button><button type="button" class="${Chip}" data-lay="bottom"><i class="lyic lay-bottom" aria-hidden="true"></i><span>Bottom</span></button><button type="button" class="${Chip}" data-lay="left"><i class="lyic lay-left" aria-hidden="true"></i><span>Left</span></button><button type="button" class="${Chip}" data-lay="right"><i class="lyic lay-right" aria-hidden="true"></i><span>Right</span></button><button type="button" class="${Chip}" data-lay="full"><i class="lyic lay-full" aria-hidden="true"></i><span>Full</span></button></div>
-              <span class="label">Place</span>
-              <label class="cslide"><span>Across</span><input type="range" data-ly="x" min="0" max="1" step="0.01"><output></output></label>
-              <label class="cslide"><span>Down</span><input type="range" data-ly="y" min="0" max="1" step="0.01"><output></output></label>
-              <label class="cslide"><span>Size</span><input type="range" data-ly="s" min="0.1" max="1.2" step="0.01"><output></output></label>
+              <p class="hint">Drag it on the picture to move it. Drag its corner to resize.</p>
               <label class="cslide"><span>Rotate</span><input type="range" data-ly="r" min="-180" max="180" step="1"><output></output></label>
               <label class="cslide"><span>Opacity</span><input type="range" data-ly="op" min="0" max="1" step="0.05"><output></output></label>
               <label class="cslide"><span>Corners</span><input type="range" data-ly="rad" min="0" max="1" step="0.05"><output></output></label>

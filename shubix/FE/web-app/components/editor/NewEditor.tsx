@@ -249,7 +249,7 @@ function Stage({ root, s }: { root: HTMLElement; s: EditorState }) {
     <div className="relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden bg-black/25 p-3.5 in-data-[theme=light]:bg-black/5">
       <div className="relative h-full max-h-full">
         <Live root={root} sel="#s3 .pvbox, .pvbox" className="h-full"
-          add="!relative !m-0 !grid !h-full !w-auto !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!h-full [&_canvas#out]:!w-auto [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden" />
+          add="!relative !m-0 !grid !h-full !w-auto !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!h-full [&_canvas#out]:!w-auto [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
         <span className="pointer-events-none absolute left-2.5 top-2.5 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{s.look}</span>
         <button type="button" onClick={() => press(root, "#tbchat")}
           className="absolute bottom-2.5 right-2.5 z-[4] flex h-8 max-w-[calc(100%-20px)] items-center gap-1.5 truncate rounded-[11px] bg-gold px-3 text-[12px] font-extrabold whitespace-nowrap text-[#1a1405] shadow-[0_6px_18px_rgba(0,0,0,.4)]">✦ Chat with Shubix</button>
@@ -400,9 +400,17 @@ function Timeline({ root }: { root: HTMLElement }) {
   );
 }
 
-/** right-click a shot (board 9, 22): Replace (with another of the Reel's clips), Keyframe, Duplicate, Split, Delete,
- * each with its key; the click first selects the shot under the pointer (the timeline's own click) */
-type Menu = { x: number; y: number; replace: boolean };
+/** right-click on the timeline (board 9, 22): a shot (Replace, Keyframe, Lock, Duplicate, Split, Delete), a text (Edit,
+ * Duplicate, Delete), a photo (Duplicate, Delete) or a shot's effect (Change, Remove); each with its key where it has one */
+type Hit = { kind: "text" | "photo" | "effect" | "shot"; i: number };
+type Menu = { x: number; y: number; hit: Hit; replace: boolean };
+type Lanes = { hit: (x: number, y: number) => Hit | null; effect: (k: number, v: string) => Promise<void>; openEffect: (k: number) => void };
+type Ov = { t0: number; t1: number; all?: boolean };
+type MenuApi = { sources?: { name: string; removed?: boolean }[]; shotLock?: () => boolean; shotOp?: (op: string, a?: number) => boolean;
+  edit?: { start: number; lock?: boolean }[]; segAt?: (t: number) => number; now?: number; dur?: number; kfSeek?: (t: number) => Promise<void>;
+  overlays?: Ov[]; ovSelect?: (i: number) => void; ovRefresh?: () => void;
+  layers?: { t0: number; t1: number }[]; layerSelect?: (i: number) => unknown; layerDelete?: () => unknown; layerTimes?: () => void };
+const lanesOf = (root: HTMLElement) => (root as HTMLElement & { __lanes?: Lanes }).__lanes;
 function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   const [m, setM] = useState<Menu | null>(null);
   useEffect(() => {
@@ -410,10 +418,16 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
     if (!box) return;
     const open = (e: MouseEvent) => {
       e.preventDefault();
+      const hit = lanesOf(root)?.hit(e.clientX, e.clientY), st = studioOf(root) as MenuApi | undefined;
+      if (!hit) return;
+      const place = () => setM({ x: Math.min(e.clientX, innerWidth - 230), y: Math.min(e.clientY, innerHeight - (hit.kind === "shot" ? 290 : 160)), hit, replace: false });
+      if (hit.kind === "text") { st?.ovSelect?.(hit.i); place(); return; }
+      if (hit.kind === "photo") { void st?.layerSelect?.(hit.i); place(); return; }
+      if (hit.kind === "effect") { place(); return; }
       const at = { clientX: e.clientX, clientY: e.clientY, bubbles: true, pointerId: 1, isPrimary: true, button: 0 };
       e.target?.dispatchEvent(new PointerEvent("pointerdown", at));
       e.target?.dispatchEvent(new PointerEvent("pointerup", at));
-      requestAnimationFrame(() => { if (root.classList.contains("shotpick")) setM({ x: Math.min(e.clientX, innerWidth - 230), y: Math.min(e.clientY, innerHeight - 290), replace: false }); });
+      requestAnimationFrame(() => { if (root.classList.contains("shotpick")) place(); });
     };
     box.addEventListener("contextmenu", open);
     return () => box.removeEventListener("contextmenu", open);
@@ -421,21 +435,53 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   useEffect(() => {
     if (!m) return;
     const away = (e: Event) => { if (!(e.target as Element)?.closest?.("[data-shotmenu]")) setM(null); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setM(null); };
-    document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", esc); window.addEventListener("blur", () => setM(null), { once: true });
-    return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc); };
-  }, [m]);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setM(null);
+      else if ((e.key === "Delete" || e.key === "Backspace") && m.hit.kind !== "shot") { e.preventDefault(); del(); }
+    };
+    document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", key); window.addEventListener("blur", () => setM(null), { once: true });
+    return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", key); };
+  });
   if (!m) return null;
+  const st = studioOf(root) as MenuApi | undefined;
+  const sources = st?.sources ?? [], k = m.hit.i, locked = m.hit.kind === "shot" && !!st?.edit?.[parseInt(s.shotTitle.replace(/\D/g, ""), 10) - 1]?.lock;
+  const into = async () => { const n = parseInt(s.shotTitle.replace(/\D/g, ""), 10) - 1, e = st?.edit?.[n]; if (e && st?.segAt?.(st.now ?? 0) !== n) await st?.kfSeek?.(e.start + 0.05); };
   const tool = (act: string) => { press(root, `#shottoolgrid [data-st="${act}"]`); setM(null); };
-  const st = studioOf(root) as { sources?: { name: string; removed?: boolean }[]; shotLock?: () => boolean; shotOp?: (op: string, a?: number) => boolean; edit?: { start: number; lock?: boolean }[]; segAt?: (t: number) => number; now?: number; kfSeek?: (t: number) => Promise<void> } | undefined;
-  const sources = st?.sources ?? [], locked = !!st?.edit?.[parseInt(s.shotTitle.replace(/\D/g, ""), 10) - 1]?.lock;
-  // the engine works on the shot under the playhead: it goes into the chosen shot first
-  const into = async () => { const k = parseInt(s.shotTitle.replace(/\D/g, ""), 10) - 1, e = st?.edit?.[k]; if (e && st?.segAt?.(st.now ?? 0) !== k) await st?.kfSeek?.(e.start + 0.05); };
+  // copy: right after the original (the same length), as far as the Reel goes
+  const after = (a: number, b: number) => { const D = st?.dur ?? b, len = b - a, t0 = Math.min(b, Math.max(0, D - len)); return [t0, Math.min(D, t0 + len)]; };
+  function del() {
+    setM(null);
+    if (m!.hit.kind === "text") { st?.overlays?.splice(k, 1); st?.ovSelect?.(-1); st?.ovRefresh?.(); }
+    else if (m!.hit.kind === "photo") { void Promise.resolve(st?.layerSelect?.(k)).then(() => st?.layerDelete?.()); }
+    else if (m!.hit.kind === "effect") void lanesOf(root)?.effect(k, "none");
+  }
+  const dup = () => {
+    setM(null);
+    if (m.hit.kind === "text" && st?.overlays?.[k]) { const o = st.overlays[k], [t0, t1] = o.all ? [0, st.dur ?? o.t1] : after(o.t0, o.t1); st.overlays.splice(k + 1, 0, { ...JSON.parse(JSON.stringify({ ...o, box: undefined })), all: false, t0, t1 }); st.ovSelect?.(k + 1); st.ovRefresh?.(); }
+    else if (m.hit.kind === "photo" && st?.layers?.[k]) { const L = st.layers[k], [t0, t1] = after(L.t0, L.t1); st.layers.splice(k + 1, 0, { ...JSON.parse(JSON.stringify({ ...L, _box: undefined, fc: undefined })), t0, t1, id: Date.now() } as typeof L); void st.layerSelect?.(k + 1); st.layerTimes?.(); }
+  };
   const row = "flex h-[34px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px] font-bold hover:bg-foreground/8";
-  const Key = ({ k }: { k: string }) => k ? <kbd className="ml-auto rounded-[6px] bg-foreground/8 px-1.5 py-px font-sans text-[10.5px] font-bold text-muted">{k}</kbd> : null;
+  const Key = ({ k: t }: { k: string }) => t ? <kbd className="ml-auto rounded-[6px] bg-foreground/8 px-1.5 py-px font-sans text-[10.5px] font-bold text-muted">{t}</kbd> : null;
+  const DelRow = () => <button type="button" role="menuitem" className={`${row} text-danger`} onClick={del}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={16} />{m.hit.kind === "effect" ? "Remove effect" : "Delete"}<Key k="Del" /></button>;
+  const DupRow = () => <button type="button" role="menuitem" className={row} onClick={dup}><Line d="M8 8h11v11H8zM5 16V5h11" size={16} />Duplicate</button>;
   return (
     <div data-shotmenu="" role="menu" style={{ left: m.x, top: m.y }} className="fixed z-[90] grid w-[220px] gap-0.5 rounded-[14px] border border-foreground/10 bg-background p-1.5 shadow-[0_18px_44px_rgba(0,0,0,.5)]">
-      {m.replace ? (
+      {m.hit.kind === "text" ? (
+        <>
+          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); press(root, '#dock .tool[data-tool="text"]'); }}><Line d="M4 20h4L19 9l-4-4L4 16z" size={16} />Edit text</button>
+          <DupRow /><DelRow />
+        </>
+      ) : m.hit.kind === "photo" ? (
+        <>
+          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); press(root, '#dock .tool[data-tool="layers"]'); }}><Line d="M4 20h4L19 9l-4-4L4 16z" size={16} />Edit photo</button>
+          <DupRow /><DelRow />
+        </>
+      ) : m.hit.kind === "effect" ? (
+        <>
+          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); lanesOf(root)?.openEffect(k); }}><Sign name="Style" size={16} />Change effect</button>
+          <DelRow />
+        </>
+      ) : m.replace ? (
         <>
           <button type="button" className={`${row} text-muted`} onClick={() => setM({ ...m, replace: false })}>‹ Replace with</button>
           <div className="grid max-h-[220px] gap-0.5 overflow-y-auto">

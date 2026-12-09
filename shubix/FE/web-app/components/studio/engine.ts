@@ -5263,7 +5263,7 @@ function shotRipple(i, to){
 // again when the song or the clips change, because an older edit would not fit them.
 const hist = { u: [], r: [], cur: null, cand: '', base: '' };
 const HIST_MAX = 60;
-const lyOf = () => layers.map(L => { const c = JSON.parse(JSON.stringify({ ...L, fc: undefined })); return c; });
+const lyOf = () => layers.map(L => { const c = JSON.parse(JSON.stringify({ ...L, fc: undefined, _box: undefined })); return c; });
 function histSnap(){ const ov = overlays.map(o => { const c = { ...o }; delete c.box; return c; }), ed = editOf(), ly = lyOf(); return { ed, ov, ly, sig: JSON.stringify([ed, ov, ly]) }; }
 function histBase(){ return kind + '|' + sources.map(s => s.name + s.dur).join() + '|' + (buf ? buf.duration.toFixed(2) : ''); }
 function histTick(){
@@ -5618,11 +5618,13 @@ function drawLayers(g, t){
     const matte = L.blend === 'matte' || L.blend === 'matte-inv';
     g.save(); g.globalAlpha = Math.max(0, Math.min(1, a)); g.globalCompositeOperation = matte ? (L.blend === 'matte' ? 'destination-in' : 'destination-out') : (L.blend || 'source-over'); g.translate(lx*W, ly*H); if(L.r) g.rotate(L.r*Math.PI/180); g.scale(L.fh ? -1 : 1, L.fv ? -1 : 1);
     g.drawImage(lyBuf, -dw/2, -dh/2);
+    if(!exporting) L._box = [lx - dw/2/W, ly - dh/2/H, dw/W, dh/H];
     if(L.edge > 0){ const ew = Math.max(1, L.edge*W*B.s); g.strokeStyle = L.edgeC || '#FFFFFF'; g.lineWidth = ew; g.strokeRect(-dw/2 - ew/2, -dh/2 - ew/2, dw + ew, dh + ew); }   // a photo box's frame
     g.restore();
     if(matte){ g.save(); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.restore(); }
     if(L === layers[lySel] && !exporting && !recording && !playing){   // the chosen layer: a thin frame (preview only)
-      g.save(); g.translate(lx*W, ly*H); if(L.r) g.rotate(L.r*Math.PI/180); g.strokeStyle = 'rgba(176,92,255,0.95)'; g.lineWidth = Math.max(2, W*0.004); g.setLineDash([W*0.012, W*0.008]); g.strokeRect(-dw/2, -dh/2, dw, dh); g.restore(); }
+      g.save(); g.translate(lx*W, ly*H); if(L.r) g.rotate(L.r*Math.PI/180); g.strokeStyle = 'rgba(176,92,255,0.95)'; g.lineWidth = Math.max(2, W*0.004); g.setLineDash([W*0.012, W*0.008]); g.strokeRect(-dw/2, -dh/2, dw, dh);
+      g.setLineDash([]); g.fillStyle = '#fff'; g.beginPath(); g.arc(dw/2, dh/2, Math.max(6, W*0.014), 0, Math.PI*2); g.fill(); g.strokeStyle = 'rgba(176,92,255,0.95)'; g.stroke(); g.restore(); }   // its corner: drag to resize
   }
 }
 /* chroma key (green screen): pixels near the key colour become see-through, with a soft edge and the colour's spill
@@ -6620,6 +6622,15 @@ $('ovpreset').addEventListener('change', e => { const p = OV_PRESETS[e.target.va
     for(let i = overlays.length - 1; i >= 0; i--){ const ov = overlays[i], [a, b] = ovTiming(ov); if(!ov.box || !(t >= a && t < b)) continue;
       const [bx, by, bw, bh] = ov.box; if(x >= bx && x <= bx + bw && y >= by && y <= by + bh){
         drag = { i, dx: x - ov.x, dy: y - ov.y }; ovSel = i; out.setPointerCapture(ev.pointerId); renderOvList(); ev.preventDefault(); redraw(); return; } }
+    // layers (photos and videos on top): moved by dragging them, resized by their corner, on the picture itself
+    { const r = out.getBoundingClientRect(), L0 = layers[lySel];
+      if(L0 && L0._box && lyOn(L0, t)){ const [bx, by, bw, bh] = L0._box, hx = r.left + (bx + bw)*r.width, hy = r.top + (by + bh)*r.height;
+        if(Math.hypot(ev.clientX - hx, ev.clientY - hy) < 28){ const mx = r.left + (bx + bw/2)*r.width, my = r.top + (by + bh/2)*r.height;
+          drag = { ly: lySel, size: true, d0: Math.hypot(ev.clientX - mx, ev.clientY - my) || 1, s0: L0.s, mx, my }; try{ out.setPointerCapture(ev.pointerId); }catch(e){} ev.preventDefault(); return; } }
+      for(let i = layers.length - 1; i >= 0; i--){ const L = layers[i]; if(!L._box || !lyOn(L, t) || L.brand === 'auto' && L.role === 'end') continue;
+        const [bx, by, bw, bh] = L._box; if(x >= bx && x <= bx + bw && y >= by && y <= by + bh){
+          if(ovSel >= 0){ ovSel = -1; renderOvList(); }
+          lySel = i; drag = { ly: i, dx: x - L.x, dy: y - L.y, moved: false }; try{ out.setPointerCapture(ev.pointerId); }catch(e){} ev.preventDefault(); lyUI(); redrawFrame(); return; } } }
     if(ovSel >= 0){ ovSel = -1; renderOvList(); redraw(); }
     if(kfOpen() && edit.length){   // the keyframe panel is open: dragging the picture moves the shot (a keyframe at the playhead)
       if(playing){ pos = curTime(); stopAll(); }
@@ -6632,9 +6643,13 @@ $('ovpreset').addEventListener('change', e => { const p = OV_PRESETS[e.target.va
       const f = drag.pinch ? (fingers.size === 2 ? spread()/drag.d0 : 1) : Math.hypot(ev.clientX - drag.mx, ev.clientY - drag.my)/drag.d0;
       ov.size = Math.round(Math.max(OV_MIN, Math.min(OV_MAX, drag.s0*f))*100)/100; redraw(); return; }
     if(drag.shot){ kfSet({ x: drag.ux + x - drag.x0, y: drag.uy + y - drag.y0 }); return; }
+    if(drag.ly != null){ const L = layers[drag.ly]; if(!L) return;
+      if(drag.size) L.s = Math.round(Math.max(0.1, Math.min(1.2, drag.s0*Math.hypot(ev.clientX - drag.mx, ev.clientY - drag.my)/drag.d0))*100)/100;
+      else { L.x = Math.max(0, Math.min(1, x - drag.dx)); L.y = Math.max(0, Math.min(1, y - drag.dy)); }
+      drag.moved = true; if(!playing) redrawFrame(); return; }
     const ov = overlays[drag.i]; if(!ov) return;
     ov.x = Math.max(0.05, Math.min(0.95, x - drag.dx)); ov.y = Math.max(0.05, Math.min(0.95, y - drag.dy)); ov.placed = true; redraw(); }, SIG);
-  const end = ev => { fingers.delete(ev.pointerId); if(drag && (drag.pinch || drag.handle)){ if(drag.pinch && fingers.size) return; renderOvList(); } drag = null; };
+  const end = ev => { fingers.delete(ev.pointerId); if(drag && drag.ly != null){ if(drag.moved) lyUI(); drag = null; return; } if(drag && (drag.pinch || drag.handle)){ if(drag.pinch && fingers.size) return; renderOvList(); } drag = null; };
   out.addEventListener('pointerup', end, SIG); out.addEventListener('pointercancel', end, SIG); }
 
 /* ---- ◆ Keyframes: the creator animates a shot or a text: position, zoom, rotation, opacity, with an ease ----
