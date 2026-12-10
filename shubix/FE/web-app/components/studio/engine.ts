@@ -1829,11 +1829,12 @@ async function readVideo(src){
     // a format the browser's player cannot open: an edit copy (this device or Shubix), then the clip is read from it
     const reopen = async () => { stage = 'converting the format'; if(!(await rescueClip(src, dd))) return false; if(v){ v.removeAttribute('src'); v.load(); } v = makeVideo(src.url); stage = 'metadata'; await waitEv(v,'loadedmetadata', 15000); if(src.edFile && v.videoWidth){ src.edW = v.videoWidth; src.edH = v.videoHeight; } return true; };
     // the page is hidden: its <video> may not open before the person is back, so the clip is read by the decoder alone
-    let facts = null; const unseen = async () => { if(!isHidden() || !src.file) return false; facts = await probeVideo(decFile(src)).catch(() => null); if(facts && !(facts.decodes && facts.duration > 0 && facts.width)) facts = null; return !!facts; };
+    // force: the page is in view but its player gave no picture (an iPhone MOV, 'timeout loadeddata', 2026-12-10): the decoder reads it
+    let facts = null; const unseen = async (force = false) => { if((!force && !isHidden()) || !src.file) return false; facts = await probeVideo(decFile(src)).catch(() => null); if(facts && !(facts.decodes && facts.duration > 0 && facts.width)) facts = null; return !!facts; };
     if(!(await unseen())){
       v = makeVideo(src.url);
       try{ await waitEv(v,'loadedmetadata', 15000); if(!isFinite(v.duration) || v.duration<=0 || !v.videoWidth) throw new Error('bad'); }
-      catch(err){ if(src.removed) return; if(!(await unseen()) && !(await reopen())) throw err; }
+      catch(err){ if(src.removed) return; if(!(await unseen()) && !(await reopen()) && !(await unseen(true))) throw err; }
     }
     if(facts){ src.dur = facts.duration; src.w = facts.width; src.h = facts.height; } else { src.dur = v.duration; src.w = v.videoWidth; src.h = v.videoHeight; }
     if(!isFinite(src.dur) || src.dur<=0 || !src.w) throw new Error('bad');
@@ -1844,7 +1845,7 @@ async function readVideo(src){
     if(!facts && src.previewProxy){ v.removeAttribute('src'); v.load(); v=makeVideo(src.url); await waitEv(v,'loadedmetadata',15000); }
     stage = 'first picture';
     if(!facts) try{ await videoData(v); }
-    catch(err){ if(src.removed) return; if(await unseen()){ src.dur = facts.duration; src.w = facts.width; src.h = facts.height; }
+    catch(err){ if(src.removed) return; if(await unseen(true)){ src.dur = facts.duration; src.w = facts.width; src.h = facts.height; }
       else { if(!(await reopen())) throw err; src.dur = v.duration; src.w = v.videoWidth; src.h = v.videoHeight; stage = 'first picture'; await videoData(v); } }
     // The first decoded frame is enough for the clip's small queue thumbnail. Avoid a second iPhone seek here;
     // thumbnail choice has no effect on the Reel analysis or export. Keep the existing Android thumbnail unchanged.
@@ -8384,7 +8385,9 @@ $('mode').addEventListener('click', e=>{ const b=e.target.closest('button'); if(
   setMode(b.dataset.m); });
 $('cover').onclick = () => busyBtn($('cover'), async () => {
   // cover: the best drop shot (or the hook) with the hook text, full frame
-  const d = edit.find(x=>x.type==='drop') || edit[0], tt = d.start + Math.min(0.6, (d.end-d.start)*0.6);
+  // (the new editor's Cover, as VN: the picture where the playhead is, data-at)
+  const at = parseFloat($('cover').dataset.at ?? ''); delete $('cover').dataset.at;
+  const d = edit.find(x=>x.type==='drop') || edit[0], tt = isFinite(at) ? Math.max(0, Math.min(at, (edit[edit.length-1]?.end ?? at) - 0.02)) : d.start + Math.min(0.6, (d.end-d.start)*0.6);
   setCanvas(true); coverMode = true; const i = segAt(tt); await prepare(i, tt); drawFrame(tt);
   const blob = await new Promise(r=>out.toBlob(r,'image/jpeg',0.92)); coverMode = false; setCanvas(false); captureLoop();
   const sh = saveFile(blob, fileTitle() + ' cover.jpg'); showMsg(savedMsg(sh, 'Cover') + '. Pick it under "Edit cover" when you post.');
