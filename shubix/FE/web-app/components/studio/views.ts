@@ -480,6 +480,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     return "";
   };
   // what a tap opens: a transition (on the cut, the shot it leads into), an effect (its box) or a speed (its badge)
+  // the song on the Music track: a tap selects it (outlined as a chosen shot is; the new editor shows its settings)
+  let songSel = false;
   const hitAt = (x: number, y: number): { k: number; tab: number } | null => {
     const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st) return null;
     if (yy >= VTOP && yy < VTOP + vidH()) {
@@ -507,7 +509,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (vn() && editing && !phoneZoomed) { phoneZoomed = true; zoom = Math.max(1, D / 6); fix(); }
     if (vn()) centre();
     else if (st.playing && (now < t0 || now > t0 + span())) { t0 = now - span() * 0.1; fix(); } // follow the playhead
-    const key = [lanes.clientWidth, zoom, t0, sel, st.ovSel, st.layerSel, (st.layers ?? []).map((L) => L.t0.toFixed(2) + "-" + L.t1.toFixed(2)).join(","), ovDrag ? ovDrag.i + ":" + st.overlays[ovDrag.i]?.t0 + ":" + st.overlays[ovDrag.i]?.t1 : "", (st.sources[0]?.strip?.length ?? 0), move ? move.from + ":" + Math.round(move.x) : "", (root.querySelector<HTMLInputElement>("#mvol")?.value ?? ""), st.audio ? st.audio.length : 0, st.beats.length, trim ? trim.i + ":" + trim.to : "", st.editGen, st.edit.length, (now * 20) | 0, st.overlays.map((o) => o.t0 + "/" + o.t1 + o.text).join(), !!st.vo, st.hook, st.capsOn, st.edit.reduce((a, e) => a + (e.uk ? e.uk.length : 0), 0), root.querySelectorAll("#edl tr").length].join("|");
+    const key = [lanes.clientWidth, zoom, t0, sel, st.ovSel, st.layerSel, songSel, (st.layers ?? []).map((L) => L.t0.toFixed(2) + "-" + L.t1.toFixed(2)).join(","), ovDrag ? ovDrag.i + ":" + st.overlays[ovDrag.i]?.t0 + ":" + st.overlays[ovDrag.i]?.t1 : "", (st.sources[0]?.strip?.length ?? 0), move ? move.from + ":" + Math.round(move.x) : "", (root.querySelector<HTMLInputElement>("#mvol")?.value ?? ""), st.audio ? st.audio.length : 0, st.beats.length, trim ? trim.i + ":" + trim.to : "", st.editGen, st.edit.length, (now * 20) | 0, st.overlays.map((o) => o.t0 + "/" + o.t1 + o.text).join(), !!st.vo, st.hook, st.capsOn, st.edit.reduce((a, e) => a + (e.uk ? e.uk.length : 0), 0), root.querySelectorAll("#edl tr").length].join("|");
     if (key === lanesKey) return; lanesKey = key;
     const dpr = window.devicePixelRatio || 1, wide = lanes.clientWidth > 700, lab = labW() * dpr;
     const rows = ROWS().map((h) => h * dpr), gap = GAP * dpr, rul = RUL * dpr;
@@ -525,6 +527,17 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const X = (t: number) => lab + (t - t0) * pps;
     g.font = `${11 * dpr}px system-ui, sans-serif`; g.textBaseline = "middle";
     const track = (draw: () => void) => { g.save(); g.beginPath(); g.rect(lab, 0, W - lab, H); g.clip(); draw(); g.restore(); };
+    // a chosen text, photo or the song: lit up, a gold frame, and (when it can be stretched) a gold grip at each end, as a chosen shot
+    const picked = (x0: number, x1: number, yy: number, h: number, ends: boolean) => {
+      const gold = EXC.gold, hw = 9 * dpr;
+      g.save(); g.fillStyle = "rgba(255,255,255,.16)"; rr(x0, yy + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill();
+      g.lineWidth = 2.5 * dpr; g.strokeStyle = gold; g.stroke();
+      if (ends) for (const [ex0, r] of [[x0 - hw / 2, 1], [x1 - hw / 2, -1]] as const) {
+        g.fillStyle = gold; rr(ex0, yy, hw, h, 3 * dpr); g.fill();
+        g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(ex0 + hw / 2 - dpr, yy + h * 0.3, 2 * dpr, h * 0.4); void r;
+      }
+      g.restore();
+    };
     // the ruler: a tick every 0.25 s to 1 min, as many as fit
     const step = [0.25, 0.5, 1, 2, 5, 10, 30, 60].find((s) => s * pps >= 56 * dpr) ?? 60;
     // the ruler, as the design: "TRACKS" over the heads, then 00:05 marks over a hairline
@@ -678,16 +691,14 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       const a0 = L.t0, b0 = L.t1, h = rows[4];
       track(() => { const x0 = X(a0), x1 = X(b0); g.fillStyle = "#c97a2e"; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill();
         g.save(); rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.clip(); g.fillStyle = "#fff"; g.font = `700 ${10 * dpr}px Manrope, system-ui, sans-serif`; g.fillText(name, Math.max(x0, lab) + 6 * dpr, y + h / 2 + 3.5 * dpr); g.restore();
-        if (i === st.layerSel) { g.lineWidth = 2.5 * dpr; g.strokeStyle = "#fff"; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.stroke();
-          g.fillStyle = "#fff"; rr(x0 - 3 * dpr, y + dpr, 7 * dpr, h - 2 * dpr, 3 * dpr); g.fill(); rr(x1 - 4 * dpr, y + dpr, 7 * dpr, h - 2 * dpr, 3 * dpr); g.fill(); } });
+        if (i === st.layerSel) picked(x0, x1, y, h, true); });
     });
     y += rows[4] + gap;
     const bar = (a: number, b: number, s: string, col: string, h: number) => track(() => { const x0 = X(a), x1 = X(b); g.fillStyle = ex ? EXC.text : col; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); if (ex) { g.lineWidth = dpr; g.strokeStyle = EXC.textLine; g.stroke(); } g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, h); g.clip(); g.fillStyle = ex ? EXC.textInk : "#fff"; g.fillText(s, Math.max(x0, lab) + 6 * dpr, y + h / 2); g.restore(); });
     label("Text", rows[1], "T");
     if (st.hook) bar(0, Math.min(D, 2.2), "T  " + st.hook, "#9b7443", rows[1]);
     st.overlays.forEach((o, i) => { const a0 = o.all ? 0 : o.t0, b0 = o.all ? D : o.t1; bar(a0, b0, (o.emoji ? "" : "T  ") + o.text, acc, rows[1]);
-      if (i === st.ovSel) track(() => { const xa = X(a0), xb = X(b0); g.lineWidth = 2.5 * dpr; g.strokeStyle = "#fff"; rr(xa, y + dpr, xb - xa, rows[1] - 2 * dpr, 5 * dpr); g.stroke();
-        g.fillStyle = "#fff"; rr(xa - 3 * dpr, y + dpr, 7 * dpr, rows[1] - 2 * dpr, 3 * dpr); g.fill(); rr(xb - 4 * dpr, y + dpr, 7 * dpr, rows[1] - 2 * dpr, 3 * dpr); g.fill(); }); });
+      if (i === st.ovSel) track(() => picked(X(a0), X(b0), y, rows[1], !o.all)); });
     if (st.capsOn) bar(Math.min(D, 2.4), D, "CC  Captions", "#6f5a3a", rows[1]);
     y += rows[1] + gap;
     label("Voice", rows[2], "◉");
@@ -723,6 +734,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       });
     } else if (st.songName) bar(0, D, "♪ " + st.songName, "#8a6a3f", rows[3]);
     else track(() => { g.fillStyle = chip; rr(lab, y + dpr, W - lab, rows[3] - 2 * dpr, 5 * dpr); g.fill(); });
+    if (songSel && st.songName) track(() => picked(X(0), X(D), y, rows[3], false));
     // the playhead: a line through every track and a marker on the ruler
     if (now >= t0 && now <= t0 + D / zoom) {
       // as the design: a thin line through every track with a dot on the ruler
@@ -752,7 +764,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const [vh, th, , , ph] = ROWS(), top = VTOP + vh + GAP + ph + GAP; if (yy < top || yy > top + th || x < r.left + labW()) return null;
     for (let i = st.overlays.length - 1; i >= 0; i--) { const o = st.overlays[i], a = o.all ? 0 : o.t0, b = o.all ? st.dur : o.t1, xa = xOf(a), xb = xOf(b);
       if (x < xa - 10 || x > xb + 10) continue;
-      return { i, part: (i === st.ovSel && Math.abs(x - xa) < 14 ? "l" : i === st.ovSel && Math.abs(x - xb) < 14 ? "r" : "body") as "body" | "l" | "r", a, b }; }
+      const e = i === st.ovSel ? 14 : 8; return { i, part: (Math.abs(x - xa) < e ? "l" : Math.abs(x - xb) < e ? "r" : "body") as "body" | "l" | "r", a, b }; }
     return null;
   };
   const lyAt = (x: number, y: number) => {
@@ -760,10 +772,12 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const [vh, , , , ph] = ROWS(), top = VTOP + vh + GAP; if (yy < top || yy > top + ph || x < r.left + labW()) return null;
     for (let i = st.layers.length - 1; i >= 0; i--) { const L = st.layers[i], xa = xOf(L.t0), xb = xOf(L.t1);
       if (x < xa - 10 || x > xb + 10) continue;
-      return { i, part: (i === st.layerSel && Math.abs(x - xa) < 14 ? "l" : i === st.layerSel && Math.abs(x - xb) < 14 ? "r" : "body") as "body" | "l" | "r", a: L.t0, b: L.t1 }; }
+      const e = i === st.layerSel ? 14 : 8; return { i, part: (Math.abs(x - xa) < e ? "l" : Math.abs(x - xb) < e ? "r" : "body") as "body" | "l" | "r", a: L.t0, b: L.t1 }; }
     return null;
   };
   let lyDrag: { i: number; part: "body" | "l" | "r"; x0: number; a: number; b: number; moved: boolean } | null = null;
+  const songAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st?.songName || x < r.left + labW()) return false;
+    const [vh, th, oh, mh, ph] = ROWS(), top = VTOP + vh + GAP + ph + GAP + th + GAP + oh + GAP; return yy >= top && yy < top + mh; };
   // the selected clip's start (phones: a handle at each end)
   const leftEdgeAt = (x: number, y: number) => {
     const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn() || sel < 1 || !st.edit[sel]) return false;
@@ -795,7 +809,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (pk >= 0 && st.edit.length > 1) { const x0 = e.clientX; press = { k: pk, x: x0, y: e.clientY, tm: setTimeout(() => { press = null; pan = null; move = { from: pk, x: x0 }; lanesKey = ""; try { navigator.vibrate?.(12); } catch { /* no vibration */ } }, 380) }; }
   }, sig);
   lanes.addEventListener("pointermove", (e) => {
-    if (!pts.has(e.pointerId)) { lanes.style.cursor = edgeAt(e.clientX, e.clientY) >= 0 ? "col-resize" : hitAt(e.clientX, e.clientY) ? "pointer" : "default"; const t = infoAt(e.clientX, e.clientY); if (lanes.title !== t) lanes.title = t; return; }
+    if (!pts.has(e.pointerId)) { const bh = ovAt(e.clientX, e.clientY) ?? lyAt(e.clientX, e.clientY); lanes.style.cursor = edgeAt(e.clientX, e.clientY) >= 0 || leftEdgeAt(e.clientX, e.clientY) || rightEdgeAt(e.clientX, e.clientY) || (bh && bh.part !== "body") ? "ew-resize" : bh ? "grab" : hitAt(e.clientX, e.clientY) || songAt(e.clientX, e.clientY) ? "pointer" : "default"; const t = infoAt(e.clientX, e.clientY); if (lanes.title !== t) lanes.title = t; return; }
     pts.set(e.pointerId, e.clientX);
     const st = S(); if (!st) return;
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.tm); press = null; }
@@ -832,10 +846,10 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       if (st && e.type === "pointerup") { const to = dropAt(e.clientX); if (to !== m.from && st.shotMove(m.from, to)) { shotKey = ""; if (phone()) selectClip(to); } else if (phone()) selectClip(m.from); }
       return; }
     if (pinch) { if (pts.size < 2) pinch = null; pan = null; return; }
-    if (lyDrag) { const d = lyDrag; lyDrag = null; lanesKey = "";
+    if (lyDrag) { const d = lyDrag; lyDrag = null; lanesKey = ""; songSel = false;
       if (st && e.type === "pointerup") { if (d.moved) st.layerTimes?.(); else { void st.layerSelect?.(d.i); if (sel >= 0) selectClip(-1, false); if (!wide() && tool !== "layers") { tool = "layers"; apply(); } } }
       return; }
-    if (ovDrag) { const d = ovDrag; ovDrag = null; lanesKey = "";
+    if (ovDrag) { const d = ovDrag; ovDrag = null; lanesKey = ""; songSel = false;
       if (st && e.type === "pointerup") { if (d.moved) st.ovRefresh(); else { st.ovSelect(d.i); if (sel >= 0) selectClip(-1, false); if (!wide() && tool !== "text") { tool = "text"; apply(); } } }
       return; }
     if (trim && st && e.type === "pointerup") {
@@ -850,6 +864,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       if (e.clientX - lanes.getBoundingClientRect().left < labW()) { laneTap(e.clientY, e.clientX - lanes.getBoundingClientRect().left); trim = null; pan = null; lanesKey = ""; return; }
       if (plusAt(e.clientX, e.clientY)) { $("addv").click(); trim = null; pan = null; return; }
       const hit = hitAt(e.clientX, e.clientY), k = hit ? hit.k : shotAt(e.clientX, e.clientY);
+      songSel = k < 0 && songAt(e.clientX, e.clientY);
+      if (songSel) { if (sel >= 0) selectClip(-1, false); if (st.ovSel >= 0) st.ovSelect(-1); if ((st.layerSel ?? -1) >= 0) void st.layerSelect?.(-1); lanesKey = ""; }
       // the new editor on a computer (.edx, the Beat Sync boards): a click selects the shot, its settings are on the right; no popup, a second click too
       if (k >= 0 && root.classList.contains("edx") && wide()) { if (sel !== k) selectClip(k, false); }
       else if (k >= 0 && phone() && !hit) { if (sel !== k) selectClip(k, false); else openShot(k, shotTab, e.clientX); } // a phone: tap = select, again = its picker
@@ -949,11 +965,14 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // the new editor's right-click menu (components/editor/NewEditor.tsx): what is under the pointer on the timeline (a text,
   // a photo, a shot's effect or a shot), and a shot's effect changed the studio's own way
   (root as HTMLElement & { __lanes?: unknown }).__lanes = {
-    hit(x: number, y: number): { kind: "text" | "photo" | "effect" | "move" | "shot"; i: number } | null {
+    hit(x: number, y: number): { kind: "text" | "photo" | "effect" | "move" | "shot" | "music" | "voice"; i: number } | null {
       const st = S(); if (!st || !made()) return null;
       const o = ovAt(x, y); if (o) return { kind: "text", i: o.i };
       const l = lyAt(x, y); if (l) return { kind: "photo", i: l.i };
       const r = lanes.getBoundingClientRect(), yy = y - r.top, k = st.edit.findIndex((e) => xOf(e.start) <= x && x < xOf(e.end));
+      { const [vh, th, oh, mh, ph] = ROWS(), voice = VTOP + vh + GAP + ph + GAP + th + GAP, music = voice + oh + GAP;
+        if (x >= r.left + labW() && yy >= music && yy < music + mh) return { kind: "music", i: 0 };
+        if (x >= r.left + labW() && yy >= voice && yy < voice + oh) return { kind: "voice", i: 0 }; }
       if (k < 0 || x < r.left + labW()) return null;
       const e = st.edit[k];
       if (yy >= RUL && yy < RUL + FXH && e.efx && e.efx !== "none") return { kind: "effect", i: k };

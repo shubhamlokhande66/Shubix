@@ -263,6 +263,69 @@ function Stage({ root, s }: { root: HTMLElement; s: EditorState }) {
  * own, without their popup's heading), and "All tools for this shot" */
 const FIRST = ["sp", "vol", "tr", "fx", "filters", "adjust"];
 const SHEET_BARE = "!static !inset-auto !m-0 !flex !h-auto !min-h-0 !max-h-none !w-full !max-w-none ![transform:none] !flex-col !gap-3 !rounded-none !border-0 !bg-transparent !p-0 !shadow-none !animate-none [&_.ss-head]:!hidden [&_.ssh]:!hidden [&_.ctpoph]:!hidden [&_.sheetDescription]:!hidden [&_.sslab]:!hidden [&_.ctrow]:!hidden [&_.sheetFooter]:!hidden [&_.ss-body]:!overflow-visible [&_.ss-body]:!p-0 [&_.ctpopb]:!p-0 [&_.ctbody]:!flex [&_.ctbody]:!flex-col [&_.ctbody]:!gap-2.5 [&_.ctbody]:!p-0 [&_.cslide]:!grid [&_.cslide]:!grid-cols-[1fr_auto] [&_.cslide]:!items-center [&_.cslide]:!gap-x-2 [&_.cslide]:!gap-y-2 [&_.cslide]:!rounded-[12px] [&_.cslide]:!bg-foreground/5 [&_.cslide]:!p-3 [&_.cslide>span]:!text-[13px] [&_.cslide>span]:!font-bold [&_.cslide>output]:!col-start-2 [&_.cslide>output]:!row-start-1 [&_.cslide>output]:!text-[12px] [&_.cslide>output]:!font-bold [&_.cslide>output]:!text-muted [&_.cslide>input]:!col-span-2 [&_.cslide>input]:!w-full [&_.cnote]:!text-[12px] [&_.cnote]:!leading-[1.45] [&_.cnote]:!text-muted [&_.sstiles]:!grid [&_.sstiles]:!grid-cols-4 [&_.sstiles]:!gap-1.5 [&_.sstile]:!h-auto [&_.sstile]:!min-w-0 [&_.sstile]:!flex-col [&_.sstile]:!items-stretch [&_.sstile]:!gap-1 [&_.sstile]:!rounded-[10px] [&_.sstile]:!p-1 [&_.sstile]:!whitespace-normal [&_.sstimg]:!aspect-square [&_.sstimg]:!h-auto [&_.sstimg]:!w-full [&_.sstimg]:!rounded-[7px] [&_.sstt]:!line-clamp-2 [&_.sstt]:!text-center [&_.sstt]:!text-[10px] [&_.sstt]:!font-bold [&_.sstt]:!leading-tight [&_.sstile>svg]:!hidden";
+/** one of the studio's sliders, drawn as the boards draw them (name and value on a line, the slider under) */
+function StudioRange({ root, id, name, show }: { root: HTMLElement; id: string; name: string; show: (v: number) => string }) {
+  const el = root.querySelector<HTMLInputElement>("#" + id), [v, setV] = useState(() => +(el?.value ?? 0));
+  if (!el) return null;
+  return (
+    <label className="grid gap-1.5 rounded-[12px] bg-foreground/5 p-3">
+      <span className="flex justify-between text-[13px] font-bold">{name}<span className="text-[12px] text-muted">{show(v)}</span></span>
+      <input type="range" min={el.min} max={el.max} step={el.step} value={v} className="w-full accent-[var(--accent)]"
+        onChange={(e) => { setV(+e.target.value); el.value = e.target.value; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }} />
+    </label>
+  );
+}
+const pct = (v: number) => Math.round(v * 100) + "%", secs = (v: number) => v.toFixed(1) + " s";
+
+/** the song, clicked on the timeline (board 28): its name, volume, fades, the clips' own sound, its part, Change song,
+ * Mute music */
+function SongPanel({ root }: { root: HTMLElement }) {
+  const [, tick] = useState(0);
+  const st = studioOf(root) as { songName?: string; section?: { start: number } } | undefined;
+  const mv = root.querySelector<HTMLInputElement>("#mvol"), muted = mv?.value === "0";
+  const cs = root.querySelector<HTMLElement>('#csnd [aria-pressed="true"]')?.dataset.c ?? "mute";
+  const from = st?.section?.start ?? 0;
+  const seg = "h-8 flex-1 rounded-[10px] text-[12px] font-bold text-muted aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-[0_2px_8px_rgba(0,0,0,.25)]";
+  const row = "flex min-h-10 w-full items-center justify-between gap-3 rounded-[12px] bg-foreground/5 px-3 text-left text-[13px] font-bold hover:bg-foreground/8";
+  return (
+    <>
+      <h4 className="m-0 truncate font-display text-[15px] font-extrabold">{st?.songName || "Your song"}</h4>
+      <StudioRange key={"v" + muted} root={root} id="mvol" name="Volume" show={pct} />
+      <StudioRange root={root} id="mfin" name="Fade in" show={secs} />
+      <StudioRange root={root} id="mfout" name="Fade out" show={secs} />
+      {root.querySelector("#clipsnd:not([hidden])") && (
+        <div className="grid gap-1.5">
+          <b className="text-[13px]">Clips&apos; own sound</b>
+          <div role="group" className="flex gap-1 rounded-[12px] bg-foreground/6 p-1">
+            {([["mute", "Off"], ["voices", "Voices"], ["all", "All"]] as const).map(([k, n]) => (
+              <button key={k} type="button" aria-pressed={cs === k} onClick={() => { press(root, `#csnd [data-c="${k}"]`); tick((x) => x + 1); }} className={seg}>{n}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      <button type="button" className={row} onClick={() => press(root, '[data-open-step="s1"]')}>Song part<span className="text-[12px] text-muted">From {Math.floor(from / 60)}:{String(Math.floor(from % 60)).padStart(2, "0")} ›</span></button>
+      <button type="button" className={row} onClick={() => press(root, '[data-open-step="s1"]')}>Change song<span className="text-muted">›</span></button>
+      <button type="button" className={`${row} ${muted ? "" : "text-danger"}`} onClick={() => {
+        if (!mv) return;
+        if (+mv.value > 0) { mv.dataset.was = mv.value; mv.value = "0"; } else mv.value = mv.dataset.was && +mv.dataset.was > 0 ? mv.dataset.was : "1";
+        mv.dispatchEvent(new Event("input", { bubbles: true })); mv.dispatchEvent(new Event("change", { bubbles: true })); tick((x) => x + 1);
+      }}>{muted ? "Turn music on" : "Mute music"}</button>
+      <p className="m-0 text-[12px] text-muted">Beats show on the Music track.</p>
+    </>
+  );
+}
+
+/** a photo or video on top, clicked (board 31): drag it on the picture; its settings here (the studio's own) */
+function PhotoPanel({ root }: { root: HTMLElement }) {
+  return (
+    <>
+      <h4 className="m-0 font-display text-[15px] font-extrabold">Photo</h4>
+      <p className="m-0 text-[12px] text-muted">Drag it on the picture to move it. Drag its corner to resize.</p>
+      <Live root={root} sel="#lyedit" className="min-w-0" add={PANEL_TEXT + " [&_.hint]:!hidden"} />
+    </>
+  );
+}
+
 /** under Volume (board 10): Fade in, Fade out (the shot's own fades, as its Fade tool sets them) and Apply to all shots */
 type Cs = { vol?: number; mus?: number; fin?: number; fout?: number };
 function VolumeExtras({ root }: { root: HTMLElement }) {
@@ -314,7 +377,7 @@ function EffectTabs({ root }: { root: HTMLElement }) {
   );
 }
 
-function Right({ root, s }: { root: HTMLElement; s: EditorState }) {
+function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" | "song" | "photo" }) {
   const [all, setAll] = useState(false);
   const [act, setAct] = useState("");
   const shot = s.picked ? s.shotTitle : "";
@@ -337,7 +400,7 @@ function Right({ root, s }: { root: HTMLElement; s: EditorState }) {
   };
   return (
     <aside aria-label="The shot's settings" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-l border-foreground/8 p-4">
-      {!s.picked ? (
+      {pick === "song" ? <SongPanel root={root} /> : pick === "photo" ? <PhotoPanel root={root} /> : !s.picked ? (
         <>
           <h4 className="m-0 font-display text-[15px] font-extrabold">Nothing selected</h4>
           <p className="m-0 text-[12.5px] leading-[1.45] text-muted">Click a shot, the song, a text or a photo on the timeline to change it here.</p>
@@ -402,7 +465,7 @@ function Timeline({ root }: { root: HTMLElement }) {
 
 /** right-click on the timeline (board 9, 22): a shot (Replace, Keyframe, Lock, Duplicate, Split, Delete), a text (Edit,
  * Duplicate, Delete), a photo (Edit, Duplicate, Delete), a shot's effect or camera move (Change, Remove); each with its key where it has one */
-type Hit = { kind: "text" | "photo" | "effect" | "move" | "shot"; i: number };
+type Hit = { kind: "text" | "photo" | "effect" | "move" | "shot" | "music" | "voice"; i: number };
 type Menu = { x: number; y: number; hit: Hit; replace: boolean };
 type Lanes = { hit: (x: number, y: number) => Hit | null; effect: (k: number, v: string) => Promise<void>; openEffect: (k: number) => void; motion: (k: number) => Promise<void> };
 type Ov = { t0: number; t1: number; all?: boolean };
@@ -419,7 +482,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
     const open = (e: MouseEvent) => {
       e.preventDefault();
       const hit = lanesOf(root)?.hit(e.clientX, e.clientY), st = studioOf(root) as MenuApi | undefined;
-      if (!hit) return;
+      if (!hit || hit.kind === "music" || hit.kind === "voice") return;
       const place = () => setM({ x: Math.min(e.clientX, innerWidth - 230), y: Math.min(e.clientY, innerHeight - (hit.kind === "shot" ? 290 : 160)), hit, replace: false });
       if (hit.kind === "text") { st?.ovSelect?.(hit.i); place(); return; }
       if (hit.kind === "photo") { void st?.layerSelect?.(hit.i); place(); return; }
@@ -550,6 +613,21 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     if (s.editing && !s.tool && !opened.current) { opened.current = true; press(root, '#dock .tool[data-tool="media"]'); }
   }, [root, wide, s.made, s.editing, s.tool, s.editLocked]);
   const on = wide && s.made && s.editing;
+  // what was last clicked on the timeline: the song or a photo show their settings on the right (a shot: its own)
+  const [pick, setPick] = useState<"" | "song" | "photo">("");
+  useEffect(() => {
+    const box = root.querySelector<HTMLElement>(".lanesbox");
+    if (!on || !box) return;
+    let at: [number, number] | null = null;
+    const down = (e: PointerEvent) => { at = e.button === 0 ? [e.clientX, e.clientY] : null; };
+    const up = (e: PointerEvent) => {
+      if (!at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 5) return;
+      const h = lanesOf(root)?.hit(e.clientX, e.clientY);
+      setPick(h?.kind === "music" ? "song" : h?.kind === "photo" ? "photo" : "");
+    };
+    box.addEventListener("pointerdown", down, true); box.addEventListener("pointerup", up, true);
+    return () => { box.removeEventListener("pointerdown", down, true); box.removeEventListener("pointerup", up, true); };
+  }, [root, on]);
   useShotKeys(root, on);
   // while it is open: no shade from the studio's popups behind it (they open in the right column here)
   useLayoutEffect(() => {
@@ -572,7 +650,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       <Rail root={root} s={s} />
       {s.tool ? <Panel root={root} s={s} /> : <div className="border-r border-foreground/8" />}
       <Stage root={root} s={s} />
-      <Right root={root} s={s} />
+      <Right root={root} s={s} pick={s.picked ? "" : pick} />
       <Controls root={root} s={s} />
       <Timeline root={root} />
       <ShotMenu root={root} s={s} />
