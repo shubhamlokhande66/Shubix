@@ -357,7 +357,7 @@ const FX_TABS: [string, RegExp][] = [
   ["Retro", /VHS|Film grain|Halftone|8-bit|CRT|Duotone|Sketch|Comic|Negative|pixels/i],
   ["All", /./],
 ];
-function EffectTabs({ root }: { root: HTMLElement }) {
+function EffectTabs({ root, className = "" }: { root: HTMLElement; className?: string }) {
   const [tab, setTab] = useState(0);
   useEffect(() => {
     const sheet = root.querySelector<HTMLElement>("#shotsheet");
@@ -372,7 +372,7 @@ function EffectTabs({ root }: { root: HTMLElement }) {
     return () => { mo.disconnect(); sheet.querySelectorAll<HTMLElement>(".sstile").forEach((b) => { b.hidden = false; }); };
   }, [root, tab]);
   return (
-    <div role="group" aria-label="Kinds of effect" className="flex flex-none gap-1 rounded-[12px] bg-foreground/6 p-1">
+    <div role="group" aria-label="Kinds of effect" className={`flex flex-none gap-1 rounded-[12px] bg-foreground/6 p-1 ${className}`}>
       {FX_TABS.map(([n], i) => (
         <button key={n} type="button" aria-pressed={tab === i} onClick={() => setTab(i)}
           className="h-7 flex-1 rounded-[9px] text-[11.5px] font-bold text-muted aria-pressed:bg-gold aria-pressed:text-[#1a1405]">{n}</button>
@@ -908,6 +908,49 @@ function SpeedPanel({ root }: { root: HTMLElement }) {
   );
 }
 
+/** boards 30 and 31: what a tap on the empty Music track or the Sounds track adds (a phone) */
+function InsertSheet({ root, k, close }: { root: HTMLElement; k: "music" | "sound"; close: () => void }) {
+  const [tab, setTab] = useState(0), [added, setAdded] = useState("");
+  const go = (sel: string) => { close(); press(root, sel); };
+  const row = "flex w-full items-center gap-3 rounded-[14px] bg-foreground/6 px-3.5 py-3 text-left active:bg-foreground/10";
+  const ic = "grid size-9 flex-none place-items-center rounded-[11px] bg-accent/15 text-accent";
+  const sfx = [...root.querySelectorAll<HTMLButtonElement>("#sfxadd [data-sfx]")];
+  const seg = "h-9 flex-1 rounded-[11px] text-[13px] font-bold text-muted aria-pressed:border aria-pressed:border-accent/60 aria-pressed:bg-accent/15 aria-pressed:text-accent";
+  return (
+    <div className="flex h-[46%] flex-none flex-col border-t border-foreground/8">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3">
+        {k === "music" ? (
+          <div className="grid gap-2">
+            {([["Your songs", "A song from your phone", "#mpick", "M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"], ["Shubix songs", "Free to use songs picked for Reels", "#mget", "M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"], ["From a video", "Use the sound of one of your videos", "#mpick", "M4 5h16v14H4zM10 9l5 3-5 3z"]] as const).map(([n, d, sel, path]) => (
+              <button key={n} type="button" onClick={() => go(sel)} className={row}>
+                <span className={ic}><Line d={path} size={18} /></span>
+                <span className="min-w-0 flex-1"><b className="block text-[14px]">{n}</b><small className="text-[12px] text-muted">{d}</small></span>
+                <span className="text-muted" aria-hidden="true">›</span>
+              </button>
+            ))}
+            <p className="m-0 mt-1 text-center text-[12px] leading-[1.45] text-muted">A new song: Shubix finds its beats and can cut your shots on them again.</p>
+          </div>
+        ) : (
+          <div className="grid gap-2.5">
+            <div role="group" aria-label="Kind of sound" className="flex gap-1.5">
+              {["Effects", "Record", "AI voice"].map((n, i) => <button key={n} type="button" aria-pressed={tab === i} onClick={() => (i === 0 ? setTab(0) : go('#dock .tool[data-tool="voice"]'))} className={seg}>{n}</button>)}
+            </div>
+            {sfx.map((b) => (
+              <div key={b.dataset.sfx} className="flex items-center gap-3 rounded-[14px] bg-foreground/6 px-3.5 py-2.5">
+                <span className={ic}><Line d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7" size={17} /></span>
+                <b className="min-w-0 flex-1 truncate text-[14px]">{b.textContent}</b>
+                <button type="button" onClick={() => { b.click(); setAdded(b.dataset.sfx ?? ""); }} className="h-8 rounded-[10px] border border-foreground/15 px-3.5 text-[12.5px] font-bold aria-pressed:border-accent aria-pressed:text-accent" aria-pressed={added === b.dataset.sfx}>{added === b.dataset.sfx ? "Added ✓" : "Add"}</button>
+              </div>
+            ))}
+            <p className="m-0 text-center text-[12px] leading-[1.45] text-muted">It is added at the playhead. Record and AI voice are in the Voice tools.</p>
+          </div>
+        )}
+      </div>
+      <PhoneKeep name={k === "music" ? "Add music" : "Add a sound"} onX={close} onOk={close} />
+    </div>
+  );
+}
+
 /** board 18, the editor the first time: three tips over it (pinch the timeline, tap a shot, tap +), once; Got it closes them */
 const TIPS_KEY = "shubix-edtips";
 function PhoneTips({ box }: { box: RefObject<HTMLDivElement | null> }) {
@@ -930,6 +973,12 @@ function PhoneTips({ box }: { box: RefObject<HTMLDivElement | null> }) {
 
 function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
   const tl = useRef<HTMLDivElement>(null);
+  const [ins, setIns] = useState<"music" | "sound" | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setIns((e as CustomEvent<{ k: "music" | "sound" }>).detail.k);
+    root.addEventListener("edx-insert", on); return () => root.removeEventListener("edx-insert", on);
+  }, [root]);
+  useEffect(() => { if (s.tool || s.sheet) setIns(null); }, [s.tool, s.sheet]);
   // the shape button: its choices open where the tools do (the studio's own menu is in its old top bar, under this page)
   const [shape, setShape] = useState<string | null>(null), speed = useSpeed(root);
   useEffect(() => { if (s.tool || s.sheet) { setShape(null); if (speed.sp) speed.done(true); } }, [s.tool, s.sheet]); // eslint-disable-line react-hooks/exhaustive-deps   // (another tool opened: the shape stays as it is)
@@ -951,13 +1000,13 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
   return (
     // 100dvh and the safe area: Safari's bars (top and the floating bottom one) never cover the tools
     <div className="fixed inset-x-0 top-0 z-[75] flex h-[100dvh] flex-col bg-background pb-[env(safe-area-inset-bottom)] text-foreground">
-      <header hidden={shape !== null || !!speed.sp || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
+      <header hidden={shape !== null || !!ins || !!speed.sp || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
         <button type="button" aria-haspopup="true" aria-expanded={shape !== null} onClick={() => { if (s.tool) toolKeep(root, false); setShape((v) => (v === null ? shapeNow(root) : v)); }} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold aria-expanded:bg-gold aria-expanded:text-[#1a1405]">{shapeNow(root)} ▾</button>
         <button type="button" onClick={() => press(root, "#topexport")} className="h-9 flex-none rounded-[11px] bg-gold px-3.5 text-[13.5px] font-extrabold text-[#1a1405]">Export</button>
       </header>
-      <div ref={stage} className={`relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${shape !== null || speed.sp || s.tool || s.sheet ? "min-h-0 flex-1" : "h-1/2 flex-none"}`}>{/* as VN: the picture has half the screen; a tool open: the room left */}
+      <div ref={stage} className={`relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${shape !== null || ins || speed.sp || s.tool || s.sheet ? "min-h-0 flex-1" : "h-1/2 flex-none"}`}>{/* as VN: the picture has half the screen; a tool open: the room left */}
         <div className="relative" style={fit ? { width: fit[0], height: fit[1] } : { height: "100%", aspectRatio: "9 / 16" }}>
           <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
             add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
@@ -981,7 +1030,9 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         <button type="button" aria-label="Redo" title="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={15} /></button>
         <button type="button" aria-label="Full screen" title="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={15} /></button>
       </div>
-      {speed.sp && !s.tool && !s.sheet ? (
+      {ins && !s.tool && !s.sheet ? (
+        <InsertSheet root={root} k={ins} close={() => setIns(null)} />
+      ) : speed.sp && !s.tool && !s.sheet ? (
         <div className="flex h-[42%] flex-none flex-col border-t border-foreground/8">
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3"><SpeedPanel key={speed.sp.n} root={root} /></div>
           <PhoneKeep name="Speed" onX={() => speed.done(false)} onOk={() => speed.done(true)} />
@@ -997,7 +1048,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
             onX={() => (s.tool ? toolKeep(root, false) : popKeep(root, s.sheet, false))} onOk={() => (s.tool ? toolKeep(root, true) : popKeep(root, s.sheet, true))} />
           <div className="order-first min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
             {s.tool ? <Panel root={root} s={s} /> : <div className="flex flex-col gap-3">
-              {s.sheet === "shot" && root.dataset.edxUsing === "fx" && <EffectTabs root={root} />}
+              {s.sheet === "shot" && root.dataset.edxUsing === "fx" && <div className="sticky -top-3 z-[3] -mx-3 -mt-3 bg-background px-3 pt-3 pb-1"><EffectTabs root={root} /></div>}
               <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />
               {s.sheet === "tool" && root.dataset.edxUsing === "vol" && <VolumeExtras root={root} />}
               {s.sheet === "shot" && root.dataset.edxUsing === "fx" && <p className="m-0 text-[12px] leading-[1.45] text-muted">On the beat: the effect hits on the song&apos;s beats in this shot.</p>}
