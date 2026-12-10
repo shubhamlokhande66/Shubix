@@ -687,8 +687,10 @@ export const STUDIO_HTML = `
 <section class="fexp" id="fexp" hidden aria-live="polite" aria-labelledby="fexph">
   <h2 id="fexph">Exporting</h2>
   <div class="aoring"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="fexpring" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg><b id="fexppct">0%</b></div>
-  <p class="fanst"><b>Making your Reel…</b><small>This may take a few moments. Please keep this screen open.</small></p>
-  <ul class="faiList fanList" id="fexplist"><li data-at="0.02">${IC.scan}<span>Preparing clips</span></li><li data-at="0.3">${IC.spark}<span>Applying effects</span></li><li data-at="0.85">${IC.image}<span>Rendering video</span></li><li data-at="1">${IC.music}<span>Finalizing audio</span></li></ul>
+  <p class="fanst"><b>Shubix is exporting your Reel</b><small>This may take a few moments. Please keep this screen open.</small></p>
+  <p class="mx-auto my-1 rounded-[10px] bg-surface-2 px-3 py-1 text-[12.5px] font-semibold text-muted empty:hidden" id="fexpinfo"></p>
+  <p class="mx-auto max-w-[300px] text-center text-[12px] text-muted">Written straight to your phone, any length: nothing is lost if it takes a while.</p>
+  <ul class="faiList fanList" id="fexplist" hidden><li data-at="0.02">${IC.scan}<span>Preparing clips</span></li><li data-at="0.3">${IC.spark}<span>Applying effects</span></li><li data-at="0.85">${IC.image}<span>Rendering video</span></li><li data-at="1">${IC.music}<span>Finalizing audio</span></li></ul>
   <button type="button" class="${Button.secondary} mx-auto mt-2" id="fexpcancel">Cancel export</button>
 </section>
 <section class="fdone" id="fdone" hidden aria-labelledby="fdoneh">
