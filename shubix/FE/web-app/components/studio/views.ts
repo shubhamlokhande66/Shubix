@@ -104,7 +104,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (tool === openTool) return;
     const back = toolKeep ? null : toolBack; toolKeep = false; toolBack = null; openTool = tool;
     back?.();
-    if (tool && !wide() && made()) toolBack = toolBackOf(tool);
+    if (tool && made() && (!wide() || root.classList.contains("edx"))) toolBack = toolBackOf(tool);   // the new editor: on a computer too (its ✕ / ✓)
   };
   const apply = () => {
     root.classList.remove("v-simple", "v-editor", "v-pro", "v-one", "v-all");
@@ -1064,13 +1064,13 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   $("ctpopx").addEventListener("click", () => { const st = S(); if (st && ctSnap) st.unsnap(ctSnap); ctSnap = null; ctpop.hidden = true; ctPopKey = ""; clipbar.dataset.k = ""; renderClipBar(); }, sig);
   document.addEventListener("pointerdown", (e) => {
     const t = e.target as Node;
-    if (!ctpop.hidden && !ctpop.contains(t) && !stGrid?.contains(t)) {
-      // only Done keeps what was tried; the new editor on a computer (.edx) has no Done (its right column applies as you go): kept
-      $(root.classList.contains("edx") && wide() ? "ctpopok" : "ctpopx").click();
+    const inNew = !!(t as Element).closest?.("[data-neweditor]");   // the new editor: only its ✕ / ✓ close a popup
+    if (!ctpop.hidden && !ctpop.contains(t) && !stGrid?.contains(t) && !inNew) {
+      $("ctpopx").click(); // only Done keeps what was tried
     }
     const pnl = $("panels");
     // (the new editor on a computer, .edx: the panel sits in its own column and stays open, as on the Beat Sync boards)
-    if (tool && pnl && !pnl.hidden && !pnl.contains(t) && !$("dock")?.contains(t) && !(root.classList.contains("edx") && wide())) {
+    if (tool && pnl && !pnl.hidden && !pnl.contains(t) && !$("dock")?.contains(t) && !inNew && !(root.classList.contains("edx") && wide())) {
       tool = ""; apply();
     }
   }, { capture: true, ...sig });
@@ -1175,7 +1175,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   $("ssbody").addEventListener("click", (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-snav]"); const st = S(); if (!b || !st) return;
     const k = Math.max(0, Math.min(st.edit.length - 1, st.segAt(st.now) + +b.dataset.snav!)); openShot(k, shotTab, xOf((st.edit[k].start + st.edit[k].end) / 2)); }, sig);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) $("ssx").click(); }, sig);
-  document.addEventListener("pointerdown", (e) => { const t = e.target as Node; if (!sheet.hidden && !sheet.contains(t) && !lanes.contains(t)) $(root.classList.contains("edx") && wide() ? "ssok" : "ssx").click(); }, { capture: true, ...sig });
+  document.addEventListener("pointerdown", (e) => { const t = e.target as Node; if (!sheet.hidden && !sheet.contains(t) && !lanes.contains(t) && !(t as Element).closest?.("[data-neweditor]")) $("ssx").click(); }, { capture: true, ...sig });
   window.addEventListener("scroll", placeSheet, { passive: true, ...sig });
   window.addEventListener("resize", placeSheet, sig);
 

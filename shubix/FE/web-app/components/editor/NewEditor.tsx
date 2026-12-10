@@ -234,12 +234,14 @@ function FiltersPanel({ root }: { root: HTMLElement }) {
 const PANEL_TEXT = "!static !m-0 !flex !flex-col !gap-3 !border-0 !bg-transparent !p-0 !text-[13px] !shadow-none [&_.sheetHeader]:!hidden [&_.sheetDescription]:!hidden [&_.label]:!m-0 [&_.label]:!mt-1 [&_.label]:!text-[11.5px] [&_.label]:!tracking-[.06em] [&_.tog]:!text-[13px] [&_.tog]:!leading-[1.4] [&_.fname]:!text-[12px] [&_p]:!text-[12px] [&_p]:!leading-[1.45] [&_.hint]:!text-[12px] [&_button]:!text-[12.5px] [&_input]:!text-[13.5px] [&_input::placeholder]:!text-[13px] [&_textarea]:!text-[13.5px] [&_textarea::placeholder]:!text-[13px] [&_select]:!h-10 [&_select]:!text-[13px] [&_select]:!min-w-0 [&_select]:!max-w-full [&_.row]:!flex-wrap [&_.row]:!gap-2 [&_[aria-pressed]]:!h-8 [&_[aria-pressed]]:!min-h-0 [&_[aria-pressed]]:!px-2.5 [&_[aria-pressed]]:!py-0 [&_[aria-pressed]]:!text-[12.5px] [&_[role=group]]:!flex-wrap [&_[role=group]]:!gap-1 [&_[aria-pressed]]:!min-w-fit [&_[aria-pressed]]:!flex-auto [&_[data-shape]]:!size-8 [&_[data-shape]]:!min-h-0 [&_[data-shape]]:!p-0 [&_.ovlist_input]:!h-10 [&_.ovlist_button]:!min-h-0";
 
 /** the open tool's controls: the studio's own panel for that tool, here (its heading, then everything it has) */
+const wideNow = () => typeof matchMedia !== "undefined" && matchMedia("(min-width: 1024px)").matches;
 function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
   if (!s.tool) return <div />;
   const name = DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "";
   return (
     <section aria-label={name} className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-r border-foreground/8 p-4">
-      <h4 className="m-0 font-display text-[17px] font-extrabold">{name}</h4>
+      {s.tool === "media" || !wideNow() ? <h4 className="m-0 font-display text-[17px] font-extrabold">{name}</h4>
+        : <KeepBar name={name} onX={() => { toolKeep(root, false); press(root, '#dock .tool[data-tool="media"]'); }} onOk={() => { toolKeep(root, true); press(root, '#dock .tool[data-tool="media"]'); }} />}
       {s.tool === "media" ? <MediaPanel root={root} /> : s.tool === "look" ? <FiltersPanel root={root} /> : <Live key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`}
         add={PANEL_TEXT} className="min-w-0" />}
     </section>
@@ -379,6 +381,19 @@ function EffectTabs({ root }: { root: HTMLElement }) {
   );
 }
 
+/** every tool and popup: what you tap shows in the preview (play to see it); only ✓ keeps it, ✕ puts it back */
+const popKeep = (root: HTMLElement, sheet: EditorState["sheet"], ok: boolean) => press(root, sheet === "shot" ? (ok ? "#ssok" : "#ssx") : ok ? "#ctpopok" : "#ctpopx");
+const toolKeep = (root: HTMLElement, ok: boolean) => press(root, ok ? "#pdone" : "#pclose");
+function KeepBar({ name, onX, onOk }: { name: string; onX: () => void; onOk: () => void }) {
+  return (
+    <div className="flex flex-none items-center gap-2">
+      <button type="button" aria-label="Cancel: put it back" title="Cancel" onClick={onX} className="grid size-8 flex-none place-items-center rounded-[10px] bg-foreground/8 hover:bg-foreground/12"><Line d={I.close} size={14} /></button>
+      <b className="min-w-0 flex-1 truncate text-center text-[13.5px]">{name}</b>
+      <button type="button" aria-label="Done: keep it" title="Done" onClick={onOk} className="grid size-8 flex-none place-items-center rounded-[10px] bg-gold text-[#1a1405]"><Line d="M5 12.5l4.5 4.5L19 7.5" size={16} /></button>
+    </div>
+  );
+}
+
 function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" | "song" | "photo" }) {
   const [all, setAll] = useState(false);
   const [act, setAct] = useState("");
@@ -389,7 +404,8 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
   const main = FIRST.map((k) => k === "filters" ? { act: k, name: "Filters", off: false } : byAct.get(k)).filter((t): t is NonNullable<typeof t> => !!t);
   const tools = all ? [...main, ...s.shotTools.filter((t) => !FIRST.includes(t.act))] : main;
   const open = (k: string) => {
-    if (k === act) { setAct(""); root.querySelector<HTMLElement>("#shotsheet")?.setAttribute("hidden", ""); root.querySelector<HTMLElement>("#ctpop")?.setAttribute("hidden", ""); return; }
+    if (s.sheet) popKeep(root, s.sheet, false);   // not kept without ✓
+    if (k === act) { setAct(""); return; }
     setAct(k);
     if (k === "filters") { press(root, '#dock .tool[data-tool="look"]'); return; }
     const pops = ["#shotsheet", "#ctpop"].map((id) => root.querySelector<HTMLElement>(id)).filter((x): x is HTMLElement => !!x);
@@ -430,6 +446,7 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
             ))}
           </div>
           {s.sheet === "shot" && act === "fx" && <EffectTabs root={root} />}
+          {s.sheet && <KeepBar name={tools.find((t) => t.act === act)?.name ?? ""} onX={() => { popKeep(root, s.sheet, false); setAct(""); }} onOk={() => { popKeep(root, s.sheet, true); setAct(""); }} />}
           {s.sheet && (
             <Live key={s.sheet + act} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-none flex-col" add={SHEET_BARE} />
           )}
@@ -773,23 +790,24 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         <button type="button" aria-label="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={15} /></button>
         <button type="button" aria-label="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={15} /></button>
       </div>
-      <div className="h-[34%] min-h-[180px] flex-none overflow-y-auto overflow-x-hidden border-t border-foreground/8">
-        <Live root={root} sel="#timelinecard .lanesbox, .lanesbox" add="!m-0 !border-0 !bg-transparent !p-0" className="min-w-0" />
-      </div>
-      <PhoneBar root={root} s={s} />
-      <PictureBar root={root} />
-      {s.tool && (
-        // a tool: slides up from the bottom over the tracks (the computer's panel inside); Done keeps what was tried
-        <div className="fixed inset-x-0 bottom-0 z-[80] flex max-h-[58vh] flex-col rounded-t-[20px] border-t border-foreground/10 bg-background shadow-[0_-18px_40px_rgba(0,0,0,.35)] [animation:sheetUp_.22s_ease-out]">
-          <div className="mx-auto mt-2 h-1 w-10 flex-none rounded-full bg-foreground/20" />
-          <div className="flex flex-none items-center gap-2 px-4 pt-2">
-            <h3 className="m-0 flex-1 font-display text-[16px] font-extrabold">{DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1]}</h3>
-            <button type="button" onClick={() => { if (!press(root, "#pdone")) press(root, `#dock .tool[data-tool="${s.tool}"]`); }}
-              className="h-8 rounded-[10px] bg-gold px-3.5 text-[13px] font-extrabold text-[#1a1405]">Done</button>
+      {s.tool || s.sheet ? (
+        // a tool or a shot's popup: under the play row (the picture and play stay in view), ✕ puts back, ✓ keeps
+        <div className="flex h-[46%] flex-none flex-col gap-2 border-t border-foreground/8 px-3 pt-2.5">
+          <KeepBar name={s.tool ? DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "" : (root.querySelector(s.sheet === "tool" ? "#ctpoph" : ".shtab[aria-selected=\"true\"], .shtab.on")?.textContent?.trim() || s.shotTitle)}
+            onX={() => (s.tool ? toolKeep(root, false) : popKeep(root, s.sheet, false))} onOk={() => (s.tool ? toolKeep(root, true) : popKeep(root, s.sheet, true))} />
+          <div className="min-h-0 flex-1 overflow-y-auto pb-4 [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
+            {s.tool ? <Panel root={root} s={s} /> : <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />}
           </div>
-          <div className="min-h-0 overflow-y-auto [&>section]:!border-0 [&>section]:!pt-2 [&>section]:!pb-6 [&>section>h4]:!hidden"><Panel root={root} s={s} /></div>
         </div>
+      ) : (
+        <>
+          <div className="h-[34%] min-h-[180px] flex-none overflow-y-auto overflow-x-hidden border-t border-foreground/8">
+            <Live root={root} sel="#timelinecard .lanesbox, .lanesbox" add="!m-0 !border-0 !bg-transparent !p-0" className="min-w-0" />
+          </div>
+          <PhoneBar root={root} s={s} />
+        </>
       )}
+      <PictureBar root={root} />
     </div>
   );
 }
