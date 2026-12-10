@@ -1065,7 +1065,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   document.addEventListener("pointerdown", (e) => {
     const t = e.target as Node;
     if (!ctpop.hidden && !ctpop.contains(t) && !stGrid?.contains(t)) {
-      $("ctpopx").click(); // only Done keeps what was tried
+      // only Done keeps what was tried; the new editor on a computer (.edx) has no Done (its right column applies as you go): kept
+      $(root.classList.contains("edx") && wide() ? "ctpopok" : "ctpopx").click();
     }
     const pnl = $("panels");
     // (the new editor on a computer, .edx: the panel sits in its own column and stays open, as on the Beat Sync boards)
@@ -1174,7 +1175,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   $("ssbody").addEventListener("click", (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-snav]"); const st = S(); if (!b || !st) return;
     const k = Math.max(0, Math.min(st.edit.length - 1, st.segAt(st.now) + +b.dataset.snav!)); openShot(k, shotTab, xOf((st.edit[k].start + st.edit[k].end) / 2)); }, sig);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) $("ssx").click(); }, sig);
-  document.addEventListener("pointerdown", (e) => { const t = e.target as Node; if (!sheet.hidden && !sheet.contains(t) && !lanes.contains(t)) $("ssx").click(); }, { capture: true, ...sig });
+  document.addEventListener("pointerdown", (e) => { const t = e.target as Node; if (!sheet.hidden && !sheet.contains(t) && !lanes.contains(t)) $(root.classList.contains("edx") && wide() ? "ssok" : "ssx").click(); }, { capture: true, ...sig });
   window.addEventListener("scroll", placeSheet, { passive: true, ...sig });
   window.addEventListener("resize", placeSheet, sig);
 

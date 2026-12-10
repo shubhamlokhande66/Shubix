@@ -382,8 +382,9 @@ function EffectTabs({ root }: { root: HTMLElement }) {
 function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" | "song" | "photo" }) {
   const [all, setAll] = useState(false);
   const [act, setAct] = useState("");
-  const shot = s.picked ? s.shotTitle : "";
-  useEffect(() => { setAct(""); setAll(false); }, [shot]);
+  // another shot picked: its chips start closed (not when the pick blinks off while a popup closes and opens)
+  const shot = s.picked ? s.shotTitle : "", last = useRef("");
+  useEffect(() => { if (shot && shot !== last.current) { if (last.current) { setAct(""); setAll(false); } last.current = shot; } }, [shot]);
   const byAct = new Map(s.shotTools.map((t) => [t.act, t]));
   const main = FIRST.map((k) => k === "filters" ? { act: k, name: "Filters", off: false } : byAct.get(k)).filter((t): t is NonNullable<typeof t> => !!t);
   const tools = all ? [...main, ...s.shotTools.filter((t) => !FIRST.includes(t.act))] : main;
@@ -392,13 +393,21 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
     setAct(k);
     if (k === "filters") { press(root, '#dock .tool[data-tool="look"]'); return; }
     const pops = ["#shotsheet", "#ctpop"].map((id) => root.querySelector<HTMLElement>(id)).filter((x): x is HTMLElement => !!x);
-    const was = pops.map((x) => !x.hidden), sel = `#shottoolgrid [data-st="${k}"]`;
+    const was = pops.map((x) => !x.hidden), sel = `#shottoolgrid [data-st="${k}"]`, t0 = performance.now();
     press(root, sel);
-    requestAnimationFrame(() => {
-      if (pops.every((x) => x.hidden)) press(root, sel);   // it was open on this tool: the press closed it
-      // one popup at a time here: the one opened before this press goes
-      requestAnimationFrame(() => { if (pops.filter((x) => !x.hidden).length > 1) pops.forEach((x, i) => { if (was[i]) x.hidden = true; }); });
-    });
+    // the studio opens it a moment later (it moves the playhead into the shot first): wait for it; nothing after 0.8 s
+    // means the press closed one already open on this tool, so press again; one popup at a time (the earlier one goes)
+    let again = false;
+    const check = () => {
+      const open = pops.map((x) => !x.hidden);
+      if (open.some((o, i) => o && !was[i]) || (open.some(Boolean) && performance.now() - t0 > 500)) {
+        if (open.filter(Boolean).length > 1) pops.forEach((x, i) => { if (was[i]) x.hidden = true; });
+        return;
+      }
+      if (performance.now() - t0 > 800 && !again) { again = true; press(root, sel); }
+      if (performance.now() - t0 < 2000) setTimeout(check, 80);
+    };
+    setTimeout(check, 80);
   };
   return (
     <aside aria-label="The shot's settings" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-l border-foreground/8 p-4">
@@ -622,6 +631,61 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   );
 }
 
+/** a text or photo chosen on the picture (as CapCut / VN): a small bar over it: Edit, smaller, bigger, Duplicate, Delete
+ * (drag it to move, its corner to resize: the studio's own) */
+type OnPic = { x: number; y: number; kind: "text" | "photo"; i: number };
+type PicApi = MenuApi & { overlays?: (Ov & { box?: number[]; size?: number; y?: number })[]; layers?: { t0: number; t1: number; s: number; y: number; _box?: number[] }[] };
+function PictureBar({ root }: { root: HTMLElement }) {
+  const [at, setAt] = useState<OnPic | null>(null);
+  useEffect(() => {
+    const cv = root.querySelector<HTMLCanvasElement>("#out");
+    if (!cv) return;
+    let down = false, tm = 0, side = { key: "", up: true };
+    const onDown = () => { down = true; setAt(null); }, onUp = () => { down = false; };
+    cv.addEventListener("pointerdown", onDown); addEventListener("pointerup", onUp);
+    const tick = () => {
+      tm = window.setTimeout(tick, 150);
+      const st = studioOf(root) as PicApi | undefined;
+      if (!st || down || st.playing) { setAt(null); return; }
+      const now = st.now ?? 0, r = cv.getBoundingClientRect();
+      let box: number[] | undefined, kind: OnPic["kind"] = "text", i = st.ovSel ?? -1;
+      if (i >= 0) { const o = st.overlays?.[i]; if (o && (o.all || (now >= o.t0 && now < o.t1))) box = o.box; }
+      else if ((i = st.layerSel ?? -1) >= 0) { const L = st.layers?.[i]; kind = "photo"; if (L && now >= L.t0 && now < L.t1) box = L._box; }
+      if (!box || !r.width) { setAt(null); return; }
+      const x = r.left + (box[0] + box[2] / 2) * r.width, top = r.top + box[1] * r.height, bottom = top + box[3] * r.height;
+      // over it when there is room, else under it; it stays on its side while the same thing is chosen (its size changes)
+      const key = kind + i, fitsUp = top - 44 >= 62, fitsDown = bottom + 52 <= innerHeight;
+      if (side.key !== key || (side.up && !fitsUp) || (!side.up && !fitsDown)) side = { key, up: fitsUp };
+      const y = side.up ? top - 44 : Math.min(innerHeight - 50, bottom + 8);
+      setAt((p) => p && p.kind === kind && p.i === i && Math.abs(p.x - x) < 1 && Math.abs(p.y - y) < 1 ? p : { x, y, kind, i });
+    };
+    tick();
+    return () => { clearTimeout(tm); cv.removeEventListener("pointerdown", onDown); removeEventListener("pointerup", onUp); };
+  }, [root]);
+  if (!at) return null;
+  const st = studioOf(root) as PicApi | undefined;
+  const size = (by: number) => {
+    if (at.kind === "text") { const o = st?.overlays?.[at.i]; if (o) { o.size = Math.max(0.3, Math.min(4, +((o.size ?? 1) * by).toFixed(2))); st?.ovRefresh?.(); } }
+    else { const L = st?.layers?.[at.i]; if (L) { L.s = Math.max(0.1, Math.min(1.2, +(L.s * by).toFixed(3))); st?.layerTimes?.(); } }
+  };
+  const dup = () => {
+    if (at.kind === "text" && st?.overlays?.[at.i]) { const o = st.overlays[at.i]; st.overlays.splice(at.i + 1, 0, { ...JSON.parse(JSON.stringify({ ...o, box: undefined })), y: Math.min(0.92, (o.y ?? 0.5) + 0.06) }); st.ovSelect?.(at.i + 1); st.ovRefresh?.(); }
+    else if (st?.layers?.[at.i]) { const L = st.layers[at.i]; st.layers.splice(at.i + 1, 0, { ...JSON.parse(JSON.stringify({ ...L, _box: undefined, fc: undefined })), y: Math.min(0.92, L.y + 0.06), id: Date.now() } as typeof L); void st.layerSelect?.(at.i + 1); st.layerTimes?.(); }
+  };
+  const b = "grid h-8 min-w-8 place-items-center rounded-[8px] px-1.5 text-[12px] font-bold hover:bg-white/12";
+  return createPortal(
+    <div role="toolbar" aria-label={at.kind === "text" ? "This text" : "This photo"} style={{ left: at.x, top: at.y }}
+      className="fixed z-[80] flex -translate-x-1/2 items-center gap-0.5 rounded-[12px] bg-[#16131f]/95 p-1 text-white shadow-[0_10px_28px_rgba(0,0,0,.45)]">
+      <button type="button" title="Edit" aria-label="Edit" className={b} onClick={() => press(root, at.kind === "text" ? '#dock .tool[data-tool="text"]' : '#dock .tool[data-tool="layers"]')}><Line d="M4 20h4L19 9l-4-4L4 16z" size={15} /></button>
+      <button type="button" title="Smaller" aria-label="Smaller" className={b} onClick={() => size(1 / 1.12)}>A−</button>
+      <button type="button" title="Bigger" aria-label="Bigger" className={b} onClick={() => size(1.12)}>A+</button>
+      <button type="button" title="Duplicate" aria-label="Duplicate" className={b} onClick={dup}><Line d="M8 8h11v11H8zM5 16V5h11" size={15} /></button>
+      <button type="button" title="Delete" aria-label="Delete" className={`${b} text-[#ff8a8a]`} onClick={() => deleteIt(root, { kind: at.kind, i: at.i })}><Line d={I.bin} size={15} /></button>
+    </div>,
+    document.body,
+  );
+}
+
 /** Space play / pause, S split, Del delete (the Shortcuts card), on whatever is chosen */
 function useEditKeys(root: HTMLElement, on: boolean) {
   useEffect(() => {
@@ -718,6 +782,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       <Controls root={root} s={s} />
       <Timeline root={root} />
       <ShotMenu root={root} s={s} />
+      <PictureBar root={root} />
     </Shell>,
     host,
   );
