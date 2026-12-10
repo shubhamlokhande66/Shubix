@@ -1025,7 +1025,7 @@ async function videoData(v, ms=12000){
 }
 let iosBox = null;
 function iosHold(){
-  if(iosBox && iosBox.isConnected) return iosBox;
+  if(iosBox && iosBox.isConnected){ [...iosBox.children].forEach(x => { if(!x.getAttribute('src')) x.remove(); }); return iosBox; }   // emptied ones (a clip taken out) go
   iosBox = document.createElement('div'); iosBox.setAttribute('aria-hidden', 'true');
   iosBox.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none;z-index:2147483646';
   document.body.appendChild(iosBox); return iosBox;
@@ -8346,7 +8346,10 @@ async function saveToMyReels(blob){
 
 /* ---- options ---- */
 const redraw = () => { if(!playing && edit.length) drawFrame(pos || 0.3); };
-$('hook').addEventListener('input', e=>{ hookText = e.target.value.trim(); if(!playing && edit.length){ pos = Math.min(pos, 1.0) || 0.6; prepare(segAt(pos), pos).then(redraw); } });
+// the opening text: drawn once the typing stops (a seek and a draw for every letter piled up on phones: Android reloaded the page)
+let hookDraw = 0;
+$('hook').addEventListener('input', e=>{ hookText = e.target.value.trim(); clearTimeout(hookDraw);
+  hookDraw = setTimeout(() => { if(!playing && edit.length){ pos = Math.min(pos, 1.0) || 0.6; prepare(segAt(pos), pos).then(redraw); } }, 350); });
 $('look').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; look=b.dataset.l; [...$('look').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); if(edit.length && !playing && !recording) captureLoop(); });
 $('safe').addEventListener('change', e=>{ showSafe = e.target.checked; redraw(); });
 // the create flow's Look chips: press the editor's look (#look), and show whichever look is on (also one set by a template or a copied Reel)
