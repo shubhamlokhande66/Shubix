@@ -10,6 +10,8 @@ import { clipDuration, projectDuration, splitClip, type ChatLine, type ProjectCl
 import { evaluateSpeedRamp, recordEdit, slipClip, stepEditHistory } from "@mobile/video-engine";
 import { getProject, keepPickedAssets, keepPickedFile, saveProject, setNewReelSeed } from "../lib/projects";
 import * as FileSystem from "expo-file-system/legacy";
+import * as MediaLibrary from "expo-media-library";
+import { getThumbnailAsync } from "expo-video-thumbnails";
 import { pickSong } from "../lib/songs";
 import { mobileApi } from "../lib/api";
 import { picturesFor, sentences, shownUntil, wordAt, type Word } from "../lib/brollAuto";
@@ -637,6 +639,18 @@ export default function EditorScreen() {
   const Label = ({ children }: { children: string }) => <Text className="text-[11px] font-bold uppercase tracking-[1px] text-muted">{words(children)}</Text>;
   const touch = p?.settings?.touch ?? true;
 
+  // Cover (as VN): the picture of the shot under the playhead, at that moment, saved to the phone's gallery
+  async function saveCover() {
+    let cursor = 0, c = clips[clips.length - 1], into = 0;
+    for (const x of clips) { const d = clipDuration(x); if (now < cursor + d) { c = x; into = now - cursor; break; } cursor += d; }
+    if (!c) return;
+    try {
+      const d = clipDuration(c) || 1, part = Math.max(0, Math.min(1, into / d)), at = c.reverse ? c.end - part * (c.end - c.start) : c.start + part * (c.end - c.start);
+      const uri = c.kind === "image" ? c.uri : (await getThumbnailAsync(c.uri, { time: Math.round(at * 1000), quality: 0.95 })).uri;
+      if (!(await MediaLibrary.requestPermissionsAsync(true)).granted) return tell(words("Allow Shubix to save to your photos, then try again."), "danger");
+      await MediaLibrary.createAssetAsync(uri); tell(words("Cover saved to your phone"), "success");
+    } catch { tell(words("The cover could not be saved. Try another moment."), "danger"); }
+  }
   function use(key: string, name: string) {
     if (chatBusy) return tell(words("Shubix is changing your Reel. You can edit again when it's done."), "info");
     const lock = locked?.(key);
@@ -1148,14 +1162,14 @@ export default function EditorScreen() {
         // the creator's changes after Shubix made it (this editor's Undo steps): Admin's "Kept as Shubix made it"
         void mobileApi.reelLog(p.id, { step: "export", msg: `Export started · ${p.clips.length} shots`, data: { changes: undo.current.length, opened: made !== "1", platform: "android", shots: p.clips.length } }).catch(() => undefined); }} />
       {/* the picture, as big as the space allows; the play row; then a tool opened (✕ / ✓) or the timeline and the tools */}
-      <View className="min-h-0 flex-1 justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
+      <View style={{ minHeight: "40%" }} className="flex-1 justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
           <Preview look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} /></Preview>
       </View>
-      <Transport canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
+      <Transport onCover={() => void saveCover()} canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
       {tool ? (
         <View style={{ height: "46%" }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
       ) : (<>
-        <ScrollView style={{ maxHeight: "50%", flexGrow: 0, flexShrink: 0 }} className="border-t border-border" contentContainerClassName="pb-3" showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ maxHeight: "50%", flexGrow: 0, flexShrink: 1 }} className="border-t border-border" contentContainerClassName="pb-3" showsVerticalScrollIndicator={false}>
           <Timeline clips={clips} selected={selected} overlays={p.overlays} studioLayers={studioLayers} onLayer={(index) => { setStudioLayerIndex(index); setTool({ key: "layers", name: "Layers" }); }} song={p.audioName} now={now} playing={playing} onSelect={(i) => { if (picked && i === selected) return setShotMenu(true); go(i); setPicked(true); }} onSeek={seek} onTrim={trimTimelineClip} onMove={moveTimelineClip} onAddClip={() => void addClips()} onText={() => setTool({ key: "text", name: "Text" })} onVoice={() => use("voice", "Voice")} onMusic={() => setTool({ key: "music", name: "Music" })} />
           <View className="mt-3 flex-row items-center justify-between px-4">
             <Text className="text-[13px] font-semibold text-foreground">{words("Shot")} {String(selected + 1).padStart(2, "0")} · {clip ? clipDuration(clip).toFixed(1) : "0.0"} s</Text>

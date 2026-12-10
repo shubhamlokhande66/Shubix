@@ -38,7 +38,7 @@ function Clock({ root }: { root: HTMLElement }) {
     return () => cancelAnimationFrame(raf);
   }, [root]);
   const f = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-  return <span className="text-[13px] font-bold tabular-nums">{f(t.now)} <span className="text-muted">/ {f(t.dur)}</span></span>;
+  return <span className="flex-none whitespace-nowrap text-[13px] font-bold tabular-nums">{f(t.now)} <span className="text-muted">/ {f(t.dur)}</span></span>;
 }
 
 /** the Reel's name: a click to rename it (the studio's own rename, its hidden field) */
@@ -855,7 +855,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         <button type="button" aria-haspopup="true" aria-expanded={shape !== null} onClick={() => { if (s.tool) toolKeep(root, false); setShape((v) => (v === null ? shapeNow(root) : v)); }} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold aria-expanded:bg-gold aria-expanded:text-[#1a1405]">{shapeNow(root)} ▾</button>
         <button type="button" aria-label="Export" title="Export" onClick={() => press(root, "#topexport")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-gold text-[#1a1405]"><Line d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" size={18} /></button>
       </header>
-      <div ref={stage} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5">
+      <div ref={stage} className="relative flex min-h-[40%] flex-1 items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5">{/* as VN: the picture keeps at least 40% of the screen */}
         <div className="relative" style={fit ? { width: fit[0], height: fit[1] } : { height: "100%", aspectRatio: "9 / 16" }}>
           <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
             add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
@@ -865,6 +865,9 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
       </div>
       <div className="flex h-11 flex-none items-center gap-1 px-3">
         <Clock root={root} />
+        {/* as VN: the Reel's cover, the picture where the playhead is, saved to the phone */}
+        <button type="button" title="Save the picture here as the cover" onClick={() => { const b = root.querySelector<HTMLButtonElement>("#cover"), st = studioOf(root) as MenuApi | undefined; if (!b) return; b.dataset.at = String(st?.now ?? 0); b.click(); }}
+          className="ml-1.5 flex h-[30px] flex-none items-center gap-1 whitespace-nowrap rounded-[9px] border border-foreground/15 px-2 text-[11.5px] font-bold"><Line d="M4 20h4L19 9l-4-4L4 16z" size={13} />Cover</button>
         <span className="flex-1" />
         <button type="button" aria-label="Previous shot" title="Previous shot" onClick={() => press(root, "#pshot")} className={ICON_BTN}><Line d={I.prev} size={15} /></button>
         <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
@@ -891,7 +894,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         </div>
       ) : (
         <>
-          <div className="max-h-[50%] flex-none overflow-y-auto overflow-x-hidden border-t border-foreground/8">{/* as tall as its tracks: the song is never under the tools */}
+          <div className="min-h-0 max-h-[50%] flex-initial overflow-y-auto overflow-x-hidden border-t border-foreground/8">{/* as tall as its tracks, scrolls when the screen is short: the song is never under the tools */}
             <Live root={root} sel="#timelinecard .lanesbox, .lanesbox" add="!m-0 !border-0 !bg-transparent !p-0" className="min-w-0" />
           </div>
           <PhoneBar root={root} s={s} />

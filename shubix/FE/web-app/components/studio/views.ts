@@ -460,7 +460,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // the tracks from the top (css px): the ruler, Effects, Video, Text, Voice, Music
   const FXH = 28, GAP = 6, VTOP = RUL + FXH + GAP;
   // the tracks' heights (css px): video, text, voice, music; phones get tall ones, easy to hit with a finger (as VN)
-  const ROWS = () => (lanes.clientWidth > 700 ? [46, 32, 32, 42, 30] : [56, 30, 30, 48, 28]); // video, text, voice, music, photo
+  const ROWS = () => (lanes.clientWidth > 700 ? [46, 32, 32, 42, 30] : [48, 28, 28, 40, 28]); // video, text, voice, music, photo (phones: low, as VN, so every track fits under the picture)
   const vidH = () => ROWS()[0];
   // phones: a tap selects a clip (its toolbar opens under the timeline); a second tap on it opens its picker
   let phoneZoomed = false, sel = -1, move: { from: number; x: number } | null = null, press: { k: number; x: number; y: number; tm: ReturnType<typeof setTimeout> } | null = null;
@@ -697,7 +697,10 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     }
     y += rows[0] + gap;
     // Photo: the photos and videos on top (Layers), each moved or stretched here as a text is
+    // an empty track says what a tap on it adds (as VN: "Tap to add music"); the tap: see the timeline's tap (emptyAt)
+    const hint = (t: string, h: number) => { if (ex) return; g.save(); g.fillStyle = muted; g.globalAlpha = 0.85; g.font = `600 ${11 * dpr}px Manrope, system-ui, sans-serif`; g.textBaseline = "middle"; g.fillText(t, lab + 10 * dpr, y + h / 2); g.restore(); };
     label("Photo", rows[4], "▣");
+    if (!(st.layers ?? []).length) hint("Tap to add a photo or sticker", rows[4]);
     (st.layers ?? []).forEach((L, i) => {
       const M = st.lmedia?.[L.m], name = M ? (M.kind === "photo" ? "▣  " : "▶  ") + M.name.replace(/\.[^.]+$/, "") : "Missing file";
       const a0 = L.t0, b0 = L.t1, h = rows[4];
@@ -708,12 +711,14 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     y += rows[4] + gap;
     const bar = (a: number, b: number, s: string, col: string, h: number) => track(() => { const x0 = X(a), x1 = X(b); g.fillStyle = ex ? EXC.text : col; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); if (ex) { g.lineWidth = dpr; g.strokeStyle = EXC.textLine; g.stroke(); } g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, h); g.clip(); g.fillStyle = ex ? EXC.textInk : "#fff"; g.fillText(s, Math.max(x0, lab) + 6 * dpr, y + h / 2); g.restore(); });
     label("Text", rows[1], "T");
+    if (!st.hook && !st.overlays.length && !st.capsOn) hint("Tap to add text", rows[1]);
     if (st.hook) bar(0, Math.min(D, 2.2), "T  " + st.hook, "#9b7443", rows[1]);
     st.overlays.forEach((o, i) => { const a0 = o.all ? 0 : o.t0, b0 = o.all ? D : o.t1; bar(a0, b0, (o.emoji ? "" : "T  ") + o.text, acc, rows[1]);
       if (i === st.ovSel) track(() => picked(X(a0), X(b0), y, rows[1], !o.all)); });
     if (st.capsOn) bar(Math.min(D, 2.4), D, "CC  Captions", "#6f5a3a", rows[1]);
     y += rows[1] + gap;
     label("Voice", rows[2], "◉");
+    if (!st.vo && st.kind !== "talk") hint("Tap to add your voice", rows[2]);
     // the voice, as the design: a light teal band of short bars, its name on it
     if (st.vo || st.kind === "talk") track(() => { const h = rows[2], x0 = X(0), x1 = X(D), mid = y + h / 2;
       g.fillStyle = ex ? EXC.voice : "rgba(95,148,136,.22)"; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); g.lineWidth = dpr; g.strokeStyle = ex ? EXC.voiceLine : "rgba(95,148,136,.45)"; g.stroke();
@@ -721,6 +726,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       g.font = `600 ${10 * dpr}px system-ui, sans-serif`; g.fillStyle = ink; g.fillText(st.kind === "talk" ? "Your voice · pauses cut" : "Voiceover", Math.max(x0, lab) + 6 * dpr, mid); g.font = `${11 * dpr}px system-ui, sans-serif`; });
     y += rows[2] + gap;
     label("Music", rows[3], "♫");
+    if (!(st.songName && st.audio)) hint("Tap to add music", rows[3]);
     if (st.songName && st.audio) {
       // the song as a waveform (louder = taller), its beats as marks, zoomed with every other track (they stay in sync)
       const h = rows[3], mid = y + h / 2, pk = songPeaks(st.audio);
@@ -909,6 +915,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       // Duplicate, Delete, as a right-click on a computer), the old editor's picker
       else if (k >= 0 && phone() && !hit) { if (sel !== k) selectClip(k, false); else if (root.classList.contains("edx")) root.dispatchEvent(new CustomEvent("edx-shotmenu", { detail: { x: e.clientX, y: e.clientY, k } })); else openShot(k, shotTab, e.clientX); }
       else if (k >= 0) { if (phone()) selectClip(k, false); openShot(k, hit ? hit.tab : shotTab, e.clientX); }
+      else if (k < 0 && songSel < 0 && emptyAt(e.clientY)) { laneTap(e.clientY, 0); trim = null; pan = null; return; } // "Tap to add ..." (an empty track)
       else if (vn()) { if (sel >= 0) selectClip(-1); if (st.ovSel >= 0) st.ovSelect(-1); } // VN: a tap beside the clips lets go
       else void st.kfSeek(Math.max(0, Math.min(st.dur - 0.01, tAt(e.clientX))));
     }
@@ -926,9 +933,20 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   }, { passive: false, signal: ac.signal });
 
   // a tap on a track's head ("+ Add"): Effects → the shot's effects, Video → more clips, Text / Voice / Music → that tool
+  // the empty track under y (the photo, text, voice or music one with nothing on it): it says "Tap to add ..."
+  const emptyAt = (y: number) => {
+    const st = S(), yy = y - lanes.getBoundingClientRect().top; if (!st) return false;
+    const [vh, th, oh, mh, ph] = ROWS(), photo = VTOP + vh + GAP, text = photo + ph + GAP, voice = text + th + GAP, music = voice + oh + GAP;
+    if (yy >= photo && yy < photo + ph) return !(st.layers ?? []).length;
+    if (yy >= text && yy < text + th) return !st.hook && !st.overlays.length && !st.capsOn;
+    if (yy >= voice && yy < voice + oh) return !st.vo && st.kind !== "talk";
+    if (yy >= music && yy < music + mh) return !(st.songName && st.audio);
+    return false;
+  };
   const laneTap = (y: number, x = 0) => {
     const st = S(), yy = y - lanes.getBoundingClientRect().top; if (!st) return;
     const [vh, th, oh, , ph] = ROWS(), photo = VTOP + vh + GAP, text = photo + ph + GAP, voice = text + th + GAP, music = voice + oh + GAP;
+    if (yy >= music && !(st.songName && st.audio)) { const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="music"]'); if (b && tool !== "music") b.click(); return; } // no song yet: add one
     // the Music head: its sound on / off (a computer: the speaker; "+ Add" there opens Music)
     if (yy >= music && (!wide() || (x > labW() - 54 && x < labW() - 34))) { muteMusic(); return; } // phones: the whole lane; computers: its speaker
     if (yy >= RUL && yy < RUL + FXH) { const k = Math.max(0, st.segAt(st.now)); openShot(k, 1, xOf((st.edit[k].start + st.edit[k].end) / 2)); }

@@ -85,11 +85,15 @@ export function Preview({ playing, aspect, error, box, look, onChat, onToggle, c
 
 /** The play row (the website's phone editor): the time, the shot before, play, the shot after; undo, redo and the sound
  * as icons. */
-export function Transport({ now, total, playing, sound, canUndo, canRedo, onPrev, onToggle, onNext, onSound, onUndo, onRedo }: { now: number; total: number; playing: boolean; sound: boolean; canUndo: boolean; canRedo: boolean; onPrev: () => void; onToggle: () => void; onNext: () => void; onSound: () => void; onUndo: () => void; onRedo: () => void }) {
+export function Transport({ now, total, playing, sound, canUndo, canRedo, onPrev, onToggle, onNext, onSound, onUndo, onRedo, onCover }: { onCover?: () => void; now: number; total: number; playing: boolean; sound: boolean; canUndo: boolean; canRedo: boolean; onPrev: () => void; onToggle: () => void; onNext: () => void; onSound: () => void; onUndo: () => void; onRedo: () => void }) {
   const words = useStudioText();
   return (
     <View className="h-11 flex-row items-center gap-1 px-3">
       <Text className="text-[12px] font-semibold text-foreground">{mmss(now)}</Text><Text className="text-[12px] text-muted"> / {mmss(total)}</Text>
+      {/* as VN and the website: the Reel's cover, the picture where the playhead is, saved to the phone */}
+      {onCover ? <Pressable onPress={onCover} accessibilityRole="button" accessibilityLabel={words("Save the picture here as the cover")} className="ml-1.5 h-[30px] flex-row items-center gap-1 rounded-[9px] border border-border px-2 active:opacity-70">
+        <Glyph name="Border" size={13} /><Text className="text-[11.5px] font-bold text-foreground">{words("Cover")}</Text>
+      </Pressable> : null}
       <View className="flex-1" />
       <Sq icon="prev" label={words("Previous shot")} size={32} onPress={onPrev} />
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={words(playing ? "Pause" : "Play preview")} className="h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-accent active:opacity-80">
@@ -211,15 +215,15 @@ export function Timeline({ clips, selected, overlays, studioLayers = [], song, n
                 ))}</View>
                 <View className="h-9" style={{ width: total * px }}>{overlays.length ? overlays.map((o) => (
                   <Pressable key={o.id} onPress={onText} className="absolute h-8 justify-center overflow-hidden rounded-md border border-[#665276] bg-[#5a4766]/50 px-1.5" style={{ left: o.start * px, width: Math.max(24, (o.end - o.start) * px) }}><Text numberOfLines={1} className="text-[10px] text-foreground">{o.text}</Text></Pressable>
-                )) : <Pressable onPress={onText} className="h-8 w-[110px] justify-center rounded-md border border-dashed border-border px-2"><Text className="text-[10px] text-muted">+ {words("Add text")}</Text></Pressable>}</View>
-                <View className="h-9"><Pressable onPress={onVoice} className="h-8 w-[110px] justify-center rounded-md border border-dashed border-border px-2"><Text className="text-[10px] text-muted">+ {words("Voiceover")}</Text></Pressable></View>
+                )) : <Pressable onPress={onText} accessibilityRole="button" className="h-8 justify-center rounded-md bg-surface-2 px-2.5" style={{ width: Math.max(view / 2, total * px) }}><Text numberOfLines={1} className="text-[11px] font-semibold text-muted">{words("Tap to add text")}</Text></Pressable>}</View>
+                <View className="h-9"><Pressable onPress={onVoice} accessibilityRole="button" className="h-8 justify-center rounded-md bg-surface-2 px-2.5" style={{ width: Math.max(view / 2, total * px) }}><Text numberOfLines={1} className="text-[11px] font-semibold text-muted">{words("Tap to add your voice")}</Text></Pressable></View>
                 {studioLayers.length > 0 && <View className="h-9" style={{ width: total * px }}>{studioLayers.map((layer) => (
                   <Pressable key={layer.index} onPress={() => onLayer?.(layer.index)} className="absolute h-8 justify-center overflow-hidden rounded-md border border-[#8a6b36] bg-[#8a6b36]/40 px-1.5" style={{ left: Math.max(0, layer.t0) * px, width: Math.max(24, (Math.max(layer.t0 + 0.25, layer.t1) - layer.t0) * px) }}>
                     <Text numberOfLines={1} className="text-[10px] text-foreground">{words("Overlay")} {layer.index + 1}</Text>
                   </Pressable>
                 ))}</View>}
-                <View className="h-9"><Pressable onPress={onMusic} className="h-8 flex-row items-center gap-1 overflow-hidden rounded-md border border-[#476452] bg-[#476452]/40 px-2" style={{ width: Math.max(110, total * px) }}>
-                  {song ? <><Glyph name="Music" size={12} color="#9fc2a6" /><Text numberOfLines={1} className="text-[10px] text-foreground">{song}</Text></> : <Text className="text-[10px] text-muted">+ {words("Add music")}</Text>}
+                <View className="h-9"><Pressable onPress={onMusic} className={`h-8 flex-row items-center gap-1 overflow-hidden rounded-md px-2 ${song ? "border border-[#476452] bg-[#476452]/40" : "bg-surface-2"}`} style={{ width: Math.max(song ? 110 : view / 2, total * px) }}>
+                  {song ? <><Glyph name="Music" size={12} color="#9fc2a6" /><Text numberOfLines={1} className="text-[10px] text-foreground">{song}</Text></> : <Text numberOfLines={1} className="text-[11px] font-semibold text-muted">{words("Tap to add music")}</Text>}
                 </Pressable></View>
               </View>
             </ScrollView>
