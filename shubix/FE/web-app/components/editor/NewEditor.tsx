@@ -94,7 +94,7 @@ function LookMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
 function TopBar({ root, s }: { root: HTMLElement; s: EditorState }) {
   return (
     <header className="col-span-4 flex h-[60px] items-center gap-3.5 border-b border-foreground/8 px-6">
-      <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => press(root, "#tbback")} className="grid size-[38px] place-items-center rounded-[12px] bg-foreground/8 hover:bg-foreground/12"><Line d={I.close} size={16} /></button>
+      <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-[38px] place-items-center rounded-[12px] bg-foreground/8 hover:bg-foreground/12"><Line d={I.close} size={16} /></button>
       <Title root={root} title={s.title} />
       <span className="text-[12px] font-semibold text-muted">{s.saved}</span>
       <span className="flex-1" />
@@ -713,6 +713,25 @@ const PHONE_SHOT: [string, string, string][] = [
   ["crop", "Crop", "M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"], ["adjust", "Adjust", "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"],
   ["rev", "Reverse", "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4"], ["delete", "Delete", I.bin],
 ];
+/** ✕ at the top of the editor (board 37's popup): the Reel is a draft already; Leave goes, Keep editing stays */
+function LeaveAsk({ root }: { root: HTMLElement }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => { const on = () => setOpen(true); window.addEventListener("edx-leave", on); return () => window.removeEventListener("edx-leave", on); }, []);
+  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [open]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/50 lg:items-center" onClick={() => setOpen(false)}>
+      <div role="dialog" aria-modal="true" aria-labelledby="edxleaveh" onClick={(e) => e.stopPropagation()}
+        className="grid w-full max-w-[420px] gap-3 rounded-t-[22px] bg-background p-5 pb-7 shadow-[0_-18px_40px_rgba(0,0,0,.35)] [animation:sheetUp_.22s_ease-out] lg:rounded-[22px] lg:pb-5">
+        <h3 id="edxleaveh" className="m-0 font-display text-[17px] font-extrabold">Leave the editor?</h3>
+        <p className="m-0 text-[13px] text-muted">Your Reel is saved as a draft. Open it any time from My Reels.</p>
+        <button type="button" autoFocus onClick={() => setOpen(false)} className="h-11 rounded-[12px] bg-gold text-[14px] font-extrabold text-[#1a1405]">Keep editing</button>
+        <button type="button" onClick={() => { setOpen(false); press(root, "#tbback"); }} className="h-11 rounded-[12px] border border-foreground/15 text-[14px] font-bold">Leave</button>
+      </div>
+    </div>
+  );
+}
+
 /** Export's Format (boards 38 / Desk-14): Original (as edited) or a shape for where it is posted; set as the sheet opens */
 const FORMATS: [string, string, string][] = [["", "Original", "As edited"], ["9:16", "9:16", "Reels"], ["1:1", "1:1", "Post"], ["16:9", "16:9", "YouTube"]];
 function ExportFormat({ root }: { root: HTMLElement }) {
@@ -796,7 +815,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
   return (
     <div className="fixed inset-0 z-[75] flex flex-col bg-background text-foreground">
       <header className="flex h-[52px] flex-none items-center gap-2 px-3">
-        <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => press(root, "#tbback")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
+        <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
         <button type="button" onClick={() => press(root, "#tbaspbtn")} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold">{root.querySelector("#tbaspbtn")?.textContent?.trim().replace(/\s*▾?$/, "") || "Original"} ▾</button>
         <button type="button" aria-label="Export" title="Export" onClick={() => press(root, "#topexport")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-gold text-[#1a1405]"><Line d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" size={18} /></button>
@@ -942,7 +961,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     root.classList.add(...c);
     return () => root.classList.remove(...c);
   }, [root, phoneOn]);
-  if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} /><ExportFormat root={root} /></>, host);
+  if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} /><ExportFormat root={root} /><LeaveAsk root={root} /></>, host);
   if (!on || !host) return null;
   return createPortal(
     <Shell>
@@ -956,6 +975,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       <ShotMenu root={root} s={s} />
       <PictureBar root={root} />
       <ExportFormat root={root} />
+      <LeaveAsk root={root} />
     </Shell>,
     host,
   );

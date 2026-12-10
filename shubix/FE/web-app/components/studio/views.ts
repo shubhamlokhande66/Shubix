@@ -52,6 +52,16 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
   const S = () => (root as unknown as { __studio?: Studio }).__studio;
   // a plan tool on a lower plan: Pricing, the Reel saved first and Back opening it where it was (the editor, not the clips)
+  // a tool not in the plan (board 35's popup): say so; See plans goes to Pricing (the Reel kept), Not now stays
+  const planAsk = (name: string, feature: string) => {
+    if (root.querySelector(".planask")) return;
+    const d = document.createElement("div"); d.className = "askbg planask";
+    d.innerHTML = `<div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="planaskh"><h3 id="planaskh">This isn't in your current plan.</h3><p class="gt"></p><div class="askrow"><button type="button" class="${Button.primary}">See plans</button><button type="button" class="${Button.secondary}">Not now</button></div></div>`;
+    d.querySelector(".gt")!.textContent = name.replace(/\s*PRO$/i, "") + " is in a bigger plan. Everything else in the editor still works.";
+    const [go, no] = d.querySelectorAll("button"), done = () => d.remove();
+    go.onclick = () => { done(); toPricing(feature); }; no.onclick = done; d.onclick = (e) => { if (e.target === d) done(); };
+    root.appendChild(d); go.focus();
+  };
   const toPricing = (feature: string) => { const st = S(); if (st && st.toPricing) void st.toPricing("?feature=" + encodeURIComponent(feature)); else location.assign("/pricing?feature=" + encodeURIComponent(feature)); };
   const kf = $<HTMLDetailsElement>("kfbox");
   const view: StudioView = savedView();
@@ -188,7 +198,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (b) {
       const k = b.dataset.tool!;
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- plain DOM code, the pricing page is a full load
-      if (locked(k)) { toPricing(k); return; } // a Pro tool on a free plan
+      if (locked(k)) { planAsk(b.querySelector("span, b")?.textContent?.trim() || b.textContent?.trim() || "This tool", k); return; } // a tool in a bigger plan: asked first (board 35)
       if (k === "stickers") { tool = "text"; apply(); $("ovsticker")?.click(); return; }
       if (k === "filters") { tool = "look"; apply(); return; }
       // Shots, as on the phone: the clip under the playhead, selected (its tools are in the bar), not a panel of the same tools

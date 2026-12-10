@@ -8237,9 +8237,9 @@ function planGate(list){
     const top = list.reduce((a, x) => planRank(x.need) > planRank(a) ? x.need : a, 'creator');
     const d = document.createElement('div'); d.className = 'askbg';
     // as the design (frame 9): ✕, a crown, what it is, what is in it, Upgrade Now · Take them out
-    d.innerHTML = `<div class="ask lockpop" role="alertdialog" aria-modal="true" aria-labelledby="lkt"><button type="button" class="${Button.close} absolute top-3 right-3" aria-label="Close">✕</button><div class="lkcrown" aria-hidden="true">👑</div><h3 class="lkt" id="lkt"></h3><p class="gt"></p><ul class="gl"></ul><div class="askrow"><a class="${Button.primary}" href="/pricing">Upgrade Now</a><button type="button" class="${Button.secondary}">Take them out</button></div></div>`;
-    d.querySelector('.lkt').textContent = 'This is ' + (/^[AEIOU]/i.test(PLAN_NAME[top]) ? 'an ' : 'a ') + PLAN_NAME[top] + ' Feature';   // ("an Editor", "a Pro")
-    d.querySelector('.gt').textContent = 'Your Reel uses ' + PLAN_NAME[top] + ' features. Upgrade to export it as it is, or take them out and export now.';
+    d.innerHTML = `<div class="ask lockpop" role="alertdialog" aria-modal="true" aria-labelledby="lkt"><button type="button" class="${Button.close} absolute top-3 right-3" aria-label="Close">✕</button><div class="lkcrown" aria-hidden="true">👑</div><h3 class="lkt" id="lkt"></h3><p class="gt"></p><ul class="gl"></ul><div class="askrow"><button type="button" class="${Button.primary}">Take them out and export</button><a class="${Button.secondary}" href="/pricing">See plans</a></div></div>`;
+    d.querySelector('.lkt').textContent = 'Your Reel uses features your plan does not include';   // as board 38
+    d.querySelector('.gt').textContent = 'They are taken out when you export.';
     const ul = d.querySelector('.gl'); for(const x of list.slice(0, 8)){ const li = document.createElement('li'); li.textContent = x.name + ' · ' + PLAN_NAME[x.need]; ul.appendChild(li); }
     const [no, fix] = d.querySelectorAll('button'), done = v => { d.remove(); res(v); };
     no.onclick = () => done(false); fix.onclick = () => { list.forEach(x => x.fix()); done(true); }; d.onclick = e => { if(e.target === d) done(false); };

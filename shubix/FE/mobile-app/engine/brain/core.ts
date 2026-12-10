@@ -1105,7 +1105,8 @@ function applyVo(){   // (the name stays: everything that changes the sound call
   const lyVoiced = ES.layers.filter(L => L.vol > 0 && ES.lmedia[L.m] && ES.lmedia[L.m].pcm);
   const speech = ES.ttsClips.filter(c => c.pcm);
   const fxEv = EH.sfxEvents(), musShots = ES.edit.some(e => e.cs && e.cs.mus !== undefined && e.cs.mus !== 1);
-  const plain = !ES.vo && !shots.length && !speech.length && !lyVoiced.length && ES.au.mvol === 1 && !ES.au.mfin && !EH.musicOut() && !fxEv.length && !musShots;
+  const offs = (ES.au.moff || []).filter(r => r[1] > r[0]);   // the song's parts taken out (silent), as the website
+  const plain = !ES.vo && !shots.length && !speech.length && !lyVoiced.length && ES.au.mvol === 1 && !ES.au.mfin && !EH.musicOut() && !fxEv.length && !musShots && !offs.length;
   if(plain){ ES.buf = ES.baseBuf; ES.normGain = ES.baseNorm; return; }
   const B = ES.baseBuf, sr = B.sampleRate, N = B.length, v = EH.voPcm() || new Float32Array(0), vr = ES.vo ? ES.vo.sr : sr;
   // voice loudness: its speaking parts at about -14 dBFS
@@ -1139,8 +1140,8 @@ function applyVo(){   // (the name stays: everything that changes the sound call
   const fxa = new Float32Array(N);
   for(const ev of fxEv){ const y = EH.sfxSynth(ev.kind, sr), a = Math.round((ev.kind === 'riser' ? ev.at - y.length/sr : ev.at)*sr); for(let i=0;i<y.length;i++){ const j = a + i; if(j >= 0 && j < N) fxa[j] += y[i]*ES.au.sfxv; } }
   let mg = null;
-  if(musShots){ mg = new Float32Array(N); const k = Math.exp(-1/(0.12*sr)); let g = 1;
-    for(let i=0;i<N;i++){ const e = ES.edit[EH.segAt(i/sr)], tg = e && e.cs && e.cs.mus !== undefined ? e.cs.mus : 1; g = tg + (g - tg)*k; mg[i] = g; } }
+  if(musShots || offs.length){ mg = new Float32Array(N); const k = Math.exp(-1/((offs.length ? 0.02 : 0.12)*sr)); let g = 1;   // a part taken out: a quick 20 ms fade
+    let tg = 1; for(let i=0;i<N;i++){ if(!(i & 255)){ const t = i/sr, e = ES.edit[EH.segAt(t)]; tg = offs.some(r => t >= r[0] && t < r[1]) ? 0 : e && e.cs && e.cs.mus !== undefined ? e.cs.mus : 1; } g = tg + (g - tg)*k; mg[i] = g; } }
   let env = 1, lv = 0;
   for(let c=0;c<2;c++){ const src = B.getChannelData(Math.min(c, B.numberOfChannels-1)), d = mix.getChannelData(c); env = 1; lv = 0;
     for(let i=0;i<N;i++){
