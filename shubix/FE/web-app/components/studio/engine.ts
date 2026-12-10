@@ -2260,7 +2260,8 @@ dz.addEventListener('drop', e=>addVideos(e.dataTransfer.files));
 let aspect = '9:16';
 const SIZES = {'9:16':[1080,1920], '4:5':[1080,1350], '1:1':[1080,1080], '16:9':[1920,1080], '3:4':[1080,1440], '4:3':[1440,1080], '2:1':[1920,960], '2.35:1':[1920,816]};   // + CapCut's other formats   // Instagram / YouTube full HD
 $('aspect').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; aspect=b.dataset.a; root.dataset.asp = aspect; // the preview card takes this shape too
-  [...$('aspect').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); setCanvas(); if(edit.length && !playing && !recording) captureLoop(); });
+  [...$('aspect').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); setCanvas(); if(edit.length && !playing && !recording) captureLoop();
+  if(!$('xsheet').hidden) sheetPaint(); }); // Export's Format: its size line follows
 
 /* =============== STEP 3: AUTO-EDIT =============== */
 let edit = [], seed = 1, autoHookUsed = false, autoHookOff = false;   // autoFinish: the opening words

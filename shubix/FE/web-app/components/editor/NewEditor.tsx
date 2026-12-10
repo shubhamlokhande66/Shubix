@@ -713,6 +713,37 @@ const PHONE_SHOT: [string, string, string][] = [
   ["crop", "Crop", "M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"], ["adjust", "Adjust", "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"],
   ["rev", "Reverse", "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4"], ["delete", "Delete", I.bin],
 ];
+/** Export's Format (boards 38 / Desk-14): Original (as edited) or a shape for where it is posted; set as the sheet opens */
+const FORMATS: [string, string, string][] = [["", "Original", "As edited"], ["9:16", "9:16", "Reels"], ["1:1", "1:1", "Post"], ["16:9", "16:9", "YouTube"]];
+function ExportFormat({ root }: { root: HTMLElement }) {
+  const [box, setBox] = useState<HTMLElement | null>(null), [pick, setPick] = useState(""), orig = useRef("");
+  const now = () => root.querySelector<HTMLElement>('#aspect [aria-pressed="true"]')?.dataset.a ?? "9:16";
+  useEffect(() => {
+    const sheet = root.querySelector<HTMLElement>("#xsheet"), xsh = sheet?.querySelector(".xsh"), first = xsh?.querySelector(".xsh-l");
+    if (!sheet || !xsh || !first) return;
+    const d = document.createElement("div"); d.className = "grid gap-1.5"; d.dataset.neweditor = ""; xsh.insertBefore(d, first); setBox(d);
+    const seen = () => { if (!sheet.hidden && !orig.current) { orig.current = now(); setPick(""); } if (sheet.hidden) orig.current = ""; };
+    const mo = new MutationObserver(seen); mo.observe(sheet, { attributes: true, attributeFilter: ["hidden"] }); seen();
+    return () => { mo.disconnect(); d.remove(); setBox(null); };
+  }, [root]);
+  if (!box) return null;
+  const choose = (a: string) => { setPick(a); press(root, `#aspect [data-a="${a || orig.current || "9:16"}"]`); };
+  return createPortal(
+    <>
+      <p className="xsh-l">Format</p>
+      <div role="radiogroup" aria-label="Format" className="grid grid-cols-4 gap-2">
+        {FORMATS.map(([a, n, sub]) => (
+          <button key={n} type="button" role="radio" aria-checked={pick === a} onClick={() => choose(a)}
+            className="grid min-h-[50px] content-center justify-items-center gap-0.5 rounded-[12px] border border-foreground/12 bg-foreground/5 text-[13.5px] font-bold aria-checked:!border-gold aria-checked:!bg-gold/15 aria-checked:!text-gold aria-checked:shadow-[0_0_0_1px_rgba(212,168,67,.8)]">
+            {n}<small className="text-[10.5px] font-semibold text-muted">{sub}</small>
+          </button>
+        ))}
+      </div>
+    </>,
+    box,
+  );
+}
+
 function PhoneBar({ root, s }: { root: HTMLElement; s: EditorState }) {
   const [more, setMore] = useState(false), [using, setUsing] = useState("");
   useEffect(() => { if (!s.sheet && !s.tool) setUsing(""); }, [s.sheet, s.tool]);
@@ -902,11 +933,16 @@ export function NewEditor({ root }: { root: HTMLElement }) {
   // a phone: the studio's popups (tool sheets, the shot's) slide up over the phone editor; its own clip bar is ours here
   useLayoutEffect(() => {
     if (!phoneOn) return;
-    const c = ["[&_#clipbar]:!hidden", "[&_#s3]:![transform:none]", "before:!hidden", "[&_#panels]:!hidden"];   // (a transform there would keep the tool sheets under the editor; their own z is over it)
+    const c = ["[&_#clipbar]:!hidden", "[&_#s3]:![transform:none]", "before:!hidden", "[&_#panels]:!hidden",
+      // Export (board 38): a sheet from the bottom over the editor, no big preview, the choices compact
+      "[&_#xsheet]:!place-items-end", "[&_#xsheet]:!bg-black/50", "[&_#xprev]:!hidden",
+      "[&_#xsheet_.xsh]:!min-h-0", "[&_#xsheet_.xsh]:!max-h-[88vh]", "[&_#xsheet_.xsh]:!overflow-y-auto", "[&_#xsheet_.xsh]:!rounded-t-[22px]", "[&_#xsheet_.xsh]:!gap-2", "[&_#xsheet_.xsh]:!pt-4",
+      "[&_#xsheet_.xsh-l]:!m-0", "[&_#xsheet_.xsh-h]:!justify-between", "[&_#xshclose]:!order-none", "[&_#xshclose]:![background-image:none]", "[&_#xshclose]:!text-foreground", "[&_#xshclose]:!text-[15px]", "[&_#xshclose]:!size-8", "[&_#xsheet_.xtt_small]:!block", "[&_#xsheet_.xtt_small]:!text-[11.5px]", "[&_#xsheet_.xsh-l]:!text-[11px]", "[&_#xsheet_.xsh-h]:!order-none",
+      "[&_#xsheet_[role=radiogroup]>button]:!min-h-[50px]", "[&_#xsheet_.xsh_>div>button]:!min-h-[50px]", "[&_#xsheet_.xsh_>div>button]:!text-[13.5px]"];   // (a transform there would keep the tool sheets under the editor; their own z is over it)
     root.classList.add(...c);
     return () => root.classList.remove(...c);
   }, [root, phoneOn]);
-  if (phoneOn && host) return createPortal(<PhoneEditor root={root} s={s} />, host);
+  if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} /><ExportFormat root={root} /></>, host);
   if (!on || !host) return null;
   return createPortal(
     <Shell>
@@ -919,6 +955,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       <Timeline root={root} />
       <ShotMenu root={root} s={s} />
       <PictureBar root={root} />
+      <ExportFormat root={root} />
     </Shell>,
     host,
   );
