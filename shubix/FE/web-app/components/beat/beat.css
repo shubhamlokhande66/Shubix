@@ -16,7 +16,9 @@
 }
 html:has(.brs.bnew-on) { overflow: hidden !important; }
 .bx-aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: .7; }
-.bx-aurora i { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .55; animation: bxdrift 18s ease-in-out infinite alternate; }
+/* soft glows: a gradient edge, not a live blur (an animated blur(80px) kept iPhones busy every frame) */
+.bx-aurora i { position: absolute; border-radius: 50%; opacity: .55; animation: bxdrift 18s ease-in-out infinite alternate; will-change: transform; -webkit-mask-image: radial-gradient(circle, #000 0, rgba(0,0,0,.45) 38%, transparent 70%); mask-image: radial-gradient(circle, #000 0, rgba(0,0,0,.45) 38%, transparent 70%); }
+@media (max-width: 1023px) { .bx-aurora i { animation: none; will-change: auto; } .bx-top::before { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: var(--bx-bg) !important; } }
 .bx-aurora i:nth-child(1) { width: 520px; height: 520px; background: #5b3df5; left: -120px; top: -160px; }
 .bx-aurora i:nth-child(2) { width: 420px; height: 420px; background: #c2307a; right: -100px; top: 40px; animation-delay: -6s; }
 .bx-aurora i:nth-child(3) { width: 380px; height: 380px; background: #8a6a20; left: 40%; top: 300px; opacity: .35; animation-delay: -11s; }
