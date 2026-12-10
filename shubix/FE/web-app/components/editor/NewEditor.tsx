@@ -13,6 +13,7 @@ import { ClipPanel } from "./ClipPanel";
 import { ShotTiles } from "./ShotTiles";
 import { CaptionsPanel, TextPanel } from "./TextPanels";
 import { ToolPanel } from "./ToolPanel";
+import { AskSheet } from "./AskSheet";
 import { Live, press, studioOf, useEditorState, useWide, type EditorState } from "./studioLink";
 
 const Sign = ({ name, size = 18 }: { name: string; size?: number }) => (
@@ -1178,7 +1179,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     root.classList.add(...c);
     return () => root.classList.remove(...c);
   }, [root, phoneOn]);
-  if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} song={pick === "song" && !s.picked} unsong={() => setPick("")} /><ShotMenu root={root} s={s} /><ExportFormat root={root} /><LeaveAsk root={root} /></>, host);
+  if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} song={pick === "song" && !s.picked} unsong={() => setPick("")} /><ShotMenu root={root} s={s} /><ExportFormat root={root} /><LeaveAsk root={root} /><AskSheet root={root} /></>, host);
   if (!on || !host) return null;
   return createPortal(
     <Shell>
@@ -1193,6 +1194,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       <PictureBar root={root} />
       <ExportFormat root={root} />
       <LeaveAsk root={root} />
+      <AskSheet root={root} />
     </Shell>,
     host,
   );
