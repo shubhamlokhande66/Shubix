@@ -559,8 +559,13 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
       e.target?.dispatchEvent(new PointerEvent("pointerup", at));
       requestAnimationFrame(() => { if (root.classList.contains("shotpick")) place(); });
     };
-    box.addEventListener("contextmenu", open);
-    return () => box.removeEventListener("contextmenu", open);
+    // a phone: the selected shot tapped again (views.ts): the same menu, over the shot
+    const again = (e: Event) => {
+      const d = (e as CustomEvent<{ x: number; y: number; k: number }>).detail, t = lanesOf(root)?.tAt?.(d.x) ?? (studioOf(root) as MenuApi | undefined)?.now ?? 0;
+      setM({ x: Math.max(8, Math.min(d.x - 110, innerWidth - 228)), y: Math.max(8, Math.min(d.y - 250, innerHeight - 300)), hit: { kind: "shot", i: d.k }, replace: false, t });
+    };
+    box.addEventListener("contextmenu", open); root.addEventListener("edx-shotmenu", again);
+    return () => { box.removeEventListener("contextmenu", open); root.removeEventListener("edx-shotmenu", again); };
   }, [root, s.editing]);
   useEffect(() => {
     if (!m) return;
@@ -577,7 +582,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   const st = studioOf(root) as MenuApi | undefined;
   const sources = st?.sources ?? [], k = m.hit.i, locked = m.hit.kind === "shot" && !!st?.edit?.[parseInt(s.shotTitle.replace(/\D/g, ""), 10) - 1]?.lock;
   const into = async () => { const n = parseInt(s.shotTitle.replace(/\D/g, ""), 10) - 1, e = st?.edit?.[n]; if (e && st?.segAt?.(st.now ?? 0) !== n) await st?.kfSeek?.(e.start + 0.05); };
-  const tool = (act: string) => { press(root, `#shottoolgrid [data-st="${act}"]`); setM(null); };
+  const tool = (act: string) => { root.dataset.edxUsing = act; press(root, `#shottoolgrid [data-st="${act}"]`); setM(null); };
   // copy: right after the original (the same length), as far as the Reel goes
   const after = (a: number, b: number) => { const D = st?.dur ?? b, len = b - a, t0 = Math.min(b, Math.max(0, D - len)); return [t0, Math.min(D, t0 + len)]; };
   function del() { setM(null); deleteIt(root, m!.hit); }
@@ -764,37 +769,27 @@ function ExportFormat({ root }: { root: HTMLElement }) {
 }
 
 function PhoneBar({ root, s }: { root: HTMLElement; s: EditorState }) {
-  const [more, setMore] = useState(false), [using, setUsing] = useState("");
+  const [using, setUsing] = useState("");
   useEffect(() => { if (!s.sheet && !s.tool) setUsing(""); }, [s.sheet, s.tool]);
   const item = "relative grid w-[58px] flex-none justify-items-center gap-1 rounded-[12px] py-1.5 text-[10px] font-bold disabled:opacity-30 aria-pressed:bg-gold aria-pressed:text-[#1a1405]";
   // the shot's tools: the studio's own phone bar (#clipbar), so its popups open as before
-  const cb = (k: string) => { setMore(false); setUsing(k); root.dataset.edxUsing = k; if (!press(root, `#clipbar [data-cb="${k}"]`)) press(root, `#shottoolgrid [data-st="${k}"]`); };
+  const cb = (k: string) => { setUsing(k); root.dataset.edxUsing = k; if (!press(root, `#clipbar [data-cb="${k}"]`)) press(root, `#shottoolgrid [data-st="${k}"]`); };
   if (s.picked) {
     const shown = new Set(PHONE_SHOT.map(([k]) => k)), rest = s.shotTools.filter((t) => !shown.has(t.act) && t.act !== "extract");
     return (
       <>
         <nav aria-label={s.shotTitle + " tools"} className="flex h-[64px] flex-none items-center gap-0.5 overflow-x-auto border-t border-foreground/8 px-1 [scrollbar-width:none]">
           <button type="button" aria-label="Back to the tools" title="Back to the tools" onClick={() => press(root, '#clipbar [data-cb="close"]')} className="grid size-10 flex-none place-items-center rounded-[12px] bg-foreground/8"><Line d="M15 18l-6-6 6-6" size={18} /></button>
-          {PHONE_SHOT.map(([k, n, d]) => (
+          {/* every tool of the shot in this row (scroll it), as VN: the usual four, Delete fifth (no scroll to find it), then the rest; no More */}
+          {[...PHONE_SHOT.filter(([k]) => k !== "delete").slice(0, 4), ...PHONE_SHOT.filter(([k]) => k === "delete"), ...PHONE_SHOT.filter(([k]) => k !== "delete").slice(4)].map(([k, n, d]) => (
             <button key={k} type="button" aria-pressed={using === k} onClick={() => cb(k)} disabled={s.shotTools.find((t) => t.act === k)?.off}
               className={`${item} ${k === "delete" ? "text-danger" : ""}`}><Line d={d} size={19} /><span>{n}</span></button>
           ))}
-          <button type="button" onClick={() => setMore(true)} className={item}><Line d="M5 12h.01M12 12h.01M19 12h.01" size={19} /><span>More</span></button>
+          {rest.filter((t) => t.act !== "delete").map((t) => (
+            <button key={t.act} type="button" aria-pressed={using === t.act} onClick={() => cb(t.act)} disabled={t.off}
+              className={item}><Sign name={t.name} size={19} /><span className="max-w-[56px] truncate">{t.name}</span></button>
+          ))}
         </nav>
-        {more && (
-          <div className="fixed inset-0 z-[88] flex flex-col justify-end bg-black/40" onClick={() => setMore(false)}>
-            <div role="dialog" aria-label="More for this shot" onClick={(e) => e.stopPropagation()} className="max-h-[60vh] overflow-y-auto rounded-t-[20px] bg-background p-4 pb-6">
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-foreground/20" />
-              <h3 className="m-0 mb-3 font-display text-[15px] font-extrabold">More for {s.shotTitle}</h3>
-              <div className="grid grid-cols-4 gap-2">
-                {rest.map((t) => (
-                  <button key={t.act} type="button" disabled={t.off} onClick={() => cb(t.act)}
-                    className="grid min-h-[64px] place-items-center gap-1 rounded-[12px] bg-foreground/6 p-2 text-[11px] font-bold disabled:opacity-30"><Sign name={t.name} size={18} /><span className="text-center leading-tight">{t.name}</span></button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
       </>
     );
   }
@@ -896,7 +891,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         </div>
       ) : (
         <>
-          <div className="h-[34%] min-h-[180px] flex-none overflow-y-auto overflow-x-hidden border-t border-foreground/8">
+          <div className="max-h-[50%] flex-none overflow-y-auto overflow-x-hidden border-t border-foreground/8">{/* as tall as its tracks: the song is never under the tools */}
             <Live root={root} sel="#timelinecard .lanesbox, .lanesbox" add="!m-0 !border-0 !bg-transparent !p-0" className="min-w-0" />
           </div>
           <PhoneBar root={root} s={s} />
@@ -1005,7 +1000,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     root.classList.add(...c);
     return () => root.classList.remove(...c);
   }, [root, phoneOn]);
-  if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} /><ExportFormat root={root} /><LeaveAsk root={root} /></>, host);
+  if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} /><ShotMenu root={root} s={s} /><ExportFormat root={root} /><LeaveAsk root={root} /></>, host);
   if (!on || !host) return null;
   return createPortal(
     <Shell>

@@ -24,7 +24,7 @@ import { TEXT_TEMPLATES } from "@mobile/core/lib/text-templates";
 import { STICKERS as SHAPES } from "@mobile/core/lib/stickers";
 import { SFX_REC } from "@mobile/core/lib/sfx-recorded";
 import Svg, { Path } from "react-native-svg";
-import { Choices, DOCK, LeaveAsk, MoreTools, PHONE_SHOT, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
+import { Choices, DOCK, LeaveAsk, MoreTools, PHONE_SHOT, ShotMenu, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
 
 type Overlay = ReelProject["overlays"][number];
 const FILTERS = ["Original", "Golden", "Film", "Noir", "Soft", "Vivid", "Cinematic", "Warm", "Cool", "Teal & Orange", "Sepia", "Matte", "High Contrast", "Faded", "Vintage", "Pastel", "Cyberpunk", "Dreamy", "Black & White", "Soft Focus", "Color Pop", "Muted", "Sunset", "Arctic"];
@@ -172,6 +172,14 @@ function parseBulkVisualCommand(prompt: string): BulkVisualCommand | null {
 
 /** The editor (the website's studio editor on a phone): the Reel saved on this phone, played shot by shot with its
  * song; the timeline and the tools change it, every change is kept (undo), and it saves itself as it goes. */
+/** a shot's row (as the website's phone editor and VN): every tool of the shot, the usual four, Delete fifth, then the rest; no More */
+const SHOT_ROW = [
+  ...PHONE_SHOT.filter((t) => t.key !== "more" && t.key !== "delete").slice(0, 4),
+  ...PHONE_SHOT.filter((t) => t.key === "delete"),
+  ...PHONE_SHOT.filter((t) => t.key !== "more" && t.key !== "delete").slice(4),
+  ...SHOT_TOOLS.filter((t) => !PHONE_SHOT.some((x) => x.key === t.key) && t.key !== "extract" && t.key !== "delete").map((t) => ({ key: t.key, name: t.name, glyph: t.name })),
+];
+
 export default function EditorScreen() {
   const { id, made, broll } = useLocalSearchParams<{ id: string; made?: string; broll?: string }>(), words = useStudioText(), look = useColors(), locked = useLocked();
   const [p, setP] = useState<ReelProject | null>(null), [selected, setSelected] = useState(0), [playing, setPlaying] = useState(false), [local, setLocal] = useState(0);
@@ -237,7 +245,7 @@ export default function EditorScreen() {
   }, [p]);
   const back = useCallback(() => { setPlaying(false); router.back(); }, []);
   const [leaving, setLeaving] = useState(false);
-  const [picked, setPicked] = useState(false), [more, setMore] = useState(false);
+  const [picked, setPicked] = useState(false), [more, setMore] = useState(false), [shotMenu, setShotMenu] = useState(false);
   const [stageBox, setStageBox] = useState<{ w: number; h: number } | null>(null);
   // Android's back: a tool open is cancelled (its ✕), else Leave the editor? as the ✕ at the top
   const backPress = useRef<() => void>(() => {});
@@ -1147,8 +1155,8 @@ export default function EditorScreen() {
       {tool ? (
         <View style={{ height: "46%" }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
       ) : (<>
-        <ScrollView style={{ height: "34%", flexGrow: 0 }} className="border-t border-border" contentContainerClassName="pb-3" showsVerticalScrollIndicator={false}>
-          <Timeline clips={clips} selected={selected} overlays={p.overlays} studioLayers={studioLayers} onLayer={(index) => { setStudioLayerIndex(index); setTool({ key: "layers", name: "Layers" }); }} song={p.audioName} now={now} playing={playing} onSelect={(i) => { go(i); setPicked(true); }} onSeek={seek} onTrim={trimTimelineClip} onMove={moveTimelineClip} onAddClip={() => void addClips()} onText={() => setTool({ key: "text", name: "Text" })} onVoice={() => use("voice", "Voice")} onMusic={() => setTool({ key: "music", name: "Music" })} />
+        <ScrollView style={{ maxHeight: "50%", flexGrow: 0, flexShrink: 0 }} className="border-t border-border" contentContainerClassName="pb-3" showsVerticalScrollIndicator={false}>
+          <Timeline clips={clips} selected={selected} overlays={p.overlays} studioLayers={studioLayers} onLayer={(index) => { setStudioLayerIndex(index); setTool({ key: "layers", name: "Layers" }); }} song={p.audioName} now={now} playing={playing} onSelect={(i) => { if (picked && i === selected) return setShotMenu(true); go(i); setPicked(true); }} onSeek={seek} onTrim={trimTimelineClip} onMove={moveTimelineClip} onAddClip={() => void addClips()} onText={() => setTool({ key: "text", name: "Text" })} onVoice={() => use("voice", "Voice")} onMusic={() => setTool({ key: "music", name: "Music" })} />
           <View className="mt-3 flex-row items-center justify-between px-4">
             <Text className="text-[13px] font-semibold text-foreground">{words("Shot")} {String(selected + 1).padStart(2, "0")} · {clip ? clipDuration(clip).toFixed(1) : "0.0"} s</Text>
 
@@ -1161,9 +1169,10 @@ export default function EditorScreen() {
         {/* the tools' bar (the website's phone editor): Ask Shubix and every tool; a shot tapped: its own tools, ‹ back */}
         <View className="border-t border-border py-1">
           {picked
-            ? <ToolRow onBack={() => setPicked(false)} items={PHONE_SHOT} onPress={(k) => { if (k === "more") return setMore(true); use(k, SHOT_TOOLS.find((x) => x.key === k)?.name ?? k); }} />
+            ? <ToolRow onBack={() => setPicked(false)} items={SHOT_ROW} onPress={(k) => use(k, SHOT_TOOLS.find((x) => x.key === k)?.name ?? k)} />
             : <ToolRow items={[{ key: "ask", name: "Ask Shubix", icon: "sparkle", accent: true }, ...DOCK.map((t) => ({ ...t, tag: locked?.(t.key) ? locked(t.key).toUpperCase() : undefined }))]} onPress={(k) => { if (k === "ask") return setTool({ key: "ask", name: "Ask Shubix" }); use(k, DOCK.find((x) => x.key === k)?.name ?? k); }} />}
         </View>
+        <ShotMenu open={shotMenu} onPick={(k, n) => { setShotMenu(false); use(k, n); }} onClose={() => setShotMenu(false)} />
         <MoreTools open={more} title={`${words("Shot")} ${selected + 1}`} items={SHOT_TOOLS.filter((t) => !PHONE_SHOT.some((x) => x.key === t.key) && t.key !== "extract")} onPick={(k, n) => { setMore(false); use(k, n); }} onClose={() => setMore(false)} />
       </>)}
       <ExportScreen reel={exporting} onClose={() => setExporting(null)} />

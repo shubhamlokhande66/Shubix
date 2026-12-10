@@ -567,7 +567,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       g.save(); g.translate(x, cy - (s * dpr) / 2); g.scale((s * dpr) / 24, (s * dpr) / 24);
       g.strokeStyle = col; g.lineWidth = 1.8; g.lineCap = "round"; g.lineJoin = "round"; g.stroke(new Path2D(d)); g.restore();
     };
-    const SIGN_OF: Record<string, string> = { Effects: "Effect", Video: "Shots", Text: "Text", Voice: "Voice", Music: "Music" };
+    const SIGN_OF: Record<string, string> = { Effects: "Effect", Video: "Shots", Photo: "Media", Text: "Text", Voice: "Voice", Music: "Music" };
     // a track's head: its sign and name, and a round + on a computer (a tap there adds to that track: see laneTap)
     const label = (s: string, h: number, _sign = "") => {
       const my = y + h / 2;
@@ -905,7 +905,9 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       if (songSel >= 0) { if (sel >= 0) selectClip(-1, false); if (st.ovSel >= 0) st.ovSelect(-1); if ((st.layerSel ?? -1) >= 0) void st.layerSelect?.(-1); lanesKey = ""; }
       // the new editor on a computer (.edx, the Beat Sync boards): a click selects the shot, its settings are on the right; no popup, a second click too
       if (k >= 0 && root.classList.contains("edx") && wide()) { if (sel !== k) selectClip(k, false); }
-      else if (k >= 0 && phone() && !hit) { if (sel !== k) selectClip(k, false); else openShot(k, shotTab, e.clientX); } // a phone: tap = select, again = its picker
+      // a phone: tap = select; again = the new editor's small menu on the shot (board BS-Phone 5: Replace, Keyframe, Lock,
+      // Duplicate, Delete, as a right-click on a computer), the old editor's picker
+      else if (k >= 0 && phone() && !hit) { if (sel !== k) selectClip(k, false); else if (root.classList.contains("edx")) root.dispatchEvent(new CustomEvent("edx-shotmenu", { detail: { x: e.clientX, y: e.clientY, k } })); else openShot(k, shotTab, e.clientX); }
       else if (k >= 0) { if (phone()) selectClip(k, false); openShot(k, hit ? hit.tab : shotTab, e.clientX); }
       else if (vn()) { if (sel >= 0) selectClip(-1); if (st.ovSel >= 0) st.ovSelect(-1); } // VN: a tap beside the clips lets go
       else void st.kfSeek(Math.max(0, Math.min(st.dur - 0.01, tAt(e.clientX))));
