@@ -799,13 +799,15 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   const plusAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn()) return false;
     const bx = xOf(st.dur) + 10; return yy >= VTOP && yy <= VTOP + vidH() && x >= bx && x <= bx + vidH(); };
   // the playhead: on a computer drag its line, or press and drag on the time ruler, and it follows (the picture with it)
-  let head = false;
+  let head = false, lineHeld: { x: number; id: number } | null = null;
   const headAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(); if (!st || x < r.left + labW()) return false;
     return y - r.top < RUL || Math.abs(x - xOf(st.now)) < (vn() ? 16 : 9); };
   const onLine = (x: number) => { const st = S(); return !!st && Math.abs(x - xOf(st.now)) < (vn() ? 16 : 9); };   // the line itself: over any bar too
   lanes.addEventListener("pointerdown", (e) => {
     const st = S(); if (!st || !st.dur) return;
-    if (e.button === 0 && e.isPrimary && headAt(e.clientX, e.clientY) && (onLine(e.clientX) || (!ovAt(e.clientX, e.clientY) && !lyAt(e.clientX, e.clientY)))) {
+    lineHeld = null;
+    if (vn() && e.isPrimary && e.clientY - lanes.getBoundingClientRect().top >= RUL && onLine(e.clientX)) lineHeld = { x: e.clientX, id: e.pointerId };
+    else if (e.button === 0 && e.isPrimary && headAt(e.clientX, e.clientY) && (onLine(e.clientX) || (!ovAt(e.clientX, e.clientY) && !lyAt(e.clientX, e.clientY)))) {
       cancelAnimationFrame(glide); try { lanes.setPointerCapture(e.pointerId); } catch { /* gone */ } pts.clear(); pts.set(e.pointerId, e.clientX); head = true; if (vn()) { centre(); lineDrag = true; } scrub(tAt(e.clientX)); return; }
     cancelAnimationFrame(glide);
     if (e.isPrimary) { pts.clear(); pinch = null; } // a new gesture: nothing left over from one that never ended
@@ -828,6 +830,11 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (!pts.has(e.pointerId)) { const bh = ovAt(e.clientX, e.clientY) ?? lyAt(e.clientX, e.clientY); lanes.style.cursor = (onLine(e.clientX) || !bh) && headAt(e.clientX, e.clientY) ? "col-resize" : edgeAt(e.clientX, e.clientY) >= 0 || leftEdgeAt(e.clientX, e.clientY) || rightEdgeAt(e.clientX, e.clientY) || (bh && bh.part !== "body") ? "ew-resize" : bh ? "grab" : hitAt(e.clientX, e.clientY) || songAt(e.clientX, e.clientY) >= 0 ? "pointer" : "default"; const t = infoAt(e.clientX, e.clientY); if (lanes.title !== t) lanes.title = t; return; }
     pts.set(e.pointerId, e.clientX);
     const st = S(); if (!st) return;
+    if (lineHeld && lineHeld.id === e.pointerId && pts.size === 1 && Math.abs(e.clientX - lineHeld.x) > 6) {
+      // the finger took the line: it follows from here (nothing else of this touch goes on)
+      lineHeld = null; if (press) { clearTimeout(press.tm); press = null; } pan = null; move = null; ovDrag = null; trim = null; cancelAnimationFrame(glide);
+      centre(); lineDrag = true; head = true;
+    }
     if (head) { const r = lanes.getBoundingClientRect(), by = e.clientX < r.left + labW() + 20 ? -1 : e.clientX > r.right - 20 ? 1 : 0;
       if (by) { t0 = Math.max(0, t0 + by * span() * 0.02); fix(); } scrub(tAt(e.clientX)); return; }
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.tm); press = null; }
@@ -858,6 +865,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   }, sig);
   const up = (e: PointerEvent) => {
     if (!pts.delete(e.pointerId)) return;
+    lineHeld = null;
     if (head) { head = false; lineDrag = false; lanesKey = ""; return; }
     const st = S();
     if (press) { clearTimeout(press.tm); press = null; }
