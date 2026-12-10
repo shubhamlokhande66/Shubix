@@ -957,7 +957,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
           <PhoneKeep name={s.tool ? DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "" : (PHONE_SHOT.find(([k]) => k === root.dataset.edxUsing)?.[1] ?? s.shotTools.find((t) => t.act === root.dataset.edxUsing)?.name ?? s.shotTitle)}
             onX={() => (s.tool ? toolKeep(root, false) : popKeep(root, s.sheet, false))} onOk={() => (s.tool ? toolKeep(root, true) : popKeep(root, s.sheet, true))} />
           <div className="order-first min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
-            {s.tool ? <Panel root={root} s={s} /> : s.sheet === "shot" && root.dataset.edxUsing === "sp" ? <SpeedPanel root={root} /> : <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />}
+            {s.tool ? <Panel root={root} s={s} /> : s.sheet === "shot" && root.dataset.edxUsing === "sp" ? <><SpeedPanel root={root} /><div hidden><Live key="shot-hidden" root={root} sel="#shotsheet" className="hidden" add={SHEET_BARE} /></div></> : <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />}
           </div>
         </div>
       ) : (
