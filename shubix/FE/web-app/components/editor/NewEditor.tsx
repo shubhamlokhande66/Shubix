@@ -971,7 +971,27 @@ function PhoneTips({ box }: { box: RefObject<HTMLDivElement | null> }) {
   );
 }
 
-function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
+/** board 26: the song tapped on a phone: its tools in the bottom row */
+const SONG_TOOLS: [string, string, string][] = [
+  ["vol", "Volume", "M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12"],
+  ["fade", "Fade", "M3 20L12 5l9 15"],
+  ["beats", "Beats", "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"],
+  ["change", "Change", "M4 8h13l-3-3M20 16H7l3 3"],
+  ["part", "Part", "M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
+];
+const SONG_IDS = ["mvol", "mfin", "mfout"];
+function songSet(root: HTMLElement, vals: string[]) {
+  SONG_IDS.forEach((id, i) => { const r = root.querySelector<HTMLInputElement>("#" + id); if (!r || r.value === vals[i]) return; r.value = vals[i]; r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); });
+}
+
+function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorState; song: boolean; unsong: () => void }) {
+  // the song's Volume / Fade panel: what it was when opened, for ✕
+  const [songOpen, setSongOpen] = useState<string[] | null>(null);
+  const songTool = (k: string) => {
+    if (k === "change" || k === "part") { press(root, '[data-open-step="s1"]'); return; }
+    if (k === "beats") { press(root, '#dock .tool[data-tool="music"]'); return; }
+    setSongOpen(SONG_IDS.map((id) => root.querySelector<HTMLInputElement>("#" + id)?.value ?? ""));
+  };
   const tl = useRef<HTMLDivElement>(null);
   const [ins, setIns] = useState<"music" | "sound" | null>(null);
   useEffect(() => {
@@ -1000,13 +1020,13 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
   return (
     // 100dvh and the safe area: Safari's bars (top and the floating bottom one) never cover the tools
     <div className="fixed inset-x-0 top-0 z-[75] flex h-[100dvh] flex-col bg-background pb-[env(safe-area-inset-bottom)] text-foreground">
-      <header hidden={shape !== null || !!ins || !!speed.sp || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
+      <header hidden={shape !== null || !!ins || !!songOpen || !!speed.sp || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
         <button type="button" aria-haspopup="true" aria-expanded={shape !== null} onClick={() => { if (s.tool) toolKeep(root, false); setShape((v) => (v === null ? shapeNow(root) : v)); }} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold aria-expanded:bg-gold aria-expanded:text-[#1a1405]">{shapeNow(root)} ▾</button>
         <button type="button" onClick={() => press(root, "#topexport")} className="h-9 flex-none rounded-[11px] bg-gold px-3.5 text-[13.5px] font-extrabold text-[#1a1405]">Export</button>
       </header>
-      <div ref={stage} className={`relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${shape !== null || ins || speed.sp || s.tool || s.sheet ? "min-h-0 flex-1" : "h-1/2 flex-none"}`}>{/* as VN: the picture has half the screen; a tool open: the room left */}
+      <div ref={stage} className={`relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${shape !== null || ins || songOpen || speed.sp || s.tool || s.sheet ? "min-h-0 flex-1" : "h-1/2 flex-none"}`}>{/* as VN: the picture has half the screen; a tool open: the room left */}
         <div className="relative" style={fit ? { width: fit[0], height: fit[1] } : { height: "100%", aspectRatio: "9 / 16" }}>
           <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
             add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
@@ -1030,7 +1050,12 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         <button type="button" aria-label="Redo" title="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={15} /></button>
         <button type="button" aria-label="Full screen" title="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={15} /></button>
       </div>
-      {ins && !s.tool && !s.sheet ? (
+      {songOpen && !s.tool && !s.sheet ? (
+        <div className="flex h-[42%] flex-none flex-col border-t border-foreground/8">
+          <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-3 pt-3 pb-3"><SongPanel root={root} /></div>
+          <PhoneKeep name="Music" onX={() => { songSet(root, songOpen); setSongOpen(null); }} onOk={() => setSongOpen(null)} />
+        </div>
+      ) : ins && !s.tool && !s.sheet ? (
         <InsertSheet root={root} k={ins} close={() => setIns(null)} />
       ) : speed.sp && !s.tool && !s.sheet ? (
         <div className="flex h-[42%] flex-none flex-col border-t border-foreground/8">
@@ -1060,7 +1085,15 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
           <div ref={tl} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t border-foreground/8">{/* as tall as its tracks, scrolls when the screen is short: the song is never under the tools */}
             <Live root={root} sel="#timelinecard .lanesbox, .lanesbox" add="!m-0 !border-0 !bg-transparent !p-0" className="min-w-0" />
           </div>
-          <PhoneBar root={root} s={s} />
+          {song && !s.picked ? (
+            <nav aria-label="Song tools" className="flex h-[72px] flex-none items-center gap-0.5 overflow-x-auto border-t border-foreground/8 px-1 [scrollbar-width:none]">
+              <button type="button" aria-label="Back to the tools" title="Back to the tools" onClick={unsong} className="grid size-10 flex-none place-items-center rounded-[12px] bg-foreground/8"><Line d="M15 18l-6-6 6-6" size={18} /></button>
+              <i aria-hidden="true" className="mx-1 h-9 w-px flex-none bg-foreground/15" />
+              {SONG_TOOLS.map(([k, n, d]) => (
+                <button key={k} type="button" onClick={() => songTool(k)} className="grid w-[62px] flex-none justify-items-center gap-1 rounded-[12px] py-1 text-foreground"><Line d={d} size={24} /><span className="text-[11px] font-semibold text-muted">{n}</span></button>
+              ))}
+            </nav>
+          ) : <PhoneBar root={root} s={s} />}
           <PhoneTips box={tl} />
         </>
       )}
@@ -1127,7 +1160,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
   const [pick, setPick] = useState<"" | "song" | "photo">("");
   useEffect(() => {
     const box = root.querySelector<HTMLElement>(".lanesbox");
-    if (!on || !box) return;
+    if ((!on && !phoneOn) || !box) return;
     let at: [number, number] | null = null;
     const down = (e: PointerEvent) => { at = e.button === 0 ? [e.clientX, e.clientY] : null; };
     const up = (e: PointerEvent) => {
@@ -1138,7 +1171,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     const menu = (e: MouseEvent) => { const h = lanesOf(root)?.hit(e.clientX, e.clientY); setPick(h?.kind === "music" ? "song" : h?.kind === "photo" ? "photo" : ""); };
     box.addEventListener("pointerdown", down, true); box.addEventListener("pointerup", up, true); box.addEventListener("contextmenu", menu);
     return () => { box.removeEventListener("pointerdown", down, true); box.removeEventListener("pointerup", up, true); box.removeEventListener("contextmenu", menu); };
-  }, [root, on]);
+  }, [root, on, phoneOn]);
   useShotKeys(root, on);
   useEditKeys(root, on);
   // while it is open: no shade from the studio's popups behind it (they open in the right column here)
@@ -1167,7 +1200,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     root.classList.add(...c);
     return () => root.classList.remove(...c);
   }, [root, phoneOn]);
-  if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} /><ShotMenu root={root} s={s} /><ExportFormat root={root} /><LeaveAsk root={root} /></>, host);
+  if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} song={pick === "song" && !s.picked} unsong={() => setPick("")} /><ShotMenu root={root} s={s} /><ExportFormat root={root} /><LeaveAsk root={root} /></>, host);
   if (!on || !host) return null;
   return createPortal(
     <Shell>
