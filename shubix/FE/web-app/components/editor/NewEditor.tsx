@@ -1218,7 +1218,9 @@ export function NewEditor({ root }: { root: HTMLElement }) {
   // a phone: the studio's popups (tool sheets, the shot's) slide up over the phone editor; its own clip bar is ours here
   useLayoutEffect(() => {
     if (!phoneOn) return;
-    const c = ["[&_#clipbar]:!hidden", "[&_#s3]:![transform:none]", "before:!hidden", "[&_#panels]:!hidden",
+    const c = ["[&_#clipbar]:!hidden",
+      // the studio's popups show only once they are in the phone editor's panel (Volume flashed in its old place for a moment)
+      "[&_#ctpop:not([data-neweditor]_*)]:!invisible", "[&_#shotsheet:not([data-neweditor]_*)]:!invisible", "[&_#s3]:![transform:none]", "before:!hidden", "[&_#panels]:!hidden",
       // Export (board 38): a sheet from the bottom over the editor, no big preview, the choices compact
       "[&_#xsheet]:!place-items-end", "[&_#xsheet]:!bg-black/50", "[&_#xprev]:!hidden",
       "[&_#xsheet_.xsh]:!min-h-0", "[&_#xsheet_.xsh]:!max-h-[88vh]", "[&_#xsheet_.xsh]:!overflow-y-auto", "[&_#xsheet_.xsh]:!rounded-t-[22px]", "[&_#xsheet_.xsh]:!gap-2", "[&_#xsheet_.xsh]:!pt-4",
