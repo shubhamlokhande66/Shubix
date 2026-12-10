@@ -108,19 +108,20 @@ function Chat({ root, s, place, close }: ChatProps) {
   );
 }
 
-function Screen({ title, onBack, back, step, credits, side, foot, chat, children }: { title: string; onBack: () => void; back?: string; step: number | null; credits?: number | null; side?: ReactNode; foot?: ReactNode; chat?: ReactNode; children: ReactNode }) {
+function Screen({ title, heading, onBack, back, step, credits, side, foot, chat, children }: { title: string; heading?: string; onBack: () => void; back?: string; step: number | null; credits?: number | null; side?: ReactNode; foot?: ReactNode; chat?: ReactNode; children: ReactNode }) {
   return (
     <section className="bx-screen">
       <header className="bx-top">
         <button type="button" className="bx-bk" onClick={onBack} aria-label={back ? "Cancel" : "Back"}>{back ?? Ic.back}</button>
-        <b className="bx-title">{title}</b>
+        {/* a phone: the screen's own name on top (boards BS-Phone), a computer: Beat Reel and the steps */}
+        <b className="bx-title">{heading ? <><span className="bx-tphone">{heading}</span><span className="bx-tdesk">{title}</span></> : title}</b>
         <span className="bx-grow" />
         {step !== null && <Steps at={step} />}
         <span className="bx-grow" />
         {credits != null && <span className="bx-badge">{plural(credits, "credit")}</span>}
       </header>
       <div className="bx-body">
-        <div className="bx-main">{children}</div>
+        <div className="bx-main">{step !== null && <div className="bx-dots" aria-hidden="true">{BEAT_STEPS.map((k, i) => <i key={k} className={i <= step ? "on" : ""} />)}</div>}{children}</div>
         {side && <aside className="bx-side" hidden={!!chat}>{side}</aside>}
         {chat}
       </div>
@@ -131,7 +132,9 @@ function Screen({ title, onBack, back, step, credits, side, foot, chat, children
 
 function StartScreen({ root, credits }: { root: HTMLElement; credits: number | null }) {
   return (
-    <Screen title="Beat Reel" onBack={() => press(root, "#fback")} step={null} credits={credits}>
+    // a phone: Let's start at the bottom (board BS-Phone 1); a computer: under the list (BS-Desk 1)
+    <Screen title="Beat Reel" onBack={() => press(root, "#fback")} step={null} credits={credits}
+      foot={<button type="button" className="bx-btn gold lg" onClick={() => press(root, "#fintro [data-fnext], [data-fnext]")}>Let&apos;s start</button>}>
       <div className="bx-start">
         <div className="bx-hero" aria-hidden="true">
           <div className="bx-reel r1"><i className="s1" /></div>
@@ -215,7 +218,7 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
   const dropIn = s.drop != null && s.partLen > 0 && s.drop >= s.partStart && s.drop <= s.partStart + s.partLen;
   const next = <button type="button" className={"bx-btn lg " + (ready ? "gold" : "off")} disabled={!ready} onClick={() => press(root, "#fchnext")}>Next: your clips</button>;
   return (
-    <Screen title="Beat Reel" onBack={() => press(root, "#fback")} step={0} credits={s.ai.balance}
+    <Screen title="Beat Reel" heading="Your song" onBack={() => press(root, "#fback")} step={0} credits={s.ai.balance}
       side={<><p className="bx-eyebrow">{ready ? "Reel length" : "Next"}</p><p className="bx-muted">{ready ? (s.auto ? "✦ Auto is on: the song plays as long as your clips." : "Auto is off: pick how long the Reel is.") : "Add a song first. Shubix finds its beats and picks the best part."}</p><span className="bx-grow" /><div className="bx-sidebtn">{next}</div></>}
       foot={next} chat={chat && <Chat root={root} s={s} place="song" close={() => setChat(null)} />}>
       <h2 className="bx-h">Your song</h2>
@@ -269,15 +272,15 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
   const pickTab = (t: typeof tab) => { if (t !== tab) press(root, `#ftabs [data-ft="${t}"]`); };
   const what = tab === "photos" ? { add: "Add your photos", more: "+ Add more", one: "clip" } : tab === "mix" ? { add: "Add your videos and photos", more: "+ Add more", one: "clip" } : { add: "Add your videos", more: "+ Add more", one: "clip" };
   const cost = s.ai.cost, balance = s.ai.balance ?? 0;
-  const make = <button type="button" className={"bx-btn lg " + (has ? "gold" : "off")} disabled={!has} onClick={() => { root.dataset.how = how; press(root, "#fgen"); }}>{makeButton(how)}</button>;
+  const make = <button type="button" className={"bx-btn lg " + (has ? "gold" : "off")} disabled={!has} onClick={() => { root.dataset.how = how; press(root, "#fgen"); }}>{has ? makeButton(how) : "Make my Reel"}</button>;
   const under = <p className="bx-under">{!has ? "Add your clips first" : how === "ai" && !cost ? "In your plan · a failed Reel costs nothing" : makeLine(how, cost, balance)}</p>;
   const ai = has
     ? <AiStrip title={s.clips.reading ? "Shubix AI is reading your clips" : "Shubix AI read your clips"} sub={s.clips.reading ? `Best moments found in ${s.clips.ready} of ${s.clips.total}` : `Best moments found in ${s.clips.ready === s.clips.total ? "all " : `${s.clips.ready} of `}${plural(s.clips.total, "clip")}`} chat={() => setChat("clips")} />
-    : <AiStrip title="Shubix AI reads every clip" sub="It finds the best moments as soon as you add them. 5 or more clips works well." chat={() => setChat("clips")} />;
+    : <AiStrip title="Shubix AI reads every clip" sub="It finds the best moments as soon as you add them. 5 or more clips works well." />;
   // Your Reel: the clips' order and Shubix's opening words (the studio's own #seq and #htext, pressed from here)
   const reelBox = (
     <div className="bx-reelbox">
-      <div className="bx-optrow"><b>Clip order</b><span className="bx-grow" />{(["order", "mix"] as const).map((q) => <button key={q} type="button" aria-pressed={s.order === q} className={"bx-chip" + (s.order === q ? " on" : "")} onClick={() => press(root, `#seq [data-q="${q}"]`)}>{q === "order" ? "In my order" : "Mix"}</button>)}</div>
+      <div className="bx-optrow"><b><span className="bx-tdesk">Clip order</span><span className="bx-tphone">Order</span></b><span className="bx-grow" />{(["order", "mix"] as const).map((q) => <button key={q} type="button" aria-pressed={s.order === q} className={"bx-chip" + (s.order === q ? " on" : "")} onClick={() => press(root, `#seq [data-q="${q}"]`)}>{q === "order" ? "In my order" : "Mix"}</button>)}</div>
       <div className="bx-optrow"><b>Opening text</b><span className="bx-grow" /><button type="button" role="switch" aria-checked={s.hook} aria-label="Opening text" className={"bx-switch" + (s.hook ? " on" : "")} onClick={() => press(root, `#htext [data-h="${s.hook ? "none" : "auto"}"]`)} /></div>
     </div>
   );
@@ -288,12 +291,12 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
     </div>
   );
   return (
-    <Screen title="Beat Reel" onBack={() => press(root, "#fback")} step={1} credits={s.ai.balance}
+    <Screen title="Beat Reel" heading="Add your clips" onBack={() => press(root, "#fback")} step={1} credits={s.ai.balance}
       side={<><p className="bx-eyebrow">Your Reel</p>{has && reelBox}{ai}{has && <><p className="bx-eyebrow">How to make it</p>{howBox}</>}<span className="bx-grow" /><div className="bx-sidebtn">{make}{under}</div></>}
       foot={<>{make}{under}</>} chat={chat && <Chat root={root} s={s} place="clips" close={() => setChat(null)} />}>
       <h2 className="bx-h">Add your clips</h2>
       <button type="button" className="bx-songbar" onClick={() => press(root, "#fback")}>
-        <Beats n={5} h={20} /><span><b>{s.songName || "Your song"}{s.song === "ready" ? ` · from ${clock(s.partStart)}` : ""}</b><small>{s.auto ? <><b className="bx-gold">✦ Auto</b> · as long as your clips</> : `${clock(s.partLen)} of the song`}</small></span><span className="bx-change">Change ›</span>
+        <Beats n={5} h={20} /><span><b>{s.songName || "Your song"}{s.song === "ready" ? ` · from ${clock(s.partStart)}` : ""}</b><small>{s.auto ? <><b className="bx-gold">✦ Auto</b> · as long as your clips</> : `${clock(s.partLen)} of the song`}</small></span><span className="bx-change"><span className="bx-tdesk">Change </span>›</span>
       </button>
       <div className="bx-tabs" role="group" aria-label="Videos, photos or both">
         {(["videos", "photos", "mix"] as const).map((t) => <button key={t} type="button" aria-pressed={tab === t} className={tab === t ? "on" : ""} onClick={() => pickTab(t)}>{t === "mix" ? "Mix" : t[0].toUpperCase() + t.slice(1)}</button>)}
