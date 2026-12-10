@@ -42,8 +42,8 @@ const Ic = {
   play: <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>,
 };
 
-function Beats({ n = 8, h = 24 }: { n?: number; h?: number }) {
-  return <span className="bx-beats" style={{ height: h }} aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>;
+function Beats({ n = 8, h = 24, className = "" }: { n?: number; h?: number; className?: string }) {
+  return <span className={"bx-beats " + className} style={{ height: h }} aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>;
 }
 
 function Steps({ at }: { at: number }) {
@@ -114,14 +114,14 @@ function Screen({ title, heading, onBack, back, step, credits, side, foot, chat,
       <header className="bx-top">
         <button type="button" className="bx-bk" onClick={onBack} aria-label={back ? "Cancel" : "Back"}>{back ?? Ic.back}</button>
         {/* a phone: the screen's own name on top (boards BS-Phone), a computer: Beat Reel and the steps */}
-        <b className="bx-title">{heading ? <><span className="bx-tphone">{heading}</span><span className="bx-tdesk">{title}</span></> : title}</b>
+        <b className="bx-title">{heading ? <><span className="lg:hidden">{heading}</span><span className="max-lg:hidden">{title}</span></> : title}</b>
         <span className="bx-grow" />
         {step !== null && <Steps at={step} />}
         <span className="bx-grow" />
         {credits != null && <span className="bx-badge">{plural(credits, "credit")}</span>}
       </header>
       <div className="bx-body">
-        <div className="bx-main">{step !== null && heading && <div className="bx-dots" aria-hidden="true">{BEAT_STEPS.map((k, i) => <i key={k} className={i <= step ? "on" : ""} />)}</div>}{children}</div>
+        <div className="bx-main">{step !== null && heading && <div className="flex flex-none gap-1.5 lg:hidden" aria-hidden="true">{BEAT_STEPS.map((k, i) => <i key={k} className={"h-1 flex-1 rounded-sm " + (i <= step ? "bg-[var(--bx-gold)]" : "bg-[var(--bx-soft)]")} />)}</div>}{children}</div>
         {side && <aside className="bx-side" hidden={!!chat}>{side}</aside>}
         {chat}
       </div>
@@ -142,10 +142,10 @@ function StartScreen({ root, credits }: { root: HTMLElement; credits: number | n
           <div className="bx-ringc"><div className="bx-reel"><i className="s2" /><span className="bx-person" /></div></div>
         </div>
         <div className="bx-start-t">
-          <Beats n={10} h={26} />
-          <h1>Your clips,<br /><span className="bx-gold">cut on the beat</span></h1>
+          <Beats n={10} h={26} className="max-lg:justify-self-center" />
+          <h1 className="max-lg:text-center max-lg:text-[30px]! max-lg:leading-[1.1]!">Your clips,<br /><span className="bx-gold">cut on the beat</span></h1>
           <ul className="bx-checks">{["Add your own song", "Add your videos or photos", "Shubix edits on the beat", "Preview, make changes and export"].map((t) => <li key={t}><span>✓</span>{t}</li>)}</ul>
-          <button type="button" className="bx-btn gold lg bx-startbtn" onClick={() => press(root, "#fintro [data-fnext], [data-fnext]")}>Let&apos;s start</button>
+          <button type="button" className="bx-btn gold lg bx-startbtn max-lg:hidden!" onClick={() => press(root, "#fintro [data-fnext], [data-fnext]")}>Let&apos;s start</button>
         </div>
       </div>
     </Screen>
@@ -221,7 +221,7 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
     <Screen title="Beat Reel" heading="Your song" onBack={() => press(root, "#fback")} step={0} credits={s.ai.balance}
       side={<><p className="bx-eyebrow">{ready ? "Reel length" : "Next"}</p><p className="bx-muted">{ready ? (s.auto ? "✦ Auto is on: the song plays as long as your clips." : "Auto is off: pick how long the Reel is.") : "Add a song first. Shubix finds its beats and picks the best part."}</p><span className="bx-grow" /><div className="bx-sidebtn">{next}</div></>}
       foot={next} chat={chat && <Chat root={root} s={s} place="song" close={() => setChat(null)} />}>
-      <h2 className="bx-h">Your song</h2>
+      <h2 className="bx-h max-lg:hidden!">Your song</h2>
       {ready && !chat && <button type="button" className="bx-aifab" onClick={() => setChat("song")}>✦ Chat with Shubix AI</button>}
       {!ready ? (
         <>
@@ -235,7 +235,7 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
             <span className="bx-vid" aria-hidden="true">{Ic.play}</span>
             <span><b>Use the song from a video</b><small>A Reel you saved, a WhatsApp video: only its sound is used</small></span><span aria-hidden="true">›</span>
           </button>
-          <Live root={root} id="recent" className="bx-recent" />
+          <Live root={root} id="recent" className="bx-recent [&_.rplay]:size-9! [&_.rplay]:bg-none! [&_.rplay]:border! [&_.rplay]:border-[var(--bx-line2)]! [&_.rplay]:text-[var(--bx-fg)]! [&_.rpick]:after:border-0! [&_.rpick]:after:bg-none! [&_.rpick]:after:p-0! [&_.rpick]:after:shadow-none!" />
           <p className="bx-muted bx-center">No song? <button type="button" className="bx-link" onClick={() => press(root, "#mget")}>Get songs</button></p>
         </>
       ) : (
@@ -280,35 +280,35 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
   // Your Reel: the clips' order and Shubix's opening words (the studio's own #seq and #htext, pressed from here)
   const reelBox = (
     <div className="bx-reelbox">
-      <div className="bx-optrow"><b><span className="bx-tdesk">Clip order</span><span className="bx-tphone">Order</span></b><span className="bx-grow" />{(["order", "mix"] as const).map((q) => <button key={q} type="button" aria-pressed={s.order === q} className={"bx-chip" + (s.order === q ? " on" : "")} onClick={() => press(root, `#seq [data-q="${q}"]`)}>{q === "order" ? "In my order" : "Mix"}</button>)}</div>
+      <div className="bx-optrow"><b><span className="max-lg:hidden">Clip order</span><span className="lg:hidden">Order</span></b><span className="bx-grow" />{(["order", "mix"] as const).map((q) => <button key={q} type="button" aria-pressed={s.order === q} className={"bx-chip" + (s.order === q ? " on" : "")} onClick={() => press(root, `#seq [data-q="${q}"]`)}>{q === "order" ? "In my order" : "Mix"}</button>)}</div>
       <div className="bx-optrow"><b>Opening text</b><span className="bx-grow" /><button type="button" role="switch" aria-checked={s.hook} aria-label="Opening text" className={"bx-switch" + (s.hook ? " on" : "")} onClick={() => press(root, `#htext [data-h="${s.hook ? "none" : "auto"}"]`)} /></div>
     </div>
   );
   const howBox = (
     <div className="bx-how" role="radiogroup" aria-label="How to make it">
-      <button type="button" role="radio" aria-checked={how === "ai"} className={how === "ai" ? "on" : ""} onClick={() => setHow("ai")}><span><b><span className="bx-gold">✦</span> Shubix AI <em>{cost ? plural(cost, "credit") : "In your plan"}</em></b><small>Best moments, beat transitions, captions, colour</small></span></button>
-      <button type="button" role="radio" aria-checked={how === "free"} className={how === "free" ? "on" : ""} onClick={() => setHow("free")}><span><b>Free edit <em className="fr">Free</em></b><small>A quick cut on the beat, now</small></span></button>
+      <button type="button" role="radio" aria-checked={how === "ai"} className={(how === "ai" ? "on" : "") + " before:size-[18px] before:flex-none before:mt-px before:rounded-full before:border-2 before:border-[var(--bx-line2)] before:content-[''] aria-checked:before:border-[5px] aria-checked:before:border-[var(--bx-gold)]"} onClick={() => setHow("ai")}><span><b><span className="bx-gold">✦</span> Shubix AI <em>{cost ? plural(cost, "credit") : "In your plan"}</em></b><small>Best moments, beat transitions, captions, colour</small></span></button>
+      <button type="button" role="radio" aria-checked={how === "free"} className={(how === "free" ? "on" : "") + " before:size-[18px] before:flex-none before:mt-px before:rounded-full before:border-2 before:border-[var(--bx-line2)] before:content-[''] aria-checked:before:border-[5px] aria-checked:before:border-[var(--bx-gold)]"} onClick={() => setHow("free")}><span><b>Free edit <em className="fr">Free</em></b><small>A quick cut on the beat, now</small></span></button>
     </div>
   );
   return (
     <Screen title="Beat Reel" heading="Add your clips" onBack={() => press(root, "#fback")} step={1} credits={s.ai.balance}
       side={<><p className="bx-eyebrow">Your Reel</p>{has && reelBox}{ai}{has && <><p className="bx-eyebrow">How to make it</p>{howBox}</>}<span className="bx-grow" /><div className="bx-sidebtn">{make}{under}</div></>}
       foot={<>{make}{under}</>} chat={chat && <Chat root={root} s={s} place="clips" close={() => setChat(null)} />}>
-      <h2 className="bx-h">Add your clips</h2>
+      <h2 className="bx-h max-lg:hidden!">Add your clips</h2>
       <button type="button" className="bx-songbar" onClick={() => press(root, "#fback")}>
-        <Beats n={5} h={20} /><span><b>{s.songName || "Your song"}{s.song === "ready" ? ` · from ${clock(s.partStart)}` : ""}</b><small>{s.auto ? <><b className="bx-gold">✦ Auto</b> · as long as your clips</> : `${clock(s.partLen)} of the song`}</small></span><span className="bx-change"><span className="bx-tdesk">Change </span>›</span>
+        <Beats n={5} h={20} /><span><b>{s.songName || "Your song"}{s.song === "ready" ? ` · from ${clock(s.partStart)}` : ""}</b><small>{s.auto ? <><b className="bx-gold">✦ Auto</b> · as long as your clips</> : `${clock(s.partLen)} of the song`}</small></span><span className="bx-change"><span className="max-lg:hidden">Change </span>›</span>
       </button>
       <div className="bx-tabs" role="group" aria-label="Videos, photos or both">
         {(["videos", "photos", "mix"] as const).map((t) => <button key={t} type="button" aria-pressed={tab === t} className={tab === t ? "on" : ""} onClick={() => pickTab(t)}>{t === "mix" ? "Mix" : t[0].toUpperCase() + t.slice(1)}</button>)}
       </div>
-      <div className={"bx-clips" + (has ? "" : " empty")}>
+      <div className={"bx-clips" + (has ? "" : " empty max-lg:[&_.bx-addclip]:h-[300px]!")}>
         <Live root={root} id="clips" className="bx-grid" />
         <button type="button" className="bx-addclip" onClick={() => press(root, "#addv")}>
           {has ? what.more : <><span className="bx-addic">+</span><b>{what.add}</b><small>Pick them in the order they should play.</small><span className="bx-tag">{tab === "photos" ? "✦ Shubix AI moves each photo to the beat" : "✦ Shubix AI finds the best moment in each"}</span></>}
         </button>
       </div>
       <div className="bx-phoneonly">{ai}</div>
-      {has && <div className="bx-phoneonly bx-opts">{reelBox}{howBox}</div>}
+      {has && <div className="bx-phoneonly bx-opts [&_.bx-reelbox]:flex! [&_.bx-reelbox]:items-center [&_.bx-reelbox]:gap-1.5! [&_.bx-reelbox]:border-0! [&_.bx-reelbox]:bg-none! [&_.bx-reelbox]:bg-transparent! [&_.bx-reelbox]:p-0! [&_.bx-reelbox_.bx-grow]:hidden [&_.bx-reelbox>.bx-optrow:last-child]:flex-1 [&_.bx-reelbox>.bx-optrow:last-child]:justify-end [&_.bx-reelbox_.bx-optrow_b]:text-[12.5px]!">{reelBox}{howBox}</div>}
     </Screen>
   );
 }
