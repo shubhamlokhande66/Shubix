@@ -812,18 +812,34 @@ function PhoneBar({ root, s }: { root: HTMLElement; s: EditorState }) {
   );
 }
 function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
+  // the picture's box in pixels: the space there and the Reel's shape (Safari sized a box from its canvas's height as 0 wide)
+  const stage = useRef<HTMLDivElement>(null), [fit, setFit] = useState<[number, number] | null>(null);
+  useLayoutEffect(() => {
+    const el = stage.current; if (!el) return;
+    const size = () => {
+      const c = root.querySelector<HTMLCanvasElement>("canvas#out"), a = c && c.width && c.height ? c.width / c.height : 9 / 16;
+      const w = el.clientWidth - 24, h = el.clientHeight - 16; if (w <= 0 || h <= 0) return;
+      const bw = Math.min(w, h * a), next: [number, number] = [Math.floor(bw), Math.floor(bw / a)];
+      setFit((f) => (f && f[0] === next[0] && f[1] === next[1] ? f : next));
+    };
+    size();
+    const ro = new ResizeObserver(size); ro.observe(el);
+    const t = setInterval(size, 500);   // the Reel's shape changed (9:16, 1:1 ...): its canvas's size
+    return () => { ro.disconnect(); clearInterval(t); };
+  }, [root]);
   return (
-    <div className="fixed inset-0 z-[75] flex flex-col bg-background text-foreground">
+    // 100dvh and the safe area: Safari's bars (top and the floating bottom one) never cover the tools
+    <div className="fixed inset-x-0 top-0 z-[75] flex h-[100dvh] flex-col bg-background pb-[env(safe-area-inset-bottom)] text-foreground">
       <header className="flex h-[52px] flex-none items-center gap-2 px-3">
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
         <button type="button" onClick={() => press(root, "#tbaspbtn")} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold">{root.querySelector("#tbaspbtn")?.textContent?.trim().replace(/\s*▾?$/, "") || "Original"} ▾</button>
         <button type="button" aria-label="Export" title="Export" onClick={() => press(root, "#topexport")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-gold text-[#1a1405]"><Line d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" size={18} /></button>
       </header>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5">
-        <div className="relative h-full max-h-full">
-          <Live root={root} sel="#s3 .pvbox, .pvbox" className="h-full"
-            add="!relative !m-0 !grid !h-full !w-auto !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!h-full [&_canvas#out]:!w-auto [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
+      <div ref={stage} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5">
+        <div className="relative" style={fit ? { width: fit[0], height: fit[1] } : { height: "100%", aspectRatio: "9 / 16" }}>
+          <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
+            add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
           <span className="pointer-events-none absolute left-2 top-2 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{s.look}</span>
           <button type="button" onClick={() => press(root, "#tbchat")} className="absolute bottom-2 right-2 z-[4] h-7 whitespace-nowrap rounded-[10px] bg-gold px-2.5 text-[11.5px] font-extrabold text-[#1a1405]">✦ Chat with Shubix</button>
         </div>
