@@ -842,9 +842,10 @@ export function NewEditor({ root }: { root: HTMLElement }) {
   // straight into editing once the Reel is made (unless editing is a plan's tool this account lacks), the Media panel open
   const entered = useRef(false), opened = useRef(false);
   useEffect(() => {
-    if (!wide || !s.made) { if (!s.made) { entered.current = false; opened.current = false; } return; }
+    if (!s.made) { entered.current = false; opened.current = false; return; }
+    // made: straight into the editor (computer and phone boards: Making -> Editor); a computer opens Media beside it
     if (!s.editing && !entered.current && !s.editLocked) { entered.current = true; press(root, "#fedit"); return; }
-    if (s.editing && !s.tool && !opened.current) { opened.current = true; press(root, '#dock .tool[data-tool="media"]'); }
+    if (wide && s.editing && !s.tool && !opened.current) { opened.current = true; press(root, '#dock .tool[data-tool="media"]'); }
   }, [root, wide, s.made, s.editing, s.tool, s.editLocked]);
   const on = wide && s.made && s.editing, phoneOn = !wide && s.made && s.editing;
   // what was last clicked on the timeline: the song or a photo show their settings on the right (a shot: its own)
