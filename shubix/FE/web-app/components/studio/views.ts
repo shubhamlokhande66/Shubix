@@ -431,7 +431,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // phones, as VN: the playhead stands in the middle of the tracks and the Reel slides under it (a swipe scrubs); at the
   // start the Reel sits right beside the tracks' icons, with no empty stretch, and the playhead walks to the middle
   const vn = () => !wide();
-  const centre = () => { if (!vn()) return; const st = S(); if (st) t0 = Math.max(0, st.now - span() / 2); };
+  let lineDrag = false;   // a phone: the line held by a finger leaves the middle and follows it; let go, it is back in the middle
+  const centre = () => { if (!vn() || lineDrag) return; const st = S(); if (st) t0 = Math.max(0, st.now - span() / 2); };
   const fix = () => {
     const D = S()?.dur || 1; zoom = Math.max(vn() ? 0.6 : 1, Math.min(ZMAX, zoom)); if (vn()) centre(); else t0 = Math.max(0, Math.min(D - D / zoom, t0)); lanesKey = "";
     setText($("tlz"), Math.round((zoom / (vn() ? Math.max(1, D / 6) : 1)) * 100) + "%"); // 100% = the view it opens with (a phone: 6 s)
@@ -799,13 +800,13 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const bx = xOf(st.dur) + 10; return yy >= VTOP && yy <= VTOP + vidH() && x >= bx && x <= bx + vidH(); };
   // the playhead: on a computer drag its line, or press and drag on the time ruler, and it follows (the picture with it)
   let head = false;
-  const headAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(); if (!st || vn() || x < r.left + labW()) return false;
-    return y - r.top < RUL || Math.abs(x - xOf(st.now)) < 9; };
-  const onLine = (x: number) => { const st = S(); return !!st && !vn() && Math.abs(x - xOf(st.now)) < 9; };   // the line itself: over any bar too
+  const headAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(); if (!st || x < r.left + labW()) return false;
+    return y - r.top < RUL || Math.abs(x - xOf(st.now)) < (vn() ? 16 : 9); };
+  const onLine = (x: number) => { const st = S(); return !!st && Math.abs(x - xOf(st.now)) < (vn() ? 16 : 9); };   // the line itself: over any bar too
   lanes.addEventListener("pointerdown", (e) => {
     const st = S(); if (!st || !st.dur) return;
     if (e.button === 0 && e.isPrimary && headAt(e.clientX, e.clientY) && (onLine(e.clientX) || (!ovAt(e.clientX, e.clientY) && !lyAt(e.clientX, e.clientY)))) {
-      cancelAnimationFrame(glide); try { lanes.setPointerCapture(e.pointerId); } catch { /* gone */ } pts.clear(); pts.set(e.pointerId, e.clientX); head = true; scrub(tAt(e.clientX)); return; }
+      cancelAnimationFrame(glide); try { lanes.setPointerCapture(e.pointerId); } catch { /* gone */ } pts.clear(); pts.set(e.pointerId, e.clientX); head = true; if (vn()) { centre(); lineDrag = true; } scrub(tAt(e.clientX)); return; }
     cancelAnimationFrame(glide);
     if (e.isPrimary) { pts.clear(); pinch = null; } // a new gesture: nothing left over from one that never ended
     try { lanes.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
@@ -828,7 +829,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     pts.set(e.pointerId, e.clientX);
     const st = S(); if (!st) return;
     if (head) { const r = lanes.getBoundingClientRect(), by = e.clientX < r.left + labW() + 20 ? -1 : e.clientX > r.right - 20 ? 1 : 0;
-      if (by) { t0 += by * span() * 0.02; fix(); } scrub(tAt(e.clientX)); return; }
+      if (by) { t0 = Math.max(0, t0 + by * span() * 0.02); fix(); } scrub(tAt(e.clientX)); return; }
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.tm); press = null; }
     if (move) { move.x = e.clientX; lanesKey = ""; const r = lanes.getBoundingClientRect(); // near an end: the tracks scroll along
       const by = e.clientX < r.left + labW() + 24 ? -1 : e.clientX > r.right - 24 ? 1 : 0;
@@ -857,7 +858,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   }, sig);
   const up = (e: PointerEvent) => {
     if (!pts.delete(e.pointerId)) return;
-    if (head) { head = false; lanesKey = ""; return; }
+    if (head) { head = false; lineDrag = false; lanesKey = ""; return; }
     const st = S();
     if (press) { clearTimeout(press.tm); press = null; }
     if (move) { const m = move; move = null; lanesKey = ""; pan = null; trim = null;
