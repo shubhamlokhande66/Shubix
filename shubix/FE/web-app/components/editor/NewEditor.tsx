@@ -102,7 +102,7 @@ function TopBar({ root, s }: { root: HTMLElement; s: EditorState }) {
       <button type="button" aria-label="Redo" title="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} /></button>
       <LookMenu root={root} s={s} />
       <button type="button" onClick={() => press(root, "#topexport")}
-        className="h-[38px] rounded-[14px] bg-gold px-[18px] text-[14px] font-extrabold text-[#1a1405] shadow-[0_8px_22px_-8px_rgba(217,164,65,.7)] hover:brightness-105">Export</button>
+        aria-label="Export" title="Export" className="grid size-[38px] place-items-center rounded-[14px] bg-gold text-[#1a1405] shadow-[0_8px_22px_-8px_rgba(217,164,65,.7)] hover:brightness-105"><Line d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" size={18} /></button>
     </header>
   );
 }
@@ -768,7 +768,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => press(root, "#tbback")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
         <button type="button" onClick={() => press(root, "#tbaspbtn")} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold">{root.querySelector("#tbaspbtn")?.textContent?.trim().replace(/\s*▾?$/, "") || "Original"} ▾</button>
-        <button type="button" onClick={() => press(root, "#topexport")} className="h-8 flex-none rounded-[11px] bg-gold px-3.5 text-[13px] font-extrabold text-[#1a1405]">Export</button>
+        <button type="button" aria-label="Export" title="Export" onClick={() => press(root, "#topexport")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-gold text-[#1a1405]"><Line d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" size={18} /></button>
       </header>
       <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5">
         <div className="relative h-full max-h-full">

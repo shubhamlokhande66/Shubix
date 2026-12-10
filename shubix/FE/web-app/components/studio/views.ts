@@ -800,10 +800,11 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // the playhead: on a computer drag its line, or press and drag on the time ruler, and it follows (the picture with it)
   let head = false;
   const headAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(); if (!st || vn() || x < r.left + labW()) return false;
-    return y - r.top < RUL || Math.abs(x - xOf(st.now)) < 6; };
+    return y - r.top < RUL || Math.abs(x - xOf(st.now)) < 9; };
+  const onLine = (x: number) => { const st = S(); return !!st && !vn() && Math.abs(x - xOf(st.now)) < 9; };   // the line itself: over any bar too
   lanes.addEventListener("pointerdown", (e) => {
     const st = S(); if (!st || !st.dur) return;
-    if (e.button === 0 && e.isPrimary && headAt(e.clientX, e.clientY) && !ovAt(e.clientX, e.clientY) && !lyAt(e.clientX, e.clientY)) {
+    if (e.button === 0 && e.isPrimary && headAt(e.clientX, e.clientY) && (onLine(e.clientX) || (!ovAt(e.clientX, e.clientY) && !lyAt(e.clientX, e.clientY)))) {
       cancelAnimationFrame(glide); try { lanes.setPointerCapture(e.pointerId); } catch { /* gone */ } pts.clear(); pts.set(e.pointerId, e.clientX); head = true; scrub(tAt(e.clientX)); return; }
     cancelAnimationFrame(glide);
     if (e.isPrimary) { pts.clear(); pinch = null; } // a new gesture: nothing left over from one that never ended
@@ -823,7 +824,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (pk >= 0 && st.edit.length > 1) { const x0 = e.clientX; press = { k: pk, x: x0, y: e.clientY, tm: setTimeout(() => { press = null; pan = null; move = { from: pk, x: x0 }; lanesKey = ""; try { navigator.vibrate?.(12); } catch { /* no vibration */ } }, 380) }; }
   }, sig);
   lanes.addEventListener("pointermove", (e) => {
-    if (!pts.has(e.pointerId)) { const bh = ovAt(e.clientX, e.clientY) ?? lyAt(e.clientX, e.clientY); lanes.style.cursor = !bh && headAt(e.clientX, e.clientY) ? "col-resize" : edgeAt(e.clientX, e.clientY) >= 0 || leftEdgeAt(e.clientX, e.clientY) || rightEdgeAt(e.clientX, e.clientY) || (bh && bh.part !== "body") ? "ew-resize" : bh ? "grab" : hitAt(e.clientX, e.clientY) || songAt(e.clientX, e.clientY) >= 0 ? "pointer" : "default"; const t = infoAt(e.clientX, e.clientY); if (lanes.title !== t) lanes.title = t; return; }
+    if (!pts.has(e.pointerId)) { const bh = ovAt(e.clientX, e.clientY) ?? lyAt(e.clientX, e.clientY); lanes.style.cursor = (onLine(e.clientX) || !bh) && headAt(e.clientX, e.clientY) ? "col-resize" : edgeAt(e.clientX, e.clientY) >= 0 || leftEdgeAt(e.clientX, e.clientY) || rightEdgeAt(e.clientX, e.clientY) || (bh && bh.part !== "body") ? "ew-resize" : bh ? "grab" : hitAt(e.clientX, e.clientY) || songAt(e.clientX, e.clientY) >= 0 ? "pointer" : "default"; const t = infoAt(e.clientX, e.clientY); if (lanes.title !== t) lanes.title = t; return; }
     pts.set(e.pointerId, e.clientX);
     const st = S(); if (!st) return;
     if (head) { const r = lanes.getBoundingClientRect(), by = e.clientX < r.left + labW() + 20 ? -1 : e.clientX > r.right - 20 ? 1 : 0;
