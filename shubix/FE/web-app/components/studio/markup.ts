@@ -684,12 +684,7 @@ export const STUDIO_HTML = `
 </div></div>
 <div class="clipbar" id="clipbar" hidden role="toolbar" aria-label="Selected clip"></div>
 <section id="ctpop" hidden aria-hidden="true"><button type="button" id="ctpopx" hidden></button><button type="button" id="ctpopok" hidden></button></section>
-<section class="shotsheet" id="shotsheet" hidden role="dialog" aria-label="Shot">
-  <div class="ss-head"><span class="ss-grip" aria-hidden="true"></span><button type="button" class="${Button.close} absolute top-3 right-3" id="ssx" aria-label="Cancel" title="Cancel">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
-  <div class="ss-body shotcard" id="ssbody"></div>
-  <footer class="sheetFooter"><span><i aria-hidden="true"></i><span id="ssfoot">Preview selection</span></span><button type="button" class="${Button.primary}" id="ssok" title="Apply">Done ${IC.check}</button></footer>
-  <span class="ss-rs" aria-hidden="true" title="Drag to resize"></span>
-</section>
+<section id="shotsheet" hidden aria-hidden="true"><button type="button" id="ssx" hidden></button><button type="button" id="ssok" hidden></button></section>
 <section class="fexp fixed inset-0 z-[96] flex flex-col overflow-y-auto bg-[var(--bx-bg)] text-[var(--bx-fg)] ${BX.TOKENS}" id="fexp" hidden aria-live="polite" aria-labelledby="fexph">
   ${GLOW_BG}
   <header class="${BX.TOP}"><span class="w-2" aria-hidden="true"></span><h2 id="fexph" class="${BX.TITLE} m-0! tracking-normal!">Exporting</h2></header>

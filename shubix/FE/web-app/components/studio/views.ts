@@ -333,12 +333,12 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     setText($("psaved-status"), "All changes saved");
     const sels = [3, 4, 5].map((c) => row.children[c]?.querySelector("select") as HTMLSelectElement | null);
     const key = view + "|" + shotTab + "|" + i + "|" + st.editGen + "|" + sels.map((s) => s && s.value).join() + "|" + (e.uk ? e.uk.length : 0) + "|" + root.querySelectorAll("#edl tr").length;
-    if (key === shotKey) return; shotKey = key; markTabs();
+    if (key === shotKey) return; shotKey = key;
     const names = ["Transition", "Effect", "Speed"];
     // as in the design: "Shot 1 · Transition" with its choices as chips (Effect and Speed one tap away)
     const head = `<div class="shh"><span class="shtabs"><b>Shot ${i + 1} ·</b>${names.map((n, k) => `<button type="button" class="shtab" data-tab="${k}" aria-pressed="${k === shotTab}">${n}</button>`).join("")}</span><span>${(e.end - e.start).toFixed(2)} s · ${esc(TYPE[e.type] || e.type)}</span></div>`;
     const s0 = sels[shotTab];
-    const chips = !s0 ? "" : shotTab < 2 ? `<div class="shtilebox">${tilesHtml(shotTab, sels, thumbOf(e.src))}</div>` : `<div class="chips">${[...s0.options].map((o) => `<button type="button" class="${Chip}" data-c="${shotTab}" data-v="${esc(o.value)}" aria-pressed="${o.value === s0.value}">${esc(o.text)}</button>`).join("")}</div>`;
+    const chips = !s0 ? "" : shotTab < 2 ? "" : `<div class="chips">${[...s0.options].map((o) => `<button type="button" class="${Chip}" data-c="${shotTab}" data-v="${esc(o.value)}" aria-pressed="${o.value === s0.value}">${esc(o.text)}</button>`).join("")}</div>`;
     const selects = sels.map((s, k) => !s ? "" : `<label class="isel"><span>${names[k]}</span><select data-c="${k}">${[...s.options].map((o) => `<option value="${esc(o.value)}"${o.value === s.value ? " selected" : ""}>${esc(o.text)}</option>`).join("")}</select></label>`).join("");
     const other = `<button type="button" class="${Button.ghost}" data-other="1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg><span>Use a different moment</span></button>`;
     // split, duplicate, delete, replace (the music's timing stays; see the engine's shotOp)
@@ -350,9 +350,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       + `</div>`;
     $("shotcard").innerHTML = head + chips + other + tools;
     $("inspector").innerHTML = `<div class="ihead">Shot ${i + 1} · Inspector</div>` + selects + other + tools;
-    if (!$("shotsheet").hidden) $("ssbody").innerHTML = sheetHtml(i, sels); // the shot sheet (the design's frame 3)
     const rk = i + "|" + shotTab + "|" + $("shotsheet").hidden; // another shot or tab: its chosen tile in view
-    if (rk !== revealKey) { revealKey = rk; requestAnimationFrame(() => { reveal($("ssbody")); reveal($("shotcard")); }); }
+    if (rk !== revealKey) { revealKey = rk; requestAnimationFrame(() => reveal($("shotcard"))); }
   };
   // the shot sheet, as the design: the shot's picture, "Shot 1 · 2.40 s", ‹ ›; Transition (29) · Effect (25) · Speed as
   // picture tiles (the shot's own lit); Speed; the actions with their signs; the clip tools, sideways
@@ -368,26 +367,9 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     other: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
   };
   const sign = (k: string) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SIGN[k]}</svg>`;
-  // Transition / Effect choices as square picture tiles (the shot sheet and the Shots tool), on the shot's own picture
-  const tilesHtml = (k: number, sels: (HTMLSelectElement | null)[], th: string | null | undefined) => { const sl = sels[k]; if (!sl) return "";
-      return `<div class="sstiles">${[...sl.options].map((o) => `<button type="button" class="${Chip} sstile" data-c="${k}" data-v="${esc(o.value)}" aria-pressed="${o.value === sl.value}"><span class="sstimg${o.value === "hard" || o.value === "none" ? " none" : ""}"${th ? ` style="background-image:url(${th})"` : ""}></span><span class="sstt">${esc(o.text)}</span></button>`).join("")}</div>`; };
-  const sheetHtml = (i: number, sels: (HTMLSelectElement | null)[]) => {
-    const st = S()!, e = st.edit[i], th = thumbOf(e.src), names = ["Transition", "Effect", "Speed"];
-    const tiles = (k: number) => tilesHtml(k, sels, th);
-    const act = (op: string, n: string, extra = "") => `<button type="button" class="ssact" data-op="${op}"${extra}>${sign(op)}<span>${n}</span></button>`;
-    const actions = st.kind === "talk" ? "" : `<div class="sslab">Actions</div><div class="ssacts">${act("split", "Split")}${act("dup", "Duplicate")}${act("freeze", "Freeze")}${act("delete", "Delete", st.edit.length < 2 ? " disabled" : "")}`
-      + `<button type="button" class="ssact" data-other="1">${sign("other")}<span>Other moment</span></button>`
- + `</div>`;
-    const pick = true; // as on the phone: only what was tapped (Transition, Effect or Speed), not every tool at once
-    const shot = "Shot " + String(i + 1).padStart(2, "0"); setText($("ssfoot"), "Preview selection · " + shot);
-    return `<div class="ssh sheetHeader"><span class="sheetHeading"><span class="sheetIcon">${Glyph(names[Math.min(shotTab, 2)], 18)}</span><span><small>${shot.toUpperCase()} · ${(e.end - e.start).toFixed(2)} S</small><b>${names[Math.min(shotTab, 2)]}</b></span></span><span class="ssnav"><button type="button" data-snav="-1" aria-label="The shot before"${i ? "" : " disabled"}>‹</button><button type="button" data-snav="1" aria-label="The next shot"${i < st.edit.length - 1 ? "" : " disabled"}>›</button></span></div>`
-      + `<p class="sheetDescription">Choose an option for your Reel. Your selection is ready to preview.</p>`
-      + (shotTab < 2 ? tiles(shotTab) : "") + (pick ? "" : actions
-      );
-  };
   const forward = (c: number, v: string) => { const st = S(); if (!st) return; const s = rowOf(st.segAt(st.now))?.children[c + 3]?.querySelector("select") as HTMLSelectElement | null; if (s && s.value !== v) { s.value = v; s.dispatchEvent(new Event("change")); } };
   const other = () => { const st = S(); if (!st) return; rowOf(st.segAt(st.now))?.children[2]?.querySelector<HTMLButtonElement>("button")?.click(); };
-  for (const id of ["shotcard", "inspector", "ssbody"]) {
+  for (const id of ["shotcard", "inspector"]) {
     $(id).addEventListener("click", (e) => { const t = e.target as HTMLElement; const c = t.closest<HTMLButtonElement>(".chip"), tb = t.closest<HTMLButtonElement>(".shtab");
       if (c && c.dataset.c) forward(+c.dataset.c, c.dataset.v!); else if (tb) { shotTab = +tb.dataset.tab!; shotKey = ""; } else if (t.closest("[data-other]")) other();
       else { const op = t.closest<HTMLButtonElement>("[data-op]"); if (op) { S()?.shotOp(op.dataset.op as "split" | "dup" | "delete" | "freeze"); shotKey = ""; } } }, sig);
@@ -1126,102 +1108,21 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // the shot sheet (like CapCut / VN): over the clip on a computer (an arrow points at it), from the bottom on a phone;
   // its chips show every choice with the shot's own one selected; ✕, Escape or a tap outside closes it
   const sheet = $("shotsheet");
-  let sheetX = 0;
   const shotAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || yy < VTOP || yy > VTOP + vidH()) return -1; return st.edit.findIndex((e) => xOf(e.start) <= x && x < xOf(e.end)); };
-  // moved or resized by the person (drag its head, its corner or an edge): it stays where they put it, this visit and the
-  // next (a double-click on its head puts it back over the clip)
-  const FREE_KEY = "studio-shotsheet";
-  let free: { x: number; y: number; w: number; h: number } | null = null;
-  try { const j = JSON.parse(localStorage.getItem(FREE_KEY) || "null"); if (j && [j.x, j.y, j.w, j.h].every((v) => typeof v === "number")) free = j; } catch { /* private mode */ }
-  const keepFree = () => { try { if (free) localStorage.setItem(FREE_KEY, JSON.stringify(free)); else localStorage.removeItem(FREE_KEY); } catch { /* private mode */ } };
-  const placeFree = () => {
-    const f = free!, W = window.innerWidth, H = window.innerHeight;
-    f.w = Math.max(300, Math.min(W - 16, f.w)); f.h = Math.max(220, Math.min(H - 16, f.h));
-    f.x = Math.max(8, Math.min(W - f.w - 8, f.x)); f.y = Math.max(8, Math.min(H - f.h - 8, f.y));
-    Object.assign(sheet.style, { left: f.x + "px", top: f.y + "px", width: f.w + "px", height: f.h + "px", right: "auto", bottom: "auto", maxHeight: "none" });
-    sheet.classList.add("free");
-  };
-  const placeSheet = () => {
-    if (sheet.hidden) return;
-    if (free) { placeFree(); return; }
-    sheet.classList.remove("free"); sheet.style.top = sheet.style.height = sheet.style.right = "";
-    if (!wide()) { sheet.classList.remove("docked"); for (const k of ["left", "bottom", "width", "maxHeight"] as const) sheet.style[k] = ""; return; } // a phone: the CSS sheet
-    // a computer: at the bottom, as on the phone: right above the bar there (the clip's toolbar or the tools), the same width
-    sheet.classList.remove("docked"); sheet.classList.add("atbottom");
-    const cb = $("clipbar"), dk = root.querySelector<HTMLElement>(".dock"), bar = !cb.hidden ? cb : dk && dk.offsetParent ? dk : null;
-    const br = bar ? bar.getBoundingClientRect() : null, w = br ? br.width : Math.min(980, window.innerWidth - 300);
-    sheet.style.width = w + "px"; sheet.style.left = (br ? br.left : (window.innerWidth - w) / 2) + "px";
-    sheet.style.bottom = (br ? window.innerHeight - br.top + 8 : 12) + "px";
-    sheet.style.maxHeight = Math.max(220, Math.min(window.innerHeight * 0.46, (br ? br.top : window.innerHeight) - 90)) + "px";
-  };
   let sheetSnap: unknown = null;
   const openShot = (k: number, tab: number, x: number) => {
     const st = S(); if (!st || !st.edit[k]) return;
     void st.kfSeek(st.edit[k].start + 0.05);
-    shotTab = tab; shotKey = ""; sheetX = xOf((st.edit[k].start + st.edit[k].end) / 2) || x;
+    shotTab = tab; shotKey = ""; void x;
     if (sheet.hidden) sheetSnap = st.snap(); // what ✕ puts back
-    sheet.hidden = false; root.classList.add("sheeton"); placeSheet();
+    sheet.hidden = false; root.classList.add("sheeton");
   };
-  const closeShot = () => { if (sheet.hidden) return; sheet.hidden = true; root.classList.remove("sheeton"); markTabs(); };
-  // the left panel's tabs while the shot's Transition / Effect is open there
-  function markTabs() {
-    const on = !sheet.hidden && sheet.classList.contains("docked") ? (shotTab === 1 ? "effects" : shotTab === 0 ? "transitions" : "") : "";
-    if (on) root.querySelectorAll<HTMLButtonElement>("#ptabs [data-pt]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pt === on)));
-  }
-  // dragging: its head moves it; its corner or an edge resizes it (a mouse, a finger or a pen)
-  let drag: { mode: string; px: number; py: number; f: { x: number; y: number; w: number; h: number } } | null = null;
-  const EDGE_PX = 8;
-  const edgeOf = (e: PointerEvent) => {
-    const r = sheet.getBoundingClientRect(), t = e.target as HTMLElement;
-    if (sheet.classList.contains("docked")) return "";
-    if (t.closest(".ss-rs")) return "se";
-    const l = e.clientX - r.left < EDGE_PX, rt = r.right - e.clientX < EDGE_PX, b = r.bottom - e.clientY < EDGE_PX, tp = e.clientY - r.top < EDGE_PX;
-    const m = (tp ? "n" : b ? "s" : "") + (l ? "w" : rt ? "e" : "");
-    if (m) return m;
-    if (t.closest(".ssh, .ss-head") && !t.closest("button, select, input, a")) return "move";
-    return "";
-  };
-  sheet.addEventListener("pointermove", (e) => {
-    if (drag) return;
-    const m = edgeOf(e), c = m === "move" ? "move" : m ? m + "-resize" : "";
-    if (sheet.style.cursor !== c) sheet.style.cursor = c;
-  }, sig);
-  sheet.addEventListener("pointerdown", (e) => {
-    const mode = edgeOf(e); if (!mode) return;
-    e.preventDefault();
-    const r = sheet.getBoundingClientRect();
-    if (!free) free = { x: r.left, y: r.top, w: r.width, h: r.height };
-    drag = { mode, px: e.clientX, py: e.clientY, f: { ...free } };
-    try { sheet.setPointerCapture(e.pointerId); } catch { /* gone */ }
-    sheet.classList.add("dragging");
-  }, sig);
-  sheet.addEventListener("pointermove", (e) => {
-    if (!drag || !free) return;
-    const dx = e.clientX - drag.px, dy = e.clientY - drag.py, o = drag.f, m = drag.mode;
-    if (m === "move") { free.x = o.x + dx; free.y = o.y + dy; }
-    else {
-      if (m.includes("e")) free.w = o.w + dx;
-      if (m.includes("s")) free.h = o.h + dy;
-      if (m.includes("w")) { free.w = o.w - dx; free.x = o.x + Math.min(dx, o.w - 300); }
-      if (m.includes("n")) { free.h = o.h - dy; free.y = o.y + Math.min(dy, o.h - 220); }
-    }
-    placeFree();
-  }, sig);
-  const dragEnd = () => { if (!drag) return; drag = null; sheet.classList.remove("dragging"); keepFree(); };
-  sheet.addEventListener("pointerup", dragEnd, sig);
-  sheet.addEventListener("pointercancel", dragEnd, sig);
-  sheet.addEventListener("dblclick", (e) => { const t = e.target as HTMLElement; if (!t.closest(".ssh, .ss-head") || t.closest("button, select, input")) return; free = null; keepFree(); placeSheet(); }, sig);
+  const closeShot = () => { if (sheet.hidden) return; sheet.hidden = true; root.classList.remove("sheeton"); };
   // computers: ✕ puts the shot back as it was when the picker opened, ✓ keeps the choice (phones: ✕ closes, as before)
   $("ssx").addEventListener("click", () => { const st = S(); if (st && sheetSnap) st.unsnap(sheetSnap); sheetSnap = null; closeShot(); }, sig);
   $("ssok").addEventListener("click", () => { sheetSnap = null; closeShot(); }, sig);
-  // the custom speed: the number while dragging, the shot's speed when let go (a constant speed curve, the engine's own)
-  // ‹ › : the shot before / after, in the same sheet
-  $("ssbody").addEventListener("click", (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-snav]"); const st = S(); if (!b || !st) return;
-    const k = Math.max(0, Math.min(st.edit.length - 1, st.segAt(st.now) + +b.dataset.snav!)); openShot(k, shotTab, xOf((st.edit[k].start + st.edit[k].end) / 2)); }, sig);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) $("ssx").click(); }, sig);
   document.addEventListener("pointerdown", (e) => { const t = e.target as Node; if (!sheet.hidden && !sheet.contains(t) && !lanes.contains(t) && !(t as Element).closest?.("[data-neweditor]")) $("ssx").click(); }, { capture: true, ...sig });
-  window.addEventListener("scroll", placeSheet, { passive: true, ...sig });
-  window.addEventListener("resize", placeSheet, sig);
 
   // the times, the shot, the lanes: kept up to date while the page is open (each redraws only on a change)
   let raf = 0;

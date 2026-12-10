@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { GLYPH_PATHS } from "@shubix/ui-web";
 import { DOCK_CATEGORIES_DEF } from "@shubix/core/lib/editor-tools";
 import { ClipPanel } from "./ClipPanel";
+import { ShotTiles } from "./ShotTiles";
 import { Live, press, studioOf, useEditorState, useWide, type EditorState } from "./studioLink";
 
 const Sign = ({ name, size = 18 }: { name: string; size?: number }) => (
@@ -267,7 +268,6 @@ function Stage({ root, s }: { root: HTMLElement; s: EditorState }) {
  * (Speed, Volume, Transition, Effect, Filters, Adjust; the open one gold), that tool's options under them (the studio's
  * own, without their popup's heading), and "All tools for this shot" */
 const FIRST = ["sp", "vol", "tr", "fx", "filters", "adjust"];
-const SHEET_BARE = "before:!hidden [&_.ss-rs]:!hidden !z-auto !static !inset-auto !m-0 !flex !h-auto !min-h-0 !max-h-none !w-full !max-w-none ![transform:none] !flex-col !gap-3 !rounded-none !border-0 !bg-transparent !p-0 !shadow-none !animate-none [&_.ss-head]:!hidden [&_.ssh]:!hidden [&_.ctpoph]:!hidden [&_.sheetDescription]:!hidden [&_.sslab]:!hidden [&_.ctrow]:!hidden [&_.sheetFooter]:!hidden [&_.ss-body]:!overflow-visible [&_.ss-body]:!p-0 [&_.ctpopb]:!p-0 [&_.ctbody]:!flex [&_.ctbody]:!flex-col [&_.ctbody]:!gap-2.5 [&_.ctbody]:!p-0 [&_.cslide]:!grid [&_.cslide]:!grid-cols-[1fr_auto] [&_.cslide]:!items-center [&_.cslide]:!gap-x-2 [&_.cslide]:!gap-y-2 [&_.cslide]:!rounded-[12px] [&_.cslide]:!bg-foreground/5 [&_.cslide]:!p-3 [&_.cslide>span]:!text-[13px] [&_.cslide>span]:!font-bold [&_.cslide>output]:!col-start-2 [&_.cslide>output]:!row-start-1 [&_.cslide>output]:!text-[12px] [&_.cslide>output]:!font-bold [&_.cslide>output]:!text-muted [&_.cslide>input]:!col-span-2 [&_.cslide>input]:!w-full [&_.cnote]:!text-[12px] [&_.cnote]:!leading-[1.45] [&_.cnote]:!text-muted [&_.sstiles]:!grid [&_.sstiles]:!grid-cols-4 [&_.sstiles]:!gap-1.5 [&_.sstile]:!h-auto [&_.sstile]:!min-w-0 [&_.sstile]:!flex-col [&_.sstile]:!items-stretch [&_.sstile]:!gap-1 [&_.sstile]:!rounded-[10px] [&_.sstile]:!p-1 [&_.sstile]:!whitespace-normal [&_.sstimg]:!aspect-square [&_.sstimg]:!h-auto [&_.sstimg]:!w-full [&_.sstimg]:!rounded-[7px] [&_.sstt]:!line-clamp-2 [&_.sstt]:!text-center [&_.sstt]:!text-[10px] [&_.sstt]:!font-bold [&_.sstt]:!leading-tight [&_.sstile>svg]:!hidden [&_.sstile[aria-pressed=true]]:!outline-2 [&_.sstile[aria-pressed=true]]:!outline-accent [&_.sstile[aria-pressed=true]]:!outline-offset-1 [&_.sstile[aria-pressed=true]]:!bg-accent/15 [&_button[aria-pressed=true]:not(.sstile)]:!border-accent [&_button[aria-pressed=true]:not(.sstile)]:!bg-gold [&_button[aria-pressed=true]:not(.sstile)]:!text-[#1a1405] [&_.chip.on]:!bg-gold [&_.chip.on]:!text-[#1a1405] [&_.cb.on]:!text-accent";
 /** one of the studio's sliders, drawn as the boards draw them (name and value on a line, the slider under) */
 function StudioRange({ root, id, name, show }: { root: HTMLElement; id: string; name: string; show: (v: number) => string }) {
   const el = root.querySelector<HTMLInputElement>("#" + id), [v, setV] = useState(() => +(el?.value ?? 0));
@@ -350,38 +350,6 @@ function VolumeExtras({ root }: { root: HTMLElement }) {
   );
 }
 
-/** Effect (board 10): Popular, Glitch, Light, Retro over the studio's own effect tiles (the rest under All) */
-const FX_TABS: [string, RegExp][] = [
-  ["Popular", /^(—|Shake|Photo snap|Zoom punch|Blur pulse|RGB split|Light leak|VHS|Hook zoom|Ken Burns \(soft\)|Beat bounce|Soft zoom|Punch-in)/i],
-  ["Glitch", /RGB|glitch|VHS|CRT|8-bit|Chromatic|Strobe|Negative|Shake|X-ray|Thermal|Swirl|Fisheye/i],
-  ["Light", /light|glow|Bokeh|Sparkles|Rainbow|Snow|Rain|Blur|vignette|sweep|Tilt-shift/i],
-  ["Retro", /VHS|Film grain|Halftone|8-bit|CRT|Duotone|Sketch|Comic|Negative|pixels/i],
-  ["All", /./],
-];
-function EffectTabs({ root, className = "" }: { root: HTMLElement; className?: string }) {
-  const [tab, setTab] = useState(0);
-  useEffect(() => {
-    const sheet = root.querySelector<HTMLElement>("#shotsheet");
-    if (!sheet) return;
-    const apply = () => sheet.querySelectorAll<HTMLElement>(".sstile").forEach((b) => {
-      const hide = b.getAttribute("aria-pressed") !== "true" && !FX_TABS[tab][1].test(b.querySelector(".sstt")?.textContent ?? "");
-      if (b.hidden !== hide) b.hidden = hide;
-    });
-    apply();
-    const mo = new MutationObserver(apply);
-    mo.observe(sheet, { childList: true, subtree: true });
-    return () => { mo.disconnect(); sheet.querySelectorAll<HTMLElement>(".sstile").forEach((b) => { b.hidden = false; }); };
-  }, [root, tab]);
-  return (
-    <div role="group" aria-label="Kinds of effect" className={`flex flex-none gap-1 rounded-[12px] bg-foreground/6 p-1 ${className}`}>
-      {FX_TABS.map(([n], i) => (
-        <button key={n} type="button" aria-pressed={tab === i} onClick={() => setTab(i)}
-          className="h-7 flex-1 rounded-[9px] text-[11.5px] font-bold text-muted aria-pressed:bg-gold aria-pressed:text-[#1a1405]">{n}</button>
-      ))}
-    </div>
-  );
-}
-
 /** every tool and popup: what you tap shows in the preview (play to see it); only ✓ keeps it, ✕ puts it back */
 const popKeep = (root: HTMLElement, sheet: EditorState["sheet"], ok: boolean) => press(root, sheet === "shot" ? (ok ? "#ssok" : "#ssx") : ok ? "#ctpopok" : "#ctpopx");
 const toolKeep = (root: HTMLElement, ok: boolean) => press(root, ok ? "#pdone" : "#pclose");
@@ -460,13 +428,11 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
             ))}
           </div>
           {speed.sp && act === "sp" && <><KeepBar name="Speed" onX={() => { speed.done(false); setAct(""); }} onOk={() => { speed.done(true); setAct(""); }} /><SpeedPanel key={speed.sp.n} root={root} /></>}
-          {s.sheet === "shot" && act === "fx" && <EffectTabs root={root} />}
           {s.sheet && <KeepBar name={tools.find((t) => t.act === act)?.name ?? ""} onX={() => { popKeep(root, s.sheet, false); setAct(""); }} onOk={() => { popKeep(root, s.sheet, true); setAct(""); }} />}
           {s.sheet && (
-            s.sheet === "tool" ? <ClipPanel key={act} root={root} k={act} /> : <Live key={s.sheet + act} root={root} sel="#shotsheet" className="flex flex-none flex-col" add={SHEET_BARE} />
+            s.sheet === "tool" ? <ClipPanel key={act} root={root} k={act} /> : <ShotTiles key={act} root={root} kind={act === "tr" ? "tr" : "fx"} />
           )}
           {s.sheet === "tool" && act === "vol" && <VolumeExtras root={root} />}
-          {s.sheet === "shot" && act === "fx" && <p className="m-0 flex-none text-[12px] leading-[1.45] text-muted">On the beat: the effect hits on the song&apos;s beats in this shot.</p>}
           <span className="flex-1" />
           <button type="button" onClick={() => setAll((a) => !a)} className="flex-none self-start text-[12.5px] font-bold text-muted hover:text-foreground">{all ? "Fewer tools ‹" : "All tools for this shot ›"}</button>
         </>
@@ -1101,10 +1067,8 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
             onX={() => (s.tool ? toolKeep(root, false) : popKeep(root, s.sheet, false))} onOk={() => (s.tool ? toolKeep(root, true) : popKeep(root, s.sheet, true))} />
           <div className={`order-first min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 ${QUIET}`}><div className="contents [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
             {s.tool ? <Panel root={root} s={s} /> : <div className="flex flex-col gap-3">
-              {s.sheet === "shot" && root.dataset.edxUsing === "fx" && <div className="sticky -top-3 z-[3] -mx-3 -mt-3 bg-background px-3 pt-3 pb-1"><EffectTabs root={root} /></div>}
-              {s.sheet === "tool" ? <ClipPanel key={root.dataset.edxUsing} root={root} k={root.dataset.edxUsing ?? ""} /> : <Live key={s.sheet} root={root} sel="#shotsheet" className="flex flex-col" add={SHEET_BARE} />}
+              {s.sheet === "tool" ? <ClipPanel key={root.dataset.edxUsing} root={root} k={root.dataset.edxUsing ?? ""} /> : <ShotTiles key={root.dataset.edxUsing} root={root} kind={root.dataset.edxUsing === "tr" ? "tr" : "fx"} />}
               {s.sheet === "tool" && root.dataset.edxUsing === "vol" && <VolumeExtras root={root} />}
-              {s.sheet === "shot" && root.dataset.edxUsing === "fx" && <p className="m-0 text-[12px] leading-[1.45] text-muted">On the beat: the effect hits on the song&apos;s beats in this shot.</p>}
             </div>}
           </div></div>
         </div>
@@ -1216,12 +1180,18 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     const d = document.createElement("div"); d.dataset.neweditor = ""; root.append(d); setHost(d);
     return () => { d.remove(); setHost(null); };
   }, [root, on, phoneOn]);
+  // the studio's shot popups only keep what is open and its snapshot (✕ / ✓): the new editor draws them (ClipPanel, ShotTiles)
+  useLayoutEffect(() => {
+    if (!on && !phoneOn) return;
+    const c = ["[&_#ctpop]:!hidden", "[&_#shotsheet]:!hidden"];
+    root.classList.add(...c); return () => root.classList.remove(...c);
+  }, [root, on, phoneOn]);
   // a phone: the studio's popups (tool sheets, the shot's) slide up over the phone editor; its own clip bar is ours here
   useLayoutEffect(() => {
     if (!phoneOn) return;
     const c = ["[&_#clipbar]:!hidden",
       // the studio's popups show only once they are in the phone editor's panel (Volume flashed in its old place for a moment)
-      "[&_#ctpop:not([data-neweditor]_*)]:!invisible", "[&_#shotsheet:not([data-neweditor]_*)]:!invisible", "[&_#s3]:![transform:none]", "before:!hidden", "[&_#panels]:!hidden",
+"[&_#s3]:![transform:none]", "before:!hidden", "[&_#panels]:!hidden",
       // Export (board 38): a sheet from the bottom over the editor, no big preview, the choices compact
       "[&_#xsheet]:!place-items-end", "[&_#xsheet]:!bg-black/50", "[&_#xprev]:!hidden",
       "[&_#xsheet_.xsh]:!min-h-0", "[&_#xsheet_.xsh]:!max-h-[88vh]", "[&_#xsheet_.xsh]:!overflow-y-auto", "[&_#xsheet_.xsh]:!rounded-t-[22px]", "[&_#xsheet_.xsh]:!gap-2", "[&_#xsheet_.xsh]:!pt-4",
