@@ -496,7 +496,7 @@ function Timeline({ root }: { root: HTMLElement }) {
 /** right-click on the timeline (board 9, 22): a shot (Replace, Keyframe, Lock, Duplicate, Split, Delete), a text (Edit,
  * Duplicate, Delete), a photo (Edit, Duplicate, Delete), a shot's effect or camera move (Change, Remove); each with its key where it has one */
 type Hit = { kind: "text" | "photo" | "effect" | "move" | "shot" | "music" | "voice"; i: number };
-type Menu = { x: number; y: number; hit: Hit; replace: boolean; t: number };
+type Menu = { x: number; y: number; hit: Hit; replace: boolean; t: number; phone?: boolean };
 type Lanes = { hit: (x: number, y: number) => Hit | null; effect: (k: number, v: string) => Promise<void>; openEffect: (k: number) => void; motion: (k: number) => Promise<void>;
   songSel: number; songPick: (k: number) => void; tAt?: (x: number) => number };
 type Ov = { t0: number; t1: number; all?: boolean };
@@ -562,7 +562,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
     // a phone: the selected shot tapped again (views.ts): the same menu, over the shot
     const again = (e: Event) => {
       const d = (e as CustomEvent<{ x: number; y: number; k: number }>).detail, t = lanesOf(root)?.tAt?.(d.x) ?? (studioOf(root) as MenuApi | undefined)?.now ?? 0;
-      setM({ x: Math.max(8, Math.min(d.x - 110, innerWidth - 228)), y: Math.max(8, Math.min(d.y - 250, innerHeight - 300)), hit: { kind: "shot", i: d.k }, replace: false, t });
+      setM({ x: Math.max(8, Math.min(d.x - 150, innerWidth - 308)), y: Math.max(8, d.y - 84), hit: { kind: "shot", i: d.k }, replace: false, t, phone: true });
     };
     box.addEventListener("contextmenu", open); root.addEventListener("edx-shotmenu", again);
     return () => { box.removeEventListener("contextmenu", open); root.removeEventListener("edx-shotmenu", again); };
@@ -598,6 +598,18 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   const DelRow = () => <button type="button" role="menuitem" className={`${row} text-danger`} onClick={del}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={16} />{m.hit.kind === "effect" ? "Remove effect" : m.hit.kind === "move" ? "Remove move" : "Delete"}<Key k="Del" /></button>;
   const SplitRow = () => <button type="button" role="menuitem" className={row} onClick={split}><Line d={I.cut} size={16} />Split here<Key k="S" /></button>;
   const DupRow = () => <button type="button" role="menuitem" className={row} onClick={dup}><Line d="M8 8h11v11H8zM5 16V5h11" size={16} />Duplicate</button>;
+  if (m.phone && m.hit.kind === "shot" && !m.replace) {
+    const cell = "flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[10px] text-[10.5px] font-bold text-white active:bg-white/10";
+    return (
+      <div data-shotmenu="" role="menu" style={{ left: m.x, top: m.y }} className="fixed z-[90] flex w-[300px] gap-0.5 rounded-[14px] bg-[#1d1a24] p-1 shadow-[0_14px_36px_rgba(0,0,0,.5)]">
+        <button type="button" role="menuitem" className={cell} onClick={() => setM({ ...m, phone: false, replace: true, y: Math.max(8, m.y - 160) })}><Sign name="Media" size={17} />Replace</button>
+        <button type="button" role="menuitem" className={cell} onClick={() => tool("kf")}><Sign name="Motion" size={17} />Keyframe</button>
+        <button type="button" role="menuitem" className={cell} onClick={() => { setM(null); void into().then(() => st?.shotLock?.()); }}><Line d={locked ? "M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5z" : "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"} size={17} />{locked ? "Unlock" : "Lock"}</button>
+        <button type="button" role="menuitem" className={cell} onClick={() => tool("dup")}><Line d="M8 8h11v11H8zM5 16V5h11" size={17} />Duplicate</button>
+        <button type="button" role="menuitem" className={`${cell} !text-[#ff6b6b]`} onClick={() => tool("delete")}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={17} />Delete</button>
+      </div>
+    );
+  }
   return (
     <div data-shotmenu="" role="menu" style={{ left: m.x, top: m.y }} className="fixed z-[90] grid w-[220px] gap-0.5 rounded-[14px] border border-foreground/10 bg-background p-1.5 shadow-[0_18px_44px_rgba(0,0,0,.5)]">
       {m.hit.kind === "text" ? (
@@ -827,6 +839,47 @@ function ShapePanel({ root, was, close }: { root: HTMLElement; was: string; clos
   );
 }
 
+/** Speed on a phone, as board BS-Phone 22: Normal / Speed curve, the speed big, the shot's length before → after, one
+ * slider (0.25× … 4×), Smooth slow-mo, Apply to all shots. It changes the shot at once; ✕ (the bar above) puts it back. */
+type SpApi = { edit?: { start: number; end: number; sp?: { label?: string } }[]; segAt?: (t: number) => number; now?: number;
+  shotCs?: () => { curve?: Record<string, number>; smooth?: number } | undefined; shotSet?: (p: Record<string, unknown> | null) => void };
+const SP_LO = 0.25, SP_HI = 4;
+const spPos = (v: number) => (Math.log(Math.min(SP_HI, Math.max(SP_LO, v)) / SP_LO) / Math.log(SP_HI / SP_LO)) * 100;
+const spOf = (p: number) => { const v = SP_LO * Math.pow(SP_HI / SP_LO, p / 100); return Math.abs(v - 1) < 0.04 ? 1 : Math.round(v * 20) / 20; };
+const spTxt = (v: number) => (v < 1 ? v.toFixed(2).replace(/0$/, "") : v.toFixed(1).replace(/\.0$/, "")) + "×";
+function SpeedPanel({ root }: { root: HTMLElement }) {
+  const st = studioOf(root) as SpApi | undefined, i = Math.max(0, st?.segAt?.(st?.now ?? 0) ?? 0), e = st?.edit?.[i], cs = st?.shotCs?.(), cv = cs?.curve;
+  const flat = cv && ["a", "b", "c", "d", "e"].every((k) => cv[k] === cv.a) ? cv.a : null;
+  const was = flat ?? (+((e?.sp?.label || "").match(/([\d.]+)×/)?.[1] || "") || 1);
+  const [v, setV] = useState(was), [smooth, setSmooth] = useState((cs?.smooth ?? 0) > 0), [all, setAll] = useState(false);
+  const orig = e ? (e.end - e.start) * was : 0, vr = useRef(was);
+  const put = () => { const x = vr.current; st?.shotSet?.({ curve: { a: x, b: x, c: x, d: x, e: x } }); };
+  const tab = "h-9 flex-1 rounded-[11px] text-[12.5px] font-bold";
+  return (
+    <div className="grid gap-3 pb-2">
+      <div className="flex gap-2">
+        <button type="button" aria-pressed="true" className={`${tab} border border-accent bg-accent/15 text-accent`}>Normal</button>
+        <button type="button" aria-pressed="false" className={`${tab} bg-foreground/8`} onClick={() => { root.dataset.edxUsing = "curve"; press(root, '#shottoolgrid [data-st="curve"]'); }}>Speed curve</button>
+      </div>
+      <div className="text-center">
+        <b className="block font-[family-name:var(--font-display)] text-[26px] font-extrabold text-accent">{spTxt(v)}</b>
+        {orig > 0 && <small className="text-[11.5px] text-muted">This shot: {orig.toFixed(1)} s → {(orig / v).toFixed(1)} s</small>}
+      </div>
+      <div>
+        <input type="range" min={0} max={100} step={0.5} value={spPos(v)} aria-label="Speed" className="w-full accent-[var(--accent)]"
+          onChange={(ev) => { vr.current = spOf(+ev.target.value); setV(vr.current); }} onPointerUp={put} onKeyUp={put} onTouchEnd={put} />
+        <div className="relative mt-1 h-3.5 text-[10px] font-bold text-muted">{[0.25, 0.5, 1, 2, 4].map((x) => <span key={x} className="absolute -translate-x-1/2" style={{ left: `${spPos(x)}%` }}>{x}×</span>)}</div>
+      </div>
+      <label className="flex items-center gap-3 rounded-[14px] bg-foreground/6 px-3.5 py-3">
+        <span className="min-w-0 flex-1"><b className="block text-[13px]">Smooth slow-mo</b><small className="text-[11px] text-muted">Makes new frames so slow shots don&apos;t stutter</small></span>
+        <input type="checkbox" role="switch" checked={smooth} onChange={(ev) => { setSmooth(ev.target.checked); st?.shotSet?.({ smooth: ev.target.checked ? 1 : 0 }); }}
+          className="relative h-[26px] w-[46px] flex-none cursor-pointer appearance-none rounded-full bg-foreground/20 transition-colors checked:bg-accent before:absolute before:left-[3px] before:top-[3px] before:size-5 before:rounded-full before:bg-white before:transition-transform checked:before:translate-x-5" />
+      </label>
+      <button type="button" disabled={all} onClick={() => { st?.shotSet?.({ curve: { a: v, b: v, c: v, d: v, e: v }, all: true }); setAll(true); }} className="justify-self-center text-[12.5px] font-bold text-accent disabled:text-muted">{all ? "Applied to all shots ✓" : "Apply to all shots"}</button>
+    </div>
+  );
+}
+
 function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
   // the shape button: its choices open where the tools do (the studio's own menu is in its old top bar, under this page)
   const [shape, setShape] = useState<string | null>(null);
@@ -855,7 +908,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         <button type="button" aria-haspopup="true" aria-expanded={shape !== null} onClick={() => { if (s.tool) toolKeep(root, false); setShape((v) => (v === null ? shapeNow(root) : v)); }} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold aria-expanded:bg-gold aria-expanded:text-[#1a1405]">{shapeNow(root)} ▾</button>
         <button type="button" aria-label="Export" title="Export" onClick={() => press(root, "#topexport")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-gold text-[#1a1405]"><Line d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" size={18} /></button>
       </header>
-      <div ref={stage} className="relative flex min-h-[40%] flex-1 items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5">{/* as VN: the picture keeps at least 40% of the screen */}
+      <div ref={stage} className={`relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${shape !== null || s.tool || s.sheet ? "min-h-0 flex-1" : "h-1/2 flex-none"}`}>{/* as VN: the picture has half the screen; a tool open: the room left */}
         <div className="relative" style={fit ? { width: fit[0], height: fit[1] } : { height: "100%", aspectRatio: "9 / 16" }}>
           <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
             add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
@@ -889,12 +942,12 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
           <KeepBar name={s.tool ? DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "" : (PHONE_SHOT.find(([k]) => k === root.dataset.edxUsing)?.[1] ?? s.shotTools.find((t) => t.act === root.dataset.edxUsing)?.name ?? s.shotTitle)}
             onX={() => (s.tool ? toolKeep(root, false) : popKeep(root, s.sheet, false))} onOk={() => (s.tool ? toolKeep(root, true) : popKeep(root, s.sheet, true))} />
           <div className="min-h-0 flex-1 overflow-y-auto pb-4 [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
-            {s.tool ? <Panel root={root} s={s} /> : <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />}
+            {s.tool ? <Panel root={root} s={s} /> : s.sheet === "shot" && root.dataset.edxUsing === "sp" ? <SpeedPanel root={root} /> : <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />}
           </div>
         </div>
       ) : (
         <>
-          <div className="min-h-0 max-h-[50%] flex-initial overflow-y-auto overflow-x-hidden border-t border-foreground/8">{/* as tall as its tracks, scrolls when the screen is short: the song is never under the tools */}
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t border-foreground/8">{/* as tall as its tracks, scrolls when the screen is short: the song is never under the tools */}
             <Live root={root} sel="#timelinecard .lanesbox, .lanesbox" add="!m-0 !border-0 !bg-transparent !p-0" className="min-w-0" />
           </div>
           <PhoneBar root={root} s={s} />

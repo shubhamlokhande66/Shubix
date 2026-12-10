@@ -698,7 +698,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     y += rows[0] + gap;
     // Photo: the photos and videos on top (Layers), each moved or stretched here as a text is
     // an empty track says what a tap on it adds (as VN: "Tap to add music"); the tap: see the timeline's tap (emptyAt)
-    const hint = (t: string, h: number) => { if (ex) return; g.save(); g.fillStyle = muted; g.globalAlpha = 0.85; g.font = `600 ${11 * dpr}px Manrope, system-ui, sans-serif`; g.textBaseline = "middle"; g.fillText(t, lab + 10 * dpr, y + h / 2); g.restore(); };
+    const hint = (t: string, h: number) => { g.save(); g.fillStyle = muted; g.globalAlpha = 0.85; g.font = `600 ${11 * dpr}px Manrope, system-ui, sans-serif`; g.textBaseline = "middle"; g.fillText(t, lab + 10 * dpr, y + h / 2); g.restore(); };
     label("Photo", rows[4], "▣");
     if (!(st.layers ?? []).length) hint("Tap to add a photo or sticker", rows[4]);
     (st.layers ?? []).forEach((L, i) => {

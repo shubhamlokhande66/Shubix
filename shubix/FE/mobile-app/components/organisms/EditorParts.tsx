@@ -283,16 +283,17 @@ export function MoreTools({ open, title, items, onPick, onClose }: { open: boole
   );
 }
 /** the selected shot tapped again (board BS-Phone 5, as the website's): a small menu over the timeline */
-export const SHOT_MENU: { key: string; name: string; danger?: boolean }[] = [{ key: "kf", name: "Keyframe" }, { key: "dup", name: "Duplicate" }, { key: "split", name: "Split here" }, { key: "delete", name: "Delete", danger: true }];
+export const SHOT_MENU: { key: string; name: string; danger?: boolean }[] = [{ key: "kf", name: "Keyframe" }, { key: "dup", name: "Duplicate" }, { key: "split", name: "Split" }, { key: "delete", name: "Delete", danger: true }];
+/** the selected shot tapped again (board BS-Phone 21, as the website's): a dark row of icons over the timeline */
 export function ShotMenu({ open, onPick, onClose }: { open: boolean; onPick: (key: string, name: string) => void; onClose: () => void }) {
   const words = useStudioText();
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable className="flex-1 justify-end" onPress={onClose} accessibilityLabel={words("Close")}>
-        <View className="mb-[38%] ml-4 w-[220px] gap-0.5 rounded-[14px] border border-border bg-background p-1.5" style={{ elevation: 12 }}>
+        <View className="mb-[40%] flex-row gap-0.5 self-center rounded-[14px] bg-[#1d1a24] p-1" style={{ width: 280, elevation: 12 }}>
           {SHOT_MENU.map((t) => (
-            <Pressable key={t.key} accessibilityRole="menuitem" onPress={() => onPick(t.key, t.name)} className="h-[38px] flex-row items-center gap-2.5 rounded-[10px] px-2.5 active:bg-surface-2">
-              <Glyph name={t.key === "split" ? "Split" : t.name} size={16} color={t.danger ? "danger" : undefined} /><Text className={`text-[13px] font-bold ${t.danger ? "text-danger" : "text-foreground"}`}>{words(t.name)}</Text>
+            <Pressable key={t.key} accessibilityRole="menuitem" onPress={() => onPick(t.key, t.name)} className="h-[54px] flex-1 items-center justify-center gap-1 rounded-[10px] active:bg-white/10">
+              <Glyph name={t.key === "kf" ? "Motion" : t.name} size={17} color={t.danger ? "#ff6b6b" : "#ffffff"} /><Text className={`text-[10.5px] font-bold ${t.danger ? "text-[#ff6b6b]" : "text-white"}`}>{words(t.name)}</Text>
             </Pressable>
           ))}
         </View>

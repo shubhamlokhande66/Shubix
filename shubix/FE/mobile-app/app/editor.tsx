@@ -1,6 +1,6 @@
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, PanResponder, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { BackHandler, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useStudioText } from "@mobile/hooks";
 import { asksForAllClips } from "@mobile/core/lib/chatSize";
@@ -174,6 +174,10 @@ function parseBulkVisualCommand(prompt: string): BulkVisualCommand | null {
 
 /** The editor (the website's studio editor on a phone): the Reel saved on this phone, played shot by shot with its
  * song; the timeline and the tools change it, every change is kept (undo), and it saves itself as it goes. */
+const SP_LO = 0.25, SP_HI = 4;
+const spPos = (v: number) => (Math.log(Math.min(SP_HI, Math.max(SP_LO, v)) / SP_LO) / Math.log(SP_HI / SP_LO)) * 100;
+const spOf = (x: number) => { const v = SP_LO * Math.pow(SP_HI / SP_LO, x / 100); return Math.abs(v - 1) < 0.04 ? 1 : Math.round(v * 20) / 20; };
+const spTxt = (v: number) => (v < 1 ? v.toFixed(2).replace(/0$/, "") : v.toFixed(1).replace(/\.0$/, "")) + "×";
 /** a shot's row (as the website's phone editor and VN): every tool of the shot, the usual four, Delete fifth, then the rest; no More */
 const SHOT_ROW = [
   ...PHONE_SHOT.filter((t) => t.key !== "more" && t.key !== "delete").slice(0, 4),
@@ -247,7 +251,7 @@ export default function EditorScreen() {
   }, [p]);
   const back = useCallback(() => { setPlaying(false); router.back(); }, []);
   const [leaving, setLeaving] = useState(false);
-  const [picked, setPicked] = useState(false), [more, setMore] = useState(false), [shotMenu, setShotMenu] = useState(false);
+  const [picked, setPicked] = useState(false), [more, setMore] = useState(false), [shotMenu, setShotMenu] = useState(false), [smoothOn, setSmoothOn] = useState(false);
   const [stageBox, setStageBox] = useState<{ w: number; h: number } | null>(null);
   // Android's back: a tool open is cancelled (its ✕), else Leave the editor? as the ✕ at the top
   const backPress = useRef<() => void>(() => {});
@@ -936,25 +940,28 @@ export default function EditorScreen() {
           <Choices items={CANVAS_COLS.map((c) => c[1])} on={CANVAS_COLS.find((c) => c[0] === canvasCol)?.[1]} onPick={(v) => setCanvasCol(CANVAS_COLS.find((c) => c[1] === v)![0])} /></>}
       </View>;
       case "crop": return <View className="gap-2"><Choices items={["Fill", "Fit"]} on={clip?.fit === "contain" ? "Fit" : "Fill"} onPick={(v) => patch({ fit: v === "Fit" ? "contain" : "cover" })} />{p.studio && <FineTune key={`z${selected}`} fields={CROP_FINE} patch={studioPatch} />}</View>;
-      case "sp": return <View className="gap-2">
-        <Label>Playback speed</Label>
-        <Choices items={SPEEDS} on={`${clip?.speed}×`} onPick={(v) => patch({ speed: parseFloat(v), speedRamp: undefined })} />
-        <Label>Speed ramp presets</Label>
-        <Choices items={["Normal", "Montage", "Hero slow motion", "Speed up", "Action punch"]} onPick={(v) => {
-          if (!clip) return;
-          const duration = Math.max(0.1, clip.end - clip.start);
-          const curves: Record<string, NonNullable<ProjectClip["speedRamp"]>> = {
-            Normal: [],
-            Montage: [{ time: 0, speed: 1 }, { time: duration * 0.25, speed: 2.2, easing: "outCubic" }, { time: duration * 0.7, speed: 2.2, easing: "inOut" }, { time: duration, speed: 1 }],
-            "Hero slow motion": [{ time: 0, speed: 1 }, { time: duration * 0.3, speed: 0.35, easing: "outCubic" }, { time: duration * 0.75, speed: 0.35, easing: "hold" }, { time: duration, speed: 1.4, easing: "inOut" }],
-            "Speed up": [{ time: 0, speed: 0.6, easing: "in" }, { time: duration * 0.5, speed: 1.4, easing: "inOut" }, { time: duration, speed: 2.5, easing: "out" }],
-            "Action punch": [{ time: 0, speed: 1 }, { time: duration * 0.35, speed: 0.45, easing: "outCubic" }, { time: duration * 0.55, speed: 0.45, easing: "hold" }, { time: duration, speed: 2.4, easing: "inOut" }],
-          };
-          patch({ speed: 1, speedRamp: curves[v].length ? curves[v] : undefined });
-          tell(words(v === "Normal" ? "Speed ramp cleared" : `${v} curve saved to this clip`), "success");
-        }} />
-        <Text className="text-[11px] text-muted">{words(clip?.speedRamp?.length ? `${clip.speedRamp.length} curve points saved. The mobile preview and native export use this variable-speed curve.` : "Choose a speed curve preset. The curve is stored with this clip.")}</Text>
-      </View>;
+      // Speed as board BS-Phone 22 (the website's too): Normal / Speed curve, the speed big, the shot's length before → after,
+      // one slider 0.25× … 4×, Smooth slow-mo, Apply to all shots
+      case "sp": { const sp = clip?.speed ?? 1, orig = clip ? Math.max(0, clip.end - clip.start) : 0, tab = "h-9 flex-1 items-center justify-center rounded-[11px]";
+        return <View className="gap-3">
+        <View className="flex-row gap-2">
+          <View className={`${tab} border border-accent bg-accent/15`}><Text className="text-[12.5px] font-bold text-accent">{words("Normal")}</Text></View>
+          <Pressable accessibilityRole="button" onPress={() => setTool({ key: "curve", name: "Speed curve" })} className={`${tab} bg-surface-2`}><Text className="text-[12.5px] font-bold text-foreground">{words("Speed curve")}</Text></Pressable>
+        </View>
+        <View className="items-center">
+          <Text className="text-[26px] font-extrabold text-accent">{spTxt(sp)}</Text>
+          {orig > 0 ? <Text className="text-[11.5px] text-muted">{words("This shot: {a} s → {b} s", { a: orig.toFixed(1), b: (orig / sp).toFixed(1) })}</Text> : null}
+        </View>
+        <Slider key={`sp${selected}`} label={words("Speed")} value={spPos(sp)} min={0} max={100} step={0.5} format={(x) => spTxt(spOf(x))} onDone={(x) => patch({ speed: spOf(x), speedRamp: undefined })} />
+        <View className="h-3.5">{[0.25, 0.5, 1, 2, 4].map((x) => <Text key={x} className="absolute -ml-2 text-[10px] font-bold text-muted" style={{ left: `${spPos(x)}%` }}>{x}×</Text>)}</View>
+        {p.studio ? <View className="flex-row items-center gap-3 rounded-[14px] bg-surface-2 px-3.5 py-3">
+          <View className="min-w-0 flex-1"><Text className="text-[13px] font-bold text-foreground">{words("Smooth slow-mo")}</Text><Text className="text-[11px] text-muted">{words("Makes new frames so slow shots don't stutter")}</Text></View>
+          <Switch value={smoothOn} onValueChange={(on) => { setSmoothOn(on); void studioPatch({ smooth: on ? 1 : 0 }); }} />
+        </View> : null}
+        <Pressable accessibilityRole="button" onPress={() => { setClips(clips.map((c) => ({ ...c, speed: sp, speedRamp: undefined }))); tell(words("Applied to all shots"), "success"); }} className="items-center py-1">
+          <Text className="text-[12.5px] font-bold text-accent">{words("Apply to all shots")}</Text>
+        </Pressable>
+      </View>; }
       case "motion": return <View className="gap-2">
         <Text className="text-[11px] text-muted">{words("Move the playhead, then add a keyframe. Add another at a later time to animate the move.")}</Text>
         {p.studio && engine.holds(p.id) && <KfPad key={`k${selected}`} time={now} onSet={studioKeyframe} />}
@@ -1162,14 +1169,14 @@ export default function EditorScreen() {
         // the creator's changes after Shubix made it (this editor's Undo steps): Admin's "Kept as Shubix made it"
         void mobileApi.reelLog(p.id, { step: "export", msg: `Export started · ${p.clips.length} shots`, data: { changes: undo.current.length, opened: made !== "1", platform: "android", shots: p.clips.length } }).catch(() => undefined); }} />
       {/* the picture, as big as the space allows; the play row; then a tool opened (✕ / ✓) or the timeline and the tools */}
-      <View style={{ minHeight: "40%" }} className="flex-1 justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
+      <View style={tool ? { flex: 1, minHeight: 0 } : { height: "50%" }} className="justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
           <Preview look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} /></Preview>
       </View>
       <Transport onCover={() => void saveCover()} canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
       {tool ? (
         <View style={{ height: "46%" }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
       ) : (<>
-        <ScrollView style={{ maxHeight: "50%", flexGrow: 0, flexShrink: 1 }} className="border-t border-border" contentContainerClassName="pb-3" showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1, minHeight: 0 }} className="border-t border-border" contentContainerClassName="pb-3" showsVerticalScrollIndicator={false}>
           <Timeline clips={clips} selected={selected} overlays={p.overlays} studioLayers={studioLayers} onLayer={(index) => { setStudioLayerIndex(index); setTool({ key: "layers", name: "Layers" }); }} song={p.audioName} now={now} playing={playing} onSelect={(i) => { if (picked && i === selected) return setShotMenu(true); go(i); setPicked(true); }} onSeek={seek} onTrim={trimTimelineClip} onMove={moveTimelineClip} onAddClip={() => void addClips()} onText={() => setTool({ key: "text", name: "Text" })} onVoice={() => use("voice", "Voice")} onMusic={() => setTool({ key: "music", name: "Music" })} />
           <View className="mt-3 flex-row items-center justify-between px-4">
             <Text className="text-[13px] font-semibold text-foreground">{words("Shot")} {String(selected + 1).padStart(2, "0")} · {clip ? clipDuration(clip).toFixed(1) : "0.0"} s</Text>
