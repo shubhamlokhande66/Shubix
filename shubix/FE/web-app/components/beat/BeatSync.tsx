@@ -121,7 +121,7 @@ function Screen({ title, heading, onBack, back, step, credits, side, foot, chat,
         {credits != null && <span className="bx-badge">{plural(credits, "credit")}</span>}
       </header>
       <div className="bx-body">
-        <div className="bx-main">{step !== null && <div className="bx-dots" aria-hidden="true">{BEAT_STEPS.map((k, i) => <i key={k} className={i <= step ? "on" : ""} />)}</div>}{children}</div>
+        <div className="bx-main">{step !== null && heading && <div className="bx-dots" aria-hidden="true">{BEAT_STEPS.map((k, i) => <i key={k} className={i <= step ? "on" : ""} />)}</div>}{children}</div>
         {side && <aside className="bx-side" hidden={!!chat}>{side}</aside>}
         {chat}
       </div>
