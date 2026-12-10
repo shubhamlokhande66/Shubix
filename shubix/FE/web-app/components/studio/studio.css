@@ -139,24 +139,17 @@
 .brs .tb-sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brs .tb-brand,.brs .tb-nav,.brs .tb-right,.brs .tb-gap{display:none}
 /* the administrator's View as Free (views.ts): the studio as a free plan sees it, tags and crowns */
-.brs .cliptools{display:grid;gap:10px}
-.brs .ctrow{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.brs .ctrow::-webkit-scrollbar{display:none}
-@media (min-width:760px){ .brs .ctrow{flex-wrap:wrap;overflow:visible} }
-.brs .ctbody{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+
 .brs .cslide{display:grid;grid-template-columns:92px 1fr 52px;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
 .brs .cslide input{width:100%;accent-color:var(--accent)}
 .brs .cslide output{font:12px var(--mono);color:var(--ink);text-align:right}
-.brs .cswatch{display:flex;gap:8px;flex-wrap:wrap}
-.brs .cswatch button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);cursor:pointer}
-.brs .cswatch button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+
 .brs .cnote{margin:0;font-size:12px;color:var(--muted)}
 .brs .shtools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .brs .shtools select{height:36px;max-width:190px}
 
 /* ---- the page ---- */
 .brs .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 140px;gap:16px}
-
 
 /* templates: one row of chips (in the Style panel once the Reel is made) */
 .brs .tplrow{display:grid;gap:8px;margin:0;min-width:0}
@@ -701,7 +694,6 @@
 }
 /* the waveform in the brand colour (the chosen part is outlined by the engine) */
 
-
 /* the made Reel in the preview card: the engine canvas fills it, its play button on top */
 .brs .fprevbox .pvbox{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;display:grid;place-items:center;background:#000}
 .brs .fprevbox .pvbox #out{width:100%;height:100%;max-height:none;object-fit:contain;border-radius:0}
@@ -1055,8 +1047,7 @@
 .brs .ss-body .shh{position:sticky;top:0;z-index:1;margin:0 -16px;padding:4px 16px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
 .brs .ss-body .shtab{font-size:14px}
 .brs .ss-body .shtab[aria-pressed=true]{background:var(--gold-gradient);color:var(--on-accent,#fff)}
-.brs .ss-body .ctrow{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none}
-.brs .ss-body .ctrow::-webkit-scrollbar{display:none}
+
 @media (min-width:1024px){
   .brs .ss-grip{display:none}
   /* the arrow under it, pointing at the clip */
@@ -1197,12 +1188,10 @@
 @media (max-width:1023px){ .brs .shotsheet{width:auto} .brs :is(.ss-body,.shtilebox) .sstiles{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))} }
 
 /* ---- Adjust (the design's frame 4): a sign, the name, the slider, the value; Reset ---- */
-.brs .cslide.csi{grid-template-columns:18px 84px minmax(0,1fr) 40px}
-.brs .cslide.csi svg{color:var(--muted)}
+
 .brs .cslide span{color:var(--ink);font-weight:500}
 .brs .cslide output{color:var(--muted);font-weight:600}
 .brs .cslide input[type=range]{accent-color:var(--accent);height:4px}
-.brs .ctbody{gap:12px;padding:14px;border-radius:14px}
 
 /* ---- the text / sticker editor (the design's frame 5) ---- */
 .brs .ov{display:grid;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2)}
@@ -1566,7 +1555,7 @@
 /* ===================== the phones' editor, like VN: one screen, no page scroll =====================
    top bar (back = done, the Reel's name, format, Ask Shubix, Export) · the preview · time, undo / redo, play, full screen ·
    tall tracks · the tools at the bottom, or the selected clip's own toolbar (views.ts .clipsel) */
-.brs .tr-undo,.brs .clipbar,.brs .ctpop{display:none}
+.brs .tr-undo,.brs .clipbar{display:none}
 .brs .beatmarks{display:grid;gap:6px;margin-top:6px}
 .brs .beatmarks .hint{margin:0}
 @media (max-width:1023px){   /* an administrator's check, for a computer */
@@ -1610,13 +1599,12 @@
   .brs .cb:disabled{opacity:.35}
   .brs .cb[data-cb="delete"]{color:#ff6a7a}
   /* one clip tool's controls, over the timeline (✓ closes) */
-  .brs.fpost.editing .ctpop:not([hidden]){display:grid;position:fixed;left:0;right:0;bottom:calc(112px + env(safe-area-inset-bottom));z-index:47;max-height:44svh;overflow-y:auto;
-    padding:10px 16px 14px;gap:8px;background:var(--surface);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -14px 34px -14px rgba(0,0,0,.55)}
-  .brs .ctpoph{display:flex;align-items:center;justify-content:space-between}
-  .brs .ctpoph b{font:600 15px var(--display)}
-  .brs .ctpopok{width:36px;height:36px;border-radius:50%;border:0;background:var(--ink-btn);color:var(--ink-btn-fg);display:grid;place-items:center;cursor:pointer}
-  .brs .ctpop :is(.ctrow,[data-act="reset"]){display:none !important}
-  .brs .ctpop .ctbody{display:grid;gap:10px}
+
+  
+
+  
+
+  
   /* a tool's panel: "Done" is a small ✓ at its top right, not a bar over the controls */
   .brs.fpost[data-tool]:not([data-tool=""]) .panels{padding-top:12px}
   .brs.fpost[data-tool]:not([data-tool=""]) .fapply{position:absolute !important;top:10px;right:12px;left:auto !important;bottom:auto !important;width:auto !important;min-height:34px !important;height:34px;
@@ -1903,13 +1891,12 @@
   .brs.made.v-one:not(.fopen) .cb.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
   .brs.made.v-one:not(.fopen) .cb:disabled{opacity:.35;cursor:default}
   .brs.made.v-one:not(.fopen) .cb[data-cb="delete"]{color:#ff6a7a}
-  .brs.made.v-one:not(.fopen) .ctpop:not([hidden]){display:grid;position:fixed;bottom:150px;left:calc(240px + (100vw - 240px) / 2);transform:translateX(-50%);z-index:47;
-    width:min(460px,calc(100vw - 300px));max-height:50vh;overflow-y:auto;padding:12px 16px 16px;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 26px 60px -24px rgba(20,8,50,.6)}
-  .brs.made.v-one:not(.fopen) .ctpoph{display:flex;align-items:center;justify-content:space-between}
-  .brs.made.v-one:not(.fopen) .ctpoph b{font:600 15px var(--display)}
-  .brs.made.v-one:not(.fopen) .ctpopok{width:34px;height:34px;border-radius:50%;border:0;background:var(--gold-gradient);color:var(--on-accent);display:grid;place-items:center;cursor:pointer}
-  .brs.made.v-one:not(.fopen) .ctpop :is(.ctrow,[data-act="reset"]){display:none !important}
-  .brs.made.v-one:not(.fopen) .ctpop .ctbody{display:grid;gap:10px}
+
+  
+
+  
+
+  
 }
 /* computers: the clip's tools in one bar at the bottom, as on the phone: "✕ Shot 13" then every tool in a row that scrolls */
 @media (min-width:1024px){
@@ -1920,7 +1907,7 @@
   .brs.made.v-one:not(.fopen) .cbrow{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;padding:0 4px 2px;
     -webkit-mask-image:linear-gradient(to right,transparent,#000 12px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(to right,transparent,#000 12px,#000 calc(100% - 24px),transparent)}
   .brs.made.v-one:not(.fopen) .cb{flex:0 0 70px;scroll-snap-align:start}
-  .brs.made.v-one:not(.fopen) .ctpop:not([hidden]){bottom:104px}
+
 }
 /* computers, as on the phone: the tools in a bar pinned at the bottom; whatever opens (a tool, a clip's picker, its controls)
    opens right above that bar, the same width; the Reel and the timeline keep the page */
@@ -1933,7 +1920,7 @@
     width:min(980px,calc(100vw - 300px));max-height:min(46vh,440px);overflow-y:auto;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:18px;
     box-shadow:0 26px 60px -24px rgba(20,8,50,.6);grid-column:auto;grid-row:auto;animation:sheetup .18s ease-out}
   @keyframes sheetup{from{opacity:0;transform:translate(-50%,8px)}}
-  .brs.made.v-one:not(.fopen) .ctpop:not([hidden]){bottom:100px;width:min(980px,calc(100vw - 300px));max-height:min(46vh,440px)}
+
   .brs.made.v-one:not(.fopen) .shotsheet.atbottom{border-radius:18px;border:1px solid var(--line);box-shadow:0 26px 60px -24px rgba(20,8,50,.6)}
   .brs.made.v-one:not(.fopen) .shotsheet.atbottom::after{display:none}
 }
@@ -1943,7 +1930,7 @@
 @media (min-width:1024px){
   .brs.made.v-one:not(.fopen).clipsel .dock{visibility:visible}
   .brs.made.v-one:not(.fopen) .clipbar:not([hidden]){bottom:96px}
-  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels,.brs.made.v-one:not(.fopen) .ctpop:not([hidden]){bottom:184px;max-height:min(40vh,420px)}
+  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels{bottom:184px;max-height:min(40vh,420px)}
   .brs.made.v-one:not(.fopen) .create{margin-bottom:180px}
 }
 
@@ -1956,7 +1943,7 @@
   .brs.made.v-one:not(.fopen) .cbin .cbhead{flex:none;border-right:0;padding:0 8px 0 0}
   .brs.made.v-one:not(.fopen) .cbin .cbrow{flex:none;overflow:visible;-webkit-mask-image:none;mask-image:none;padding:0}
   .brs.made.v-one:not(.fopen) .cbin .cbrow .cb{flex:0 0 70px}
-  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels,.brs.made.v-one:not(.fopen) .ctpop:not([hidden]){bottom:100px}
+  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels{bottom:100px}
   .brs.made.v-one:not(.fopen) .create{margin-bottom:96px}
 }
 /* the tool's panel at the bottom: its own height (the side column's size containment made it collapse) */
@@ -1981,7 +1968,7 @@
 }
 
 /* a clip pop-up's ✕ (cancel: back as it was) and ✓ (apply); the ✕ in the clip-tool pop-up and ✓ in the picker are for computers */
-.brs .ctpopbtns{display:flex;align-items:center;gap:8px}
+
 @media (min-width:1024px){
   .brs .ss-head{display:flex !important;align-items:center;justify-content:flex-end;gap:8px;padding:10px 12px 0}
 }
@@ -2023,7 +2010,7 @@
   .brs.made.v-one:not(.fopen) .create{position:relative;margin-bottom:0}
   .brs.made.v-one:not(.fopen) .create > .clipbar:not([hidden]){position:static;transform:none;left:auto;bottom:auto;width:auto;grid-column:1 / -1;grid-row:7;
     margin:0 16px 12px;box-shadow:none;border-radius:16px;z-index:auto}
-  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels,.brs.made.v-one:not(.fopen) .create > .ctpop:not([hidden]){position:absolute;left:16px;right:16px;bottom:104px;
+  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels{position:absolute;left:16px;right:16px;bottom:104px;
     transform:none;width:auto;animation:none}
 }
 /* the editor's note under the play bar (e.g. "6 shots repeat…"): a slim amber line with its icon and, for the repeat note, "Add clips →" */
@@ -2618,9 +2605,7 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 }
 
 /* Option popups (the shot sheet, a clip tool, a dock tool's panel): the new design's centred sheet over a shade */
-.brs:has(#shotsheet:not([hidden]))::before,
-.brs:has(#ctpop:not([hidden]))::before,
-.brs:has(.panels:not([hidden]) .panel.on)::before {
+.brs:has(#shotsheet:not([hidden]))::before,.brs:has(.panels:not([hidden]) .panel.on)::before{
   content: "";
   position: fixed;
   inset: 0;
@@ -2648,9 +2633,7 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   z-index: 10001 !important;
 }
 
-.brs.sheeton #shotsheet:not([hidden]),
-.brs #ctpop:not([hidden]),
-.brs .panels:not([hidden]):has(.panel.on) {
+.brs.sheeton #shotsheet:not([hidden]),.brs .panels:not([hidden]):has(.panel.on){
   position: fixed !important;
   z-index: 9999 !important;
   inset: 50% auto auto 50% !important;
@@ -2735,8 +2718,7 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 .brs #shotsheet .ssnav button:disabled { opacity: .4; cursor: default; }
 
 /* the body scrolls between the header and the footer */
-.brs #shotsheet .ss-body,
-.brs #ctpop .ctpopb {
+.brs #shotsheet .ss-body{
   flex: 1 1 auto !important;
   min-height: 0;
   overflow-y: auto !important;
@@ -2826,7 +2808,7 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 }
 .brs .sheetFooter > span { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; }
 .brs .sheetFooter > span i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-.brs #ctpop .ctpopok, .brs #shotsheet #ssok {
+.brs #shotsheet #ssok {
   position: static !important;
   width: auto !important;
   min-height: 38px;
@@ -2845,8 +2827,8 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   cursor: pointer !important;
   transition: transform .18s ease, filter .18s ease;
 }
-.brs #ctpop .ctpopok svg, .brs #shotsheet #ssok svg { width: 15px; height: 15px; }
-.brs #ctpop .ctpopok:hover, .brs #shotsheet #ssok:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.brs #shotsheet #ssok svg { width: 15px; height: 15px; }
+.brs #shotsheet #ssok:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
 /* a dock tool's panel: its tabs under the sheet's top edge, ✕ in the corner */
 .brs .panels:not([hidden]):has(.panel.on) .panel.on {
@@ -2945,9 +2927,7 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 
 /* phones: every popup is the design's bottom sheet (full width, round top, a grip), as the editor preview */
 @media (max-width: 680px) {
-  .brs.sheeton #shotsheet:not([hidden]),
-  .brs #ctpop:not([hidden]),
-  .brs .panels:not([hidden]):has(.panel.on) {
+  .brs.sheeton #shotsheet:not([hidden]),.brs .panels:not([hidden]):has(.panel.on){
     inset: auto 0 0 0 !important;
     transform: none !important;
     width: 100% !important;
@@ -2960,9 +2940,7 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
     border-radius: 23px 23px 0 0 !important;
     animation: sheetUp .26s cubic-bezier(.2,.8,.25,1) both !important;
   }
-  .brs.sheeton #shotsheet:not([hidden])::before,
-  .brs #ctpop:not([hidden])::before,
-  .brs .panels:not([hidden]):has(.panel.on)::before {
+  .brs.sheeton #shotsheet:not([hidden])::before,.brs .panels:not([hidden]):has(.panel.on)::before{
     content: "";
     position: absolute;
     top: 9px;
@@ -3431,8 +3409,6 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   .brs.made.v-one:not(.fopen) .inspector { padding: 9px !important; }
 }
 
-
-
 /* Laptop tools rail: stay within the preview column's height; scroll the tool list inside it. */
 @media (min-width: 1024px) {
   .brs.made.v-one:not(.fopen) .tools {
@@ -3519,7 +3495,6 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   color: var(--foreground) !important;
 }
 
-
 /* Desktop editor toolbar safety net: never inherit the mobile contents layout on laptops. */
 @media (min-width: 1024px) {
   .brs.made:not(.fopen) .create {
@@ -3568,7 +3543,6 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   }
   .brs.made:not(.fopen) .timelineCard { grid-area: timeline !important; min-width: 0 !important; }
 }
-
 
 /* Desktop editor side rails: both side panels stay aligned to the preview height.
    Their contents scroll independently, without visible scrollbar tracks. */

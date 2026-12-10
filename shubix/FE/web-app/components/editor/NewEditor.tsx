@@ -9,6 +9,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode,
 import { createPortal } from "react-dom";
 import { GLYPH_PATHS } from "@shubix/ui-web";
 import { DOCK_CATEGORIES_DEF } from "@shubix/core/lib/editor-tools";
+import { ClipPanel } from "./ClipPanel";
 import { Live, press, studioOf, useEditorState, useWide, type EditorState } from "./studioLink";
 
 const Sign = ({ name, size = 18 }: { name: string; size?: number }) => (
@@ -462,7 +463,7 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
           {s.sheet === "shot" && act === "fx" && <EffectTabs root={root} />}
           {s.sheet && <KeepBar name={tools.find((t) => t.act === act)?.name ?? ""} onX={() => { popKeep(root, s.sheet, false); setAct(""); }} onOk={() => { popKeep(root, s.sheet, true); setAct(""); }} />}
           {s.sheet && (
-            <Live key={s.sheet + act} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-none flex-col" add={SHEET_BARE} />
+            s.sheet === "tool" ? <ClipPanel key={act} root={root} k={act} /> : <Live key={s.sheet + act} root={root} sel="#shotsheet" className="flex flex-none flex-col" add={SHEET_BARE} />
           )}
           {s.sheet === "tool" && act === "vol" && <VolumeExtras root={root} />}
           {s.sheet === "shot" && act === "fx" && <p className="m-0 flex-none text-[12px] leading-[1.45] text-muted">On the beat: the effect hits on the song&apos;s beats in this shot.</p>}
@@ -1101,7 +1102,7 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
           <div className={`order-first min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 ${QUIET}`}><div className="contents [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
             {s.tool ? <Panel root={root} s={s} /> : <div className="flex flex-col gap-3">
               {s.sheet === "shot" && root.dataset.edxUsing === "fx" && <div className="sticky -top-3 z-[3] -mx-3 -mt-3 bg-background px-3 pt-3 pb-1"><EffectTabs root={root} /></div>}
-              <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />
+              {s.sheet === "tool" ? <ClipPanel key={root.dataset.edxUsing} root={root} k={root.dataset.edxUsing ?? ""} /> : <Live key={s.sheet} root={root} sel="#shotsheet" className="flex flex-col" add={SHEET_BARE} />}
               {s.sheet === "tool" && root.dataset.edxUsing === "vol" && <VolumeExtras root={root} />}
               {s.sheet === "shot" && root.dataset.edxUsing === "fx" && <p className="m-0 text-[12px] leading-[1.45] text-muted">On the beat: the effect hits on the song&apos;s beats in this shot.</p>}
             </div>}

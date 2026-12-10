@@ -683,12 +683,7 @@ export const STUDIO_HTML = `
   <p class="text-[12.5px]!">The page opens in a new tab. Download the song to your device, come back to Shubix and tap Add your song.</p>
 </div></div>
 <div class="clipbar" id="clipbar" hidden role="toolbar" aria-label="Selected clip"></div>
-<section class="ctpop" id="ctpop" hidden role="dialog" aria-labelledby="ctpoph">
-  <div class="ctpoph sheetHeader"><span class="sheetHeading"><span class="sheetIcon" id="ctpopic"></span><span><small id="ctpopsub">SHOT 01</small><b id="ctpoph"></b></span></span><span class="ctpopbtns"><button type="button" class="${Button.iconBordered} size-[34px]" id="ctpopx" aria-label="Cancel" title="Cancel">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></span></div>
-  <p class="sheetDescription">Adjust this shot. Your changes show in the preview right away.</p>
-  <div class="ctpopb" id="ctpopb"></div>
-  <footer class="sheetFooter"><span><i aria-hidden="true"></i><span id="ctpopfoot">Preview selection</span></span><button type="button" class="${Button.primary}" id="ctpopok" title="Apply">Done ${IC.check}</button></footer>
-</section>
+<section id="ctpop" hidden aria-hidden="true"><button type="button" id="ctpopx" hidden></button><button type="button" id="ctpopok" hidden></button></section>
 <section class="shotsheet" id="shotsheet" hidden role="dialog" aria-label="Shot">
   <div class="ss-head"><span class="ss-grip" aria-hidden="true"></span><button type="button" class="${Button.close} absolute top-3 right-3" id="ssx" aria-label="Cancel" title="Cancel">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
   <div class="ss-body shotcard" id="ssbody"></div>

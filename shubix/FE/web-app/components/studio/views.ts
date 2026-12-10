@@ -39,7 +39,7 @@ const fmtS = (t: number) => fmt(t).replace(/\.\d$/, "");
 const fmt2 = (t: number) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ":" + (s < 9.995 ? "0" : "") + s.toFixed(2); }; // 0:03.20
 const CLIP_COL = ["#6b5540", "#46596a", "#5a4766", "#476452", "#6e4a44", "#5f5a3c", "#3f5d63", "#6a5a2e"]; // as the engine's strip
 const TYPE: Record<string, string> = { drop: "Drop", hit: "Hit", cut: "Cut", break: "Break", talk: "Talk", jump: "Talk" };
-import { CLIP_TOOLS, clipToolsEvents, clipToolsHtml, type ClipApi } from "./clipTools";
+import { CLIP_TOOLS, type ClipApi } from "./clipTools";
 import { DEFAULT_LOCKS, needMap, PLAN_NAME, planRank, type PlanId } from "@shubix/core/lib/plan-locks";
 import { tx } from "./i18n";
 import { Glyph, GLYPH_PATHS } from "./markup";
@@ -66,7 +66,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   const kf = $<HTMLDetailsElement>("kfbox");
   const view: StudioView = savedView();
   let tool = "";
-  let shotKey = "", lanesKey = "", shotTab = 0, ctOpen = "", ctKey = "", revealKey = "", shownTool = "";
+  let shotKey = "", lanesKey = "", shotTab = 0, revealKey = "", shownTool = "";
   const q = new URLSearchParams(location.search).get("tool");
   // The made Reel opens as a review: the preview big, Change Reel, Export and Edit. Edit opens the timeline and the tools
   // (✓ Done editing goes back). A saved Reel opened again (?p=) or a tool asked for (?tool=) opens in the editor.
@@ -347,11 +347,10 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       + `<button type="button" class="${Button.ghost}" data-op="dup" title="Play this moment twice">Duplicate</button>`
       + `<button type="button" class="${Button.ghost}" data-op="freeze" title="Freeze the picture at the playhead, then play on">Freeze</button>`
       + `<button type="button" class="${Button.ghost}" data-op="delete" title="Delete this shot; the shot before takes its time"${st.edit.length < 2 ? " disabled" : ""}>Delete</button>`
-      + `</div><div class="cliptools"></div>`;
+      + `</div>`;
     $("shotcard").innerHTML = head + chips + other + tools;
     $("inspector").innerHTML = `<div class="ihead">Shot ${i + 1} · Inspector</div>` + selects + other + tools;
     if (!$("shotsheet").hidden) $("ssbody").innerHTML = sheetHtml(i, sels); // the shot sheet (the design's frame 3)
-    clipUI(true);
     const rk = i + "|" + shotTab + "|" + $("shotsheet").hidden; // another shot or tab: its chosen tile in view
     if (rk !== revealKey) { revealKey = rk; requestAnimationFrame(() => { reveal($("ssbody")); reveal($("shotcard")); }); }
   };
@@ -384,15 +383,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     return `<div class="ssh sheetHeader"><span class="sheetHeading"><span class="sheetIcon">${Glyph(names[Math.min(shotTab, 2)], 18)}</span><span><small>${shot.toUpperCase()} · ${(e.end - e.start).toFixed(2)} S</small><b>${names[Math.min(shotTab, 2)]}</b></span></span><span class="ssnav"><button type="button" data-snav="-1" aria-label="The shot before"${i ? "" : " disabled"}>‹</button><button type="button" data-snav="1" aria-label="The next shot"${i < st.edit.length - 1 ? "" : " disabled"}>›</button></span></div>`
       + `<p class="sheetDescription">Choose an option for your Reel. Your selection is ready to preview.</p>`
       + (shotTab < 2 ? tiles(shotTab) : "") + (pick ? "" : actions
-      + (st.kind === "talk" ? "" : `<div class="sslab">Clip Tools <small>(scroll)</small></div><div class="cliptools"></div>`));
-  };
-  // the clip tools (rotate, fit, adjust, mosaic…): drawn again when the shot's settings change, never during a slider drag
-  const clipUI = (force = false) => {
-    const st = S(), boxes = root.querySelectorAll<HTMLElement>("#shotcard .cliptools, #inspector .cliptools, #ssbody .cliptools"); if (!st || !boxes.length) return;
-    if (!force && root.querySelector(".cliptools input[type=range]:focus")) return;
-    const c = st.shotCs(); if (!c) return;
-    const key = JSON.stringify(c) + ctOpen; if (!force && key === ctKey) return; ctKey = key;
-    boxes.forEach((b) => { b.innerHTML = clipToolsHtml(c, ctOpen); });
+      );
   };
   const forward = (c: number, v: string) => { const st = S(); if (!st) return; const s = rowOf(st.segAt(st.now))?.children[c + 3]?.querySelector("select") as HTMLSelectElement | null; if (s && s.value !== v) { s.value = v; s.dispatchEvent(new Event("change")); } };
   const other = () => { const st = S(); if (!st) return; rowOf(st.segAt(st.now))?.children[2]?.querySelector<HTMLButtonElement>("button")?.click(); };
@@ -400,7 +391,6 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     $(id).addEventListener("click", (e) => { const t = e.target as HTMLElement; const c = t.closest<HTMLButtonElement>(".chip"), tb = t.closest<HTMLButtonElement>(".shtab");
       if (c && c.dataset.c) forward(+c.dataset.c, c.dataset.v!); else if (tb) { shotTab = +tb.dataset.tab!; shotKey = ""; } else if (t.closest("[data-other]")) other();
       else { const op = t.closest<HTMLButtonElement>("[data-op]"); if (op) { S()?.shotOp(op.dataset.op as "split" | "dup" | "delete" | "freeze"); shotKey = ""; } } }, sig);
-    clipToolsEvents($(id), () => S(), () => ctOpen, (k) => { ctOpen = k; }, () => clipUI(true), sig);
     $(id).addEventListener("change", (e) => { const s = e.target as HTMLSelectElement; if (s.dataset.c) forward(+s.dataset.c, s.value);
       else if (s.dataset.rep && s.value !== "") { S()?.shotOp("replace", +s.value); shotKey = ""; } }, sig);
   }
@@ -1059,7 +1049,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     async motion(k: number) { await into(k); const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="motion"]'); if (b && tool !== "motion") b.click(); },
     openEffect(k: number) { void into(k).then(() => openShot(k, 1, xOf((S()!.edit[k].start + S()!.edit[k].end) / 2))); },
   };
-  const ctPopRender = () => { const st = S(), c = st?.shotCs(); if (!c || !ctPopKey) return; $("ctpopb").innerHTML = clipToolsHtml(c, ctPopKey); };
+  const ctPopRender = () => { /* the tool is drawn by the new editor (components/editor/ClipPanel.tsx) */ };
   // computers: the mouse wheel moves the clip's tools sideways (one row, as on the phone)
   clipbar.addEventListener("wheel", (ev) => { const row = wide() ? clipbar : clipbar.querySelector<HTMLElement>(".cbrow"); if (row && Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) { row.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false, signal: sig.signal });
   clipbar.addEventListener("click", (ev) => {
@@ -1087,7 +1077,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     }
     // every other tool: its own controls, alone, over the timeline
     const name = CLIP_TOOLS.find((x) => x[0] === k)?.[1] ?? "", shot = "Shot " + String(sel + 1).padStart(2, "0");
-    ctPopKey = k; $("ctpoph").textContent = name; $("ctpopic").innerHTML = Glyph(name, 18); setText($("ctpopsub"), shot.toUpperCase()); setText($("ctpopfoot"), "Preview selection · " + shot);
+    ctPopKey = k; void name; void shot;
     ctPopRender(); if (ctpop.hidden) ctSnap = st.snap(); ctpop.hidden = false;
   }
   // the inspector's Clip Controls: the same tools as the clip bar, on the selected clip
@@ -1117,7 +1107,6 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       b.classList.toggle("on", !!c && (k === "rot" ? c.rot !== 0 : k === "fh" ? c.fh : k === "fv" ? c.fv : k === "fit" ? c.fit : k === "rev" ? c.rev : false));
     });
   }
-  clipToolsEvents(ctpop, () => S(), () => ctPopKey, (k) => { if (k) ctPopKey = k; }, () => { ctPopRender(); clipbar.dataset.k = ""; renderClipBar(); }, sig);
   // computers: ✓ keeps what was tried in the pop-up, ✕ puts the clip back as it was when it opened
   let ctSnap: unknown = null;
   $("ctpopok").addEventListener("click", () => { ctpop.hidden = true; ctPopKey = ""; ctSnap = null; }, sig);
@@ -1242,7 +1231,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       setText($("tcur"), fmt2(st.now)); setText($("ttot"), fmt2(st.dur));
       const prg = $("prog"); if (prg && st.dur > 0) prg.style.width = Math.min(100, Math.max(0, (st.now / st.dur) * 100)).toFixed(2) + "%";
       if (root.classList.contains("playing") !== st.playing) { root.classList.toggle("playing", st.playing); $("playov").setAttribute("aria-label", st.playing ? "Pause preview" : "Play preview"); }
-      shotUI(); clipUI(); drawLanes(); paintGrid();
+      shotUI(); drawLanes(); paintGrid();
       if (sel >= 0 && (sel >= st.edit.length || !editing)) selectClip(-1, false); else if (sel >= 0 || wide() || dock.parentElement === clipbar || clipbar.parentElement === create) renderClipBar(); // (a narrowed window: the bars go back to the phone's places)
     }
     raf = requestAnimationFrame(tick);
