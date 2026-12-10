@@ -333,9 +333,9 @@ export const STUDIO_HTML = `
     <div class="row fmtrow">
       <span class="label">Format</span>
       <div class="${Segmented.small}" id="aspect">
-        <button data-a="9:16" aria-pressed="true">9:16 Reel</button>
+        <button data-a="9:16" aria-pressed="false">9:16 Reel</button>
         <button data-a="4:5" aria-pressed="false">4:5</button>
-        <button data-a="1:1" aria-pressed="false">1:1</button>
+        <button data-a="1:1" aria-pressed="true">1:1</button>
         <button data-a="16:9" aria-pressed="false">16:9</button>
         <button data-a="3:4" aria-pressed="false">3:4</button>
         <button data-a="4:3" aria-pressed="false">4:3</button>

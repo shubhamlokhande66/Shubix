@@ -703,7 +703,7 @@ function PictureBar({ root }: { root: HTMLElement }) {
 }
 
 /* ---------------- the phone editor (Beat Sync phone boards 17-21): the same for the app and the website on a phone ----
- * the top bar (✕, the Reel's name, its shape, Export), the picture, a row of controls, the tracks, and a bar of tools at
+ * the top bar (✕, the Reel's name, Export), the picture, a row of controls, the tracks, and a bar of tools at
  * the bottom (a shot tapped: that shot's tools, ‹ goes back); every popup slides up from the bottom (the studio's own) */
 const PHONE_SHOT: [string, string, string][] = [
   ["trim", "Trim", "M4 4h16v16H4zM10 9l-3 3 3 3M14 9l3 3-3 3"], ["fx", "Effect", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"], ["split", "Split", I.cut], ["delete", "Delete", I.bin], ["sp", "Speed", "M12 21a8 8 0 1 1 0-16 8 8 0 0 1 0 16zM12 13l4-3M9 2h6"], ["vol", "Volume", "M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"],
@@ -731,21 +731,22 @@ function LeaveAsk({ root }: { root: HTMLElement }) {
   );
 }
 
-/** Export's Format (boards 38 / Desk-14): Original (as edited) or a shape for where it is posted; set as the sheet opens */
-const FORMATS: [string, string, string][] = [["", "Original", "As edited"], ["9:16", "9:16", "Reels"], ["1:1", "1:1", "Post"], ["16:9", "16:9", "YouTube"]];
+/** Export's Format (boards 38 / Desk-14): the shape the Reel is posted in (it is edited square, 1:1); the Reel's own shape
+ * is chosen as the sheet opens */
+const FORMATS: [string, string, string][] = [["9:16", "9:16", "Reels"], ["1:1", "1:1", "Post"], ["4:5", "4:5", "Feed"], ["16:9", "16:9", "YouTube"]];
 function ExportFormat({ root }: { root: HTMLElement }) {
-  const [box, setBox] = useState<HTMLElement | null>(null), [pick, setPick] = useState(""), orig = useRef("");
-  const now = () => root.querySelector<HTMLElement>('#aspect [aria-pressed="true"]')?.dataset.a ?? "9:16";
+  const [box, setBox] = useState<HTMLElement | null>(null), [pick, setPick] = useState("");
+  const now = () => root.querySelector<HTMLElement>('#aspect [aria-pressed="true"]')?.dataset.a ?? "1:1";
   useEffect(() => {
     const sheet = root.querySelector<HTMLElement>("#xsheet"), xsh = sheet?.querySelector(".xsh"), first = xsh?.querySelector(".xsh-l");
     if (!sheet || !xsh || !first) return;
     const d = document.createElement("div"); d.className = "grid gap-1.5"; d.dataset.neweditor = ""; xsh.insertBefore(d, first); setBox(d);
-    const seen = () => { if (!sheet.hidden && !orig.current) { orig.current = now(); setPick(""); } if (sheet.hidden) orig.current = ""; };
+    const seen = () => { if (!sheet.hidden) setPick(now()); };
     const mo = new MutationObserver(seen); mo.observe(sheet, { attributes: true, attributeFilter: ["hidden"] }); seen();
     return () => { mo.disconnect(); d.remove(); setBox(null); };
   }, [root]);
   if (!box) return null;
-  const choose = (a: string) => { setPick(a); press(root, `#aspect [data-a="${a || orig.current || "9:16"}"]`); };
+  const choose = (a: string) => { setPick(a); if (a !== now()) press(root, `#aspect [data-a="${a}"]`); };
   return createPortal(
     <>
       <p className="xsh-l">Format</p>
@@ -804,27 +805,6 @@ function PhoneBar({ root, s }: { root: HTMLElement; s: EditorState }) {
     </nav>
   );
 }
-/** the Reel's shape (the studio's own #aspect: every shape it makes), chosen in the phone editor's tool space */
-const SHAPES: [string, string][] = [["9:16", "Reels"], ["4:5", "Feed"], ["1:1", "Square"], ["16:9", "YouTube"], ["3:4", ""], ["4:3", ""], ["2:1", ""], ["2.35:1", "Cinema"]];
-const shapeNow = (root: HTMLElement) => root.querySelector<HTMLElement>('#aspect [aria-pressed="true"]')?.dataset.a ?? "9:16";
-function ShapePanel({ root, was, close }: { root: HTMLElement; was: string; close: () => void }) {
-  const [on, setOn] = useState(was);
-  const pick = (a: string) => { setOn(a); if (a !== shapeNow(root)) press(root, `#aspect [data-a="${a}"]`); };
-  return (
-    <>
-      <div role="radiogroup" aria-label="Shape" className="grid min-h-0 flex-1 grid-cols-4 content-start gap-2 overflow-y-auto px-3 pt-3 pb-3">
-        {SHAPES.map(([a, sub]) => (
-          <button key={a} type="button" role="radio" aria-checked={on === a} onClick={() => pick(a)}
-            className="grid min-h-[54px] content-center justify-items-center gap-0.5 rounded-[12px] border border-foreground/12 bg-foreground/5 text-[13.5px] font-bold aria-checked:!border-accent aria-checked:!bg-accent/15 aria-checked:!text-accent">
-            {a}{sub && <small className="text-[10.5px] font-semibold text-muted">{sub}</small>}
-          </button>
-        ))}
-      </div>
-      <PhoneKeep name="Shape" onX={() => { if (shapeNow(root) !== was) press(root, `#aspect [data-a="${was}"]`); close(); }} onOk={close} />
-    </>
-  );
-}
-
 /** Speed (phone and computer, as VN): Regular / Curve, "Duration a → b", one slider (0.25× … 4×), Smooth slow-mo, Apply to
  * all shots. It changes the shot at once; ✕ (useSpeed) puts the Reel back as it was when Speed opened. */
 type SpApi = { edit?: { start: number; end: number; sp?: { label?: string } }[]; segAt?: (t: number) => number; now?: number;
@@ -995,9 +975,9 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
     root.addEventListener("edx-insert", on); return () => root.removeEventListener("edx-insert", on);
   }, [root]);
   useEffect(() => { if (s.tool || s.sheet) setIns(null); }, [s.tool, s.sheet]);
-  // the shape button: its choices open where the tools do (the studio's own menu is in its old top bar, under this page)
-  const [shape, setShape] = useState<string | null>(null), speed = useSpeed(root);
-  useEffect(() => { if (s.tool || s.sheet) { setShape(null); if (speed.sp) speed.done(true); } }, [s.tool, s.sheet]); // eslint-disable-line react-hooks/exhaustive-deps   // (another tool opened: the shape stays as it is)
+  // the Reel is edited square (1:1); its shape for posting is chosen in Export (ExportFormat)
+  const speed = useSpeed(root);
+  useEffect(() => { if ((s.tool || s.sheet) && speed.sp) speed.done(true); }, [s.tool, s.sheet]); // eslint-disable-line react-hooks/exhaustive-deps   // (another tool opened: the shape stays as it is)
   // the picture's box in pixels: the space there and the Reel's shape (Safari sized a box from its canvas's height as 0 wide)
   const stage = useRef<HTMLDivElement>(null), [fit, setFit] = useState<[number, number] | null>(null);
   useLayoutEffect(() => {
@@ -1016,13 +996,12 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
   return (
     // 100dvh and the safe area: Safari's bars (top and the floating bottom one) never cover the tools
     <div className="fixed inset-x-0 top-0 z-[75] flex h-[100dvh] flex-col bg-background pb-[env(safe-area-inset-bottom)] text-foreground">
-      <header hidden={shape !== null || !!ins || !!songOpen || !!speed.sp || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
+      <header hidden={!!ins || !!songOpen || !!speed.sp || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
-        <button type="button" aria-haspopup="true" aria-expanded={shape !== null} onClick={() => { if (s.tool) toolKeep(root, false); setShape((v) => (v === null ? shapeNow(root) : v)); }} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold aria-expanded:bg-gold aria-expanded:text-[#1a1405]">{shapeNow(root)} ▾</button>
         <button type="button" onClick={() => press(root, "#topexport")} className="h-9 flex-none rounded-[11px] bg-gold px-3.5 text-[13.5px] font-extrabold text-[#1a1405]">Export</button>
       </header>
-      <div ref={stage} className={`${full ? "!fixed !inset-0 !z-[95] !h-auto !bg-black !p-0" : ""} relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${shape !== null || ins || songOpen || speed.sp || s.tool || s.sheet ? "min-h-0 flex-1" : "min-h-[28%] flex-1"}`}>{/* the picture: the room the tracks leave (every track in view, the S24 Ultra too); a tool open: the room left */}
+      <div ref={stage} className={`${full ? "!fixed !inset-0 !z-[95] !h-auto !bg-black !p-0" : ""} relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${ins || songOpen || speed.sp || s.tool || s.sheet ? "min-h-0 flex-1" : "min-h-[28%] flex-1"}`}>{/* the picture: the room the tracks leave (every track in view, the S24 Ultra too); a tool open: the room left */}
         <div className="relative" style={fit ? { width: fit[0], height: fit[1] } : { height: "100%", aspectRatio: "9 / 16" }}>
           <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
             add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
@@ -1055,10 +1034,6 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
         <div className="flex h-[42%] flex-none flex-col border-t border-foreground/8">
           <div className={`min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 ${QUIET}`}><SpeedPanel key={speed.sp.n} root={root} /></div>
           <PhoneKeep name="Speed" onX={() => speed.done(false)} onOk={() => speed.done(true)} />
-        </div>
-      ) : shape !== null && !s.tool && !s.sheet ? (
-        <div className="flex h-[40%] flex-none flex-col border-t border-foreground/8">
-          <ShapePanel root={root} was={shape} close={() => setShape(null)} />
         </div>
       ) : s.tool || s.sheet ? (
         // a tool or a shot's popup: under the play row (the picture and play stay in view), ✕ puts back, ✓ keeps

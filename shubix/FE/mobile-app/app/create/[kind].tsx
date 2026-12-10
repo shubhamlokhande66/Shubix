@@ -45,7 +45,7 @@ function CreateFlowScreen() {
   const [music, setMusic] = useState<SongAnalysis | null>(null), [song, setSong] = useState<Song | null>(null), [recent, setRecent] = useState<Song[]>([]), [reading, setReading] = useState(false);
   const [length, setLength] = useState(0), [start, setStart] = useState(0), [pick, setPick] = useState<MediaPick>(kind === "photo" ? "photos" : "videos"), [media, setMedia] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const photos = pick === "photos", choosing = kind !== "talking" && kind !== "copy";   // the clips step's choice: Videos, Photos or Mix
-  const [settings, setSettings] = useState<ClipSettings>({ order: "order", aspect: "9:16", pace: "natural", under: "0.09", fit: true });
+  const [settings, setSettings] = useState<ClipSettings>({ order: "order", aspect: "1:1", pace: "natural", under: "0.09", fit: true });
   const [wish, setWish] = useState(""), [working, setWorking] = useState(false), [focused, setFocused] = useState(true);
   const [clipState, setClipState] = useState<Record<string, ClipState>>({}), [clipBest, setClipBest] = useState<Record<string, number>>({});
   const clipBad = useRef(clipState); clipBad.current = clipState;
