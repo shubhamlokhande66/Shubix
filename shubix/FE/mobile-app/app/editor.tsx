@@ -37,6 +37,7 @@ const UNAVAILABLE_TRANSITIONS = TRANSITIONS.filter((_, index) => !isNativeTransi
 const UNAVAILABLE_EFFECTS = EFFECTS.filter((_, index) => !isNativeEffectSupported(EFFECT_IDS[index]));
 const SPEEDS = ["0.5×", "1×", "1.6×"];
 const VOLUMES = ["0%", "25%", "50%", "75%", "100%"];
+const VOL_FIELDS: [string, string, number, number, number][] = [["vol", "Clip sound", 0, 2, 0.05], ["mus", "Music under this shot", 0, 2, 0.05], ["fin", "Fade in", 0, 2, 0.1], ["fout", "Fade out", 0, 2, 0.1]];
 const STICKERS = ["✨", "🔥", "❤️", "😂", "🎉", "⭐", "👀", "💯", "😍", "🙏", "👑", "💥", "🎵", "📍", "✅", "🚀", "■", "●", "▲", "★", "♥", "◆", "➜", "━", "○", "□"];   // the last ten are shapes (in the text colour)
 // the website's tool panels (components/studio/markup.ts): their choices, as its buttons' values and names
 const MODES = [["auto", "Auto"], ["smooth", "Smooth"], ["fast", "Fast"]];
@@ -110,7 +111,7 @@ function FineTune({ fields, patch }: { fields: Fine[]; patch: (v: Record<string,
     setCs({ ...cs, ...pt }); void patch(pt); };
   const shown = fields.filter(([k]) => !k.startsWith("mk.") || cs.mk);
   return shown.length ? <View className="gap-2 rounded-xl border border-border bg-surface-2 p-3">
-    {shown.map(([k, label, min, max, step]) => <Slider key={k} label={label} value={at(k)} min={min} max={max} step={step ?? 0.01} format={(v) => k === "mk.a" ? `${Math.round(v)}°` : k === "zoom" ? `${v.toFixed(2)}×` : min < 0 ? `${v > 0 ? "+" : ""}${Math.round(v * 100)}` : `${Math.round(v * 100)}%`} onDone={(v) => set(k, v)} />)}
+    {shown.map(([k, label, min, max, step]) => <Slider key={k} label={label} value={at(k)} min={min} max={max} step={step ?? 0.01} format={(v) => k === "mk.a" ? `${Math.round(v)}°` : k === "fin" || k === "fout" ? `${v.toFixed(1)} s` : k === "zoom" ? `${v.toFixed(2)}×` : min < 0 ? `${v > 0 ? "+" : ""}${Math.round(v * 100)}` : `${Math.round(v * 100)}%`} onDone={(v) => set(k, v)} />)}
   </View> : null;
 }
 // HSL one colour band at a time (the website's HSL panel): its hue, saturation and lightness
@@ -1073,7 +1074,8 @@ export default function EditorScreen() {
         try { await engine.tool("seek", { time: now }); await engine.tool("shotExtract"); tell(words("Audio extracted"), "success"); }
         catch (e) { tell(errorMessage(e), "danger"); }
       })()} />;
-      case "vol": return <Choices items={VOLUMES} on={clip?.muted ? "0%" : `${Math.round((clip?.volume ?? 1) * 100)}%`} onPick={(v) => { const volume = parseInt(v) / 100; patch({ volume, muted: v === "0%" }); void studioPatch({ vol: v === "0%" ? 0 : volume }); }} />;
+      // board 30: the clip's own sound, the music under this shot, its fades (sliders, as the website's Volume)
+      case "vol": return p.studio && engine.holds(p.id) ? <FineTune key={`v${selected}`} fields={VOL_FIELDS} patch={studioPatch} /> : <Choices items={VOLUMES} on={clip?.muted ? "0%" : `${Math.round((clip?.volume ?? 1) * 100)}%`} onPick={(v) => { const volume = parseInt(v) / 100; patch({ volume, muted: v === "0%" }); void studioPatch({ vol: v === "0%" ? 0 : volume }); }} />;
       case "trim": return clip && (
         <View className="gap-2">
           <Text className="text-center text-[13px] text-muted">{clip.start.toFixed(1)}s – {clip.end.toFixed(1)}s · {(clip.end - clip.start).toFixed(1)}s</Text>
