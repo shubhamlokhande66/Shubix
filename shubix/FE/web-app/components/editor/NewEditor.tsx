@@ -94,12 +94,12 @@ function LookMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
 function TopBar({ root, s }: { root: HTMLElement; s: EditorState }) {
   return (
     <header className="col-span-4 flex h-[60px] items-center gap-3.5 border-b border-foreground/8 px-6">
-      <button type="button" aria-label="Close the editor" onClick={() => press(root, "#tbback")} className="grid size-[38px] place-items-center rounded-[12px] bg-foreground/8 hover:bg-foreground/12"><Line d={I.close} size={16} /></button>
+      <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => press(root, "#tbback")} className="grid size-[38px] place-items-center rounded-[12px] bg-foreground/8 hover:bg-foreground/12"><Line d={I.close} size={16} /></button>
       <Title root={root} title={s.title} />
       <span className="text-[12px] font-semibold text-muted">{s.saved}</span>
       <span className="flex-1" />
-      <button type="button" aria-label="Undo" disabled={!s.canUndo} onClick={() => press(root, "#undo")} className={ICON_BTN}><Line d={I.undo} /></button>
-      <button type="button" aria-label="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} /></button>
+      <button type="button" aria-label="Undo" title="Undo" disabled={!s.canUndo} onClick={() => press(root, "#undo")} className={ICON_BTN}><Line d={I.undo} /></button>
+      <button type="button" aria-label="Redo" title="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} /></button>
       <LookMenu root={root} s={s} />
       <button type="button" onClick={() => press(root, "#topexport")}
         className="h-[38px] rounded-[14px] bg-gold px-[18px] text-[14px] font-extrabold text-[#1a1405] shadow-[0_8px_22px_-8px_rgba(217,164,65,.7)] hover:brightness-105">Export</button>
@@ -114,7 +114,7 @@ function Rail({ root, s }: { root: HTMLElement; s: EditorState }) {
       <button type="button" onClick={() => press(root, "#tbchat")} className={`${item} text-accent hover:bg-foreground/8`}><Line d={I.ask} /><span>Ask Shubix</span></button>
       {DOCK_CATEGORIES_DEF.map(([k, name, pro]) => (
         <button key={k} type="button" aria-pressed={s.tool === k} onClick={() => press(root, `#dock .tool[data-tool="${k}"]`)}
-          className={`${item} opacity-80 hover:bg-foreground/8 hover:opacity-100 aria-pressed:bg-accent/14 aria-pressed:text-accent aria-pressed:opacity-100`}>
+          className={`${item} opacity-80 hover:bg-foreground/8 hover:opacity-100 aria-pressed:bg-gold aria-pressed:text-[#1a1405] aria-pressed:opacity-100`}>
           <Sign name={name} /><span>{name}</span>
           {pro && <b className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px] py-px text-[7px] leading-[1.2] font-extrabold text-on-accent">PRO</b>}
         </button>
@@ -199,8 +199,8 @@ function FiltersPanel({ root }: { root: HTMLElement }) {
           <div className="grid grid-cols-4 gap-2">
             {FILTERS.map((f, i) => (
               <button key={f.name} type="button" aria-pressed={pick === i} onClick={() => { setPick(i); set(recipe(i, amt / 100)); }}
-                className="group grid min-w-0 justify-items-center gap-1 text-[11px] font-bold text-muted aria-pressed:text-foreground">
-                <span className="block aspect-square w-full rounded-[10px] border-2 border-transparent bg-foreground/10 bg-cover bg-center group-aria-pressed:border-accent"
+                className="group grid min-w-0 justify-items-center gap-1 text-[11px] font-bold text-muted aria-pressed:text-gold">
+                <span className="block aspect-square w-full rounded-[10px] border-2 border-transparent bg-foreground/10 bg-cover bg-center group-aria-pressed:border-gold group-aria-pressed:shadow-[0_0_0_2px_rgba(212,168,67,.45)]"
                   style={{ backgroundImage: th ? `url(${th})` : undefined, filter: f.css }} />
                 <span className="truncate">{f.name}</span>
               </button>
@@ -231,7 +231,7 @@ function FiltersPanel({ root }: { root: HTMLElement }) {
 
 /** a studio panel in the new editor: its own heading and long description line go (the column has the tool's name),
  * and one set of text sizes everywhere, so no field, placeholder or note is bigger than the rest */
-const PANEL_TEXT = "!static !m-0 !flex !flex-col !gap-3 !border-0 !bg-transparent !p-0 !text-[13px] !shadow-none [&_.sheetHeader]:!hidden [&_.sheetDescription]:!hidden [&_.label]:!m-0 [&_.label]:!mt-1 [&_.label]:!text-[11.5px] [&_.label]:!tracking-[.06em] [&_.tog]:!text-[13px] [&_.tog]:!leading-[1.4] [&_.fname]:!text-[12px] [&_p]:!text-[12px] [&_p]:!leading-[1.45] [&_.hint]:!text-[12px] [&_button]:!text-[12.5px] [&_input]:!text-[13.5px] [&_input::placeholder]:!text-[13px] [&_textarea]:!text-[13.5px] [&_textarea::placeholder]:!text-[13px] [&_select]:!h-10 [&_select]:!text-[13px] [&_select]:!min-w-0 [&_select]:!max-w-full [&_.row]:!flex-wrap [&_.row]:!gap-2 [&_[aria-pressed]]:!h-8 [&_[aria-pressed]]:!min-h-0 [&_[aria-pressed]]:!px-2.5 [&_[aria-pressed]]:!py-0 [&_[aria-pressed]]:!text-[12.5px] [&_[role=group]]:!flex-wrap [&_[role=group]]:!gap-1 [&_[aria-pressed]]:!min-w-fit [&_[aria-pressed]]:!flex-auto [&_[data-shape]]:!size-8 [&_[data-shape]]:!min-h-0 [&_[data-shape]]:!p-0 [&_.ovlist_input]:!h-10 [&_.ovlist_button]:!min-h-0";
+const PANEL_TEXT = "!static !m-0 !flex !flex-col !gap-3 !border-0 !bg-transparent !p-0 !text-[13px] !shadow-none [&_.sheetHeader]:!hidden [&_.sheetDescription]:!hidden [&_.label]:!m-0 [&_.label]:!mt-1 [&_.label]:!text-[11.5px] [&_.label]:!tracking-[.06em] [&_.tog]:!text-[13px] [&_.tog]:!leading-[1.4] [&_.fname]:!text-[12px] [&_p]:!text-[12px] [&_p]:!leading-[1.45] [&_.hint]:!text-[12px] [&_button]:!text-[12.5px] [&_input]:!text-[13.5px] [&_input::placeholder]:!text-[13px] [&_textarea]:!text-[13.5px] [&_textarea::placeholder]:!text-[13px] [&_select]:!h-10 [&_select]:!text-[13px] [&_select]:!min-w-0 [&_select]:!max-w-full [&_.row]:!flex-wrap [&_.row]:!gap-2 [&_[aria-pressed]]:!h-8 [&_[aria-pressed]]:!min-h-0 [&_[aria-pressed]]:!px-2.5 [&_[aria-pressed]]:!py-0 [&_[aria-pressed]]:!text-[12.5px] [&_[role=group]]:!flex-wrap [&_[role=group]]:!gap-1 [&_[aria-pressed]]:!min-w-fit [&_[aria-pressed]]:!flex-auto [&_[data-shape]]:!size-8 [&_[data-shape]]:!min-h-0 [&_[data-shape]]:!p-0 [&_.ovlist_input]:!h-10 [&_.ovlist_button]:!min-h-0 [&_.sstile[aria-pressed=true]]:!outline-2 [&_.sstile[aria-pressed=true]]:!outline-gold [&_.sstile[aria-pressed=true]]:!outline-offset-1 [&_.sstile[aria-pressed=true]]:!bg-gold/15 [&_button[aria-pressed=true]:not(.sstile)]:!border-gold [&_button[aria-pressed=true]:not(.sstile)]:!bg-gold [&_button[aria-pressed=true]:not(.sstile)]:!text-[#1a1405] [&_.chip.on]:!bg-gold [&_.chip.on]:!text-[#1a1405] [&_.cb.on]:!text-gold";
 
 /** the open tool's controls: the studio's own panel for that tool, here (its heading, then everything it has) */
 const wideNow = () => typeof matchMedia !== "undefined" && matchMedia("(min-width: 1024px)").matches;
@@ -266,7 +266,7 @@ function Stage({ root, s }: { root: HTMLElement; s: EditorState }) {
  * (Speed, Volume, Transition, Effect, Filters, Adjust; the open one gold), that tool's options under them (the studio's
  * own, without their popup's heading), and "All tools for this shot" */
 const FIRST = ["sp", "vol", "tr", "fx", "filters", "adjust"];
-const SHEET_BARE = "!static !inset-auto !m-0 !flex !h-auto !min-h-0 !max-h-none !w-full !max-w-none ![transform:none] !flex-col !gap-3 !rounded-none !border-0 !bg-transparent !p-0 !shadow-none !animate-none [&_.ss-head]:!hidden [&_.ssh]:!hidden [&_.ctpoph]:!hidden [&_.sheetDescription]:!hidden [&_.sslab]:!hidden [&_.ctrow]:!hidden [&_.sheetFooter]:!hidden [&_.ss-body]:!overflow-visible [&_.ss-body]:!p-0 [&_.ctpopb]:!p-0 [&_.ctbody]:!flex [&_.ctbody]:!flex-col [&_.ctbody]:!gap-2.5 [&_.ctbody]:!p-0 [&_.cslide]:!grid [&_.cslide]:!grid-cols-[1fr_auto] [&_.cslide]:!items-center [&_.cslide]:!gap-x-2 [&_.cslide]:!gap-y-2 [&_.cslide]:!rounded-[12px] [&_.cslide]:!bg-foreground/5 [&_.cslide]:!p-3 [&_.cslide>span]:!text-[13px] [&_.cslide>span]:!font-bold [&_.cslide>output]:!col-start-2 [&_.cslide>output]:!row-start-1 [&_.cslide>output]:!text-[12px] [&_.cslide>output]:!font-bold [&_.cslide>output]:!text-muted [&_.cslide>input]:!col-span-2 [&_.cslide>input]:!w-full [&_.cnote]:!text-[12px] [&_.cnote]:!leading-[1.45] [&_.cnote]:!text-muted [&_.sstiles]:!grid [&_.sstiles]:!grid-cols-4 [&_.sstiles]:!gap-1.5 [&_.sstile]:!h-auto [&_.sstile]:!min-w-0 [&_.sstile]:!flex-col [&_.sstile]:!items-stretch [&_.sstile]:!gap-1 [&_.sstile]:!rounded-[10px] [&_.sstile]:!p-1 [&_.sstile]:!whitespace-normal [&_.sstimg]:!aspect-square [&_.sstimg]:!h-auto [&_.sstimg]:!w-full [&_.sstimg]:!rounded-[7px] [&_.sstt]:!line-clamp-2 [&_.sstt]:!text-center [&_.sstt]:!text-[10px] [&_.sstt]:!font-bold [&_.sstt]:!leading-tight [&_.sstile>svg]:!hidden";
+const SHEET_BARE = "!static !inset-auto !m-0 !flex !h-auto !min-h-0 !max-h-none !w-full !max-w-none ![transform:none] !flex-col !gap-3 !rounded-none !border-0 !bg-transparent !p-0 !shadow-none !animate-none [&_.ss-head]:!hidden [&_.ssh]:!hidden [&_.ctpoph]:!hidden [&_.sheetDescription]:!hidden [&_.sslab]:!hidden [&_.ctrow]:!hidden [&_.sheetFooter]:!hidden [&_.ss-body]:!overflow-visible [&_.ss-body]:!p-0 [&_.ctpopb]:!p-0 [&_.ctbody]:!flex [&_.ctbody]:!flex-col [&_.ctbody]:!gap-2.5 [&_.ctbody]:!p-0 [&_.cslide]:!grid [&_.cslide]:!grid-cols-[1fr_auto] [&_.cslide]:!items-center [&_.cslide]:!gap-x-2 [&_.cslide]:!gap-y-2 [&_.cslide]:!rounded-[12px] [&_.cslide]:!bg-foreground/5 [&_.cslide]:!p-3 [&_.cslide>span]:!text-[13px] [&_.cslide>span]:!font-bold [&_.cslide>output]:!col-start-2 [&_.cslide>output]:!row-start-1 [&_.cslide>output]:!text-[12px] [&_.cslide>output]:!font-bold [&_.cslide>output]:!text-muted [&_.cslide>input]:!col-span-2 [&_.cslide>input]:!w-full [&_.cnote]:!text-[12px] [&_.cnote]:!leading-[1.45] [&_.cnote]:!text-muted [&_.sstiles]:!grid [&_.sstiles]:!grid-cols-4 [&_.sstiles]:!gap-1.5 [&_.sstile]:!h-auto [&_.sstile]:!min-w-0 [&_.sstile]:!flex-col [&_.sstile]:!items-stretch [&_.sstile]:!gap-1 [&_.sstile]:!rounded-[10px] [&_.sstile]:!p-1 [&_.sstile]:!whitespace-normal [&_.sstimg]:!aspect-square [&_.sstimg]:!h-auto [&_.sstimg]:!w-full [&_.sstimg]:!rounded-[7px] [&_.sstt]:!line-clamp-2 [&_.sstt]:!text-center [&_.sstt]:!text-[10px] [&_.sstt]:!font-bold [&_.sstt]:!leading-tight [&_.sstile>svg]:!hidden [&_.sstile[aria-pressed=true]]:!outline-2 [&_.sstile[aria-pressed=true]]:!outline-gold [&_.sstile[aria-pressed=true]]:!outline-offset-1 [&_.sstile[aria-pressed=true]]:!bg-gold/15 [&_button[aria-pressed=true]:not(.sstile)]:!border-gold [&_button[aria-pressed=true]:not(.sstile)]:!bg-gold [&_button[aria-pressed=true]:not(.sstile)]:!text-[#1a1405] [&_.chip.on]:!bg-gold [&_.chip.on]:!text-[#1a1405] [&_.cb.on]:!text-gold";
 /** one of the studio's sliders, drawn as the boards draw them (name and value on a line, the slider under) */
 function StudioRange({ root, id, name, show }: { root: HTMLElement; id: string; name: string; show: (v: number) => string }) {
   const el = root.querySelector<HTMLInputElement>("#" + id), [v, setV] = useState(() => +(el?.value ?? 0));
@@ -465,21 +465,21 @@ function Controls({ root, s }: { root: HTMLElement; s: EditorState }) {
     <div className="col-span-3 flex h-11 items-center gap-4 border-t border-foreground/8 px-4">
       <Clock root={root} />
       <span className="flex-1" />
-      <button type="button" aria-label="Previous shot" onClick={() => press(root, "#pshot")} className={ICON_BTN}><Line d={I.prev} size={16} /></button>
-      <button type="button" aria-label={s.playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
+      <button type="button" aria-label="Previous shot" title="Previous shot" onClick={() => press(root, "#pshot")} className={ICON_BTN}><Line d={I.prev} size={16} /></button>
+      <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
         {s.playing ? <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg> : <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>}
       </button>
-      <button type="button" aria-label="Next shot" onClick={() => press(root, "#nshot")} className={ICON_BTN}><Line d={I.next} size={16} /></button>
+      <button type="button" aria-label="Next shot" title="Next shot" onClick={() => press(root, "#nshot")} className={ICON_BTN}><Line d={I.next} size={16} /></button>
       <span className="flex-1" />
       <button type="button" aria-label="Split (S)" title="Split where the line is (S)" onClick={() => void splitIt(root)} className={ICON_BTN}><Line d={I.cut} size={16} /></button>
       <button type="button" aria-label="Delete (Del)" title="Delete what is chosen (Del)" onClick={() => deleteIt(root)} className={ICON_BTN}><Line d={I.bin} size={16} /></button>
-      <button type="button" aria-label="Undo" disabled={!s.canUndo} onClick={() => press(root, "#undo")} className={ICON_BTN}><Line d={I.undo} size={16} /></button>
-      <button type="button" aria-label="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={16} /></button>
-      <button type="button" aria-label="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={16} /></button>
+      <button type="button" aria-label="Undo" title="Undo" disabled={!s.canUndo} onClick={() => press(root, "#undo")} className={ICON_BTN}><Line d={I.undo} size={16} /></button>
+      <button type="button" aria-label="Redo" title="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={16} /></button>
+      <button type="button" aria-label="Full screen" title="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={16} /></button>
       <span className="flex items-center gap-1 text-[12px] font-bold text-muted">Zoom
-        <button type="button" aria-label="Zoom out" onClick={() => press(root, "#tlzo")} className="grid size-6 place-items-center rounded-md text-foreground hover:bg-foreground/8">−</button>
+        <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => press(root, "#tlzo")} className="grid size-6 place-items-center rounded-md text-foreground hover:bg-foreground/8">−</button>
         <span className="size-1.5 rounded-full bg-foreground/60" />
-        <button type="button" aria-label="Zoom in" onClick={() => press(root, "#tlzi")} className="grid size-6 place-items-center rounded-md text-foreground hover:bg-foreground/8">+</button>
+        <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => press(root, "#tlzi")} className="grid size-6 place-items-center rounded-md text-foreground hover:bg-foreground/8">+</button>
       </span>
     </div>
   );
@@ -714,18 +714,19 @@ const PHONE_SHOT: [string, string, string][] = [
   ["rev", "Reverse", "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4"], ["delete", "Delete", I.bin],
 ];
 function PhoneBar({ root, s }: { root: HTMLElement; s: EditorState }) {
-  const [more, setMore] = useState(false);
-  const item = "relative grid w-[58px] flex-none justify-items-center gap-1 rounded-[12px] py-1.5 text-[10px] font-bold disabled:opacity-30";
+  const [more, setMore] = useState(false), [using, setUsing] = useState("");
+  useEffect(() => { if (!s.sheet && !s.tool) setUsing(""); }, [s.sheet, s.tool]);
+  const item = "relative grid w-[58px] flex-none justify-items-center gap-1 rounded-[12px] py-1.5 text-[10px] font-bold disabled:opacity-30 aria-pressed:bg-gold aria-pressed:text-[#1a1405]";
   // the shot's tools: the studio's own phone bar (#clipbar), so its popups open as before
-  const cb = (k: string) => { setMore(false); if (!press(root, `#clipbar [data-cb="${k}"]`)) press(root, `#shottoolgrid [data-st="${k}"]`); };
+  const cb = (k: string) => { setMore(false); setUsing(k); root.dataset.edxUsing = k; if (!press(root, `#clipbar [data-cb="${k}"]`)) press(root, `#shottoolgrid [data-st="${k}"]`); };
   if (s.picked) {
     const shown = new Set(PHONE_SHOT.map(([k]) => k)), rest = s.shotTools.filter((t) => !shown.has(t.act) && t.act !== "extract");
     return (
       <>
         <nav aria-label={s.shotTitle + " tools"} className="flex h-[64px] flex-none items-center gap-0.5 overflow-x-auto border-t border-foreground/8 px-1 [scrollbar-width:none]">
-          <button type="button" aria-label="Back to the tools" onClick={() => press(root, '#clipbar [data-cb="close"]')} className="grid size-10 flex-none place-items-center rounded-[12px] bg-foreground/8"><Line d="M15 18l-6-6 6-6" size={18} /></button>
+          <button type="button" aria-label="Back to the tools" title="Back to the tools" onClick={() => press(root, '#clipbar [data-cb="close"]')} className="grid size-10 flex-none place-items-center rounded-[12px] bg-foreground/8"><Line d="M15 18l-6-6 6-6" size={18} /></button>
           {PHONE_SHOT.map(([k, n, d]) => (
-            <button key={k} type="button" onClick={() => cb(k)} disabled={s.shotTools.find((t) => t.act === k)?.off}
+            <button key={k} type="button" aria-pressed={using === k} onClick={() => cb(k)} disabled={s.shotTools.find((t) => t.act === k)?.off}
               className={`${item} ${k === "delete" ? "text-danger" : ""}`}><Line d={d} size={19} /><span>{n}</span></button>
           ))}
           <button type="button" onClick={() => setMore(true)} className={item}><Line d="M5 12h.01M12 12h.01M19 12h.01" size={19} /><span>More</span></button>
@@ -752,7 +753,7 @@ function PhoneBar({ root, s }: { root: HTMLElement; s: EditorState }) {
       <button type="button" onClick={() => press(root, "#tbchat")} className={`${item} text-accent`}><Line d={I.ask} size={19} /><span>Ask Shubix</span></button>
       {DOCK_CATEGORIES_DEF.map(([k, name, pro]) => (
         <button key={k} type="button" aria-pressed={s.tool === k} onClick={() => press(root, `#dock .tool[data-tool="${k}"]`)}
-          className={`${item} opacity-85 aria-pressed:bg-accent/14 aria-pressed:text-accent aria-pressed:opacity-100`}>
+          className={`${item} opacity-85 aria-pressed:bg-gold aria-pressed:text-[#1a1405] aria-pressed:opacity-100`}>
           <Sign name={name} size={19} /><span>{name}</span>
           {pro && <b className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px] py-px text-[7px] leading-[1.2] font-extrabold text-on-accent">PRO</b>}
         </button>
@@ -764,7 +765,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
   return (
     <div className="fixed inset-0 z-[75] flex flex-col bg-background text-foreground">
       <header className="flex h-[52px] flex-none items-center gap-2 px-3">
-        <button type="button" aria-label="Close the editor" onClick={() => press(root, "#tbback")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
+        <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => press(root, "#tbback")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
         <button type="button" onClick={() => press(root, "#tbaspbtn")} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold">{root.querySelector("#tbaspbtn")?.textContent?.trim().replace(/\s*▾?$/, "") || "Original"} ▾</button>
         <button type="button" onClick={() => press(root, "#topexport")} className="h-8 flex-none rounded-[11px] bg-gold px-3.5 text-[13px] font-extrabold text-[#1a1405]">Export</button>
@@ -780,20 +781,20 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
       <div className="flex h-11 flex-none items-center gap-1 px-3">
         <Clock root={root} />
         <span className="flex-1" />
-        <button type="button" aria-label="Previous shot" onClick={() => press(root, "#pshot")} className={ICON_BTN}><Line d={I.prev} size={15} /></button>
-        <button type="button" aria-label={s.playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
+        <button type="button" aria-label="Previous shot" title="Previous shot" onClick={() => press(root, "#pshot")} className={ICON_BTN}><Line d={I.prev} size={15} /></button>
+        <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
           {s.playing ? <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>}
         </button>
-        <button type="button" aria-label="Next shot" onClick={() => press(root, "#nshot")} className={ICON_BTN}><Line d={I.next} size={15} /></button>
+        <button type="button" aria-label="Next shot" title="Next shot" onClick={() => press(root, "#nshot")} className={ICON_BTN}><Line d={I.next} size={15} /></button>
         <span className="flex-1" />
-        <button type="button" aria-label="Undo" disabled={!s.canUndo} onClick={() => press(root, "#undo")} className={ICON_BTN}><Line d={I.undo} size={15} /></button>
-        <button type="button" aria-label="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={15} /></button>
-        <button type="button" aria-label="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={15} /></button>
+        <button type="button" aria-label="Undo" title="Undo" disabled={!s.canUndo} onClick={() => press(root, "#undo")} className={ICON_BTN}><Line d={I.undo} size={15} /></button>
+        <button type="button" aria-label="Redo" title="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={15} /></button>
+        <button type="button" aria-label="Full screen" title="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={15} /></button>
       </div>
       {s.tool || s.sheet ? (
         // a tool or a shot's popup: under the play row (the picture and play stay in view), ✕ puts back, ✓ keeps
         <div className="flex h-[46%] flex-none flex-col gap-2 border-t border-foreground/8 px-3 pt-2.5">
-          <KeepBar name={s.tool ? DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "" : (root.querySelector(s.sheet === "tool" ? "#ctpoph" : ".shtab[aria-selected=\"true\"], .shtab.on")?.textContent?.trim() || s.shotTitle)}
+          <KeepBar name={s.tool ? DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "" : (PHONE_SHOT.find(([k]) => k === root.dataset.edxUsing)?.[1] ?? s.shotTools.find((t) => t.act === root.dataset.edxUsing)?.name ?? s.shotTitle)}
             onX={() => (s.tool ? toolKeep(root, false) : popKeep(root, s.sheet, false))} onOk={() => (s.tool ? toolKeep(root, true) : popKeep(root, s.sheet, true))} />
           <div className="min-h-0 flex-1 overflow-y-auto pb-4 [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
             {s.tool ? <Panel root={root} s={s} /> : <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />}
