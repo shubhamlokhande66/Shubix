@@ -11,6 +11,7 @@ import { GLYPH_PATHS } from "@shubix/ui-web";
 import { DOCK_CATEGORIES_DEF } from "@shubix/core/lib/editor-tools";
 import { ClipPanel } from "./ClipPanel";
 import { ShotTiles } from "./ShotTiles";
+import { CaptionsPanel, TextPanel } from "./TextPanels";
 import { Live, press, studioOf, useEditorState, useWide, type EditorState } from "./studioLink";
 
 const Sign = ({ name, size = 18 }: { name: string; size?: number }) => (
@@ -244,7 +245,8 @@ function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
     <section aria-label={name} className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-r border-foreground/8 p-4">
       {s.tool === "media" || !wideNow() ? <h4 className="m-0 font-display text-[17px] font-extrabold">{name}</h4>
         : <KeepBar name={name} onX={() => { toolKeep(root, false); press(root, '#dock .tool[data-tool="media"]'); }} onOk={() => { toolKeep(root, true); press(root, '#dock .tool[data-tool="media"]'); }} />}
-      {s.tool === "media" ? <MediaPanel root={root} /> : s.tool === "look" ? <FiltersPanel root={root} /> : <Live key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`}
+      {s.tool === "media" ? <MediaPanel root={root} /> : s.tool === "look" ? <FiltersPanel root={root} /> : s.tool === "text" ? <TextPanel root={root} />
+        : s.tool === "captions" && (studioOf(root) as { kind?: string } | undefined)?.kind !== "talk" ? <CaptionsPanel root={root} /> : <Live key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`}
         add={PANEL_TEXT} className="min-w-0" />}
     </section>
   );
