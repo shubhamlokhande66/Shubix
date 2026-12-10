@@ -5110,10 +5110,10 @@ function shotOp(op, arg){
   const i = segAt(pos), e = edit[i], L = editOf(), x = L[i];
   const done = (list, j, msg) => { if(!restoreEdit(list)) return false; j = Math.min(j, edit.length - 1); pos = edit[j].start + 0.05; showShot(j); if(msg) notify(msg); return true; };
   if(op === 'split' || op === 'dup'){
-    // split: where the playhead is (on a beat when one is close); duplicate: in the middle, and the moment plays twice
+    // split: exactly where the playhead is; duplicate: in the middle, and the moment plays twice
     let t = op === 'dup' ? (e.start + e.end) / 2 : pos;
     const nb = beats.filter(b => b > e.start + MIN_SHOT && b < e.end - MIN_SHOT).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
-    if(nb != null && Math.abs(nb - t) < (op === 'dup' ? (e.end - e.start) / 4 : 0.15)) t = nb;
+    if(nb != null && op === 'dup' && Math.abs(nb - t) < (e.end - e.start) / 4) t = nb;   // a split is exactly at the playhead (as VN)
     if(t - e.start < MIN_SHOT || e.end - t < MIN_SHOT){ notify(op === 'dup' ? 'This shot is too short to play twice.' : 'Move the playhead inside the shot to split it there.'); return false; }
     const at = t - e.start, uk = x.uk || [];
     const ua = uk.filter(k => k.t < at), ub = op === 'dup' ? ua.map(k => ({ ...k })) : uk.filter(k => k.t >= at).map(k => ({ ...k, t: k.t - at }));

@@ -1072,7 +1072,9 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const st = S(); if (!st) return;
     if (sel < 0 && orCurrent) selectClip(st.segAt(st.now), false);
     if (sel < 0) return;
-    await into(sel);
+    // Split / Freeze, as VN: exactly at the line, on the shot under it (the playhead never jumps to the chosen shot first)
+    if (k === "split" || k === "freeze") { const u = st.segAt(st.now); if (u >= 0 && u !== sel) selectClip(u, false); }
+    else await into(sel);
     if (k === "sp") { speedOpen(sel); return; }
     if (k === "tr" || k === "fx") { openShot(sel, { tr: 0, fx: 1 }[k], xOf((st.edit[sel].start + st.edit[sel].end) / 2)); return; }
     if (k === "split" || k === "dup" || k === "freeze" || k === "delete") { if (st.shotOp(k)) { shotKey = ""; selectClip(Math.max(0, st.segAt(st.now)), false); } return; }
