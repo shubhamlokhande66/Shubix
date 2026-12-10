@@ -717,11 +717,11 @@
 .brs .xsh{gap:12px;border:1px solid var(--line)}
 .brs .xsh-h h2{font:600 22px var(--display)}
 .brs .xsh-l{letter-spacing:.02em;text-transform:none;font:600 14px var(--body);color:var(--ink)}
-.brs .xsh #xres [data-r="720"]::after{content:"Fast export"}
-.brs .xsh #xres [data-r="1080"]::after{content:"Best quality"}
-.brs .xsh #xres [data-r="4k"]::after{content:"Pro (slow)"}
-.brs .xsh #xfps [data-f="30"]::after{content:"Smaller size"}
-.brs .xsh #xfps [data-f="60"]::after{content:"Smoother"}
+/* as the boards (BS-Phone 38, BS-Desk 14): no line under each choice, only Pro on one the plan does not include; no size line */
+.brs .xsh :is(#xres,#xfps)>button::after{content:none}
+.brs .xsh :is(#xres,#xfps)>button.crowned::after{content:"Pro";font-weight:800;color:var(--accent)}
+.brs .xsh :is(#xres,#xfps)>button.crowned::before{content:none}
+.brs .xsh #xsize{display:none}
 /* until the flow has written the kind (Talking / Photo words), its place stays empty: never anything else first */
 .brs.fopen:not(.flive) :is(.fgrid,.fan){visibility:hidden}
 
