@@ -15,7 +15,7 @@ export const PLAN_TOOLS = new Set(DEFAULT_LOCKS.groups.find((g) => g.id === "stu
 
 type Shot = { in?: number; scaleR?: number; start: number; end: number; src: number; type: string; tr: string; efx: string; uk?: { t: number }[]; ak?: { t: number }[]; acc?: { at: number; do: string }[]; sp?: { label: string } };
 type Ov = { t0: number; t1: number; all?: boolean; text: string; emoji?: boolean };
-type Trim = { i: number; to: number; left?: boolean };
+type Trim = { i: number; to: number; left?: boolean ; off?: number };
 type Studio = {
   now: number; playing: boolean; dur: number; audio: AudioBuffer | null; beats: number[]; songName: string; songCuts?: number[]; songOff?: number[][]; title: string; hook: string; capsOn: boolean;
   edit: Shot[]; overlays: Ov[]; vo: unknown; kind: string; editGen: number;
@@ -89,7 +89,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   const asFree = () => root.classList.contains("admin") && root.classList.contains("asfree");
   const needDefault = needMap(DEFAULT_LOCKS);   // a lock the server does not list yet (a newer one): its default plan
   const needOf = (k: string) => (need["studio:" + k] || needDefault["studio:" + k] || "free") as PlanId;
-  const locked = (k: string) => PLAN_TOOLS.has(k) && (asFree() ? planRank(needOf(k)) > 0 : !open && !root.classList.contains("planadmin") && planRank(needOf(k)) > planRank(plan));
+  // the editor is open and free (the owner, 2026-12-10): no tool and no Edit is locked by the plan any more
+  const locked = (k: string) => false && PLAN_TOOLS.has(k) && (asFree() ? planRank(needOf(k)) > 0 : !open && !root.classList.contains("planadmin") && planRank(needOf(k)) > planRank(plan));
   // each plan's tool: locked or not, and its tag says the plan it needs
   const paintLocks = () => root.querySelectorAll<HTMLButtonElement>(".tool, #fedit").forEach((b) => {
     const k = b.id === "fedit" ? "edit" : b.dataset.tool!, lock = String(locked(k)), tag = b.querySelector(".protag b");
@@ -633,7 +634,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
         g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(x0, y, x1 - x0, h);
         g.restore();
       }
-      if (ex && k === sel) { g.lineWidth = 2.5 * dpr; g.strokeStyle = EXC.gold; rr(x0, y, x1 - x0, h, 5 * dpr); g.stroke();
+      if (ex && k === sel && !vn()) { g.lineWidth = 2.5 * dpr; g.strokeStyle = EXC.gold; rr(x0, y, x1 - x0, h, 5 * dpr); g.stroke();
         const hw = 8 * dpr; g.fillStyle = EXC.gold; rr(x0 - hw + 2 * dpr, y, hw, h, 4 * dpr); g.fill(); rr(x1 - 2 * dpr, y, hw, h, 4 * dpr); g.fill();
         g.fillStyle = "rgba(10,9,16,.6)"; g.fillRect(x0 - hw / 2 - dpr, y + h * 0.32, 1.5 * dpr, h * 0.36); g.fillRect(x1 + hw / 2 - 2 * dpr, y + h * 0.32, 1.5 * dpr, h * 0.36); }
       else if (k === cur || (trim && k === trim.i)) { g.lineWidth = 2 * dpr; g.strokeStyle = ex ? "rgba(255,255,255,.55)" : acc; g.stroke(); }
@@ -655,10 +656,14 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       for (const q of e.uk || []) diamond(X(a + q.t), ky, r, "#6FA8FF");
       // the handle on the right edge (the last shot ends with the song)
       if (vn() && k === sel) {
-        g.lineWidth = 3 * dpr; g.strokeStyle = "#fff"; rr(x0, y - dpr, x1 - x0, h + 2 * dpr, 5 * dpr); g.stroke();
+        // the chosen shot: outlined (gold in the new editor), a handle at each end; an end off the screen keeps its handle
+        // at the screen's edge, so both can always be held (see edgeX)
+        const col = ex ? EXC.gold : "#fff";
+        g.lineWidth = 3 * dpr; g.strokeStyle = col; rr(x0, y - dpr, x1 - x0, h + 2 * dpr, 5 * dpr); g.stroke();
         const hw = 10 * dpr; lanes.dataset.selx = Math.round(x0 / dpr) + "," + Math.round(x1 / dpr);
-        if (k > 0) { g.fillStyle = "#fff"; rr(x0 - hw + 2 * dpr, y - dpr, hw, h + 2 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#555"; g.fillRect(x0 - hw / 2 - dpr, y + h * 0.35, 2 * dpr, h * 0.3); }
-        if (k < st.edit.length - 1) { g.fillStyle = "#fff"; rr(x1 - 2 * dpr, y - dpr, hw, h + 2 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#555"; g.fillRect(x1 + hw / 2 - 3 * dpr, y + h * 0.35, 2 * dpr, h * 0.3); }
+        const hx0 = Math.max(x0, lab + hw - 2 * dpr), hx1 = Math.min(x1, W - hw + 2 * dpr);
+        if (k > 0 && hx0 < x1) { g.fillStyle = col; rr(hx0 - hw + 2 * dpr, y - dpr, hw, h + 2 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#555"; g.fillRect(hx0 - hw / 2 - dpr, y + h * 0.35, 2 * dpr, h * 0.3); }
+        if (k < st.edit.length - 1 && hx1 > x0) { g.fillStyle = col; rr(hx1 - 2 * dpr, y - dpr, hw, h + 2 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#555"; g.fillRect(hx1 + hw / 2 - 3 * dpr, y + h * 0.35, 2 * dpr, h * 0.3); }
       } else if (k < st.edit.length - 1 && (k === cur || (trim && k === trim.i))) { g.fillStyle = "#fff"; rr(x1 - 5 * dpr, y + h * 0.52, 4 * dpr, h * 0.4, 2 * dpr); g.fill(); }
     }));
     // transitions: a small box on the cut (a bow tie: one shot into the next), named on hover
@@ -675,6 +680,15 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (trim && dt > 0) track(() => { g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(X(D), y, W, rows[0]); }); // past the song's end: cut
     if (vn()) track(() => { const bx = X(D) + 10 * dpr, s = rows[0] - 12 * dpr; if (bx > W) return; g.fillStyle = "#fff"; rr(bx, y + 6 * dpr, s, s, 8 * dpr); g.fill();
       g.fillStyle = "#111"; g.fillRect(bx + s / 2 - 1.5 * dpr, y + 6 * dpr + s * 0.28, 3 * dpr, s * 0.44); g.fillRect(bx + s * 0.28, y + 6 * dpr + s / 2 - 1.5 * dpr, s * 0.44, 3 * dpr); });
+    // the new editor on a phone, as VN: "Cover" at the start of the timeline, left of the first shot (see coverAt)
+    if (vn() && ex) track(() => { const s = rows[0], bx = X(0) - 8 * dpr - s; if (bx + s < lab || bx > W) return;
+      const th = st.sources[st.edit[0]?.src ?? 0]?.card?.querySelector<HTMLCanvasElement>(".th");
+      g.save(); rr(bx, y, s, s, 6 * dpr); g.clip();
+      if (th && th.width) { const sw = Math.min(th.width, th.height); g.drawImage(th, (th.width - sw) / 2, (th.height - sw) / 2, sw, sw, bx, y, s, s); }
+      else { g.fillStyle = "#333"; g.fillRect(bx, y, s, s); }
+      g.fillStyle = "rgba(0,0,0,.5)"; g.fillRect(bx, y + s * 0.6, s, s * 0.4);
+      g.fillStyle = "#fff"; g.font = `800 ${9 * dpr}px Manrope, system-ui, sans-serif`; g.textAlign = "center"; g.fillText("Cover", bx + s / 2, y + s - 6 * dpr); g.textAlign = "left";
+      g.restore(); g.lineWidth = 1.5 * dpr; g.strokeStyle = "rgba(255,255,255,.7)"; rr(bx, y, s, s, 6 * dpr); g.stroke(); });
     if (move && st.edit[move.from]) {
       const e = st.edit[move.from], h = rows[0], to = dropAt(move.x), px = (move.x - lanes.getBoundingClientRect().left) * dpr;
       track(() => { const lx = X(st.edit[to].start) + (to > move!.from ? X(st.edit[to].end) - X(st.edit[to].start) : 0); g.fillStyle = "#fff"; g.fillRect(lx - 1.5 * dpr, y - 4 * dpr, 3 * dpr, h + 8 * dpr); });
@@ -689,7 +703,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     // an empty track says what a tap on it adds (as VN: "Tap to add music"); the tap: see the timeline's tap (emptyAt)
     const hint = (t: string, h: number) => { g.save(); g.fillStyle = muted; g.globalAlpha = 0.85; g.font = `600 ${11 * dpr}px Manrope, system-ui, sans-serif`; g.textBaseline = "middle"; g.fillText(t, lab + 10 * dpr, y + h / 2); g.restore(); };
     label("Photo", rows[4], "▣");
-    if (!(st.layers ?? []).length) hint("Tap to add a photo or sticker", rows[4]);
+    if (!(st.layers ?? []).length) hint(root.classList.contains("edx") ? "Tap + to add a photo or sticker" : "Tap to add a photo or sticker", rows[4]);
     (st.layers ?? []).forEach((L, i) => {
       const M = st.lmedia?.[L.m], name = M ? (M.kind === "photo" ? "▣  " : "▶  ") + M.name.replace(/\.[^.]+$/, "") : "Missing file";
       const a0 = L.t0, b0 = L.t1, h = rows[4];
@@ -700,14 +714,14 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     y += rows[4] + gap;
     const bar = (a: number, b: number, s: string, col: string, h: number) => track(() => { const x0 = X(a), x1 = X(b); g.fillStyle = ex ? EXC.text : col; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); if (ex) { g.lineWidth = dpr; g.strokeStyle = EXC.textLine; g.stroke(); } g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, h); g.clip(); g.fillStyle = ex ? EXC.textInk : "#fff"; g.fillText(s, Math.max(x0, lab) + 6 * dpr, y + h / 2); g.restore(); });
     label("Text", rows[1], "T");
-    if (!st.hook && !st.overlays.length && !st.capsOn) hint("Tap to add text", rows[1]);
+    if (!st.hook && !st.overlays.length && !st.capsOn) hint(root.classList.contains("edx") ? "Tap + to add text" : "Tap to add text", rows[1]);
     if (st.hook) bar(0, Math.min(D, 2.2), "T  " + st.hook, "#9b7443", rows[1]);
     st.overlays.forEach((o, i) => { const a0 = o.all ? 0 : o.t0, b0 = o.all ? D : o.t1; bar(a0, b0, (o.emoji ? "" : "T  ") + o.text, acc, rows[1]);
       if (i === st.ovSel) track(() => picked(X(a0), X(b0), y, rows[1], !o.all)); });
     if (st.capsOn) bar(Math.min(D, 2.4), D, "CC  Captions", "#6f5a3a", rows[1]);
     y += rows[1] + gap;
     label("Voice", rows[2], "◉");
-    if (!st.vo && st.kind !== "talk") hint("Tap to add your voice", rows[2]);
+    if (!st.vo && st.kind !== "talk") hint(root.classList.contains("edx") ? "Tap + to add a voice or sound" : "Tap to add your voice", rows[2]);
     // the voice, as the design: a light teal band of short bars, its name on it
     if (st.vo || st.kind === "talk") track(() => { const h = rows[2], x0 = X(0), x1 = X(D), mid = y + h / 2;
       g.fillStyle = ex ? EXC.voice : "rgba(95,148,136,.22)"; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); g.lineWidth = dpr; g.strokeStyle = ex ? EXC.voiceLine : "rgba(95,148,136,.45)"; g.stroke();
@@ -715,7 +729,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       g.font = `600 ${10 * dpr}px system-ui, sans-serif`; g.fillStyle = ink; g.fillText(st.kind === "talk" ? "Your voice · pauses cut" : "Voiceover", Math.max(x0, lab) + 6 * dpr, mid); g.font = `${11 * dpr}px system-ui, sans-serif`; });
     y += rows[2] + gap;
     label("Music", rows[3], "♫");
-    if (!(st.songName && st.audio)) hint("Tap to add music", rows[3]);
+    if (!(st.songName && st.audio)) hint(root.classList.contains("edx") ? "Tap + to add music" : "Tap to add music", rows[3]);
     if (st.songName && st.audio) {
       // the song as a waveform (louder = taller), its beats as marks, zoomed with every other track (they stay in sync)
       const h = rows[3], mid = y + h / 2, pk = songPeaks(st.audio);
@@ -793,14 +807,18 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const [vh, th, oh, mh, ph] = ROWS(), top = VTOP + vh + GAP + ph + GAP + th + GAP + oh + GAP; if (yy < top || yy >= top + mh) return -1;
     const t = tAt(x); return Math.max(0, songParts(st).findIndex(([a, b]) => t >= a && t < b)); };
   // the selected clip's start (phones: a handle at each end)
+  // where a handle is drawn (an end off the screen: at the screen's edge)
+  const edgeX = (t: number) => { const r = lanes.getBoundingClientRect(); return Math.max(r.left + labW() + 8, Math.min(r.right - 8, xOf(t))); };
   const leftEdgeAt = (x: number, y: number) => {
     const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn() || sel < 1 || !st.edit[sel]) return false;
-    return yy >= VTOP - 4 && yy <= VTOP + vidH() + 4 && x <= xOf(st.edit[sel].start) + 6 && x >= xOf(st.edit[sel].start) - 18;
+    const hx = edgeX(st.edit[sel].start); return yy >= VTOP - 4 && yy <= VTOP + vidH() + 4 && x <= hx + 6 && x >= hx - 18;
   };
   const rightEdgeAt = (x: number, y: number) => {
     const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn() || sel < 0 || sel >= st.edit.length - 1) return false;
-    return yy >= VTOP - 4 && yy <= VTOP + vidH() + 4 && x >= xOf(st.edit[sel].end) - 6 && x <= xOf(st.edit[sel].end) + 18;
+    const hx = edgeX(st.edit[sel].end); return yy >= VTOP - 4 && yy <= VTOP + vidH() + 4 && x >= hx - 6 && x <= hx + 18;
   };
+  const coverAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn() || !root.classList.contains("edx")) return false;
+    const s = vidH(), bx = xOf(0) - 8 - s; return yy >= VTOP && yy <= VTOP + s && x >= bx && x <= bx + s && x > r.left + labW(); };
   const plusAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn()) return false;
     const bx = xOf(st.dur) + 10; return yy >= VTOP && yy <= VTOP + vidH() && x >= bx && x <= bx + vidH(); };
   // the playhead: on a computer drag its line, or press and drag on the time ruler, and it follows (the picture with it)
@@ -819,8 +837,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     try { lanes.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
     pts.set(e.pointerId, e.clientX);
     if (pts.size === 2) { const { d, m } = spread(), r = lanes.getBoundingClientRect(); trim = null; pan = null; ovDrag = null; if (press) { clearTimeout(press.tm); press = null; } move = null; pinch = { d0: d, z0: zoom, tm: tAt(m), f: (m - r.left - labW()) / (r.width - labW()) }; return; }
-    if (leftEdgeAt(e.clientX, e.clientY)) { trim = { i: sel, to: st.edit[sel].start, left: true }; lanesKey = ""; return; }
-    if (rightEdgeAt(e.clientX, e.clientY)) { trim = { i: sel, to: st.edit[sel].end }; lanesKey = ""; return; }
+    if (leftEdgeAt(e.clientX, e.clientY)) { trim = { i: sel, to: st.edit[sel].start, left: true, off: xOf(st.edit[sel].start) - e.clientX }; lanesKey = ""; return; }
+    if (rightEdgeAt(e.clientX, e.clientY)) { trim = { i: sel, to: st.edit[sel].end, off: xOf(st.edit[sel].end) - e.clientX }; lanesKey = ""; return; }
     const k = vn() ? -1 : edgeAt(e.clientX, e.clientY);
     if (k >= 0) { trim = { i: k, to: st.edit[k].end }; lanesKey = ""; return; }
     const oh = ovAt(e.clientX, e.clientY);
@@ -861,7 +879,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       else o.t1 = Math.max(ovDrag.a + 0.3, Math.min(D, ovDrag.b + dt));
       lanesKey = ""; return; }
     if (trim) { const i = trim.i;
-      trim.to = trim.left ? Math.max(st.edit[i - 1].start + 0.3, Math.min(st.edit[i].end - 0.3, tAt(e.clientX))) : Math.max(st.edit[i].start + 0.3, Math.min(st.dur - 0.3, tAt(e.clientX)));
+      const tx = tAt(e.clientX + (trim.off ?? 0));   // (a handle held at the screen's edge: the end moves as far as the finger)
+      trim.to = trim.left ? Math.max(st.edit[i - 1].start + 0.3, Math.min(st.edit[i].end - 0.3, tx)) : Math.max(st.edit[i].start + 0.3, Math.min(st.dur - 0.3, tx));
       lanesKey = ""; return; }
     if (pan) { const r = lanes.getBoundingClientRect(), dx = e.clientX - pan.x; if (Math.abs(dx) > 4) pan.moved = true;
       const now = performance.now(), dtm = Math.max(1, now - pan.lt); pan.vx = 0.7 * pan.vx + 0.3 * ((e.clientX - pan.lx) / dtm); pan.lt = now; pan.lx = e.clientX;
@@ -894,6 +913,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (pan && !pan.moved && st && e.type === "pointerup") {
       // a tap on a shot (its transition, effect or speed: that tab) opens the shot sheet over it; elsewhere: the playhead
       if (e.clientX - lanes.getBoundingClientRect().left < labW()) { laneTap(e.clientY, e.clientX - lanes.getBoundingClientRect().left); trim = null; pan = null; lanesKey = ""; return; }
+      if (coverAt(e.clientX, e.clientY)) { root.dispatchEvent(new Event("edx-cover")); trim = null; pan = null; return; }
       if (plusAt(e.clientX, e.clientY)) { $("addv").click(); trim = null; pan = null; return; }
       const hit = hitAt(e.clientX, e.clientY), k = hit ? hit.k : shotAt(e.clientX, e.clientY);
       songSel = k < 0 ? songAt(e.clientX, e.clientY) : -1;
@@ -905,7 +925,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       else if (k >= 0 && phone() && !hit) { if (sel !== k) selectClip(k, false); else if (root.classList.contains("edx")) root.dispatchEvent(new CustomEvent("edx-shotmenu", { detail: { x: e.clientX, y: e.clientY, k } })); else openShot(k, shotTab, e.clientX); }
       else if (k >= 0 && hit?.tab === 2) { if (sel !== k) selectClip(k, false); speedOpen(k); } // its speed label: Speed
       else if (k >= 0) { if (phone()) selectClip(k, false); openShot(k, hit ? hit.tab : shotTab, e.clientX); }
-      else if (k < 0 && songSel < 0 && emptyAt(e.clientY)) { laneTap(e.clientY, 0); trim = null; pan = null; return; } // "Tap to add ..." (an empty track)
+      else if (k < 0 && songSel < 0 && !root.classList.contains("edx") && emptyAt(e.clientY)) { laneTap(e.clientY, 0); trim = null; pan = null; return; } // "Tap to add ..." (an empty track)
       else if (vn()) { if (sel >= 0) selectClip(-1); if (st.ovSel >= 0) st.ovSelect(-1); } // VN: a tap beside the clips lets go
       else void st.kfSeek(Math.max(0, Math.min(st.dur - 0.01, tAt(e.clientX))));
     }

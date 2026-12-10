@@ -139,7 +139,9 @@ try{ const c = JSON.parse(localStorage.getItem(PLAN_KEY) || 'null'); if(c && Dat
 const lockNeed = (cat, key) => LOCKS[cat + ':' + key] || 'free';
 const asFree = () => root.classList.contains('admin') && root.classList.contains('asfree');
 const allOpen = () => !asFree() && (planOpen || root.classList.contains('planadmin'));
-const isLocked = (cat, key) => !allOpen() && planRank(lockNeed(cat, key)) > planRank(asFree() ? 'free' : planNow);
+// the editor is open and free (the owner, 2026-12-10): every tool, effect, transition and filter for everyone; plans
+// still decide the export (exRule: 4K, 60 fps, no watermark) and Shubix AI's credits
+const isLocked = (cat, key) => cat === 'export' && !allOpen() && planRank(lockNeed(cat, key)) > planRank(asFree() ? 'free' : planNow);
 const crown = (cat, key, name) => (isLocked(cat, key) ? '👑 ' : '') + name;
 const exRule = () => allOpen() ? { maxRes: '4k', fps60: true, noWatermark: true } : asFree() ? EXR.free : (EXR[planNow] || EXR.free);
 function planLoad(first = false){

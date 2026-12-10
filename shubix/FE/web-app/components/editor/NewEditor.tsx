@@ -891,7 +891,7 @@ function SpeedPanel({ root }: { root: HTMLElement }) {
         <button type="button" aria-pressed="true" className={`${tab} text-foreground after:absolute after:bottom-0 after:left-1/2 after:h-[3px] after:w-5 after:-translate-x-1/2 after:rounded-full after:bg-foreground`}>Regular</button>
         <button type="button" aria-pressed="false" className={`${tab} text-muted`} onClick={() => { root.dataset.edxUsing = "curve"; press(root, '#shottoolgrid [data-st="curve"]'); }}>Curve</button>
       </div>
-      {orig > 0 && <p className="text-[13.5px] font-semibold">Duration {orig.toFixed(2)}s → <b className="text-accent">{(orig / v).toFixed(2)}s</b></p>}
+      {orig > 0 && <div className="text-[13.5px] font-semibold">Duration {orig.toFixed(2)}s → <b className="text-accent">{(orig / v).toFixed(2)}s</b></div>}
       <div className="relative pt-8">
         <b className="absolute top-0 -translate-x-1/2 rounded-[7px] bg-accent px-2 py-0.5 text-[13px] font-extrabold text-on-accent" style={{ left: `${Math.min(91, Math.max(9, spPos(v)))}%` }}>{spTxt(v)}</b>
         <input type="range" min={0} max={100} step={0.5} value={spPos(v)} aria-label="Speed" className="w-full accent-[var(--accent)]"
@@ -918,7 +918,7 @@ function InsertSheet({ root, k, close }: { root: HTMLElement; k: "music" | "soun
   const seg = "h-9 flex-1 rounded-[11px] text-[13px] font-bold text-muted aria-pressed:border aria-pressed:border-accent/60 aria-pressed:bg-accent/15 aria-pressed:text-accent";
   return (
     <div className="flex h-[46%] flex-none flex-col border-t border-foreground/8">
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3">
+      <div className={`min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 ${QUIET}`}>
         {k === "music" ? (
           <div className="grid gap-2">
             {([["Your songs", "A song from your phone", "#mpick", "M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"], ["Shubix songs", "Free to use songs picked for Reels", "#mget", "M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"], ["From a video", "Use the sound of one of your videos", "#mpick", "M4 5h16v14H4zM10 9l5 3-5 3z"]] as const).map(([n, d, sel, path]) => (
@@ -971,6 +971,30 @@ function PhoneTips({ box }: { box: RefObject<HTMLDivElement | null> }) {
   );
 }
 
+/** board 34, full screen on a phone: the Reel over the whole screen, a seek bar, the time, play / pause, back. The
+ * editor's own (iPhone Safari lets only a video element go full screen, so the browser's way did nothing there) */
+type FullApi = { now?: number; dur?: number; kfSeek?: (t: number) => unknown };
+function FullBar({ root, playing, exit }: { root: HTMLElement; playing: boolean; exit: () => void }) {
+  const [t, setT] = useState(0);
+  useEffect(() => { let r = 0; const f = () => { setT((studioOf(root) as FullApi | undefined)?.now ?? 0); r = requestAnimationFrame(f); }; f(); return () => cancelAnimationFrame(r); }, [root]);
+  const d = (studioOf(root) as FullApi | undefined)?.dur ?? 0, mm = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
+  return (
+    <div className="absolute inset-x-0 bottom-0 z-[5] grid gap-2 bg-gradient-to-t from-black/80 to-transparent px-4 pt-8 pb-[max(16px,env(safe-area-inset-bottom))] text-white">
+      <input type="range" min={0} max={d || 1} step={0.01} value={Math.min(t, d)} aria-label="Where in the Reel" onChange={(e) => void (studioOf(root) as FullApi | undefined)?.kfSeek?.(+e.target.value)} className="w-full accent-[var(--accent)]" />
+      <div className="flex items-center">
+        <span className="flex-1 text-[13px] font-bold tabular-nums">{mm(t)} / {mm(d)}</span>
+        <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-11 place-items-center rounded-[12px] bg-accent text-on-accent">
+          {playing ? <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg> : <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>}
+        </button>
+        <span className="flex flex-1 justify-end"><button type="button" aria-label="Leave full screen" onClick={exit} className="grid size-10 place-items-center rounded-[12px]"><Line d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" size={20} /></button></span>
+      </div>
+    </div>
+  );
+}
+
+/** a phone's tool space: names and controls only, no long help lines (the owner, 2026-12-10) */
+const QUIET = "[&_p]:!hidden [&_small]:!hidden [&_.hint]:!hidden [&_.cnote]:!hidden [&_.sheetDescription]:!hidden [&_.fname]:!hidden";
+
 /** board 26: the song tapped on a phone: its tools in the bottom row */
 const SONG_TOOLS: [string, string, string][] = [
   ["vol", "Volume", "M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12"],
@@ -992,7 +1016,12 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
     if (k === "beats") { press(root, '#dock .tool[data-tool="music"]'); return; }
     setSongOpen(SONG_IDS.map((id) => root.querySelector<HTMLInputElement>("#" + id)?.value ?? ""));
   };
-  const tl = useRef<HTMLDivElement>(null);
+  const tl = useRef<HTMLDivElement>(null), [full, setFull] = useState(false);
+  // Cover, at the start of the timeline (views.ts: "edx-cover"): the picture where the playhead is, saved as the cover
+  useEffect(() => {
+    const on = () => { const b = root.querySelector<HTMLButtonElement>("#cover"), st = studioOf(root) as MenuApi | undefined; if (!b) return; b.dataset.at = String(st?.now ?? 0); b.click(); };
+    root.addEventListener("edx-cover", on); return () => root.removeEventListener("edx-cover", on);
+  }, [root]);
   const [ins, setIns] = useState<"music" | "sound" | null>(null);
   useEffect(() => {
     const on = (e: Event) => setIns((e as CustomEvent<{ k: "music" | "sound" }>).detail.k);
@@ -1026,19 +1055,17 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
         <button type="button" aria-haspopup="true" aria-expanded={shape !== null} onClick={() => { if (s.tool) toolKeep(root, false); setShape((v) => (v === null ? shapeNow(root) : v)); }} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold aria-expanded:bg-gold aria-expanded:text-[#1a1405]">{shapeNow(root)} ▾</button>
         <button type="button" onClick={() => press(root, "#topexport")} className="h-9 flex-none rounded-[11px] bg-gold px-3.5 text-[13.5px] font-extrabold text-[#1a1405]">Export</button>
       </header>
-      <div ref={stage} className={`relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${shape !== null || ins || songOpen || speed.sp || s.tool || s.sheet ? "min-h-0 flex-1" : "h-1/2 flex-none"}`}>{/* as VN: the picture has half the screen; a tool open: the room left */}
+      <div ref={stage} className={`${full ? "!fixed !inset-0 !z-[95] !h-auto !bg-black !p-0" : ""} relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${shape !== null || ins || songOpen || speed.sp || s.tool || s.sheet ? "min-h-0 flex-1" : "min-h-[28%] flex-1"}`}>{/* the picture: the room the tracks leave (every track in view, the S24 Ultra too); a tool open: the room left */}
         <div className="relative" style={fit ? { width: fit[0], height: fit[1] } : { height: "100%", aspectRatio: "9 / 16" }}>
           <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
             add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
           <span className="pointer-events-none absolute left-2 top-2 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{s.look}</span>
-          <button type="button" onClick={() => press(root, "#tbchat")} className="absolute bottom-2 right-2 z-[4] h-7 whitespace-nowrap rounded-[10px] bg-gold px-2.5 text-[11.5px] font-extrabold text-[#1a1405]">✦ Chat with Shubix</button>
+          <button type="button" hidden={full} onClick={() => press(root, "#tbchat")} className="absolute bottom-2 right-2 z-[4] h-7 whitespace-nowrap rounded-[10px] bg-gold px-2.5 text-[11.5px] font-extrabold text-[#1a1405]">✦ Chat with Shubix</button>
         </div>
+        {full && <FullBar root={root} playing={s.playing} exit={() => setFull(false)} />}
       </div>
       <div className="flex h-11 flex-none items-center gap-1 px-3">
         <Clock root={root} />
-        {/* as VN: the Reel's cover, the picture where the playhead is, saved to the phone */}
-        <button type="button" title="Save the picture here as the cover" onClick={() => { const b = root.querySelector<HTMLButtonElement>("#cover"), st = studioOf(root) as MenuApi | undefined; if (!b) return; b.dataset.at = String(st?.now ?? 0); b.click(); }}
-          className="ml-1.5 flex h-[30px] flex-none items-center gap-1 whitespace-nowrap rounded-[9px] border border-foreground/15 px-2 text-[11.5px] font-bold"><Line d="M4 20h4L19 9l-4-4L4 16z" size={13} />Cover</button>
         <span className="flex-1" />
         <button type="button" aria-label="Previous shot" title="Previous shot" onClick={() => press(root, "#pshot")} className={ICON_BTN}><Line d={I.prev} size={15} /></button>
         <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
@@ -1048,18 +1075,18 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
         <span className="flex-1" />
         <button type="button" aria-label="Undo" title="Undo" disabled={!s.canUndo} onClick={() => press(root, "#undo")} className={ICON_BTN}><Line d={I.undo} size={15} /></button>
         <button type="button" aria-label="Redo" title="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={15} /></button>
-        <button type="button" aria-label="Full screen" title="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={15} /></button>
+        <button type="button" aria-label="Full screen" title="Full screen" onClick={() => setFull(true)} className={ICON_BTN}><Line d={I.full} size={15} /></button>
       </div>
       {songOpen && !s.tool && !s.sheet ? (
         <div className="flex h-[42%] flex-none flex-col border-t border-foreground/8">
-          <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-3 pt-3 pb-3"><SongPanel root={root} /></div>
+          <div className={`grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-3 pt-3 pb-3 ${QUIET}`}><SongPanel root={root} /></div>
           <PhoneKeep name="Music" onX={() => { songSet(root, songOpen); setSongOpen(null); }} onOk={() => setSongOpen(null)} />
         </div>
       ) : ins && !s.tool && !s.sheet ? (
         <InsertSheet root={root} k={ins} close={() => setIns(null)} />
       ) : speed.sp && !s.tool && !s.sheet ? (
         <div className="flex h-[42%] flex-none flex-col border-t border-foreground/8">
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3"><SpeedPanel key={speed.sp.n} root={root} /></div>
+          <div className={`min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 ${QUIET}`}><SpeedPanel key={speed.sp.n} root={root} /></div>
           <PhoneKeep name="Speed" onX={() => speed.done(false)} onOk={() => speed.done(true)} />
         </div>
       ) : shape !== null && !s.tool && !s.sheet ? (
@@ -1071,19 +1098,19 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
         <div className="flex h-[42%] flex-none flex-col border-t border-foreground/8">
           <PhoneKeep name={s.tool ? DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "" : (PHONE_SHOT.find(([k]) => k === root.dataset.edxUsing)?.[1] ?? s.shotTools.find((t) => t.act === root.dataset.edxUsing)?.name ?? s.shotTitle)}
             onX={() => (s.tool ? toolKeep(root, false) : popKeep(root, s.sheet, false))} onOk={() => (s.tool ? toolKeep(root, true) : popKeep(root, s.sheet, true))} />
-          <div className="order-first min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
+          <div className={`order-first min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 ${QUIET}`}><div className="contents [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
             {s.tool ? <Panel root={root} s={s} /> : <div className="flex flex-col gap-3">
               {s.sheet === "shot" && root.dataset.edxUsing === "fx" && <div className="sticky -top-3 z-[3] -mx-3 -mt-3 bg-background px-3 pt-3 pb-1"><EffectTabs root={root} /></div>}
               <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />
               {s.sheet === "tool" && root.dataset.edxUsing === "vol" && <VolumeExtras root={root} />}
               {s.sheet === "shot" && root.dataset.edxUsing === "fx" && <p className="m-0 text-[12px] leading-[1.45] text-muted">On the beat: the effect hits on the song&apos;s beats in this shot.</p>}
             </div>}
-          </div>
+          </div></div>
         </div>
       ) : (
         <>
-          <div ref={tl} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t border-foreground/8">{/* as tall as its tracks, scrolls when the screen is short: the song is never under the tools */}
-            <Live root={root} sel="#timelinecard .lanesbox, .lanesbox" add="!m-0 !border-0 !bg-transparent !p-0" className="min-w-0" />
+          <div ref={tl} className="max-h-[58%] min-h-0 flex-none overflow-y-auto overflow-x-hidden border-t border-foreground/8">{/* as tall as its tracks, scrolls when the screen is short: the song is never under the tools */}
+            <Live root={root} sel="#timelinecard .lanesbox, .lanesbox" add="!m-0 !border-0 !bg-transparent !p-0 [&_.lanes]:![touch-action:pan-y]" className="min-w-0" />
           </div>
           {song && !s.picked ? (
             <nav aria-label="Song tools" className="flex h-[72px] flex-none items-center gap-0.5 overflow-x-auto border-t border-foreground/8 px-1 [scrollbar-width:none]">
