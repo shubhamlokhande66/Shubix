@@ -406,7 +406,7 @@ function PhoneKeep({ name, onX, onOk }: { name: string; onX: () => void; onOk: (
 }
 
 function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" | "song" | "photo" }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(false), speed = useSpeed(root);
   const [act, setAct] = useState("");
   // another shot picked: its chips start closed (not when the pick blinks off while a popup closes and opens)
   const shot = s.picked ? s.shotTitle : "", last = useRef("");
@@ -416,8 +416,10 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
   const tools = all ? [...main, ...s.shotTools.filter((t) => !FIRST.includes(t.act))] : main;
   const open = (k: string) => {
     if (s.sheet) popKeep(root, s.sheet, false);   // not kept without ✓
+    if (speed.sp) speed.done(false);
     if (k === act) { setAct(""); return; }
     setAct(k);
+    if (k === "sp") { press(root, '#shottoolgrid [data-st="sp"]'); return; }   // views.ts: "edx-speed" (useSpeed)
     if (k === "filters") { press(root, '#dock .tool[data-tool="look"]'); return; }
     const pops = ["#shotsheet", "#ctpop"].map((id) => root.querySelector<HTMLElement>(id)).filter((x): x is HTMLElement => !!x);
     const was = pops.map((x) => !x.hidden), sel = `#shottoolgrid [data-st="${k}"]`, t0 = performance.now();
@@ -452,10 +454,11 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
           <h4 className="m-0 flex flex-none items-baseline gap-1.5 font-display text-[15px] font-extrabold">{s.shotTitle}<span className="font-sans text-[13px] font-bold text-muted">· {s.shotLen}</span></h4>
           <div className="flex flex-none flex-wrap gap-1.5">
             {tools.map((t) => (
-              <button key={t.act} type="button" disabled={t.off} aria-pressed={t.act === "filters" ? act === "filters" && s.tool === "look" : act === t.act && !!s.sheet} onClick={() => open(t.act)}
+              <button key={t.act} type="button" disabled={t.off} aria-pressed={t.act === "filters" ? act === "filters" && s.tool === "look" : t.act === "sp" ? act === "sp" && !!speed.sp : act === t.act && !!s.sheet} onClick={() => open(t.act)}
                 className={`h-8 rounded-[10px] border border-foreground/10 bg-foreground/5 px-[11px] text-[12.5px] font-bold hover:border-accent/60 disabled:opacity-40 aria-pressed:border-transparent aria-pressed:bg-gold aria-pressed:text-[#1a1405] ${t.act === "delete" ? "text-danger" : ""}`}>{t.name}</button>
             ))}
           </div>
+          {speed.sp && act === "sp" && <><KeepBar name="Speed" onX={() => { speed.done(false); setAct(""); }} onOk={() => { speed.done(true); setAct(""); }} /><SpeedPanel key={speed.sp.n} root={root} /></>}
           {s.sheet === "shot" && act === "fx" && <EffectTabs root={root} />}
           {s.sheet && <KeepBar name={tools.find((t) => t.act === act)?.name ?? ""} onX={() => { popKeep(root, s.sheet, false); setAct(""); }} onOk={() => { popKeep(root, s.sheet, true); setAct(""); }} />}
           {s.sheet && (
@@ -855,10 +858,20 @@ function ShapePanel({ root, was, close }: { root: HTMLElement; was: string; clos
   );
 }
 
-/** Speed on a phone, as board BS-Phone 22: Normal / Speed curve, the speed big, the shot's length before → after, one
- * slider (0.25× … 4×), Smooth slow-mo, Apply to all shots. It changes the shot at once; ✕ (the bar above) puts it back. */
+/** Speed (phone and computer, as VN): Regular / Curve, "Duration a → b", one slider (0.25× … 4×), Smooth slow-mo, Apply to
+ * all shots. It changes the shot at once; ✕ (useSpeed) puts the Reel back as it was when Speed opened. */
 type SpApi = { edit?: { start: number; end: number; sp?: { label?: string } }[]; segAt?: (t: number) => number; now?: number;
   shotCs?: () => { curve?: Record<string, number>; smooth?: number } | undefined; shotSet?: (p: Record<string, unknown> | null) => void };
+type SnapApi = { snap?: () => unknown; unsnap?: (x: unknown) => void };
+function useSpeed(root: HTMLElement) {
+  const [sp, setSp] = useState<{ snap: unknown; n: number } | null>(null);
+  useEffect(() => {
+    const on = () => setSp((o) => ({ snap: (studioOf(root) as SnapApi | undefined)?.snap?.(), n: (o?.n ?? 0) + 1 }));
+    root.addEventListener("edx-speed", on); return () => root.removeEventListener("edx-speed", on);
+  }, [root]);
+  const done = (keep: boolean) => { if (!keep && sp) (studioOf(root) as SnapApi | undefined)?.unsnap?.(sp.snap); setSp(null); };
+  return { sp, done };
+}
 const SP_LO = 0.25, SP_HI = 4;
 const spPos = (v: number) => (Math.log(Math.min(SP_HI, Math.max(SP_LO, v)) / SP_LO) / Math.log(SP_HI / SP_LO)) * 100;
 const spOf = (p: number) => { const v = SP_LO * Math.pow(SP_HI / SP_LO, p / 100); return Math.abs(v - 1) < 0.04 ? 1 : Math.round(v * 20) / 20; };
@@ -897,8 +910,8 @@ function SpeedPanel({ root }: { root: HTMLElement }) {
 
 function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
   // the shape button: its choices open where the tools do (the studio's own menu is in its old top bar, under this page)
-  const [shape, setShape] = useState<string | null>(null);
-  useEffect(() => { if (s.tool || s.sheet) setShape(null); }, [s.tool, s.sheet]);   // (another tool opened: the shape stays as it is)
+  const [shape, setShape] = useState<string | null>(null), speed = useSpeed(root);
+  useEffect(() => { if (s.tool || s.sheet) { setShape(null); if (speed.sp) speed.done(true); } }, [s.tool, s.sheet]); // eslint-disable-line react-hooks/exhaustive-deps   // (another tool opened: the shape stays as it is)
   // the picture's box in pixels: the space there and the Reel's shape (Safari sized a box from its canvas's height as 0 wide)
   const stage = useRef<HTMLDivElement>(null), [fit, setFit] = useState<[number, number] | null>(null);
   useLayoutEffect(() => {
@@ -917,13 +930,13 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
   return (
     // 100dvh and the safe area: Safari's bars (top and the floating bottom one) never cover the tools
     <div className="fixed inset-x-0 top-0 z-[75] flex h-[100dvh] flex-col bg-background pb-[env(safe-area-inset-bottom)] text-foreground">
-      <header hidden={shape !== null || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
+      <header hidden={shape !== null || !!speed.sp || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
         <button type="button" aria-haspopup="true" aria-expanded={shape !== null} onClick={() => { if (s.tool) toolKeep(root, false); setShape((v) => (v === null ? shapeNow(root) : v)); }} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold aria-expanded:bg-gold aria-expanded:text-[#1a1405]">{shapeNow(root)} ▾</button>
         <button type="button" aria-label="Export" title="Export" onClick={() => press(root, "#topexport")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-gold text-[#1a1405]"><Line d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" size={18} /></button>
       </header>
-      <div ref={stage} className={`relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${shape !== null || s.tool || s.sheet ? "min-h-0 flex-1" : "h-1/2 flex-none"}`}>{/* as VN: the picture has half the screen; a tool open: the room left */}
+      <div ref={stage} className={`relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${shape !== null || speed.sp || s.tool || s.sheet ? "min-h-0 flex-1" : "h-1/2 flex-none"}`}>{/* as VN: the picture has half the screen; a tool open: the room left */}
         <div className="relative" style={fit ? { width: fit[0], height: fit[1] } : { height: "100%", aspectRatio: "9 / 16" }}>
           <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
             add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
@@ -947,7 +960,12 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         <button type="button" aria-label="Redo" title="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={15} /></button>
         <button type="button" aria-label="Full screen" title="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={15} /></button>
       </div>
-      {shape !== null && !s.tool && !s.sheet ? (
+      {speed.sp && !s.tool && !s.sheet ? (
+        <div className="flex h-[42%] flex-none flex-col border-t border-foreground/8">
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3"><SpeedPanel key={speed.sp.n} root={root} /></div>
+          <PhoneKeep name="Speed" onX={() => speed.done(false)} onOk={() => speed.done(true)} />
+        </div>
+      ) : shape !== null && !s.tool && !s.sheet ? (
         <div className="flex h-[40%] flex-none flex-col border-t border-foreground/8">
           <ShapePanel root={root} was={shape} close={() => setShape(null)} />
         </div>
@@ -957,7 +975,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
           <PhoneKeep name={s.tool ? DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "" : (PHONE_SHOT.find(([k]) => k === root.dataset.edxUsing)?.[1] ?? s.shotTools.find((t) => t.act === root.dataset.edxUsing)?.name ?? s.shotTitle)}
             onX={() => (s.tool ? toolKeep(root, false) : popKeep(root, s.sheet, false))} onOk={() => (s.tool ? toolKeep(root, true) : popKeep(root, s.sheet, true))} />
           <div className="order-first min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
-            {s.tool ? <Panel root={root} s={s} /> : s.sheet === "shot" && root.dataset.edxUsing === "sp" ? <><SpeedPanel root={root} /><div hidden><Live key="shot-hidden" root={root} sel="#shotsheet" className="hidden" add={SHEET_BARE} /></div></> : <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />}
+            {s.tool ? <Panel root={root} s={s} /> : <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />}
           </div>
         </div>
       ) : (

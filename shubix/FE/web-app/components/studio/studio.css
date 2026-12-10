@@ -1314,13 +1314,6 @@
 @media (max-width:1023px){ .brs .ss-grip{cursor:move} .brs .ss-head{position:relative;min-height:22px;padding:8px 44px 0} }
 
 /* the shot sheet's custom speed: a slider with its marks (0.2× 0.5× 1× 2× 4×) and the number as it moves */
-.brs .ss-body .ssspd{display:grid;gap:6px;padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
-.brs .ss-body .ssspdh{display:flex;justify-content:space-between;align-items:baseline;font:600 12.5px var(--body);color:var(--ink)}
-.brs .ss-body .ssspdh output{font:600 16px var(--mono);color:var(--accent)}
-.brs .ss-body #ssspd{width:100%;accent-color:var(--accent);height:22px;margin:0;cursor:pointer;touch-action:none}
-.brs .ss-body .ssspdt{position:relative;height:14px;margin:0 8px}
-.brs .ss-body .ssspdt span{position:absolute;transform:translateX(-50%);font:600 10px var(--mono);color:var(--muted)}
-.brs .ss-body .ssspdt span::before{content:"";position:absolute;left:50%;top:-5px;width:1px;height:4px;background:var(--muted)}
 
 /* a saved Reel opening: a loader where the editor will be (never a blank page); if it cannot open, why and the way back */
 .brs .openload{display:none}

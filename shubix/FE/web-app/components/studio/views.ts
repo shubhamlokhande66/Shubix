@@ -368,23 +368,12 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     other: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
   };
   const sign = (k: string) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SIGN[k]}</svg>`;
-  // the speed slider's scale: 0.2× at 0, 4× at 100, the same step for each doubling (1× near the middle)
-  const SPD_LO = 0.2, SPD_HI = 4;
-  const spdPos = (v: number) => (Math.log(Math.min(SPD_HI, Math.max(SPD_LO, v)) / SPD_LO) / Math.log(SPD_HI / SPD_LO)) * 100;
-  const spdOf = (p: number) => { const v = SPD_LO * Math.pow(SPD_HI / SPD_LO, p / 100); return Math.abs(v - 1) < 0.04 ? 1 : Math.round(v * 20) / 20; };
-  const spdTxt = (v: number) => (v < 1 ? v.toFixed(2).replace(/0$/, "") : v.toFixed(1).replace(/\.0$/, "")) + "×";
   // Transition / Effect choices as square picture tiles (the shot sheet and the Shots tool), on the shot's own picture
   const tilesHtml = (k: number, sels: (HTMLSelectElement | null)[], th: string | null | undefined) => { const sl = sels[k]; if (!sl) return "";
       return `<div class="sstiles">${[...sl.options].map((o) => `<button type="button" class="${Chip} sstile" data-c="${k}" data-v="${esc(o.value)}" aria-pressed="${o.value === sl.value}"><span class="sstimg${o.value === "hard" || o.value === "none" ? " none" : ""}"${th ? ` style="background-image:url(${th})"` : ""}></span><span class="sstt">${esc(o.text)}</span></button>`).join("")}</div>`; };
   const sheetHtml = (i: number, sels: (HTMLSelectElement | null)[]) => {
     const st = S()!, e = st.edit[i], th = thumbOf(e.src), names = ["Transition", "Effect", "Speed"];
     const tiles = (k: number) => tilesHtml(k, sels, th);
-    // Speed: the ready ones as chips, and any speed on a slider (as the pro editors: 0.2× … 4×, 1× near the middle)
-    const cv = st.shotCs()?.curve, flat = cv && ["a", "b", "c", "d", "e"].every((k) => cv[k as "a"] === cv.a) ? cv.a : null;
-    const num = flat ?? (+((e.sp?.label || "").match(/([\d.]+)×/)?.[1] || "") || 1);
-    const speed = !sels[2] ? "" : `<div class="sslab">Speed</div><div class="chips sschips">${[...sels[2]!.options].map((o) => `<button type="button" class="${Chip}" data-c="2" data-v="${esc(o.value)}" aria-pressed="${o.value === sels[2]!.value}">${esc(o.text)}</button>`).join("")}</div>`
-      + `<div class="ssspd"><div class="ssspdh"><span>Custom speed</span><output id="ssspdv">${spdTxt(num)}</output></div><input type="range" id="ssspd" min="0" max="100" step="0.5" value="${spdPos(num).toFixed(1)}" aria-label="Speed">`
-      + `<div class="ssspdt" aria-hidden="true">${[0.2, 0.5, 1, 2, 4].map((v) => `<span style="left:${spdPos(v).toFixed(1)}%">${v}×</span>`).join("")}</div></div>`;
     const act = (op: string, n: string, extra = "") => `<button type="button" class="ssact" data-op="${op}"${extra}>${sign(op)}<span>${n}</span></button>`;
     const actions = st.kind === "talk" ? "" : `<div class="sslab">Actions</div><div class="ssacts">${act("split", "Split")}${act("dup", "Duplicate")}${act("freeze", "Freeze")}${act("delete", "Delete", st.edit.length < 2 ? " disabled" : "")}`
       + `<button type="button" class="ssact" data-other="1">${sign("other")}<span>Other moment</span></button>`
@@ -393,7 +382,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const shot = "Shot " + String(i + 1).padStart(2, "0"); setText($("ssfoot"), "Preview selection · " + shot);
     return `<div class="ssh sheetHeader"><span class="sheetHeading"><span class="sheetIcon">${Glyph(names[Math.min(shotTab, 2)], 18)}</span><span><small>${shot.toUpperCase()} · ${(e.end - e.start).toFixed(2)} S</small><b>${names[Math.min(shotTab, 2)]}</b></span></span><span class="ssnav"><button type="button" data-snav="-1" aria-label="The shot before"${i ? "" : " disabled"}>‹</button><button type="button" data-snav="1" aria-label="The next shot"${i < st.edit.length - 1 ? "" : " disabled"}>›</button></span></div>`
       + `<p class="sheetDescription">Choose an option for your Reel. Your selection is ready to preview.</p>`
-      + (shotTab < 2 ? tiles(shotTab) : shotTab === 2 ? speed : "") + (pick ? "" : (shotTab < 2 ? speed : "") + actions
+      + (shotTab < 2 ? tiles(shotTab) : "") + (pick ? "" : actions
       + (st.kind === "talk" ? "" : `<div class="sslab">Clip Tools <small>(scroll)</small></div><div class="cliptools"></div>`));
   };
   // the clip tools (rotate, fit, adjust, mosaic…): drawn again when the shot's settings change, never during a slider drag
@@ -914,6 +903,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       // a phone: tap = select; again = the new editor's small menu on the shot (board BS-Phone 5: Replace, Keyframe, Lock,
       // Duplicate, Delete, as a right-click on a computer), the old editor's picker
       else if (k >= 0 && phone() && !hit) { if (sel !== k) selectClip(k, false); else if (root.classList.contains("edx")) root.dispatchEvent(new CustomEvent("edx-shotmenu", { detail: { x: e.clientX, y: e.clientY, k } })); else openShot(k, shotTab, e.clientX); }
+      else if (k >= 0 && hit?.tab === 2) { if (sel !== k) selectClip(k, false); speedOpen(k); } // its speed label: Speed
       else if (k >= 0) { if (phone()) selectClip(k, false); openShot(k, hit ? hit.tab : shotTab, e.clientX); }
       else if (k < 0 && songSel < 0 && emptyAt(e.clientY)) { laneTap(e.clientY, 0); trim = null; pan = null; return; } // "Tap to add ..." (an empty track)
       else if (vn()) { if (sel >= 0) selectClip(-1); if (st.ovSel >= 0) st.ovSelect(-1); } // VN: a tap beside the clips lets go
@@ -933,6 +923,9 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   }, { passive: false, signal: ac.signal });
 
   // a tap on a track's head ("+ Add"): Effects → the shot's effects, Video → more clips, Text / Voice / Music → that tool
+  // Speed (the new editor's panel, NewEditor's SpeedPanel): the playhead into the shot first, then "edx-speed"
+  const speedOpen = (k: number) => { const st = S(); if (!st || k < 0 || !st.edit[k]) return;
+    void Promise.resolve(st.segAt(st.now) !== k ? st.kfSeek(st.edit[k].start + 0.05) : undefined).then(() => root.dispatchEvent(new Event("edx-speed"))); };
   // the empty track under y (the photo, text, voice or music one with nothing on it): it says "Tap to add ..."
   const emptyAt = (y: number) => {
     const st = S(), yy = y - lanes.getBoundingClientRect().top; if (!st) return false;
@@ -1056,7 +1049,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (sel < 0 && orCurrent) selectClip(st.segAt(st.now), false);
     if (sel < 0) return;
     await into(sel);
-    if (k === "tr" || k === "fx" || k === "sp") { openShot(sel, { tr: 0, fx: 1, sp: 2 }[k], xOf((st.edit[sel].start + st.edit[sel].end) / 2)); return; }
+    if (k === "sp") { speedOpen(sel); return; }
+    if (k === "tr" || k === "fx") { openShot(sel, { tr: 0, fx: 1 }[k], xOf((st.edit[sel].start + st.edit[sel].end) / 2)); return; }
     if (k === "split" || k === "dup" || k === "freeze" || k === "delete") { if (st.shotOp(k)) { shotKey = ""; selectClip(Math.max(0, st.segAt(st.now)), false); } return; }
     if (k === "other") { other(); clipbar.dataset.k = ""; renderClipBar(); return; }
     if (k === "reset") { st.shotSet(null); clipbar.dataset.k = ""; renderClipBar(); return; }
@@ -1206,11 +1200,6 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   $("ssx").addEventListener("click", () => { const st = S(); if (st && sheetSnap) st.unsnap(sheetSnap); sheetSnap = null; closeShot(); }, sig);
   $("ssok").addEventListener("click", () => { sheetSnap = null; closeShot(); }, sig);
   // the custom speed: the number while dragging, the shot's speed when let go (a constant speed curve, the engine's own)
-  $("ssbody").addEventListener("input", (e) => { const t = e.target as HTMLInputElement; if (t.id === "ssspd") { const o = $("ssspdv"); o.textContent = spdTxt(spdOf(+t.value)); } }, sig);
-  $("ssbody").addEventListener("change", (e) => {
-    const t = e.target as HTMLInputElement, st = S(); if (t.id !== "ssspd" || !st) return;
-    const v = spdOf(+t.value); st.shotSet({ curve: { a: v, b: v, c: v, d: v, e: v } }); shotKey = "";
-  }, sig);
   // ‹ › : the shot before / after, in the same sheet
   $("ssbody").addEventListener("click", (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-snav]"); const st = S(); if (!b || !st) return;
     const k = Math.max(0, Math.min(st.edit.length - 1, st.segAt(st.now) + +b.dataset.snav!)); openShot(k, shotTab, xOf((st.edit[k].start + st.edit[k].end) / 2)); }, sig);
