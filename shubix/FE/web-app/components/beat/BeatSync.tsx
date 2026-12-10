@@ -5,8 +5,7 @@
  * reading, Make. Every button here presses the studio's own control, and the studio's live parts (the clip cards with
  * their drag and remove, the song's waveform, the recent songs) are moved into this page as they are, so nothing is
  * done twice and nothing is slower. Words: Shared/core/src/lib/beat-sync.ts (the Android app draws the same).
- *
- * Behind a switch while it is checked on qa (FastStudio: ?beat=new, or localStorage "shubix-beat" = "new"). */
+ * They are the only Beat Sync screens: the old switch (?beat=old) is deleted. */
 import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BEAT_STEPS, CHAT_SUGGESTIONS, MAKING_STEPS, MAKING_TIPS, STEP_NAMES, chatLine, clock, makeButton, makeLine, makingPercent, plural, type MakeHow } from "@shubix/core/lib/beat-sync";

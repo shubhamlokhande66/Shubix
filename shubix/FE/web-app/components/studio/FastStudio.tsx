@@ -22,14 +22,6 @@ const loadBeat = () => (beatChunk ??= import("@/components/beat/BeatSync"));
 if (typeof location !== "undefined" && /^\/create\/(music|photo)\b/.test(location.pathname)) void loadBeat().catch(() => {});
 const BeatSync = lazy(() => loadBeat().then((m) => ({ default: m.BeatSync })));
 const NewEditor = lazy(() => import("@/components/editor/NewEditor").then((m) => ({ default: m.NewEditor })));
-/** the new screens are the default; ?beat=old (kept in this browser) shows the old ones, ?beat=new back to the new */
-function beatNewOn(): boolean {
-  try {
-    const q = new URLSearchParams(location.search).get("beat");
-    if (q === "new" || q === "old") localStorage.setItem("shubix-beat", q);
-    return localStorage.getItem("shubix-beat") !== "old";   // on by default (qa); ?beat=old for the old screens while they remain
-  } catch { return false; }
-}
 
 /**
  * Fast Studio: song + clips -> a finished, beat-synced Reel made entirely on this device (analysis, edit, GPU preview and a
@@ -64,19 +56,19 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
   const [beatRoot, setBeatRoot] = useState<HTMLDivElement | null>(null);
   const beatPage = (kind === "music" || kind === "photo") && !engine;   // (Photos is the same flow: its tab makes a Photo Reel)
   // the old Create flow is hidden from the first paint (class bnew-wait) until the new screens are drawn over it;
-  // shown again if the old screens were asked for (?beat=old) or the new ones could not load
+  // shown again only if the new ones could not load (the old switch ?beat=old is gone)
   useEffect(() => {
     if (!beatPage) return;
     const el = root.current;
     if (!el) return;
-    if (!beatNewOn()) { el.classList.remove("bnew-wait"); return; }
+    try { localStorage.removeItem("shubix-beat"); } catch { /* private mode */ }   // (the old switch's leftover)
     loadBeat().then(() => setBeatRoot(el), () => el.classList.remove("bnew-wait"));
   }, [beatPage]);
-  // the new editor (components/editor/NewEditor.tsx, the Beat Sync boards): with the new screens, on every studio page but the phone app's
+  // the new editor (components/editor/NewEditor.tsx, the Beat Sync boards): on every studio page but the phone app's hidden engine
   const [edRoot, setEdRoot] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = root.current;
-    if (engine || !el || !beatNewOn()) return;
+    if (engine || !el) return;
     el.classList.add("edx"); setEdRoot(el);
     return () => el.classList.remove("edx");
   }, [engine]);
