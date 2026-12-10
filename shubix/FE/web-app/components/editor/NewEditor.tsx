@@ -12,6 +12,7 @@ import { DOCK_CATEGORIES_DEF } from "@shubix/core/lib/editor-tools";
 import { ClipPanel } from "./ClipPanel";
 import { ShotTiles } from "./ShotTiles";
 import { CaptionsPanel, TextPanel } from "./TextPanels";
+import { ToolPanel } from "./ToolPanel";
 import { Live, press, studioOf, useEditorState, useWide, type EditorState } from "./studioLink";
 
 const Sign = ({ name, size = 18 }: { name: string; size?: number }) => (
@@ -246,8 +247,8 @@ function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
       {s.tool === "media" || !wideNow() ? <h4 className="m-0 font-display text-[17px] font-extrabold">{name}</h4>
         : <KeepBar name={name} onX={() => { toolKeep(root, false); press(root, '#dock .tool[data-tool="media"]'); }} onOk={() => { toolKeep(root, true); press(root, '#dock .tool[data-tool="media"]'); }} />}
       {s.tool === "media" ? <MediaPanel root={root} /> : s.tool === "look" ? <FiltersPanel root={root} /> : s.tool === "text" ? <TextPanel root={root} />
-        : s.tool === "captions" && (studioOf(root) as { kind?: string } | undefined)?.kind !== "talk" ? <CaptionsPanel root={root} /> : <Live key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`}
-        add={PANEL_TEXT} className="min-w-0" />}
+        : s.tool === "captions" && (studioOf(root) as { kind?: string } | undefined)?.kind !== "talk" ? <CaptionsPanel root={root} />
+        : <ToolPanel key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`} />}
     </section>
   );
 }
@@ -328,7 +329,7 @@ function PhotoPanel({ root }: { root: HTMLElement }) {
     <>
       <h4 className="m-0 font-display text-[15px] font-extrabold">Photo</h4>
       <p className="m-0 text-[12px] text-muted">Drag it on the picture to move it. Drag its corner to resize.</p>
-      <Live root={root} sel="#lyedit" className="min-w-0" add={PANEL_TEXT + " [&_.hint]:!hidden"} />
+      <ToolPanel root={root} sel="#lyedit" />
     </>
   );
 }

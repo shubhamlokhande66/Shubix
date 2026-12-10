@@ -31,13 +31,22 @@ const LOOK: Record<string, string> = {
 
 export function TextPanel({ root }: { root: HTMLElement }) {
   useWatch(root, "#ovlist");
+  useWatch(root, "#emojis");
   const [tab, setTab] = useState<"style" | "font" | "colour" | "anim">("style");
   const row = root.querySelector<HTMLElement>("#ovlist .ov.sel") ?? (root.querySelectorAll("#ovlist .ov").length === 1 ? root.querySelector<HTMLElement>("#ovlist .ov") : null);
   const $ = <T extends Element>(c: string) => row?.querySelector<T>(c) ?? null;
   const tpl = opts(root.querySelector<HTMLSelectElement>("#ovtpl")).filter((o) => o.v), ready = opts(root.querySelector<HTMLSelectElement>("#ovpreset")).filter((o) => o.v);
 
+  const em = root.querySelector<HTMLElement>("#emojis"), stickers = em && !em.hidden ? [...em.querySelectorAll<HTMLButtonElement>("button")] : [];
   if (!row) return (
     <div className="grid gap-3">
+      {stickers.length > 0 && <>
+        <b className="text-[11.5px] tracking-[.06em] text-muted uppercase">Stickers</b>
+        <div className="grid grid-cols-5 gap-2">{stickers.map((b, i) => (
+          <button key={i} type="button" title={b.title || undefined} aria-label={b.getAttribute("aria-label") ?? b.title ?? ""} onClick={() => b.click()}
+            className="grid aspect-square place-items-center rounded-[12px] border border-foreground/12 bg-foreground/5 text-[24px] hover:border-accent/60 [&_canvas]:max-h-9 [&_img]:max-h-9 [&_svg]:max-h-9"
+            dangerouslySetInnerHTML={{ __html: b.innerHTML }} />))}</div>
+      </>}
       <div className="flex gap-2">
         <button type="button" className={BTN} onClick={() => press(root, "#ovtext")}>+ Text</button>
         <button type="button" className={BTN} onClick={() => press(root, "#ovsticker")}>+ Sticker</button>
