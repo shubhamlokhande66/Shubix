@@ -325,9 +325,6 @@ function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; 
   const running = steps.reduce((at, [id], i) => (m.tasks[id]?.run ? i : at), -1);
   const [tip, setTip] = useState(0);
   useEffect(() => { const t = setInterval(() => setTip((n) => (n + 1) % MAKING_TIPS.length), 4500); return () => clearInterval(t); }, []);
-  // the first clip's picture in the ring, as the design shows it
-  const [poster, setPoster] = useState("");
-  useEffect(() => { try { const c = root.querySelector<HTMLCanvasElement>("#clips .clip canvas.th"); if (c && c.width) setPoster(c.toDataURL("image/jpeg", 0.7)); } catch { /* no picture: the ring is plain */ } }, [root]);
   const actBtn = (i: number) => press(root, `:scope > [data-tasks] [data-acts] button:nth-child(${i + 1})`);
   const acts = m.acts.map((a, i) => ({ ...a, i })).filter((a) => !/discard/i.test(a.label));
   const cancel = acts.find((a) => /stop/i.test(a.label));
@@ -340,10 +337,10 @@ function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; 
     </div>
   );
   return (
-    <Screen title="Making your Reel" onBack={() => cancel && actBtn(cancel.i)} back="✕" step={2} credits={s.ai.balance} side={tips} foot={buttons(false)}>
+    <Screen title="Making your Reel" onBack={() => cancel && actBtn(cancel.i)} back="✕" step={2} side={tips} foot={buttons(false)}>
       <div className={X.MK_HEAD}>
         <div className={X.MK_RING} style={{ "--p": pct } as CSSProperties}>
-          <div className={X.MK_IN}>{poster && <img className={X.MK_IMG} src={poster} alt="" />}<i className={X.MK_SCAN} /><b className={X.MK_PCT}>{pct}%</b></div>
+          <div className={X.MK_IN}><i className={X.MK_SCENE} /><i className={X.MK_SCAN} /><b className={X.MK_PCT}>{pct}%</b></div>
         </div>
         <div><p className={X.EYEBROW}>Shubix Studio</p><h2 className={X.MK_H}>Crafting your Reel</h2><p className={X.MUTED}>Every beat, every clip, every moment.{m.left ? ` · ${m.left}` : ""}</p></div>
       </div>

@@ -811,7 +811,31 @@ function PhoneBar({ root, s }: { root: HTMLElement; s: EditorState }) {
     </nav>
   );
 }
+/** the Reel's shape (the studio's own #aspect: every shape it makes), chosen in the phone editor's tool space */
+const SHAPES: [string, string][] = [["9:16", "Reels"], ["4:5", "Feed"], ["1:1", "Square"], ["16:9", "YouTube"], ["3:4", ""], ["4:3", ""], ["2:1", ""], ["2.35:1", "Cinema"]];
+const shapeNow = (root: HTMLElement) => root.querySelector<HTMLElement>('#aspect [aria-pressed="true"]')?.dataset.a ?? "9:16";
+function ShapePanel({ root, was, close }: { root: HTMLElement; was: string; close: () => void }) {
+  const [on, setOn] = useState(was);
+  const pick = (a: string) => { setOn(a); if (a !== shapeNow(root)) press(root, `#aspect [data-a="${a}"]`); };
+  return (
+    <>
+      <KeepBar name="Shape" onX={() => { if (shapeNow(root) !== was) press(root, `#aspect [data-a="${was}"]`); close(); }} onOk={close} />
+      <div role="radiogroup" aria-label="Shape" className="grid grid-cols-4 gap-2 overflow-y-auto pb-4">
+        {SHAPES.map(([a, sub]) => (
+          <button key={a} type="button" role="radio" aria-checked={on === a} onClick={() => pick(a)}
+            className="grid min-h-[54px] content-center justify-items-center gap-0.5 rounded-[12px] border border-foreground/12 bg-foreground/5 text-[13.5px] font-bold aria-checked:!border-gold aria-checked:!bg-gold/15 aria-checked:!text-gold">
+            {a}{sub && <small className="text-[10.5px] font-semibold text-muted">{sub}</small>}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
+  // the shape button: its choices open where the tools do (the studio's own menu is in its old top bar, under this page)
+  const [shape, setShape] = useState<string | null>(null);
+  useEffect(() => { if (s.tool || s.sheet) setShape(null); }, [s.tool, s.sheet]);   // (another tool opened: the shape stays as it is)
   // the picture's box in pixels: the space there and the Reel's shape (Safari sized a box from its canvas's height as 0 wide)
   const stage = useRef<HTMLDivElement>(null), [fit, setFit] = useState<[number, number] | null>(null);
   useLayoutEffect(() => {
@@ -833,7 +857,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
       <header className="flex h-[52px] flex-none items-center gap-2 px-3">
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
-        <button type="button" onClick={() => press(root, "#tbaspbtn")} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold">{root.querySelector("#tbaspbtn")?.textContent?.trim().replace(/\s*▾?$/, "") || "Original"} ▾</button>
+        <button type="button" aria-haspopup="true" aria-expanded={shape !== null} onClick={() => { if (s.tool) toolKeep(root, false); setShape((v) => (v === null ? shapeNow(root) : v)); }} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold aria-expanded:bg-gold aria-expanded:text-[#1a1405]">{shapeNow(root)} ▾</button>
         <button type="button" aria-label="Export" title="Export" onClick={() => press(root, "#topexport")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-gold text-[#1a1405]"><Line d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" size={18} /></button>
       </header>
       <div ref={stage} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5">
@@ -857,7 +881,11 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         <button type="button" aria-label="Redo" title="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={15} /></button>
         <button type="button" aria-label="Full screen" title="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={15} /></button>
       </div>
-      {s.tool || s.sheet ? (
+      {shape !== null && !s.tool && !s.sheet ? (
+        <div className="flex h-[46%] flex-none flex-col gap-2 border-t border-foreground/8 px-3 pt-2.5">
+          <ShapePanel root={root} was={shape} close={() => setShape(null)} />
+        </div>
+      ) : s.tool || s.sheet ? (
         // a tool or a shot's popup: under the play row (the picture and play stay in view), ✕ puts back, ✓ keeps
         <div className="flex h-[46%] flex-none flex-col gap-2 border-t border-foreground/8 px-3 pt-2.5">
           <KeepBar name={s.tool ? DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "" : (PHONE_SHOT.find(([k]) => k === root.dataset.edxUsing)?.[1] ?? s.shotTools.find((t) => t.act === root.dataset.edxUsing)?.name ?? s.shotTitle)}

@@ -845,28 +845,6 @@
   .brs .xsh #xfps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .brs .xsh #xgo{margin-top:18px;min-height:56px;border-radius:16px}
 
-  /* ---- 9 Exporting and 10 Reel Exported: full screens over the Reel ---- */
-  .brs .fexp,.brs .fdone{position:fixed;inset:0;z-index:96;background:var(--background);color:var(--ink);overflow-y:auto;display:grid;justify-items:center;align-content:start;text-align:center;padding:max(18px,env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))}
-  .brs .fexp{gap:22px;padding-top:max(60px,env(safe-area-inset-top))}
-  .brs .fexp h2,.brs .fdone h2{margin:0;font:600 22px var(--display)}
-  .brs .fexp .aoring{width:190px;height:190px}
-  .brs .fexp .aoring b{font:600 38px var(--body)}
-  .brs .fexp .fanst b{font:600 20px var(--body)}
-  .brs .fexp .fanList{max-width:320px}
-  .brs .fdone{gap:12px}
-  .brs .fdhead{justify-self:stretch;display:flex}
-  .brs .fconf{font-size:30px;line-height:1;margin-top:-30px}
-  .brs .fdvid{width:min(100%,260px);aspect-ratio:9/16;max-height:44svh;border-radius:18px;overflow:hidden;background:#000}
-  .brs .fdvid video{width:100%;height:100%;object-fit:cover;display:block}
-  .brs .fdsaved{display:grid;gap:2px;margin:4px 0}
-  .brs .fdsaved b{font:600 15px var(--body)}
-  .brs .fdsaved small{color:var(--muted);font-size:13px}
-  .brs .fdcap{width:100%;display:grid;gap:8px;text-align:left;margin-top:8px}
-  .brs .fdcap > b{font:600 15px var(--body)}
-  .brs .fdcap .postcap{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
-  .brs .fdcap .postcap label{display:none}
-  .brs .fdcap textarea{width:100%;border:0;background:transparent;color:var(--ink);font:14px/1.5 var(--body);resize:none}
-  .brs .fdcap:not(:has(.postcap)){display:none}
 }
 /* phones: the flow screens are the whole screen (no legal links under them, as designed) */
 @media (max-width:1023px){ body:has(.brs.fopen) nav[aria-label="Legal"],body:has(.brs.fpost) nav[aria-label="Legal"]{display:none} }

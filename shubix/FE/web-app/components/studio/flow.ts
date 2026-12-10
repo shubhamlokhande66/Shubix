@@ -681,7 +681,7 @@ export function initFlow(root: HTMLElement): () => void {
   const exporting = (p: number) => {
     const pc = Math.round(Math.max(0, Math.min(1, p)) * 100);
     setText($("fexppct"), pc + "%");
-    $("fexpring").style.strokeDashoffset = String(326.7 * (1 - pc / 100));
+    $("fexpring").style.setProperty("--p", String(pc));
     root.querySelectorAll<HTMLElement>("#fexplist li").forEach((li) => { const at = +li.dataset.at!; setClass(li, "ok", p >= at); setClass(li, "now", p < at && p >= at - 0.35); });
   };
   const showDone = (title?: string) => {
@@ -697,6 +697,9 @@ export function initFlow(root: HTMLElement): () => void {
       $("fdone").hidden = true;
       $<HTMLVideoElement>("fdvideo").pause();
       if ($("postcap").parentElement === $("fdcap")) capHome.box.insertBefore($("postcap"), capHome.next);
+    } else if (what === "again") {
+      // Make another Reel: the editor's own Leave (it asks first; this Reel stays a draft in My Reels)
+      done10("close"); window.dispatchEvent(new Event("edx-leave"));
     } else if (what === "download" || !share.onclick) dl.click(); // no share sheet here (a computer): the file is saved
     else share.click(); // the phone's share sheet: Instagram, WhatsApp, "Save Video" to Photos
   };
@@ -727,7 +730,7 @@ export function initFlow(root: HTMLElement): () => void {
   root.addEventListener("studio-task", (e) => {
     const d = (e as CustomEvent<TaskEvent>).detail;
     if (d.id === "export" && d.state === "start") $("featbox").hidden = true;
-    if (d.id === "export" && d.state === "done") { featReset(); if (phone()) $("fdone").append($("featbox")); }
+    if (d.id === "export" && d.state === "done") { featReset(); if (phone()) $("fdbody").append($("featbox")); }
   }, sig);
   root.addEventListener("studio-task", (e) => {
     const d = (e as CustomEvent<TaskEvent>).detail;

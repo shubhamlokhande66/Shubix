@@ -18,6 +18,8 @@ const LIGHT =
   "in-data-[theme=light]:[--bx-card:rgba(0,0,0,.035)] in-data-[theme=light]:[--bx-soft:rgba(0,0,0,.06)] in-data-[theme=light]:[--bx-line:rgba(0,0,0,.09)] in-data-[theme=light]:[--bx-line2:rgba(0,0,0,.18)] " +
   "in-data-[theme=light]:[--bx-gold:#8f600c] in-data-[theme=light]:[--bx-teal:#15803d] in-data-[theme=light]:[--bx-red:#c0262d] in-data-[theme=light]:[--bx-sheet:#ffffff]";
 
+/** the screens' colours (dark, and the light look), for a screen drawn outside this page (the studio's Exporting and Reel Exported) */
+export const TOKENS = `${DARK} ${LIGHT}`;
 /** the whole window while making a Beat Reel (no site bar or side menu; studio popups and toasts stay above) */
 export const ROOT = `fixed inset-0 z-[75] isolate overflow-y-auto overscroll-contain bg-[var(--bx-bg)] text-[var(--bx-fg)] font-[family-name:var(--font-body)] motion-reduce:[&_*]:animate-none! ${DARK} ${LIGHT}`;
 /** on the studio's root while these screens cover its Create flow (it keeps running underneath), and while Making shows */
@@ -206,11 +208,12 @@ export const HOW_EM = (free: boolean) => `not-italic font-extrabold text-[10px] 
 export const MK_ACTS = (desk: boolean) => `grid gap-2 ${desk ? "grid-cols-[200px]" : ""}`;
 export const MK_HEAD = "flex items-center gap-3.5 lg:gap-5";
 export const MK_H = "my-0.5! font-extrabold! text-[22px]! font-[family-name:var(--font-display)]! lg:text-[32px]!";
-export const MK_RING = "relative size-[92px] flex-none rounded-full grid place-items-center bg-[conic-gradient(var(--bx-gold)_calc(var(--p)*1%),var(--bx-soft)_0)] transition-[background] duration-400 lg:size-[130px]";
-export const MK_IN = "relative size-20 rounded-full overflow-hidden grid place-items-center bg-[radial-gradient(circle_at_50%_40%,#2fd6f0,#14405a_55%,#0c1424)] after:content-[''] after:absolute after:inset-0 after:bg-[rgba(10,9,16,.45)] lg:size-[114px]";
-export const MK_IMG = "absolute inset-0 w-full h-full object-cover";
-export const MK_SCAN = "absolute z-1 inset-x-0 h-[30%] bg-[linear-gradient(transparent,rgba(var(--bx-gold-rgb),.45),transparent)] animate-[bxscan_2.2s_ease-in-out_infinite]";
-export const MK_PCT = "relative z-2 text-white font-extrabold text-[22px] font-[family-name:var(--font-display)] lg:text-[30px]";
+/** the ring (board BS-Phone 4): gold progress round a dark circle with the Shubix scene, a soft gold glow turning round it */
+export const MK_RING = "relative size-[92px] flex-none rounded-full grid place-items-center bg-[conic-gradient(#ebc66e_calc(var(--p)*1%),rgba(255,255,255,.08)_0)] in-data-[theme=light]:bg-[conic-gradient(var(--bx-gold)_calc(var(--p)*1%),rgba(0,0,0,.08)_0)] transition-[background] duration-400 before:content-[''] before:absolute before:-inset-1.5 before:rounded-full before:bg-[conic-gradient(transparent_0_80%,rgba(235,198,110,.6)_92%,transparent)] before:blur-[6px] before:animate-[busyspin_2.4s_linear_infinite] lg:size-[130px]";
+export const MK_IN = "relative size-20 rounded-full overflow-hidden grid place-items-center bg-[#0a0910] lg:size-[114px]";
+export const MK_SCENE = `${SCENE.s2} z-0! opacity-70`;
+export const MK_SCAN = "absolute z-1 inset-x-0 h-[24%] bg-[linear-gradient(transparent,rgba(235,198,110,.35),transparent)] animate-[bxscan_2s_linear_infinite]";
+export const MK_PCT = "relative z-2 text-white font-extrabold text-[22px] font-[family-name:var(--font-display)] [text-shadow:0_4px_20px_rgba(0,0,0,.6)] lg:text-[30px]";
 export const STAGES = "list-none m-0 py-3 px-3.5 grid gap-[9px] rounded-2xl bg-[var(--bx-card)] border border-[var(--bx-line)] lg:py-4 lg:px-[18px] lg:gap-[11px] lg:max-w-[640px]";
 export const STAGE = (st: "ok" | "now" | "wt") => `flex gap-2.5 text-[13.5px] ${st === "now" ? "items-start" : "items-center"} ${st === "wt" ? "text-[var(--bx-dim)]" : ""}`;
 export const STAGE_MK = (st: "ok" | "now" | "wt") => `size-[22px] flex-none rounded-full grid place-items-center text-[12px] font-black ${st === "ok" ? "bg-[var(--bx-teal)] text-white" : st === "now" ? "border-2 border-[var(--bx-gold)] border-r-transparent animate-[busyspin_.9s_linear_infinite]" : "border-[1.5px] border-[var(--bx-line2)]"}`;
