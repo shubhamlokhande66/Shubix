@@ -24,7 +24,7 @@ import { TEXT_TEMPLATES } from "@mobile/core/lib/text-templates";
 import { STICKERS as SHAPES } from "@mobile/core/lib/stickers";
 import { SFX_REC } from "@mobile/core/lib/sfx-recorded";
 import Svg, { Path } from "react-native-svg";
-import { Choices, DOCK, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
+import { Choices, DOCK, LeaveAsk, MoreTools, PHONE_SHOT, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
 
 type Overlay = ReelProject["overlays"][number];
 const FILTERS = ["Original", "Golden", "Film", "Noir", "Soft", "Vivid", "Cinematic", "Warm", "Cool", "Teal & Orange", "Sepia", "Matte", "High Contrast", "Faded", "Vintage", "Pastel", "Cyberpunk", "Dreamy", "Black & White", "Soft Focus", "Color Pop", "Muted", "Sunset", "Arctic"];
@@ -236,7 +236,12 @@ export default function EditorScreen() {
     return () => clearTimeout(t);
   }, [p]);
   const back = useCallback(() => { setPlaying(false); router.back(); }, []);
-  useEffect(() => { if (Platform.OS === "web") return; const h = BackHandler.addEventListener("hardwareBackPress", () => { if (tool) setTool(null); else back(); return true; }); return () => h.remove(); }, [tool, back]);
+  const [leaving, setLeaving] = useState(false);
+  const [picked, setPicked] = useState(false), [more, setMore] = useState(false);
+  const [stageBox, setStageBox] = useState<{ w: number; h: number } | null>(null);
+  // Android's back: a tool open is cancelled (its ✕), else Leave the editor? as the ✕ at the top
+  const backPress = useRef<() => void>(() => {});
+  useEffect(() => { if (Platform.OS === "web") return; const h = BackHandler.addEventListener("hardwareBackPress", () => { backPress.current(); return true; }); return () => h.remove(); }, []);
 
   const clips = p?.clips ?? [], clip = clips[selected], total = projectDuration(clips);
   const before = clips.slice(0, selected).reduce((t, c) => t + clipDuration(c), 0), now = before + local;
@@ -262,6 +267,30 @@ export default function EditorScreen() {
   }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
   const keepPlan = (plan: AiPlan | null) => { setAiPlan(plan ?? undefined); if (plan && plan.lines.length) setP((old) => old ? { ...old, aiPlan: plan } : old); };
   const aiHistory = () => void engine.history().then((h) => addChat((l) => { const seen = new Set(l.map((m) => m.at + m.text)); return [...l, ...h.filter((m) => !seen.has(m.at + m.text))].sort((a, b) => a.at - b.at); })).catch(() => {});
+  // a tool opened: the Reel as it is now (here and in the studio), for its ✕
+  const toolStart = useRef<{ p: ReelProject; undo: ReelProject[]; redo: ReelProject[]; sets: { box: string; value: string | boolean; attr?: string }[]; studio: boolean } | null>(null);
+  useEffect(() => {
+    if (!tool) { toolStart.current = null; return; }
+    if (toolStart.current || !p) return;
+    const held = !!p.studio && engine.holds(p.id);
+    toolStart.current = { p, undo: undo.current, redo: redo.current, sets: [], studio: held };
+    if (held) void engine.keepPoint();
+  }, [tool?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toolKeep = () => { toolStart.current = null; setTool(null); };
+  const toolCancel = async () => {
+    const s = toolStart.current; toolStart.current = null; setTool(null);
+    if (!s) return;
+    if (s.studio && engine.holds(s.p.id)) {
+      // the styles chosen (each rebuilt the Reel), set back last first; then the studio's shots, texts and layers as they were
+      for (const x of [...s.sets].reverse()) await engine.set(s.p, x.box, x.value, x.attr).catch(() => null);
+      await engine.backToPoint().catch(() => null);
+      const m = s.p.settings ?? {};
+      void engine.tool("audioMix", { ...(m.musicVolume !== undefined ? { mvol: m.musicVolume } : {}), ...(m.musicFadeIn !== undefined ? { mfin: m.musicFadeIn } : {}), ...(m.musicFadeOut !== undefined ? { mfout: m.musicFadeOut } : {}) }).catch(() => undefined);
+    }
+    undo.current = s.undo; redo.current = s.redo; synced.current = null;
+    setP(s.p); setSelected((i) => Math.min(i, Math.max(0, s.p.clips.length - 1)));
+  };
+  backPress.current = () => { if (tool) void toolCancel(); else if (leaving) setLeaving(false); else if (p) setLeaving(true); else back(); };
   const setClips = (next: ProjectClip[]) => { change({ clips: next }); setSelected((i) => Math.min(i, Math.max(0, next.length - 1))); };
   const patch = (x: Partial<ProjectClip>) => clip && setClips(clips.map((c, i) => (i === selected ? { ...c, ...x } : c)));
   const setMusicMix = async (patch: { musicVolume?: number; musicFadeIn?: number; musicFadeOut?: number; musicDucking?: boolean; musicDuckLevel?: number }) => {
@@ -587,7 +616,8 @@ export default function EditorScreen() {
    * its input `box`), else on the phone (`here`: what the phone does with it) */
   async function choose(key: keyof NonNullable<ReelProject["settings"]>, value: string | boolean, box: string, attr?: string, here?: () => Partial<ReelProject>) {
     if (!p) return;
-    const settings = { ...p.settings, [key]: value };
+    const settings = { ...p.settings, [key]: value }, was = p.settings?.[key];
+    if (toolStart.current && p.studio && (typeof was === "string" || typeof was === "boolean") && was !== value && !toolStart.current.sets.some((x) => x.box === box && x.attr === attr)) toolStart.current.sets.push({ box, value: was, attr });
     try {
       const next = p.studio ? await engine.set(p, box, value, attr) : null;
       if (next) return change({ clips: next, settings });
@@ -996,6 +1026,7 @@ export default function EditorScreen() {
         catch (e) { tell(errorMessage(e), "danger"); }
       })()} />;
       case "vol": return <Choices items={VOLUMES} on={clip?.muted ? "0%" : `${Math.round((clip?.volume ?? 1) * 100)}%`} onPick={(v) => { const volume = parseInt(v) / 100; patch({ volume, muted: v === "0%" }); void studioPatch({ vol: v === "0%" ? 0 : volume }); }} />;
+      case "shape": return <Choices items={["9:16", "4:5", "1:1", "16:9"]} on={p.settings?.aspect ?? "9:16"} onPick={(v) => void choose("aspect", v, "aspect", "data-a", () => ({}))} />;
       case "trim": return clip && (
         <View className="gap-2">
           <Text className="text-center text-[13px] text-muted">{clip.start.toFixed(1)}s – {clip.end.toFixed(1)}s · {(clip.end - clip.start).toFixed(1)}s</Text>
@@ -1010,6 +1041,28 @@ export default function EditorScreen() {
   if (!p) return <View className="flex-1 bg-background" />;
   const aspect = ASPECT[p.settings?.aspect ?? "9:16"];
   // Undo (the button, and Undo under an Ask Shubix change): the studio's own history for a Reel it holds, else the phone's
+  const redoNow = async () => {
+    if (p.studio && engine.holds(p.id)) {
+      try {
+        const studioStep = await engine.redo();
+        if (studioStep.ok) {
+          setP((old) => old ? { ...old, clips: studioStep.clips, ...(studioStep.overlays ? { overlays: studioStep.overlays } : {}) } : old);
+          setSelected((i) => Math.min(i, Math.max(0, studioStep.clips.length - 1)));
+          // Restore the layer list from Studio's history along with the clip state.
+          try {
+            const layers = await engine.tool("layerList");
+            if (Array.isArray(layers)) {
+              setStudioLayers(layers as typeof studioLayers);
+              setStudioLayerIndex((index) => Math.max(0, Math.min(index, layers.length - 1)));
+            }
+          } catch (error) { console.warn("Studio layers could not be refreshed after redo:", error); }
+          return;
+        }
+      } catch (error) { console.warn("Studio redo unavailable; using phone history:", error); }
+    }
+    const step = stepEditHistory(undo.current, redo.current, p, "redo", 30);
+    if (step) { undo.current = step.undo; redo.current = step.redo; setP(step.current); }
+  };
   const undoNow = async () => {
             if (p.studio && engine.holds(p.id)) {
               try {
@@ -1033,6 +1086,48 @@ export default function EditorScreen() {
             const step = stepEditHistory(undo.current, redo.current, p, "undo", 30);
             if (step) { undo.current = step.undo; redo.current = step.redo; setP(step.current); }
           };
+  const askEl = (
+          <AskShubix plan={aiPlan} planned={aiPlan === undefined ? undefined : !!aiPlan} log={p.chat ?? []} onLog={addChat} status={chatStatus} review={review} versions={versions} shotPics={aiPlan && aiPlan.lines.length === clips.length ? clips.map((c) => ({ uri: c.uri, kind: c.kind, at: Math.max(0.1, c.start) })) : undefined} onVersion={(i) => { const v = versions[i]; if (!v) return; setReview(false); keepVersion(words("Before going back")); change({ clips: v.clips, overlays: v.overlays, studio: v.studio }); setSelected(0); tell(words("Your Reel is back to this version. Undo brings the last one back."), "info"); }}
+            onKeep={() => setReview(false)} onUndo={() => { setReview(false); void undoNow().then(() => addChat((l) => [...l, { at: Date.now(), me: false, text: words("Undone: your Reel is back as it was before this change.") }])); }} onAsk={async (t) => {
+            // a Reel the studio made and still holds: Shubix AI itself (the website's chat: its credit question asked here,
+            // its plan applied there, the clips back here); otherwise the phone's own changes below
+            if (p.studio && engine.holds(p.id)) {
+              try {
+                setReview(false); setChatBusy(true); keepVersion(words("Before “{ask}”", { ask: t.slice(0, 40) }));
+                const r = await engine.chat(p, t).finally(() => setChatBusy(false));
+                if (r) {
+                  if (r.clips) setReview(true);
+                  void engine.aiPlan().then(keepPlan).catch(() => {}); aiHistory();
+                  if (r.clips) { const next = r.clips; setP((old) => old ? { ...old, clips: next, ...(r.overlays ? { overlays: r.overlays } : {}), studio: true } : old); setSelected(0); }
+                  return r.answer;
+                }
+              } catch (e) { return errorMessage(e); }
+            }
+            const bulk = parseBulkVisualCommand(t);
+            if (bulk?.unsupportedTransition) {
+              return words("{transition} is not available in the current Android export engine yet. I did not change your clips. Choose Fade in, Whip pan, Zoom, Flash, Spin, Slide, Blur or Swipe up instead.", { transition: words(bulk.unsupportedTransition) });
+            }
+            if (bulk && clips.length) {
+              const effectChoices = ["punch-soft", "pan-soft", "drift", "bounce", "tilt"];
+              let previous = "";
+              setClips(clips.map((c, i) => {
+                const patch: Partial<ProjectClip> = {};
+                if (bulk.transition) patch.transition = bulk.transition;
+                if (bulk.effect) {
+                  const choice = effectChoices.find((item) => item !== previous) ?? effectChoices[0];
+                  patch.effect = choice; previous = choice;
+                }
+                return { ...c, ...patch };
+              }));
+              const applied = [bulk.transition ? "transitions" : "", bulk.effect ? "effects" : ""].filter(Boolean).join(" and ");
+              return words("Done ✓ Applied {applied} to all {count} clips on this device. No AI credits used.", { applied: words(applied), count: clips.length });
+            }
+            const style = styleFromWords(t);
+            if (!style) return words("This Reel is edited on your phone, so I can switch its style or apply transitions and effects to every clip.");
+            setClips(clips.map((c) => ({ ...c, speed: style === "fast" ? 1.25 : 0.8 })));
+            return words("Done ✓ I used {style} (on your phone).", { style: words(style === "fast" ? "the Fast style" : "the Smooth style") });
+          }} />
+  );
   return (
     <View className="flex-1 bg-background">
       {planLocked.length > 0 && (
@@ -1041,92 +1136,38 @@ export default function EditorScreen() {
           <Text className="text-[12px] font-semibold text-accent">{words("See plans")}</Text>
         </Pressable>
       )}
-      <StudioBar title={p.title} onBack={back} onExport={() => { if (chatBusy) return tell(words("Shubix is changing your Reel. You can export when it's done."), "info"); if (!videoEngine.ready) return tell(words("Export needs the Shubix app (Expo Go has no video engine). Your Reel is saved on this phone."), "info"); setPlaying(false); setExporting(p);
+      <StudioBar title={p.title} shape={p.settings?.aspect ?? "9:16"} onShape={() => setTool({ key: "shape", name: "Shape" })} onBack={() => setLeaving(true)} onExport={() => { if (chatBusy) return tell(words("Shubix is changing your Reel. You can export when it's done."), "info"); if (!videoEngine.ready) return tell(words("Export needs the Shubix app (Expo Go has no video engine). Your Reel is saved on this phone."), "info"); setPlaying(false); setExporting(p);
         // the creator's changes after Shubix made it (this editor's Undo steps): Admin's "Kept as Shubix made it"
         void mobileApi.reelLog(p.id, { step: "export", msg: `Export started · ${p.clips.length} shots`, data: { changes: undo.current.length, opened: made !== "1", platform: "android", shots: p.clips.length } }).catch(() => undefined); }} />
-      <ScrollView className="flex-1" contentContainerClassName="pb-3" showsVerticalScrollIndicator={false}>
-        <Preview n={selected} of={clips.length} playing={playing} aspect={aspect} error={playError} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} /></Preview>
-        <View className="mx-4 mt-2 gap-1">
-          <Button full icon="shuffle" variant="secondary" title={words(mixing ? "Making another mix…" : "Try another mix")} disabled={mixing || clips.length < 2} onPress={() => void mixVideo()} />
-          <Text className="text-center text-[11.5px] text-muted">{words("Same song and clips, arranged again · free · Undo brings this one back")}</Text>
-        </View>
-        <Transport now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
-        <View className="mx-4 mt-3"><AskShubix plan={aiPlan} planned={aiPlan === undefined ? undefined : !!aiPlan} log={p.chat ?? []} onLog={addChat} status={chatStatus} review={review} versions={versions} shotPics={aiPlan && aiPlan.lines.length === clips.length ? clips.map((c) => ({ uri: c.uri, kind: c.kind, at: Math.max(0.1, c.start) })) : undefined} onVersion={(i) => { const v = versions[i]; if (!v) return; setReview(false); keepVersion(words("Before going back")); change({ clips: v.clips, overlays: v.overlays, studio: v.studio }); setSelected(0); tell(words("Your Reel is back to this version. Undo brings the last one back."), "info"); }}
-          onKeep={() => setReview(false)} onUndo={() => { setReview(false); void undoNow().then(() => addChat((l) => [...l, { at: Date.now(), me: false, text: words("Undone: your Reel is back as it was before this change.") }])); }} onAsk={async (t) => {
-          // a Reel the studio made and still holds: Shubix AI itself (the website's chat: its credit question asked here,
-          // its plan applied there, the clips back here); otherwise the phone's own changes below
-          if (p.studio && engine.holds(p.id)) {
-            try {
-              setReview(false); setChatBusy(true); keepVersion(words("Before “{ask}”", { ask: t.slice(0, 40) }));
-              const r = await engine.chat(p, t).finally(() => setChatBusy(false));
-              if (r) {
-                if (r.clips) setReview(true);
-                void engine.aiPlan().then(keepPlan).catch(() => {}); aiHistory();
-                if (r.clips) { const next = r.clips; setP((old) => old ? { ...old, clips: next, ...(r.overlays ? { overlays: r.overlays } : {}), studio: true } : old); setSelected(0); }
-                return r.answer;
-              }
-            } catch (e) { return errorMessage(e); }
-          }
-          const bulk = parseBulkVisualCommand(t);
-          if (bulk?.unsupportedTransition) {
-            return words("{transition} is not available in the current Android export engine yet. I did not change your clips. Choose Fade in, Whip pan, Zoom, Flash, Spin, Slide, Blur or Swipe up instead.", { transition: words(bulk.unsupportedTransition) });
-          }
-          if (bulk && clips.length) {
-            const effectChoices = ["punch-soft", "pan-soft", "drift", "bounce", "tilt"];
-            let previous = "";
-            setClips(clips.map((c, i) => {
-              const patch: Partial<ProjectClip> = {};
-              if (bulk.transition) patch.transition = bulk.transition;
-              if (bulk.effect) {
-                const choice = effectChoices.find((item) => item !== previous) ?? effectChoices[0];
-                patch.effect = choice; previous = choice;
-              }
-              return { ...c, ...patch };
-            }));
-            const applied = [bulk.transition ? "transitions" : "", bulk.effect ? "effects" : ""].filter(Boolean).join(" and ");
-            return words("Done ✓ Applied {applied} to all {count} clips on this device. No AI credits used.", { applied: words(applied), count: clips.length });
-          }
-          const style = styleFromWords(t);
-          if (!style) return words("This Reel is edited on your phone, so I can switch its style or apply transitions and effects to every clip.");
-          setClips(clips.map((c) => ({ ...c, speed: style === "fast" ? 1.25 : 0.8 })));
-          return words("Done ✓ I used {style} (on your phone).", { style: words(style === "fast" ? "the Fast style" : "the Smooth style") });
-        }} /></View>
-        <Timeline clips={clips} selected={selected} overlays={p.overlays} studioLayers={studioLayers} onLayer={(index) => { setStudioLayerIndex(index); setTool({ key: "layers", name: "Layers" }); }} song={p.audioName} now={now} playing={playing} onSelect={go} onSeek={seek} onTrim={trimTimelineClip} onMove={moveTimelineClip} onAddClip={() => void addClips()} onText={() => setTool({ key: "text", name: "Text" })} onVoice={() => use("voice", "Voice")} onMusic={() => setTool({ key: "music", name: "Music" })} />
-        <View className="mt-3 flex-row items-center justify-between px-4">
-          <Text className="text-[13px] font-semibold text-foreground">{words("Shot")} {String(selected + 1).padStart(2, "0")} · {clip ? clipDuration(clip).toFixed(1) : "0.0"} s</Text>
-          <View className="flex-row items-center gap-1"><IconButton icon="undo" size={36} label={words("Undo")} disabled={!undo.current.length && !(p.studio && engine.holds(p.id))} onPress={() => void undoNow()} /><IconButton icon="redo" size={36} label={words("Redo")} disabled={!redo.current.length && !(p.studio && engine.holds(p.id))} onPress={() => { void (async () => {
-            if (p.studio && engine.holds(p.id)) {
-              try {
-                const studioStep = await engine.redo();
-                if (studioStep.ok) {
-                  setP((old) => old ? { ...old, clips: studioStep.clips, ...(studioStep.overlays ? { overlays: studioStep.overlays } : {}) } : old);
-                  setSelected((i) => Math.min(i, Math.max(0, studioStep.clips.length - 1)));
-                  // Restore the layer list from Studio's history along with the clip state.
-                  try {
-                    const layers = await engine.tool("layerList");
-                    if (Array.isArray(layers)) {
-                      setStudioLayers(layers as typeof studioLayers);
-                      setStudioLayerIndex((index) => Math.max(0, Math.min(index, layers.length - 1)));
-                    }
-                  } catch (error) { console.warn("Studio layers could not be refreshed after redo:", error); }
-                  return;
-                }
-              } catch (error) { console.warn("Studio redo unavailable; using phone history:", error); }
-            }
-            const step = stepEditHistory(undo.current, redo.current, p, "redo", 30);
-            if (step) { undo.current = step.undo; redo.current = step.redo; setP(step.current); }
-          })(); }} /></View>
-        </View>
-      </ScrollView>
-      <View className="border-t border-border bg-bar pb-2 pt-2">
-        {/* one editor screen (the flow review with ChatGPT, 2026-11-20): the few things most people change, and All tools
-            opens the whole row of a pro editor in the same place */}
-        {allTools
-          ? <ToolRow items={[{ key: "less", name: "Fewer tools" }, ...DOCK.map((t) => ({ ...t, tag: locked?.(t.key) ? locked(t.key).toUpperCase() : undefined })), ...SHOT_TOOLS]} on={tool?.key} onPress={(k) => { if (k === "less") return setAllTools(false); const t = [...DOCK, ...SHOT_TOOLS].find((x) => x.key === k)!; use(k, t.name); }} />
-          : <ToolRow items={[{ key: "music", name: "Music" }, { key: "other", name: "Other moment" }, { key: "text", name: "Text" }, { key: "all", name: "All tools" }]} on={tool?.key} onPress={(k) => { if (k === "all") return setAllTools(true); use(k, k === "music" ? "Music" : k === "text" ? "Text" : "Other moment"); }} />}
+      {/* the picture, as big as the space allows; the play row; then a tool opened (✕ / ✓) or the timeline and the tools */}
+      <View className="min-h-0 flex-1 justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
+          <Preview look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} /></Preview>
       </View>
+      <Transport canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
+      {tool ? (
+        <View style={{ height: "46%" }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
+      ) : (<>
+        <ScrollView style={{ height: "34%", flexGrow: 0 }} className="border-t border-border" contentContainerClassName="pb-3" showsVerticalScrollIndicator={false}>
+          <Timeline clips={clips} selected={selected} overlays={p.overlays} studioLayers={studioLayers} onLayer={(index) => { setStudioLayerIndex(index); setTool({ key: "layers", name: "Layers" }); }} song={p.audioName} now={now} playing={playing} onSelect={(i) => { go(i); setPicked(true); }} onSeek={seek} onTrim={trimTimelineClip} onMove={moveTimelineClip} onAddClip={() => void addClips()} onText={() => setTool({ key: "text", name: "Text" })} onVoice={() => use("voice", "Voice")} onMusic={() => setTool({ key: "music", name: "Music" })} />
+          <View className="mt-3 flex-row items-center justify-between px-4">
+            <Text className="text-[13px] font-semibold text-foreground">{words("Shot")} {String(selected + 1).padStart(2, "0")} · {clip ? clipDuration(clip).toFixed(1) : "0.0"} s</Text>
+
+          </View>
+          <View className="mx-4 mt-2 gap-1">
+            <Button full icon="shuffle" variant="secondary" title={words(mixing ? "Making another mix…" : "Try another mix")} disabled={mixing || clips.length < 2} onPress={() => void mixVideo()} />
+            <Text className="text-center text-[11.5px] text-muted">{words("Same song and clips, arranged again · free · Undo brings this one back")}</Text>
+          </View>
+        </ScrollView>
+        {/* the tools' bar (the website's phone editor): Ask Shubix and every tool; a shot tapped: its own tools, ‹ back */}
+        <View className="border-t border-border py-1">
+          {picked
+            ? <ToolRow onBack={() => setPicked(false)} items={PHONE_SHOT} onPress={(k) => { if (k === "more") return setMore(true); use(k, SHOT_TOOLS.find((x) => x.key === k)?.name ?? k); }} />
+            : <ToolRow items={[{ key: "ask", name: "Ask Shubix", icon: "sparkle", accent: true }, ...DOCK.map((t) => ({ ...t, tag: locked?.(t.key) ? locked(t.key).toUpperCase() : undefined }))]} onPress={(k) => { if (k === "ask") return setTool({ key: "ask", name: "Ask Shubix" }); use(k, DOCK.find((x) => x.key === k)?.name ?? k); }} />}
+        </View>
+        <MoreTools open={more} title={`${words("Shot")} ${selected + 1}`} items={SHOT_TOOLS.filter((t) => !PHONE_SHOT.some((x) => x.key === t.key) && t.key !== "extract")} onPick={(k, n) => { setMore(false); use(k, n); }} onClose={() => setMore(false)} />
+      </>)}
       <ExportScreen reel={exporting} onClose={() => setExporting(null)} />
-      <ToolSheet tool={tool} onClose={() => setTool(null)}>{sheet()}</ToolSheet>
+      <LeaveAsk open={leaving} onStay={() => setLeaving(false)} onLeave={() => { setLeaving(false); back(); }} />
     </View>
   );
 }

@@ -6223,10 +6223,11 @@ function drawLine(t, line, d, style){
   });
 }
 function drawText(t){ drawHook(t); drawCaptions(t); drawOverlays(t); if((exporting || recording) && !wmOff) drawWatermark(); }   // both ways of exporting (WebCodecs, or in real time)
+// small and faint in the corner (it said Shubix too loudly at 24% and 85%): 17% of the width, 60%
 function drawWatermark(){
   if(!wmImg || !wmImg.complete || !wmImg.naturalWidth) return;
-  const W = out.width, H = out.height, w = Math.round(Math.min(W, H*0.5625)*0.24), h = Math.round(w*wmImg.naturalHeight/wmImg.naturalWidth), m = Math.round(Math.min(W, H)*0.035);
-  og.save(); og.globalAlpha = 0.85; og.drawImage(wmImg, W - w - m, H - h - m*1.6, w, h); og.restore();
+  const W = out.width, H = out.height, w = Math.round(Math.min(W, H*0.5625)*0.17), h = Math.round(w*wmImg.naturalHeight/wmImg.naturalWidth), m = Math.round(Math.min(W, H)*0.035);
+  og.save(); og.globalAlpha = 0.6; og.drawImage(wmImg, W - w - m, H - h - m*1.6, w, h); og.restore();
 }
 /* ---- captions for talking: the key word of each line, highlighted, and a zoom punch on it ----
  * In talking videos and voiceovers one word per caption line is the key word: the one said hardest (its loudness against

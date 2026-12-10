@@ -157,6 +157,15 @@ export const engine = {
     }
     return (await call<{ ok: boolean }>("edit", { shots: list, overlays: p.overlays })).ok;
   },
+  /** a tool opened in the editor: the studio keeps the Reel as it is now (its ✕ brings it back); false: an older website */
+  keepPoint: async () => { if (!held) return false; try { return (await call<{ ok: boolean }>("keepPoint")).ok; } catch { return false; } },
+  /** the tool's ✕: the studio's Reel back as it was when the tool opened (shots with their own looks, texts, layers) */
+  backToPoint: async () => {
+    if (!held) return { ok: false as const };
+    const result = await call<{ ok: boolean; state?: { edit?: EngineShot[]; overlays?: ReelProject["overlays"] } }>("backToPoint").catch(() => ({ ok: false, state: undefined }));
+    if (!result.ok || !Array.isArray(result.state?.edit)) return { ok: false as const };
+    return { ok: true as const, clips: shotsOf(result.state.edit, sources), overlays: textsOf(result.state.overlays) };
+  },
   /** Studio history (including advanced tools) mapped back into the phone's clip model. */
   undo: async () => {
     if (!held) return { ok: false as const };
