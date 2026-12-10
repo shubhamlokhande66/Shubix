@@ -39,7 +39,8 @@ function read(root: HTMLElement): EditorState {
   const saved = txt(root, "#psaved-status");
   const shotsheet = root.querySelector<HTMLElement>("#shotsheet"), ctpop = root.querySelector<HTMLElement>("#ctpop");
   return {
-    made: root.classList.contains("made"),
+    // made, and past the Beat Sync screens (song, clips, Making: bnew-on): a phone unlocks the Reel step as soon as clips are in
+    made: root.classList.contains("made") && !root.classList.contains("bnew-on"),
     editing: root.classList.contains("editing"),
     editLocked: root.querySelector("#fedit")?.getAttribute("data-locked") === "true",
     tool: root.dataset.tool ?? "",
