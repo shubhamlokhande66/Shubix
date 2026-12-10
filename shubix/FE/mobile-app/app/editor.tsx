@@ -15,7 +15,6 @@ import { getThumbnailAsync } from "expo-video-thumbnails";
 import { pickSong } from "../lib/songs";
 import { mobileApi } from "../lib/api";
 import { picturesFor, sentences, shownUntil, wordAt, type Word } from "../lib/brollAuto";
-import { useLocked } from "../lib/data";
 import { AskShubix, styleFromWords } from "../components/organisms/AskShubix";
 import { ExportScreen } from "../components/organisms/ExportScreen";
 import { pickInOrder } from "../components/organisms/Gallery";
@@ -185,7 +184,7 @@ const SHOT_ROW = [
 ];
 
 export default function EditorScreen() {
-  const { id, made, broll } = useLocalSearchParams<{ id: string; made?: string; broll?: string }>(), words = useStudioText(), look = useColors(), locked = useLocked();
+  const { id, made, broll } = useLocalSearchParams<{ id: string; made?: string; broll?: string }>(), words = useStudioText(), look = useColors();
   const [p, setP] = useState<ReelProject | null>(null), [selected, setSelected] = useState(0), [playing, setPlaying] = useState(false), [local, setLocal] = useState(0);
   const [mixing, setMixing] = useState(false);
   const [playError, setPlayError] = useState<string | null>(null);
@@ -655,13 +654,15 @@ export default function EditorScreen() {
   }
   function use(key: string, name: string) {
     if (chatBusy) return tell(words("Shubix is changing your Reel. You can edit again when it's done."), "info");
-    const lock = locked?.(key);
-    if (lock) return tell(words("This isn't in your current plan."), "info");
+    // the editor is open and free: every tool for everyone (plans limit export only: 4K, 60 fps, the watermark)
     if (LATER.has(key)) return tell(words("{tool} comes with the phone's video engine, in the Play Store app.", { tool: words(name) }), "info");
     if (!clip) return;
     const s = clip.end - clip.start;
     switch (key) {
-      case "split": { const r = splitClip(clip, `${clip.id}-${Date.now()}`); if (!r) return tell(words("Keep at least a small moment on each side of the split."), "info"); setClips(clips.flatMap((c, i) => (i === selected ? r : [c]))); return; }
+      // as VN: exactly at the playhead (its moment of the clip's footage), as many times as wanted; the playhead stays there
+      case "split": { const out = clipDuration(clip), at = clip.start + (out > 0 ? local / out : 0.5) * (clip.end - clip.start);
+        const r = splitClip(clip, `${clip.id}-${Date.now()}`, at); if (!r) return tell(words("Move the playhead inside the shot to split it there."), "info");
+        setClips(clips.flatMap((c, i) => (i === selected ? r : [c]))); setLocal(0); setSelected(selected + 1); return; }
       case "dup": setClips([...clips.slice(0, selected + 1), { ...clip, id: `${clip.id}-${Date.now()}` }, ...clips.slice(selected + 1)]); return go(selected + 1);
       case "freeze": return patch({ speed: 0.25 });
       case "other": case "slip": {
@@ -1051,7 +1052,6 @@ export default function EditorScreen() {
         catch (e) { tell(errorMessage(e), "danger"); }
       })()} />;
       case "vol": return <Choices items={VOLUMES} on={clip?.muted ? "0%" : `${Math.round((clip?.volume ?? 1) * 100)}%`} onPick={(v) => { const volume = parseInt(v) / 100; patch({ volume, muted: v === "0%" }); void studioPatch({ vol: v === "0%" ? 0 : volume }); }} />;
-      case "shape": return <Choices items={["9:16", "4:5", "1:1", "16:9"]} on={p.settings?.aspect ?? "9:16"} onPick={(v) => void choose("aspect", v, "aspect", "data-a", () => ({}))} />;
       case "trim": return clip && (
         <View className="gap-2">
           <Text className="text-center text-[13px] text-muted">{clip.start.toFixed(1)}s – {clip.end.toFixed(1)}s · {(clip.end - clip.start).toFixed(1)}s</Text>
@@ -1161,7 +1161,7 @@ export default function EditorScreen() {
           <Text className="text-[12px] font-semibold text-accent">{words("See plans")}</Text>
         </Pressable>
       )}
-      {!tool && <StudioBar title={p.title} shape={p.settings?.aspect ?? "9:16"} onShape={() => setTool({ key: "shape", name: "Shape" })} onBack={() => setLeaving(true)} onExport={() => { if (chatBusy) return tell(words("Shubix is changing your Reel. You can export when it's done."), "info"); if (!videoEngine.ready) return tell(words("Export needs the Shubix app (Expo Go has no video engine). Your Reel is saved on this phone."), "info"); setPlaying(false); setExporting(p);
+      {!tool && <StudioBar title={p.title} onBack={() => setLeaving(true)} onExport={() => { if (chatBusy) return tell(words("Shubix is changing your Reel. You can export when it's done."), "info"); if (!videoEngine.ready) return tell(words("Export needs the Shubix app (Expo Go has no video engine). Your Reel is saved on this phone."), "info"); setPlaying(false); setExporting(p);
         // the creator's changes after Shubix made it (this editor's Undo steps): Admin's "Kept as Shubix made it"
         void mobileApi.reelLog(p.id, { step: "export", msg: `Export started · ${p.clips.length} shots`, data: { changes: undo.current.length, opened: made !== "1", platform: "android", shots: p.clips.length } }).catch(() => undefined); }} />}
       {/* the picture, as big as the space allows; the play row; then a tool opened (✕ / ✓) or the timeline and the tools */}
@@ -1187,12 +1187,12 @@ export default function EditorScreen() {
         <View className="border-t border-border py-1">
           {picked
             ? <ToolRow onBack={() => setPicked(false)} items={SHOT_ROW} onPress={(k) => use(k, SHOT_TOOLS.find((x) => x.key === k)?.name ?? k)} />
-            : <ToolRow items={[{ key: "ask", name: "Ask Shubix", icon: "sparkle", accent: true }, ...DOCK.map((t) => ({ ...t, tag: locked?.(t.key) ? locked(t.key).toUpperCase() : undefined }))]} onPress={(k) => { if (k === "ask") return setTool({ key: "ask", name: "Ask Shubix" }); use(k, DOCK.find((x) => x.key === k)?.name ?? k); }} />}
+            : <ToolRow items={[{ key: "ask", name: "Ask Shubix", icon: "sparkle", accent: true }, ...DOCK]} onPress={(k) => { if (k === "ask") return setTool({ key: "ask", name: "Ask Shubix" }); use(k, DOCK.find((x) => x.key === k)?.name ?? k); }} />}
         </View>
         <ShotMenu open={shotMenu} onPick={(k, n) => { setShotMenu(false); use(k, n); }} onClose={() => setShotMenu(false)} />
         <MoreTools open={more} title={`${words("Shot")} ${selected + 1}`} items={SHOT_TOOLS.filter((t) => !PHONE_SHOT.some((x) => x.key === t.key) && t.key !== "extract")} onPick={(k, n) => { setMore(false); use(k, n); }} onClose={() => setMore(false)} />
       </>)}
-      <ExportScreen reel={exporting} onClose={() => setExporting(null)} />
+      <ExportScreen reel={exporting ? p : null} format={p.settings?.aspect ?? "9:16"} onFormat={(a) => void choose("aspect", a, "aspect", "data-a", () => ({}))} onClose={() => setExporting(null)} />
       <LeaveAsk open={leaving} onStay={() => setLeaving(false)} onLeave={() => { setLeaving(false); back(); }} />
     </View>
   );

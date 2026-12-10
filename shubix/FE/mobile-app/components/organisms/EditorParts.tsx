@@ -30,14 +30,14 @@ export function Sq({ icon, label, onPress, disabled, gold, size = 36 }: { icon: 
 
 /** The editor's top bar (the website's phone editor, boards BS-Phone): ✕ (asks before leaving), the Reel's name, Export
  * as a gold icon. */
-export function StudioBar({ title, shape, onBack, onShape, onExport }: { title: string; shape: string; onBack: () => void; onShape: () => void; onExport: () => void }) {
+/** the editor's top bar (as the website's): ✕, the Reel's name, Export (the shape is chosen in Export's Format) */
+export function StudioBar({ title, onBack, onExport }: { title: string; onBack: () => void; onExport: () => void }) {
   const words = useStudioText();
   return (
     <View className="h-[52px] flex-row items-center gap-2 px-3">
       <Sq icon="close" label={words("Close the editor")} onPress={onBack} />
       <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-bold text-foreground">{title}</Text>
-      <Pressable onPress={onShape} accessibilityRole="button" accessibilityLabel={words("Shape")} className="h-8 justify-center rounded-[10px] bg-surface-2 px-2.5 active:opacity-70"><Text className="text-[12px] font-bold text-foreground">{shape} ▾</Text></Pressable>
-      <Sq icon="upload" label={words("Export")} gold onPress={onExport} />
+      <Pressable onPress={onExport} accessibilityRole="button" accessibilityLabel={words("Export")} className="h-9 justify-center rounded-[11px] bg-accent px-3.5 active:opacity-80"><Text className="text-[13.5px] font-extrabold text-on-accent">{words("Export")}</Text></Pressable>
     </View>
   );
 }

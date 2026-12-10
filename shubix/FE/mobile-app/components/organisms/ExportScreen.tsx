@@ -56,7 +56,10 @@ const clock = (p: ReelProject | null) => { const t = Math.round(p?.clips.reduce(
  * plan does not include is listed and taken out before the export (the app never sends people to buy), then the Reel made
  * into an MP4 on this phone (Cancel stops it), then the Reel to watch, Download, Share and the caption for the post. */
 
-export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onClose: () => void }) {
+/** Format (board 38): the shape the Reel is posted in; it is edited 1:1 */
+const FORMATS: [string, string][] = [["9:16", "Reels"], ["1:1", "Post"], ["4:5", "Feed"], ["16:9", "YouTube"]];
+const RATIO: Record<string, number> = { "9:16": 9 / 16, "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9 };
+export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelProject | null; format?: string; onFormat?: (a: string) => void; onClose: () => void }) {
   const words = useStudioText(), insets = useSafeAreaInsets();
   const [step, setStep] = useState<"choose" | "make" | "done">("choose"), [allowed, setAllowed] = useState<ExportOptions | null>(null);
   const [choice, setChoice] = useState<Required<Omit<ExportChoice, "fixLocked">>>({ res: "1080", fps: 30, noWatermark: false, noSong: false, myReels: true });
@@ -67,7 +70,8 @@ export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onCl
   const { ads, adPlan } = useAdPlan(), full = Platform.OS === "android" ? ads.data?.admob?.interstitial ?? "" : "";
   const studio = !!reel?.studio, locked = allowed?.locked ?? [];
   // a new Reel: its choices first (a Studio Reel), the others start at once
-  useEffect(() => { if (!reel) return; setDone(null); setSaved(false); setNotice(""); setFailed(false); setPct(0); setAllowed(null); setStep(reel.studio ? "choose" : "make"); }, [reel]);
+  const rid = reel?.id;   // (the same Reel with another Format: its choices stay)
+  useEffect(() => { if (!reel) return; setDone(null); setSaved(false); setNotice(""); setFailed(false); setPct(0); setAllowed(null); setStep(reel.studio ? "choose" : "make"); }, [rid]); // eslint-disable-line react-hooks/exhaustive-deps
   // what the plan allows, the size and the name, for these choices (the studio on this phone answers: no request to the server)
   useEffect(() => { if (reel?.studio && step === "choose") void engine.exportOptions(choice).then(setAllowed).catch(() => setAllowed(null)); }, [reel, step, choice]);
   useEffect(() => {
@@ -150,7 +154,13 @@ export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onCl
           {step === "choose" ? (
             <>
               <View className="flex-row items-center justify-between"><Text className="text-[22px] font-semibold text-foreground">{words("Export Your Reel")}</Text><IconButton icon="close" label={words("Close")} size={40} onPress={onClose} /></View>
-              <View className="h-[220px] self-center overflow-hidden rounded-2xl bg-black" style={{ aspectRatio: 9 / 16 }}>{picture && <Image source={{ uri: picture }} resizeMode="cover" className="h-full w-full" />}</View>
+              <View className="h-[220px] self-center overflow-hidden rounded-2xl bg-black" style={{ aspectRatio: RATIO[format ?? ""] ?? 9 / 16 }}>{picture && <Image source={{ uri: picture }} resizeMode="cover" className="h-full w-full" />}</View>
+              {onFormat && <>{label("Format")}
+                <View className="flex-row gap-2">{FORMATS.map(([a, n]) => (
+                  <Pressable key={a} onPress={() => onFormat(a)} accessibilityRole="radio" accessibilityState={{ checked: format === a }}
+                    className={`min-h-[50px] flex-1 items-center justify-center rounded-[12px] border ${format === a ? "border-accent bg-accent/15" : "border-border bg-surface-2"}`}>
+                    <Text className={`text-[13.5px] font-bold ${format === a ? "text-accent" : "text-foreground"}`}>{a}</Text><Text className="text-[10.5px] font-semibold text-muted">{words(n)}</Text>
+                  </Pressable>))}</View></>}
               {label("Quality")}
               <View className="flex-row flex-wrap gap-2">{RES.filter(([r]) => !allowed?.res[r].off).map(([r, name]) => <Chip key={r} label={name + pro(allowed?.res[r].locked)} on={choice.res === r} onPress={() => set({ res: r })} />)}</View>
               {label("Frame rate")}

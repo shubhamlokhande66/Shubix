@@ -414,8 +414,9 @@ function shotOp(op, arg){
     // split: where the playhead is (on a beat when one is close); duplicate: in the middle, and the moment plays twice
     let t = op === 'dup' ? (e.start + e.end) / 2 : ES.pos;
     const nb = ES.beats.filter(b => b > e.start + EH.MIN_SHOT && b < e.end - EH.MIN_SHOT).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
-    if(nb != null && Math.abs(nb - t) < (op === 'dup' ? (e.end - e.start) / 4 : 0.15)) t = nb;
-    if(t - e.start < EH.MIN_SHOT || e.end - t < EH.MIN_SHOT){ EH.notify(op === 'dup' ? 'This shot is too short to play twice.' : 'Move the playhead inside the shot to split it there.'); return false; }
+    if(nb != null && op === 'dup' && Math.abs(nb - t) < (e.end - e.start) / 4) t = nb;   // a split: exactly at the playhead, as VN
+    const minP = op === 'split' ? 0.1 : EH.MIN_SHOT;   // a split anywhere but the very edge (cut a shot as many times as wanted)
+    if(t - e.start < minP || e.end - t < minP){ EH.notify(op === 'dup' ? 'This shot is too short to play twice.' : 'Move the playhead inside the shot to split it there.'); return false; }
     const at = t - e.start, uk = x.uk || [];
     const ua = uk.filter(k => k.t < at), ub = op === 'dup' ? ua.map(k => ({ ...k })) : uk.filter(k => k.t >= at).map(k => ({ ...k, t: k.t - at }));
     const a = { ...x, end: t, uk: ua.length ? ua : undefined };

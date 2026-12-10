@@ -65,8 +65,7 @@
 .brs .step{background:linear-gradient(180deg,var(--sheen),transparent),var(--surface)}
 
 /* "Copy a Reel": what was read from the reference, and a button to change it */
-.brs .refbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;grid-column:1/-1}
-.brs .refbox .fname{white-space:normal;line-height:1.4}
+
 .brs .lenrow{align-items:center;gap:10px}
 .brs .lenc{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
 .brs .lenc input{width:70px;font:600 14px var(--mono);padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
@@ -76,25 +75,23 @@
 .brs .kindrow{margin:0 0 14px;align-items:center;gap:10px}
 .brs .talkrow{align-items:center;gap:10px}
 .brs.talkmode #s1 .legend,.brs.talkmode #s1 .stats span:not(:first-child){display:none}
-.brs .ovadd{gap:8px;align-items:center}
-.brs .ovadd select,.brs .ov select{font:600 13px var(--body);padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:100%}
-.brs .emojis{display:flex;flex-wrap:wrap;gap:4px}
-.brs .emojis .em{font-size:24px;line-height:1;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
-.brs .ovlist{display:grid;gap:8px}
+
+.brs .ov select{font:600 13px var(--body);padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:100%}
+
 .brs .ov{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .brs .ov.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.brs .ovtop{display:flex;gap:6px}
+
 .brs .ovt{flex:1;min-width:0;font:600 15px var(--body);padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .brs .ovt.emoji{font-size:22px;padding:4px 8px}
 .brs .ovdel{border:0;background:transparent;color:var(--muted);font-size:22px;cursor:pointer;padding:0 6px}
-.brs .ovctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
 .brs .ovc{display:inline-flex;gap:4px}
 .brs .sw{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
 .brs .sw.on{outline:2px solid var(--accent);outline-offset:1px}
 .brs .ovsz{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .brs .ovsz input{width:90px}
 .brs #out.ovdrag{touch-action:none}
-.brs.talkmode #vorow{display:none}
+
 .brs .tplrow{margin:0 0 14px;align-items:center;gap:10px}
 .brs .recent{display:grid;gap:6px}
 .brs .rlist{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
@@ -105,27 +102,17 @@
 .brs .rd{font:12px var(--mono);color:var(--muted)}
 .brs .rdel{border:0;background:transparent;color:var(--muted);font-size:16px;padding:0 10px 0 4px;cursor:pointer}
 
-.brs .learnrow{align-items:center;gap:8px}
 /* the styles are the administrator's (FastStudio.tsx sets .admin): creators never see the learning. Their Reels use the
    learned styles by themselves (engine.ts styleForTemplate) */
-.brs:not(.admin) #stsaverow,.brs:not(.admin) #teach,.brs:not(.admin) #stmine,.brs:not(.admin) #learnrow{display:none !important}
-.brs .stdetails{flex-basis:100%;font-size:13px;color:var(--muted)}
-.brs .stdetails ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
-.brs .stdetails.teachtop{display:block;margin:0 0 14px;padding:14px 16px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-.brs .stdetails.teachtop .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.brs:not(.admin) #stsaverow,.brs:not(.admin) #teach,.brs:not(.admin) #stmine{display:none !important}
+
 /* ◆ keyframes */
-.brs .kfbox{border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:grid;gap:8px}
-.brs .kfbox summary{cursor:pointer;font-weight:600}
-.brs .kfbox[open]{display:grid}
-.brs .kfhead{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
-.brs .kftl{width:100%;height:34px;display:block;touch-action:none;cursor:pointer}
-.brs .kfbtns{gap:6px;flex-wrap:wrap}
+
 .brs #kfadd.on{background:#FFD54A;color:#111;border-color:#FFD54A}
-.brs .kfsliders{display:grid;gap:4px}
+
 .brs .kfsl{display:grid;grid-template-columns:5.5em 1fr 3.6em;gap:8px;align-items:center;font-size:13px}
 .brs .kfsl input{width:100%;min-width:0}
 .brs .kfsl b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
-.brs .kfbox.none .kfsliders,.brs .kfbox.none .kfbtns,.brs .kfbox.none .kftl{opacity:.4;pointer-events:none}
 
 /* ================= Layout (the design "D · Combined"): top bar, the editor ================= */
 .brs{min-height:100vh;background:var(--background);
@@ -198,35 +185,30 @@
 .brs .panel.on{display:grid}
 .brs .ph{display:flex;align-items:center;gap:10px;margin:0;font:600 15px var(--body)}
 .brs .ph svg{color:var(--accent)}
-.brs .panel .refbox{grid-column:auto}
+
 .brs .panel input[type=text]{font:600 15px var(--body);padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--background);color:var(--ink);width:100%}
-.brs .kfbox{border:0;padding:0}
-.brs .kfbox > summary{display:none}
+
 .brs #capwrap:not([hidden]) ~ .capnone{display:none}
 .brs:not(.talkmode) .talkonly{display:none}
 .brs.talkmode .musiconly{display:none}
-.brs .ttsbox{display:grid;gap:8px;margin:12px 0}
+
 .brs .autocard{grid-column:1/-1;background:var(--gold-gradient,var(--chipbg));border-color:transparent}
 .brs .autocard small{color:inherit;opacity:.8}
 .brs #aogo{width:100%}
 .brs.autoing [data-tasks],.brs.autoing .toasts{display:none}   /* Auto Reel: its own progress only */
 .brs .aitog{display:flex;gap:8px;align-items:flex-start;margin-bottom:12px;font-size:13px;color:var(--muted)}
-.brs .lylist{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+
 .brs .lyitem{display:grid;text-align:left;gap:2px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:13px var(--body)}
 .brs .lyitem[aria-pressed=true]{border-color:var(--accent);background:var(--chipbg)}
 .brs .lyitem .lt{font-size:11.5px;color:var(--muted)}
-.brs .lyedit{display:grid;gap:10px}
-.brs .lyedit .label{margin-top:6px}
+
 .brs #lymaskopts{display:grid;gap:10px}
-.brs .ttsbox textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:14px var(--body);padding:10px;resize:vertical}
-.brs .ttsbox select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:13.5px var(--body);padding:0 8px;min-width:0;flex:1}
-.brs .ttslist{display:grid;gap:6px}
+
 .brs .ttsitem{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line)}
 .brs .ttsitem .tt{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brs .ttsitem .tm{grid-row:2;font-size:11.5px;color:var(--muted)}
 .brs .ttsitem button{grid-row:1/3;grid-column:2}
-.brs .ausliders{display:grid;gap:10px;margin-top:12px}
-.brs .ausliders select{height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:13.5px var(--body);padding:0 8px}
+
 .brs .panel[data-panel="shots"]{padding:0;border:0;background:transparent}
 .brs .allshots > summary{cursor:pointer;font:600 14px var(--body);color:var(--muted);padding:6px 2px}
 .brs .allshots[open]{display:grid;gap:10px}
@@ -1158,28 +1140,23 @@
 /* ---- the text / sticker editor (the design's frame 5) ---- */
 .brs .ov{display:grid;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2)}
 .brs .ov.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.brs .ov .ovtop{display:flex;gap:8px}
+
 .brs .ov .ovt{flex:1;min-width:0;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 15px var(--body)}
 .brs .ov .ovdel{width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:600 18px/1 var(--body);cursor:pointer}
-.brs .ov .ovtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
-.brs .ov .ovtabs button{height:32px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:600 12.5px var(--body);cursor:pointer}
-.brs .ov .ovtabs button[aria-pressed=true]{background:var(--gold-gradient);color:var(--on-accent,#fff)}
-.brs .ov .ovpane{display:grid;gap:10px}
-.brs .ov .ovpane[hidden]{display:none}
-.brs .ov .ovfrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+
 .brs .ov .ovf{height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 13px var(--body);padding:0 8px;min-width:0}
 .brs .ov .ovsz{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .brs .ov .ovsz input{width:90px;accent-color:var(--accent)}
-.brs .ov .ovcrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
 .brs .ov .ovclab,.brs .ov .ovtl{font:600 12px var(--body);color:var(--muted)}
 .brs .ov .ovc{display:inline-flex;gap:6px;flex-wrap:wrap}
 .brs .ov .ovc .sw{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);cursor:pointer}
 .brs .ov .ovc .sw.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
 .brs .ov .ovpick{position:relative;width:26px;height:26px;border-radius:8px;overflow:hidden;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);cursor:pointer}
 .brs .ov .ovpick input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.brs .ov .ovchips{display:flex;flex-wrap:wrap;gap:6px}
+
 /* Follow the person… as switches */
-.brs .ov .ovflags{display:grid;gap:6px}
+
 .brs .ov .tog.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 13px var(--body);color:var(--ink);cursor:pointer}
 .brs .ov .tog.switch input{appearance:none;-webkit-appearance:none;order:2;width:38px;height:22px;border-radius:11px;background:var(--line);position:relative;cursor:pointer;transition:background .15s;flex:none;margin:0}
 .brs .ov .tog.switch input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
@@ -1190,11 +1167,8 @@
 .brs .ov .ovdel2{margin-left:auto;color:var(--danger,#f87171);border-color:color-mix(in srgb,var(--danger,#f87171) 45%,var(--line))}
 
 /* ---- Layers (the design's frame 6): Layout and Mask as tiles with a small drawing; green screen colours; Remove ---- */
-.brs .lyedit .chips:has(> [data-lay]),.brs #lymask{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;overflow:visible;flex-wrap:wrap}
-.brs .lyedit :is([data-lay],[data-m]).chip{display:grid;justify-items:center;gap:5px;height:auto;padding:8px 4px;border-radius:12px;font-size:11px;white-space:nowrap}
-.brs .lyedit :is([data-lay],[data-m]).chip[aria-pressed=true],.brs .lyedit :is([data-lay],[data-m]).chip.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink)}
-.brs .lyic{position:relative;display:block;width:30px;height:22px;border:1.5px solid currentColor;border-radius:4px;opacity:.85}
-.brs .lyic::after{content:"";position:absolute;background:currentColor;border-radius:2px;opacity:.75}
+.brs #lymask{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;overflow:visible;flex-wrap:wrap}
+
 .brs .lay-full::after{inset:2px}
 .brs .lay-left::after{inset:2px 50% 2px 2px}
 .brs .lay-right::after{inset:2px 2px 2px 50%}
@@ -1221,15 +1195,12 @@
 .brs [data-lykey]{display:inline-flex;align-items:center;flex-direction:row-reverse;gap:6px}
 .brs [data-lykey] .keydot{margin:0}
 .brs [data-lydel]{color:var(--danger,#f87171);border:1px solid color-mix(in srgb,var(--danger,#f87171) 45%,var(--line)) !important;border-radius:10px;justify-self:start}
-.brs .lyedit .label{font:600 12.5px var(--body);color:var(--ink);text-transform:none;letter-spacing:0;margin-top:4px}
 
 /* ---- Motion / Keyframes (the design's frame 7): the keyframe buttons as one row, the ready-made moves as tiles ---- */
-.brs .kfbtns{display:flex;flex-wrap:wrap;gap:6px}
+
 .brs #kfadd{background:var(--gold-gradient);color:var(--on-accent,#fff);border:0}
 .brs #kfclear{color:var(--danger,#f87171)}
-.brs .kfhead #kfpreset{display:none}
-.brs .kfml{font:600 12.5px var(--body);color:var(--ink);text-transform:none;letter-spacing:0}
-.brs .kfmoves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+
 .brs .kfmove{display:grid;gap:5px;padding:0;border:0;background:none;color:var(--muted);font:600 11px var(--body);cursor:pointer;text-align:center}
 .brs .kfmove:hover{color:var(--ink)}
 .brs .kfmimg{display:block;aspect-ratio:4/3;border-radius:10px;background:var(--surface-2) center/cover no-repeat;box-shadow:inset 0 0 0 1px var(--line)}
@@ -1431,19 +1402,12 @@
 .brs .chatfab:not([hidden]){display:inline-flex}
 .brs.made.fpost .chatfab{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 72px)}
 /* the panel: a floating card on computers, a bottom sheet on phones */
-.brs .chatbox{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:86;width:min(400px,calc(100vw - 36px));
-  height:min(620px,calc(100dvh - 36px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:22px;
-  box-shadow:0 30px 70px -20px rgba(30,10,70,.45),0 0 0 1px rgba(255,255,255,.04) inset;overflow:hidden;animation:chatin .22s ease-out}
+
 @keyframes chatin{from{opacity:0;transform:translateY(12px) scale(.98)}}
-.brs .chatbox[hidden]{display:none}
-.brs .chatgrab{display:none}
-.brs .chath{display:flex;align-items:center;gap:12px;padding:14px 12px 14px 16px;border-bottom:1px solid var(--line);
-  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 9%,transparent),transparent)}
+
 .brs .chatorb{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--on-accent);background:var(--gold-gradient);box-shadow:0 8px 18px -8px color-mix(in srgb,var(--accent) 80%,transparent)}
 .brs .chatorb svg{width:19px;height:19px}
-.brs .chatttl{flex:1;min-width:0;display:grid;gap:1px}
-.brs .chatttl b{font:600 15.5px var(--display);letter-spacing:-.01em}
-.brs .chatttl small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 .brs .chatlog{flex:1;overflow:auto;padding:16px 16px 10px;display:flex;flex-direction:column;gap:10px;min-height:120px;overscroll-behavior:contain}
 .brs .chatlog p{margin:0;padding:9px 13px;border-radius:16px;max-width:85%;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .brs .chatlog .me{align-self:flex-end;background:var(--gold-gradient);color:var(--on-accent);border-bottom-right-radius:5px;box-shadow:0 8px 18px -12px color-mix(in srgb,var(--accent) 80%,transparent)}
@@ -1451,11 +1415,7 @@
 .brs .chatlog .ai::before{content:"";position:absolute;left:-30px;bottom:0;width:22px;height:22px;border-radius:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'/%3E%3C/svg%3E") center/13px no-repeat,var(--gold-gradient)}
 .brs .chatlog .ai.wait::after{content:"…";animation:chatdots 1.2s steps(3) infinite}
 @keyframes chatdots{0%{opacity:.2}50%{opacity:1}100%{opacity:.2}}
-.brs .chatideas{padding:0 16px 6px;font:600 10.5px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.brs .chatideas a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
-.brs .chatchips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px;max-height:76px;overflow:auto;scrollbar-width:none}
-.brs .chatchips button{flex-shrink:0;font:600 12.5px var(--body);padding:6px 11px;border-radius:10px;border:1px solid var(--line);background:var(--background);color:var(--ink);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
-.brs .chatfield{position:relative}
+
 .brs .slashmenu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:2px;max-height:min(300px,50vh);overflow:auto;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 18px 40px -18px rgba(0,0,0,.55)}
 .brs .slashmenu.down{bottom:auto;top:calc(100% + 6px)}
 .brs .slashmenu[hidden]{display:none}
@@ -1465,25 +1425,18 @@
 .brs .slashmenu button small{font:12px/1.35 var(--body);color:var(--muted)}
 .brs .slashmenu button.on,.brs .slashmenu button:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .brs .slashmenu button.on b{color:var(--accent)}
-.brs .chatchips .slashchip{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent);font-weight:700}
-.brs .chatchips button:hover{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
-.brs .chatform{display:grid;gap:6px;padding:12px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--surface)}
-.brs .chatfield{display:flex;align-items:flex-end;gap:8px;padding:6px 6px 6px 14px;border:1px solid var(--line);border-radius:16px;background:var(--background);transition:border-color .15s,box-shadow .15s}
-.brs .chatfield:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
-.brs .chatform textarea{flex:1;resize:none;border:0;outline:0;background:transparent;font:14px/1.45 var(--body);color:var(--ink);padding:7px 0;min-height:22px;max-height:120px}
-.brs .chatform textarea::placeholder{color:var(--muted)}
-.brs .chathint{font-size:11px;color:var(--muted);padding-left:4px}
+
 @media (max-width:599px){
-  .brs .chatbox{right:0;left:0;bottom:0;width:100%;height:auto;max-height:86dvh;border-radius:22px 22px 0 0;border-bottom:0;box-shadow:0 -20px 60px -10px rgba(20,8,50,.4),0 0 0 100vmax rgba(10,6,25,.42);animation:chatup .25s ease-out}
+
   @keyframes chatup{from{transform:translateY(40px);opacity:0}}
-  .brs .chatgrab{display:block;width:40px;height:4px;border-radius:4px;background:var(--line);margin:8px auto -4px}
-  .brs .chath{background:none}
+
+  
   .brs .chatlog{min-height:180px}
-  .brs .chathint{display:none}
+
   .brs .chatfab{padding:14px}
   .brs .chatfab span{display:none}
 }
-@media (prefers-reduced-motion:reduce){.brs .chatbox{animation:none}}
+
 .brs .chatfab.news::after{content:"";position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--drop);border:2px solid var(--bg)}
 .brs .chatfab{position:fixed}
 .brs .chatlog .rep{align-self:stretch;max-width:100%;background:var(--chip);border-radius:14px;padding:10px 12px;display:grid;gap:6px;font-size:13.5px}
@@ -1494,18 +1447,14 @@
 .brs .chatlog .rep li{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.35}
 .brs .chatlog .rep .repgo{justify-self:start;margin-top:4px}
 .brs .chatlog .repkeep{display:flex;gap:8px;align-self:flex-start}
-.brs .chatvers{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0 16px 8px}
-.brs .chatvers .verst{font:600 12px var(--body);color:var(--accent);background:none;border:0;padding:2px 0;cursor:pointer}
-.brs .chatvers .versb{font:500 12.5px var(--body);color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:6px 10px;cursor:pointer;text-align:left}
-.brs .chatvers .versb:hover{border-color:var(--accent)}
+
 @media (min-width:600px){ .brs.fopen .chatfab{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 84px)} }
 
 /* ===================== the phones' editor, like VN: one screen, no page scroll =====================
    top bar (back = done, the Reel's name, format, Ask Shubix, Export) · the preview · time, undo / redo, play, full screen ·
    tall tracks · the tools at the bottom, or the selected clip's own toolbar (views.ts .clipsel) */
 .brs .tr-undo,.brs .clipbar{display:none}
-.brs .beatmarks{display:grid;gap:6px;margin-top:6px}
-.brs .beatmarks .hint{margin:0}
+
 @media (max-width:1023px){   /* an administrator's check, for a computer */
   .brs.fpost.editing .tb-name{font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   .brs.fpost.editing .tb-sub{display:none}
@@ -1859,7 +1808,6 @@
     box-shadow:0 26px 60px -24px rgba(20,8,50,.6);grid-column:auto;grid-row:auto;animation:sheetup .18s ease-out}
   @keyframes sheetup{from{opacity:0;transform:translate(-50%,8px)}}
 
-  
 }
 
 /* computers: the bottom never changes: the tools (row 1, at the very bottom) and the clip's tools (row 2, above them) are always
@@ -2769,11 +2717,6 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   .brs .sheetHeading b, .brs .panels .panel.on > .ph { font-size: 19px !important; }
   .brs .sheetDescription { margin: 9px 0 14px !important; font-size: 11px; }
 
-  
-
-  
-
-  
   .brs .sheetFooter { margin-top: 10px; padding-top: 10px; }
 }
 
@@ -3708,35 +3651,20 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
   .brs .chatfabo svg{width:22px;height:22px}
 }
 /* the popup */
-.brs .chatbox{border:1.5px solid transparent;border-radius:26px;
-  background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(140deg,rgba(235,198,110,.75),rgba(255,79,154,.55) 45%,rgba(139,108,255,.8)) border-box;
-  box-shadow:0 40px 90px -30px rgba(60,20,140,.6),0 20px 50px -30px rgba(255,79,154,.45);animation:chatin .28s cubic-bezier(.2,.9,.3,1.2);transform-origin:bottom right}
+
 @keyframes chatin{from{opacity:0;transform:translateY(16px) scale(.94)}}
-.brs .chath{padding:16px 14px 14px 16px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);
-  background:radial-gradient(90% 140% at 0% 0%,rgba(139,108,255,.20),transparent 60%),radial-gradient(70% 120% at 100% 0%,rgba(255,79,154,.14),transparent 60%)}
-.brs .chath .chatorb{width:44px;height:44px;border-radius:14px;animation:askglow 2.8s ease-in-out infinite}
-.brs .chatttl b{font:800 17px var(--display);display:inline-flex;align-items:center;gap:7px}
-.brs .chatttl b em{font:800 10px var(--body);font-style:normal;letter-spacing:.08em;padding:2px 6px;border-radius:6px;background:linear-gradient(120deg,#8b6cff,#ff4f9a);color:#fff}
-.brs .chatttl small{display:flex;align-items:center;gap:6px}
+
 .brs .chatlive{flex:none;width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.2)}
 .brs .chatlog .ai::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'/%3E%3C/svg%3E") center/13px no-repeat,conic-gradient(from 210deg,#8b6cff,#ff4f9a,#ebc66e,#2fd6f0,#8b6cff)}
 .brs .chatlog .ai{border:1px solid color-mix(in srgb,var(--line) 80%,transparent)}
-.brs .chatchips{flex-wrap:nowrap;overflow-x:auto;max-height:none}
-.brs .chatchips button{padding:7px 13px;font-weight:700;background:transparent;transition:border-color .15s,color .15s,transform .15s,background .15s}
-.brs .chatchips button:hover{transform:translateY(-1px)}
-.brs .chatfield{border-color:color-mix(in srgb,var(--accent) 45%,transparent);border-radius:18px}
-@media (max-width:599px){
-  .brs .chatbox{border-radius:26px 26px 0 0;border-bottom:0;animation:chatup .3s cubic-bezier(.2,.9,.3,1.1)}
-}
-@media (prefers-reduced-motion:reduce){.brs .chatfab,.brs .chatfabo,.brs .chath .chatorb{animation:none}}
+
+@media (prefers-reduced-motion:reduce){.brs .chatfab,.brs .chatfabo{animation:none}}
 /* the Home footer under every page (AppShell .shell-foot): not under the phone's Create steps or the editor */
 @media (max-width:1023px){ body:has(.brs.fopen) .shell-foot,body:has(.brs.fpost) .shell-foot{display:none} }
 body:has(.brs.editing) .shell-foot,body:has(.brs.fpost.made) .shell-foot{display:none}
 /* computers: Ask Shubix in the corner, the Help button above it (globals.css) */
 @media (min-width:1024px){ .brs.fopen .chatfab{right:24px;bottom:24px !important} }
 /* the chat's typing box grows with the text (engine chatFit): no scrollbar beside one line */
-.brs .chatform textarea{scrollbar-width:none;overflow-y:auto}
-.brs .chatform textarea::-webkit-scrollbar{display:none}
+
 /* the hint in the empty box stays on one line (it ends in … on a narrow phone) */
-.brs .chatform textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brs .chatform textarea:placeholder-shown{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
