@@ -1015,9 +1015,20 @@ async function videoData(v, ms=12000){
   if(v.readyState >= 2) return;
   if(v.readyState < 1) await waitEv(v, 'loadedmetadata', ms);
   if(v.readyState >= 2) return;
+  // iPhone (Safari, and Chrome there): a video not on the page is not played, so its pictures never come; it waits in a
+  // 2 px spot on screen (all but invisible) while it is nudged; nudged again until its pictures come (once was not enough)
+  if(IOS && !v.isConnected) iosHold().appendChild(v);
   const got = waitEv(v, 'loadeddata', ms);
-  const nudge = setTimeout(()=>{ if(v.readyState < 2){ const p = v.play(); if(p && p.then) p.then(()=>v.pause(), ()=>{}); } }, 400);
-  try{ await got; } finally { clearTimeout(nudge); if(!v.paused) v.pause(); }
+  const poke = () => { if(v.readyState < 2){ const p = v.play(); if(p && p.then) p.then(()=>v.pause(), ()=>{}); } };
+  const nudge = setTimeout(poke, 400), again = setInterval(poke, 1500);
+  try{ await got; } finally { clearTimeout(nudge); clearInterval(again); if(!v.paused) v.pause(); }
+}
+let iosBox = null;
+function iosHold(){
+  if(iosBox && iosBox.isConnected) return iosBox;
+  iosBox = document.createElement('div'); iosBox.setAttribute('aria-hidden', 'true');
+  iosBox.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none;z-index:2147483646';
+  document.body.appendChild(iosBox); return iosBox;
 }
 // Frames of a clip, for reading it (motion, scene changes, faces, the AI's look): decoded with WebCodecs through mediabunny
 // where the browser can (the same frames on every phone, as fast as the decoder, whatever the browser does with <video>

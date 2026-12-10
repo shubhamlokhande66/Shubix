@@ -714,7 +714,7 @@ export default function EditorScreen() {
       case "text": return (
         <View className="gap-2">
           <Label>Hook text (3-5 words, first 2 seconds)</Label>
-          <TextInput defaultValue={p.settings?.hook ?? ""} onEndEditing={(e) => void choose("hook", e.nativeEvent.text.trim(), "hook")} placeholder={words("e.g. WAIT FOR THE DROP")} placeholderTextColor={look.muted} maxLength={40} className="h-12 rounded-xl border border-border bg-surface-2 px-4 text-[14px] text-foreground" />
+          <TextInput defaultValue={p.settings?.hook ?? ""} onEndEditing={(e) => { const t = e.nativeEvent.text.trim(); if (t !== (p.settings?.hook ?? "").trim()) void choose("hook", t, "hook"); }} placeholder={words("e.g. WAIT FOR THE DROP")} placeholderTextColor={look.muted} maxLength={40} className="h-12 rounded-xl border border-border bg-surface-2 px-4 text-[14px] text-foreground" />
           <Label>Text style</Label>
           <Seg k="tstyle" items={TSTYLES} box="tstyle" attr="data-t" />
           <Label>Text & stickers</Label>
