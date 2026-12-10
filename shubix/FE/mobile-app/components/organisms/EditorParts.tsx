@@ -346,3 +346,48 @@ export function Choices({ items, on, onPick, disabledItems = [] }: { items: stri
     </View>
   );
 }
+
+/** the boards' tabs over a tool (Style · Font · Colour · Animation; Popular · Glitch …): the one open in gold */
+export function Tabs({ items, on, onPick }: { items: [string, string][]; on: string; onPick: (k: string) => void }) {
+  const words = useStudioText();
+  return (
+    <View className="flex-row gap-1">
+      {items.map(([k, n]) => (
+        <Pressable key={k} onPress={() => onPick(k)} accessibilityRole="tab" accessibilityState={{ selected: on === k }}
+          className={`h-8 flex-1 items-center justify-center rounded-[10px] ${on === k ? "border border-accent/60 bg-accent/15" : ""}`}>
+          <Text className={`text-[12.5px] font-bold ${on === k ? "text-accent" : "text-muted"}`}>{words(n)}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+/** square tiles (boards 23, 25, 29, 33): a picture or a big sign on top, its name under it; the chosen one gold */
+export type Tile = { k: string; label: string; top?: string; topStyle?: object; img?: string | null; none?: boolean };
+export function Tiles({ items, on, onPick, cols = 4 }: { items: Tile[]; on?: string; onPick: (k: string) => void; cols?: number }) {
+  const words = useStudioText(), w = `${Math.floor(100 / cols) - 2}%` as const;
+  return (
+    <View className="flex-row flex-wrap gap-2">
+      {items.map((t) => (
+        <Pressable key={t.k} onPress={() => onPick(t.k)} accessibilityRole="button" accessibilityState={{ selected: on === t.k }} style={{ width: w }} className="items-center gap-1">
+          <View className={`aspect-square w-full items-center justify-center overflow-hidden rounded-[12px] border-2 bg-surface-2 ${on === t.k ? "border-accent" : "border-transparent"}`}>
+            {t.img && !t.none ? <Image source={{ uri: t.img }} resizeMode="cover" className="absolute inset-0 h-full w-full" /> : null}
+            {t.none ? <Text className="text-[20px] text-muted">⊘</Text> : t.top ? <Text style={t.topStyle} className="text-[18px] font-black text-foreground">{t.top}</Text> : null}
+          </View>
+          <Text numberOfLines={2} className={`text-center text-[11px] font-bold leading-tight ${on === t.k ? "text-accent" : "text-muted"}`}>{words(t.label)}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+/** a row with a switch (Auto captions …): its name, a line under it, on / off */
+export function SwitchRow({ title, sub, on, onToggle }: { title: string; sub?: string; on: boolean; onToggle: () => void }) {
+  const words = useStudioText();
+  return (
+    <Pressable onPress={onToggle} accessibilityRole="switch" accessibilityState={{ checked: on }} className="flex-row items-center gap-3 rounded-[14px] border border-border bg-surface-2 p-3">
+      <View className="flex-1 gap-0.5"><Text className="text-[14px] font-bold text-foreground">{words(title)}</Text>{sub ? <Text className="text-[12px] text-muted">{words(sub)}</Text> : null}</View>
+      <View className={`h-6 w-11 justify-center rounded-full px-0.5 ${on ? "bg-accent" : "bg-border"}`}><View className={`h-5 w-5 rounded-full bg-white ${on ? "self-end" : "self-start"}`} /></View>
+    </Pressable>
+  );
+}
+/** the shot's own picture (for its Transition / Effect tiles) */
+export function useShotPicture(clip: ProjectClip | undefined) { return useThumb(clip?.preview ?? clip?.uri, clip?.kind === "image" ? "image" : "video"); }

@@ -25,7 +25,7 @@ import { TEXT_TEMPLATES } from "@mobile/core/lib/text-templates";
 import { STICKERS as SHAPES } from "@mobile/core/lib/stickers";
 import { SFX_REC } from "@mobile/core/lib/sfx-recorded";
 import Svg, { Path } from "react-native-svg";
-import { Choices, DOCK, LeaveAsk, MoreTools, PHONE_SHOT, ShotMenu, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
+import { Choices, DOCK, LeaveAsk, SwitchRow, Tabs, Tiles, useShotPicture, MoreTools, PHONE_SHOT, ShotMenu, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
 
 type Overlay = ReelProject["overlays"][number];
 const FILTERS = ["Original", "Golden", "Film", "Noir", "Soft", "Vivid", "Cinematic", "Warm", "Cool", "Teal & Orange", "Sepia", "Matte", "High Contrast", "Faded", "Vintage", "Pastel", "Cyberpunk", "Dreamy", "Black & White", "Soft Focus", "Color Pop", "Muted", "Sunset", "Arctic"];
@@ -56,11 +56,17 @@ const TX_STYLES = [["bold", "Bold"], ["box", "Box"], ["neon", "Neon"], ["clean",
 const TX_INS = [["pop", "Pop"], ["fade", "Fade"], ["slide", "Slide up"], ["type", "Typewriter"], ["zoom", "Zoom in"], ["drop", "Drop in"], ["blur", "Blur in"], ["spin", "Spin in"], ["flicker", "Flicker"], ["glitch", "Glitch"], ["none", "None"]];
 const TX_OUTS = [["none", "None"], ["fade", "Fade out"], ["pop", "Pop out"], ["slide", "Slide down"], ["zoom", "Zoom out"], ["blur", "Blur out"], ["spin", "Spin out"]];
 const TX_LOOPS = [["none", "Still"], ["bounce", "Bounce"], ["spin", "Spin"], ["wiggle", "Wiggle"], ["pulse", "Pulse"], ["float", "Float"], ["swing", "Swing"], ["shake", "Shake"]];
+const TX_FONTS = [["auto", "Auto"], ["anton", "Anton"], ["bebas", "Bebas"], ["poppins", "Poppins"], ["montserrat", "Montserrat"], ["mukta", "Mukta"], ["baloo", "Baloo"], ["oswald", "Oswald"], ["bangers", "Bangers"], ["marker", "Marker"], ["pacifico", "Pacifico"], ["lobster", "Lobster"], ["dancing", "Dancing"], ["caveat", "Caveat"], ["playfair", "Playfair"], ["yatra", "Yatra"], ["kalam", "Kalam"], ["rozha", "Rozha"]];
+/** each text style's "Aa" on its tile (board 25) */
+const TX_LOOK: Record<string, object> = { bold: { color: "#FFD54A" }, box: { backgroundColor: "#fff", color: "#000", paddingHorizontal: 4, borderRadius: 4 }, neon: { color: "#FF6FD8", textShadowColor: "#FF6FD8", textShadowRadius: 6 },
+  clean: { fontWeight: "600" }, tag: { backgroundColor: "#FFD54A", color: "#1a1405", paddingHorizontal: 4, borderRadius: 4 }, outline: { color: "transparent", textShadowColor: "#fff", textShadowRadius: 1 },
+  shadow: { textShadowColor: "#000", textShadowOffset: { width: 2, height: 2 }, textShadowRadius: 0 }, bubble: { backgroundColor: "#fff", color: "#000", paddingHorizontal: 6, borderRadius: 10 }, glow: { textShadowColor: "#fff", textShadowRadius: 8 } };
+/** Effect's kinds (board 29) */
+const FX_KINDS: [string, RegExp][] = [["Popular", /^(None|Shake|Photo snap|Zoom punch|Blur|RGB|Light leak|VHS|Hook zoom|Ken Burns|Beat bounce|Soft zoom|Punch-in)/i], ["Glitch", /RGB|glitch|VHS|CRT|8-bit|Chromatic|Strobe|Negative|Shake|X-ray|Thermal|Swirl|Fisheye/i], ["Light", /light|glow|Bokeh|Sparkle|Rainbow|Snow|Rain|Blur|drift|sweep|Tilt-shift/i], ["Retro", /VHS|grain|Halftone|8-bit|CRT|Duotone|Sketch|Comic|Negative|pixel/i], ["All", /./]];
 const TX_COLORS = [["#FFFFFF", "White"], ["#111111", "Black"], ["#FFD54A", "Gold"], ["#FF4D6D", "Red"], ["#3DDC84", "Green"], ["#4DA3FF", "Blue"], ["#FF9F1C", "Orange"], ["#C77DFF", "Purple"]];
 // the studio's sound effects (its Add buttons): [key, name]
 const SOUNDS = [["whoosh", "Whoosh"], ["pop", "Pop"], ["boom", "Boom"], ["click", "Camera click"], ["riser", "Riser"], ["ding", "Ding"], ["swish", "Swish"], ["impact", "Impact"], ["glitch", "Glitch"], ["laser", "Laser"],
   ["heartbeat", "Heartbeat"], ["tick", "Tick"], ["chime", "Chime"], ["drop", "Bass drop"], ["rewind", "Rewind"], ["notify", "Notification"]].concat(Object.entries(SFX_REC).map(([k, v]) => [k, v.name]));
-const TSTYLES = [["pop", "Pop"], ["karaoke", "Karaoke"], ["box", "Box"], ["clean", "Clean"]];
 const CANVAS = [["blur", "Blur"], ["color", "Colour"], ["grad", "Gradient"], ["stripes", "Stripes"], ["dots", "Dots"], ["grid", "Grid"], ["checker", "Checker"]];
 const CANVAS_COLS = [["#000000", "Black"], ["#FFFFFF", "White"], ["#E85D75", "Pink"], ["#4F7CFF", "Blue"], ["#1DB954", "Green"], ["#FF9F1C", "Orange"], ["#D4B07A", "Gold"]];
 /** the website's sliders for one tool: [field, name, min, max, step]; a field is a.b (an object's value) or a.b.n (one
@@ -255,6 +261,7 @@ export default function EditorScreen() {
   useEffect(() => { if (Platform.OS === "web") return; const h = BackHandler.addEventListener("hardwareBackPress", () => { backPress.current(); return true; }); return () => h.remove(); }, []);
 
   const clips = p?.clips ?? [], clip = clips[selected], total = projectDuration(clips);
+  const shotPic = useShotPicture(clip), [txTab, setTxTab] = useState("style"), [fxKind, setFxKind] = useState("Popular");
   const before = clips.slice(0, selected).reduce((t, c) => t + clipDuration(c), 0), now = before + local;
   // the editor's changes reach the studio, a moment after the last one (it makes the AI's next steps from them)
   const synced = useRef<ReelProject | null>(null);
@@ -321,6 +328,12 @@ export default function EditorScreen() {
   const studioPatch = async (value: Record<string, unknown>) => {
     if (!p || !p.studio || !engine.holds(p.id)) return tell(words("This advanced tool needs a Reel made by Shubix Studio."), "info");
     try { await engine.tool("seek", { time: now }); await engine.tool("shotSet", { patch: value }); tell(words("Applied to this shot"), "success"); }
+    catch (e) { tell(errorMessage(e), "danger"); }
+  };
+  // every shot (Apply to all shots): the shot's start, then its style, one by one in the studio
+  const studioStyleAll = async (kind: "transition" | "effect", value: string) => {
+    if (!p || !p.studio || !engine.holds(p.id)) return;
+    try { let t = 0; for (const [k, c] of clips.entries()) { if (!(kind === "transition" && k === 0)) { await engine.tool("seek", { time: t + 0.05 }); await engine.tool("shotStyle", { kind, value }); } t += clipDuration(c); } await engine.tool("seek", { time: now }); }
     catch (e) { tell(errorMessage(e), "danger"); }
   };
   const studioStyle = async (kind: "transition" | "effect", value: string) => {
@@ -699,13 +712,12 @@ export default function EditorScreen() {
         </View>);
       case "look": return (
         <View className="gap-3">
-          <Pressable onPress={() => void choose("touch", !touch, "aitouch")} accessibilityRole="checkbox" accessibilityState={{ checked: touch }} className="flex-row gap-2.5">
-            <View className={`mt-0.5 h-5 w-5 items-center justify-center rounded-md border ${touch ? "border-accent bg-accent" : "border-border"}`}>{touch && <Text className="text-[12px] font-bold text-background">✓</Text>}</View>
-            <Text className="flex-1 text-[12.5px] leading-[18px] text-foreground">{words("Shubix touch-ups: fit wide clips, fix dark shots, keep voices, one reversed drop, fade out at the end")}</Text>
-          </Pressable>
-          <Seg k="look" items={LOOKS} box="look" attr="data-l" here={(v) => ({ clips: clips.map((c) => ({ ...c, filter: LOOKS.find((l) => l[0] === v)![2] })) })} />
+          {/* board 24: the Reel's looks as tiles on the shot's picture (the chosen one gold), the shot's own filter, touch-ups */}
+          <Tiles items={LOOKS.map(([k, n]) => ({ k, label: n, img: shotPic }))} on={p.settings?.look ?? "vivid"}
+            onPick={(v) => void choose("look", v, "look", "data-l", () => ({ clips: clips.map((c) => ({ ...c, filter: LOOKS.find((l) => l[0] === v)![2] })) }))} />
           <Label>Filter on this shot</Label>
           <Choices items={FILTERS} on={clip?.filter} onPick={(filter) => patch({ filter })} />
+          <SwitchRow title="Shubix touch-ups" sub="Fit wide clips, fix dark shots, keep voices" on={touch} onToggle={() => void choose("touch", !touch, "aitouch")} />
         </View>
       );
       case "style": return <View className="gap-3"><Seg k="mode" items={MODES} box="mode" attr="data-m" here={(v) => ({ clips: clips.map((c) => ({ ...c, speed: v === "fast" ? 1.25 : v === "smooth" ? 0.8 : 1 })) })} /><Text className="text-[12.5px] leading-[18px] text-muted">{words(MODE_HELP[p.settings?.mode ?? "auto"])}</Text></View>;
@@ -767,15 +779,32 @@ export default function EditorScreen() {
         </View>
       );
       case "text": return (
-        <View className="gap-2">
-          <Label>Hook text (3-5 words, first 2 seconds)</Label>
-          <TextInput defaultValue={p.settings?.hook ?? ""} onEndEditing={(e) => { const t = e.nativeEvent.text.trim(); if (t !== (p.settings?.hook ?? "").trim()) void choose("hook", t, "hook"); }} placeholder={words("e.g. WAIT FOR THE DROP")} placeholderTextColor={look.muted} maxLength={40} className="h-12 rounded-xl border border-border bg-surface-2 px-4 text-[14px] text-foreground" />
-          <Label>Text style</Label>
-          <Seg k="tstyle" items={TSTYLES} box="tstyle" attr="data-t" />
-          <Label>Text & stickers</Label>
-          <TextInput value={draft} onChangeText={setDraft} placeholder={words("Type your text")} placeholderTextColor={look.muted} maxLength={80} className="h-12 rounded-xl border border-border bg-surface-2 px-4 text-[14px] text-foreground" />
-          <View className="flex-row gap-2"><Button className="flex-1" icon="plus" disabled={!draft.trim()} title={words("Text")} onPress={() => addText(draft)} /><Button className="flex-1" variant="secondary" icon="plus" title={words("Sticker")} onPress={() => setTool({ key: "stickers", name: "Stickers" })} /></View>
-          <Choices items={READY_MADE} onPick={addText} />
+        <View className="gap-3">
+          {/* board 25: the text's field, then Style · Font · Colour · Animation, its tiles; nothing chosen: add one */}
+          {txt ? <>
+            {!(txt as { emoji?: boolean }).emoji && <TextInput key={txt.id} defaultValue={(txt as { ph?: boolean }).ph ? "" : txt.text} onChangeText={(v) => setTx({ text: v.slice(0, 300) })} placeholder={words("Write your text")} placeholderTextColor={look.muted} maxLength={300}
+              className="h-12 rounded-[12px] border border-accent/60 bg-surface-2 px-3 text-[15px] font-bold text-foreground" />}
+            <Tabs items={(txt as { emoji?: boolean }).emoji ? [["anim", "Animation"]] : [["style", "Style"], ["font", "Font"], ["colour", "Colour"], ["anim", "Animation"]]} on={(txt as { emoji?: boolean }).emoji ? "anim" : txTab} onPick={setTxTab} />
+            {txTab === "style" && !(txt as { emoji?: boolean }).emoji && <Tiles items={TX_STYLES.map(([k, n]) => ({ k, label: n, top: "Aa", topStyle: TX_LOOK[k] }))} on={txt.style ?? "bold"} onPick={(k) => setTx({ style: k })} />}
+            {txTab === "font" && !(txt as { emoji?: boolean }).emoji && <>
+              <Tiles cols={3} items={TX_FONTS.map(([k, n]) => ({ k, label: n, top: "Aa" }))} on={txt.font ?? "auto"} onPick={(k) => setTx({ font: k === "auto" ? undefined : k })} />
+              <Label>Size</Label><Choices items={["Small", "Medium", "Large", "Huge"]} on={txt.size <= 26 ? "Small" : txt.size <= 40 ? "Medium" : txt.size <= 60 ? "Large" : "Huge"} onPick={(v) => setTx({ size: ({ Small: 24, Medium: 36, Large: 54, Huge: 80 } as Record<string, number>)[v] })} />
+            </>}
+            {txTab === "colour" && !(txt as { emoji?: boolean }).emoji && <View className="flex-row flex-wrap gap-2.5">{TX_COLORS.map(([c, n]) => (
+              <Pressable key={c} onPress={() => setTx({ color: c })} accessibilityLabel={words(n)} accessibilityState={{ selected: txt.color === c }}
+                className={`h-9 w-9 rounded-full border ${txt.color === c ? "border-2 border-accent" : "border-border"}`} style={{ backgroundColor: c }} />))}</View>}
+            {(txTab === "anim" || (txt as { emoji?: boolean }).emoji) && <>
+              <Label>In</Label><Tiles cols={3} items={TX_INS.map(([k, n]) => ({ k, label: n }))} on={txt.anim ?? "pop"} onPick={(k) => setTx({ anim: k })} />
+              <Label>Out</Label><Tiles cols={3} items={TX_OUTS.map(([k, n]) => ({ k, label: n }))} on={txt.out ?? "none"} onPick={(k) => setTx({ out: k })} />
+              <Label>Keeps moving</Label><Choices items={TX_LOOPS.map((x) => x[1])} on={TX_LOOPS.find((x) => x[0] === (txt.loop ?? "none"))?.[1]} onPick={(v) => setTx({ loop: TX_LOOPS.find((x) => x[1] === v)![0] })} />
+            </>}
+            <View className="flex-row gap-2"><Button className="flex-1" variant="secondary" icon="plus" title={words("Another text")} onPress={() => { setTxSel(""); }} />
+              <Button className="flex-1" variant="danger" title={words("Delete")} onPress={() => { change({ overlays: p.overlays.filter((o) => o.id !== txt.id) }); setTxSel(""); }} /></View>
+          </> : <>
+            <TextInput value={draft} onChangeText={setDraft} placeholder={words("Type your text")} placeholderTextColor={look.muted} maxLength={80} className="h-12 rounded-[12px] border border-border bg-surface-2 px-4 text-[14px] text-foreground" />
+            <View className="flex-row gap-2"><Button className="flex-1" icon="plus" disabled={!draft.trim()} title={words("Text")} onPress={() => addText(draft)} /><Button className="flex-1" variant="secondary" icon="plus" title={words("Sticker")} onPress={() => setTool({ key: "stickers", name: "Stickers" })} /></View>
+            <Label>Ready-made</Label>
+            <Choices items={READY_MADE} onPick={addText} />
           {p.studio && <>
             <Label>Text templates (at the playhead)</Label>
             <Choices items={Object.values(TEXT_TEMPLATES).map((t) => t.name)} onPick={(v) => void (async () => {
@@ -786,24 +815,18 @@ export default function EditorScreen() {
               catch (e) { tell(errorMessage(e), "danger"); }
             })()} />
           </>}
-          {p.overlays.map((o) => <Pressable key={o.id} onPress={() => setTxSel(txSel === o.id ? "" : o.id)} className={`flex-row items-center gap-2 rounded-xl border px-3 py-2 ${txSel === o.id ? "border-accent" : "border-border"}`}><Text numberOfLines={1} className="flex-1 text-[13px] text-foreground">{o.text}</Text><IconButton icon="trash" look="danger" size={32} label={words("Delete")} onPress={() => change({ overlays: p.overlays.filter((x) => x.id !== o.id) })} /></Pressable>)}
-          {/* the tapped text: its look and motion, as the website's text editor (drawn by the studio in the paused preview and the export) */}
-          {txt && <View className="gap-2 rounded-xl border border-border bg-surface-2 p-3">
-            {/* its words (a copied Reel's place shows empty: "Write your text"; one left empty stays out of the video) */}
-            {!(txt as { emoji?: boolean }).emoji && <TextInput key={txt.id} defaultValue={(txt as { ph?: boolean }).ph ? "" : txt.text} onChangeText={(v) => setTx({ text: v.slice(0, 300) })} placeholder={words("Write your text")} placeholderTextColor={look.muted} className="h-11 rounded-xl border border-border bg-surface px-3 text-[14px] text-foreground" />}
-            <Label>Style</Label><Choices items={TX_STYLES.map((s) => s[1])} on={TX_STYLES.find((s) => s[0] === (txt.style ?? "bold"))?.[1]} onPick={(v) => setTx({ style: TX_STYLES.find((s) => s[1] === v)![0] })} />
-            <Label>Entrance</Label><Choices items={TX_INS.map((s) => s[1])} on={TX_INS.find((s) => s[0] === (txt.anim ?? "pop"))?.[1]} onPick={(v) => setTx({ anim: TX_INS.find((s) => s[1] === v)![0] })} />
-            <Label>Exit</Label><Choices items={TX_OUTS.map((s) => s[1])} on={TX_OUTS.find((s) => s[0] === (txt.out ?? "none"))?.[1]} onPick={(v) => setTx({ out: TX_OUTS.find((s) => s[1] === v)![0] })} />
-            <Label>Keeps moving</Label><Choices items={TX_LOOPS.map((s) => s[1])} on={TX_LOOPS.find((s) => s[0] === (txt.loop ?? "none"))?.[1]} onPick={(v) => setTx({ loop: TX_LOOPS.find((s) => s[1] === v)![0] })} />
-            <Label>Colour</Label><Choices items={TX_COLORS.map((s) => s[1])} on={TX_COLORS.find((s) => s[0] === txt.color)?.[1]} onPick={(v) => setTx({ color: TX_COLORS.find((s) => s[1] === v)![0] })} />
-            <Label>Size</Label><Choices items={["Small", "Medium", "Large", "Huge"]} on={txt.size <= 26 ? "Small" : txt.size <= 40 ? "Medium" : txt.size <= 60 ? "Large" : "Huge"} onPick={(v) => setTx({ size: ({ Small: 24, Medium: 36, Large: 54, Huge: 80 } as Record<string, number>)[v] })} />
-          </View>}
+            {p.overlays.length > 0 && <Label>Your texts</Label>}
+            {p.overlays.map((o) => <Pressable key={o.id} onPress={() => setTxSel(o.id)} className="flex-row items-center gap-2 rounded-[12px] border border-border bg-surface-2 px-3 py-2.5"><Text numberOfLines={1} className="flex-1 text-[13.5px] font-bold text-foreground">{o.text || words("Write your text")}</Text><Text className="text-[12px] text-accent">{words("Edit")} ›</Text></Pressable>)}
+          </>}
         </View>
       );
       case "bg": return <Seg k="bg" items={BGS} box="bgmode" attr="data-b" />;
-      case "captions": return <View className="gap-2">
-        <Label>Automatic captions</Label>
-        <Choices items={["Off", "On"]} on={captionSettings.enabled ? "On" : "Off"} onPick={(v) => void setStudioCaptions(v === "On")} />
+      case "captions": return <View className="gap-3">
+        {/* board 33: Auto captions, the caption styles, the language */}
+        <SwitchRow title="Auto captions" sub="From the words in your song or clips" on={captionSettings.enabled} onToggle={() => void setStudioCaptions(!captionSettings.enabled)} />
+        <Tiles items={[["pop", "Word pop", "WOW"], ["clean", "Clean", "Aa"], ["box", "Box", "Aa"], ["karaoke", "Karaoke", "la la"]].map(([k, n, t]) => ({ k, label: n, top: t }))} on={captionSettings.style} onPick={(style) => {
+          setCaptionSettings((old) => ({ ...old, style })); void engine.tool("captionStyle", { style }).catch((e) => tell(errorMessage(e), "danger"));
+        }} />
         <Label>Spoken language</Label>
         <Choices items={["Detect automatically", "Hindi", "Marathi", "English", "Gujarati", "Punjabi", "Bengali", "Tamil", "Telugu"]} on={captionSettings.language ? ({ hi: "Hindi", mr: "Marathi", en: "English", gu: "Gujarati", pa: "Punjabi", bn: "Bengali", ta: "Tamil", te: "Telugu" } as Record<string, string>)[captionSettings.language] : "Detect automatically"} onPick={(v) => {
           const language = ({ "Detect automatically": "", Hindi: "hi", Marathi: "mr", English: "en", Gujarati: "gu", Punjabi: "pa", Bengali: "bn", Tamil: "ta", Telugu: "te" } as Record<string, string>)[v];
@@ -813,11 +836,6 @@ export default function EditorScreen() {
         <Choices items={["Off", "Hindi", "Marathi", "English", "Hinglish"]} on={captionSettings.translation ? ({ hi: "Hindi", mr: "Marathi", en: "English", hinglish: "Hinglish" } as Record<string, string>)[captionSettings.translation] : "Off"} onPick={(v) => {
           const translation = ({ Off: "", Hindi: "hi", Marathi: "mr", English: "en", Hinglish: "hinglish" } as Record<string, string>)[v];
           void setStudioCaptions(captionSettings.enabled, captionSettings.language, translation);
-        }} />
-        <Label>Caption animation</Label>
-        <Choices items={["Pop", "Karaoke", "Box", "Clean"]} on={({ pop: "Pop", karaoke: "Karaoke", box: "Box", clean: "Clean" } as Record<string, string>)[captionSettings.style] ?? "Pop"} onPick={(v) => {
-          const style = ({ Pop: "pop", Karaoke: "karaoke", Box: "box", Clean: "clean" } as Record<string, string>)[v];
-          setCaptionSettings((old) => ({ ...old, style })); void engine.tool("captionStyle", { style }).catch((e) => tell(errorMessage(e), "danger"));
         }} />
       </View>;
       case "voice": return <View className="gap-2">
@@ -983,14 +1001,18 @@ export default function EditorScreen() {
           <Button size="sm" variant="danger" title={words("Clear all")} onPress={() => void studioKeyframeAction("kfClear")} />
         </View>
       </View>;
-      case "tr": return <Choices items={TRANSITIONS} on={TRANSITIONS[TRANSITION_IDS.indexOf(clip?.transition ?? "hard")] ?? "Cut"} onPick={(label) => {
-        const transition = TRANSITION_IDS[TRANSITIONS.indexOf(label)] ?? "hard";
-        patch({ transition }); void studioStyle("transition", transition);
-      }} />;
-      case "fx": return <Choices items={EFFECTS} on={EFFECTS[EFFECT_IDS.indexOf(clip?.effect ?? "none")] ?? "None"} onPick={(label) => {
-        const effect = EFFECT_IDS[EFFECTS.indexOf(label)] ?? "none";
-        patch({ effect }); void studioStyle("effect", effect);
-      }} />;
+      case "tr": case "fx": {
+        // boards 23, 29: tiles on the shot's own picture, the chosen one gold; Effect's kinds; Apply to all shots
+        const tr = tool.key === "tr", names = tr ? TRANSITIONS : EFFECTS, ids = tr ? TRANSITION_IDS : EFFECT_IDS, cur = (tr ? clip?.transition : clip?.effect) ?? (tr ? "hard" : "none");
+        const shown = names.map((n, k) => ({ n, id: ids[k] })).filter((x) => tr || x.id === cur || FX_KINDS.find((f) => f[0] === fxKind)![1].test(x.n));
+        const set = (id: string) => { patch(tr ? { transition: id } : { effect: id }); void studioStyle(tr ? "transition" : "effect", id); };
+        return <View className="gap-3">
+          {!tr && <Tabs items={FX_KINDS.map(([k]) => [k, k] as [string, string])} on={fxKind} onPick={setFxKind} />}
+          <Tiles items={shown.map((x) => ({ k: x.id, label: x.id === "hard" || x.id === "none" ? "None" : x.n, img: shotPic, none: x.id === "hard" || x.id === "none" }))} on={cur} onPick={set} />
+          <Pressable onPress={() => { setClips(clips.map((c, k) => (tr && k === 0 ? c : { ...c, ...(tr ? { transition: cur } : { effect: cur }) }))); void studioStyleAll(tr ? "transition" : "effect", cur); tell(words("Applied to all shots"), "success"); }}
+            className="items-center py-1"><Text className="text-[12.5px] font-bold text-accent">{words("Apply to all shots")}</Text></Pressable>
+        </View>;
+      }
       case "adjust": return <View className="gap-2">{p.studio && <FineTune key={`a${selected}`} fields={ADJUST_FINE} patch={studioPatch} />}<Choices items={["Reset colour", "Brighten", "More contrast", "Warm cinematic", "Vivid colour", "Matte film"]} onPick={(v) => {
         const values: Record<string, Record<string, number>> = {
           "Reset colour": { bri: 0, con: 0, sat: 0, warm: 0, hi: 0, sh: 0, hue: 0, sharp: 0, vig: 0 },
@@ -1112,7 +1134,7 @@ export default function EditorScreen() {
             if (step) { undo.current = step.undo; redo.current = step.redo; setP(step.current); }
           };
   const askEl = (
-          <AskShubix plan={aiPlan} planned={aiPlan === undefined ? undefined : !!aiPlan} log={p.chat ?? []} onLog={addChat} status={chatStatus} review={review} versions={versions} shotPics={aiPlan && aiPlan.lines.length === clips.length ? clips.map((c) => ({ uri: c.uri, kind: c.kind, at: Math.max(0.1, c.start) })) : undefined} onVersion={(i) => { const v = versions[i]; if (!v) return; setReview(false); keepVersion(words("Before going back")); change({ clips: v.clips, overlays: v.overlays, studio: v.studio }); setSelected(0); tell(words("Your Reel is back to this version. Undo brings the last one back."), "info"); }}
+          <AskShubix sheet plan={aiPlan} planned={aiPlan === undefined ? undefined : !!aiPlan} log={p.chat ?? []} onLog={addChat} status={chatStatus} review={review} versions={versions} shotPics={aiPlan && aiPlan.lines.length === clips.length ? clips.map((c) => ({ uri: c.uri, kind: c.kind, at: Math.max(0.1, c.start) })) : undefined} onVersion={(i) => { const v = versions[i]; if (!v) return; setReview(false); keepVersion(words("Before going back")); change({ clips: v.clips, overlays: v.overlays, studio: v.studio }); setSelected(0); tell(words("Your Reel is back to this version. Undo brings the last one back."), "info"); }}
             onKeep={() => setReview(false)} onUndo={() => { setReview(false); void undoNow().then(() => addChat((l) => [...l, { at: Date.now(), me: false, text: words("Undone: your Reel is back as it was before this change.") }])); }} onAsk={async (t) => {
             // a Reel the studio made and still holds: Shubix AI itself (the website's chat: its credit question asked here,
             // its plan applied there, the clips back here); otherwise the phone's own changes below
