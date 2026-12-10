@@ -20,6 +20,8 @@ const Line = ({ d, size = 18 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 const I = {
+  cut: "M6 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 7l12 10M8 17 20 7",
+  bin: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   close: "M6 6l12 12M18 6L6 18", undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3", redo: "M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3",
   prev: "M6 5v14M18 6l-9 6 9 6z", next: "M18 5v14M6 6l9 6-9 6z", full: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   ask: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z", pen: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
@@ -443,6 +445,8 @@ function Controls({ root, s }: { root: HTMLElement; s: EditorState }) {
       </button>
       <button type="button" aria-label="Next shot" onClick={() => press(root, "#nshot")} className={ICON_BTN}><Line d={I.next} size={16} /></button>
       <span className="flex-1" />
+      <button type="button" aria-label="Split (S)" title="Split where the line is (S)" onClick={() => void splitIt(root)} className={ICON_BTN}><Line d={I.cut} size={16} /></button>
+      <button type="button" aria-label="Delete (Del)" title="Delete what is chosen (Del)" onClick={() => deleteIt(root)} className={ICON_BTN}><Line d={I.bin} size={16} /></button>
       <button type="button" aria-label="Undo" disabled={!s.canUndo} onClick={() => press(root, "#undo")} className={ICON_BTN}><Line d={I.undo} size={16} /></button>
       <button type="button" aria-label="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={16} /></button>
       <button type="button" aria-label="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={16} /></button>
@@ -466,14 +470,49 @@ function Timeline({ root }: { root: HTMLElement }) {
 /** right-click on the timeline (board 9, 22): a shot (Replace, Keyframe, Lock, Duplicate, Split, Delete), a text (Edit,
  * Duplicate, Delete), a photo (Edit, Duplicate, Delete), a shot's effect or camera move (Change, Remove); each with its key where it has one */
 type Hit = { kind: "text" | "photo" | "effect" | "move" | "shot" | "music" | "voice"; i: number };
-type Menu = { x: number; y: number; hit: Hit; replace: boolean };
-type Lanes = { hit: (x: number, y: number) => Hit | null; effect: (k: number, v: string) => Promise<void>; openEffect: (k: number) => void; motion: (k: number) => Promise<void> };
+type Menu = { x: number; y: number; hit: Hit; replace: boolean; t: number };
+type Lanes = { hit: (x: number, y: number) => Hit | null; effect: (k: number, v: string) => Promise<void>; openEffect: (k: number) => void; motion: (k: number) => Promise<void>;
+  songSel: number; songPick: (k: number) => void; tAt?: (x: number) => number };
 type Ov = { t0: number; t1: number; all?: boolean };
 type MenuApi = { sources?: { name: string; removed?: boolean }[]; shotLock?: () => boolean; shotOp?: (op: string, a?: number) => boolean;
   edit?: { start: number; lock?: boolean }[]; segAt?: (t: number) => number; now?: number; dur?: number; kfSeek?: (t: number) => Promise<void>;
   overlays?: Ov[]; ovSelect?: (i: number) => void; ovRefresh?: () => void;
-  layers?: { t0: number; t1: number }[]; layerSelect?: (i: number) => unknown; layerDelete?: () => unknown; layerTimes?: () => void; moveOff?: (i: number) => boolean };
+  layers?: { t0: number; t1: number }[]; layerSelect?: (i: number) => unknown; layerDelete?: () => unknown; layerTimes?: () => void; moveOff?: (i: number) => boolean;
+  ovSel?: number; layerSel?: number; playing?: boolean; ovSplit?: (i: number) => boolean; layerSplit?: (i: number) => boolean;
+  songSplit?: () => boolean; songPart?: (k: number, out: boolean) => boolean; songJoin?: () => boolean; songCuts?: number[]; songOff?: number[][] };
 const lanesOf = (root: HTMLElement) => (root as HTMLElement & { __lanes?: Lanes }).__lanes;
+/** what is chosen on the timeline: a text, a photo, a part of the song, a shot (else the shot under the playhead) */
+function chosen(root: HTMLElement): Hit | null {
+  const st = studioOf(root) as MenuApi | undefined, ln = lanesOf(root);
+  if (!st) return null;
+  if ((st.ovSel ?? -1) >= 0) return { kind: "text", i: st.ovSel! };
+  if ((st.layerSel ?? -1) >= 0) return { kind: "photo", i: st.layerSel! };
+  if (ln && ln.songSel >= 0) return { kind: "music", i: ln.songSel };
+  return { kind: "shot", i: st.segAt?.(st.now ?? 0) ?? -1 };
+}
+const partOut = (st: MenuApi | undefined, k: number) => (st?.songOff ?? []).some((r) => Math.abs(r[0] - [0, ...(st?.songCuts ?? [])][k]) < 0.01);
+/** Split (S, the scissors, the menus): where the playhead is, the chosen thing (VN's way); `at` moves the playhead there first */
+async function splitIt(root: HTMLElement, hit: Hit | null = chosen(root), at?: number) {
+  const st = studioOf(root) as MenuApi | undefined;
+  if (!st || !hit) return;
+  if (st.playing) press(root, "#play");
+  if (at !== undefined) await st.kfSeek?.(at);
+  if (hit.kind === "text") st.ovSplit?.(hit.i);
+  else if (hit.kind === "photo") st.layerSplit?.(hit.i);
+  else if (hit.kind === "music") st.songSplit?.();
+  else if (hit.kind === "shot" && (st.segAt?.(st.now ?? 0) ?? -1) >= 0) st.shotOp?.("split");
+}
+/** Delete (Del, the bin): the chosen text, photo, part of the song (it goes silent; again: it comes back) or shot */
+function deleteIt(root: HTMLElement, hit: Hit | null = chosen(root)) {
+  const st = studioOf(root) as MenuApi | undefined;
+  if (!st || !hit) return;
+  if (hit.kind === "text") { st.overlays?.splice(hit.i, 1); st.ovSelect?.(-1); st.ovRefresh?.(); }
+  else if (hit.kind === "photo") void Promise.resolve(st.layerSelect?.(hit.i)).then(() => st.layerDelete?.());
+  else if (hit.kind === "music") st.songPart?.(hit.i, !partOut(st, hit.i));
+  else if (hit.kind === "effect") void lanesOf(root)?.effect(hit.i, "none");
+  else if (hit.kind === "move") st.moveOff?.(hit.i);
+  else if (hit.kind === "shot" && root.classList.contains("shotpick")) press(root, '#shottoolgrid [data-st="delete"]');
+}
 function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   const [m, setM] = useState<Menu | null>(null);
   useEffect(() => {
@@ -482,8 +521,10 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
     const open = (e: MouseEvent) => {
       e.preventDefault();
       const hit = lanesOf(root)?.hit(e.clientX, e.clientY), st = studioOf(root) as MenuApi | undefined;
-      if (!hit || hit.kind === "music" || hit.kind === "voice") return;
-      const place = () => setM({ x: Math.min(e.clientX, innerWidth - 230), y: Math.min(e.clientY, innerHeight - (hit.kind === "shot" ? 290 : 160)), hit, replace: false });
+      if (!hit || hit.kind === "voice") return;
+      const t = lanesOf(root)?.tAt?.(e.clientX) ?? st?.now ?? 0;
+      const place = () => setM({ x: Math.min(e.clientX, innerWidth - 230), y: Math.min(e.clientY, innerHeight - (hit.kind === "shot" ? 290 : 200)), hit, replace: false, t });
+      if (hit.kind === "music") { lanesOf(root)?.songPick(hit.i); place(); return; }
       if (hit.kind === "text") { st?.ovSelect?.(hit.i); place(); return; }
       if (hit.kind === "photo") { void st?.layerSelect?.(hit.i); place(); return; }
       if (hit.kind === "effect" || hit.kind === "move") { place(); return; }
@@ -501,6 +542,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") setM(null);
       else if ((e.key === "Delete" || e.key === "Backspace") && m.hit.kind !== "shot") { e.preventDefault(); del(); }
+      else if (e.key.toLowerCase() === "s" && m.hit.kind !== "effect" && m.hit.kind !== "move") { e.preventDefault(); split(); }
     };
     document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", key); window.addEventListener("blur", () => setM(null), { once: true });
     return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", key); };
@@ -512,13 +554,9 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   const tool = (act: string) => { press(root, `#shottoolgrid [data-st="${act}"]`); setM(null); };
   // copy: right after the original (the same length), as far as the Reel goes
   const after = (a: number, b: number) => { const D = st?.dur ?? b, len = b - a, t0 = Math.min(b, Math.max(0, D - len)); return [t0, Math.min(D, t0 + len)]; };
-  function del() {
-    setM(null);
-    if (m!.hit.kind === "text") { st?.overlays?.splice(k, 1); st?.ovSelect?.(-1); st?.ovRefresh?.(); }
-    else if (m!.hit.kind === "photo") { void Promise.resolve(st?.layerSelect?.(k)).then(() => st?.layerDelete?.()); }
-    else if (m!.hit.kind === "effect") void lanesOf(root)?.effect(k, "none");
-    else if (m!.hit.kind === "move") st?.moveOff?.(k);
-  }
+  function del() { setM(null); deleteIt(root, m!.hit); }
+  function split() { setM(null); void splitIt(root, m!.hit, m!.t); }
+  const songOut = m.hit.kind === "music" && partOut(st, k);
   const dup = () => {
     setM(null);
     if (m.hit.kind === "text" && st?.overlays?.[k]) { const o = st.overlays[k], [t0, t1] = o.all ? [0, st.dur ?? o.t1] : after(o.t0, o.t1); st.overlays.splice(k + 1, 0, { ...JSON.parse(JSON.stringify({ ...o, box: undefined })), all: false, t0, t1 }); st.ovSelect?.(k + 1); st.ovRefresh?.(); }
@@ -527,18 +565,26 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   const row = "flex h-[34px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px] font-bold hover:bg-foreground/8";
   const Key = ({ k: t }: { k: string }) => t ? <kbd className="ml-auto rounded-[6px] bg-foreground/8 px-1.5 py-px font-sans text-[10.5px] font-bold text-muted">{t}</kbd> : null;
   const DelRow = () => <button type="button" role="menuitem" className={`${row} text-danger`} onClick={del}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={16} />{m.hit.kind === "effect" ? "Remove effect" : m.hit.kind === "move" ? "Remove move" : "Delete"}<Key k="Del" /></button>;
+  const SplitRow = () => <button type="button" role="menuitem" className={row} onClick={split}><Line d={I.cut} size={16} />Split here<Key k="S" /></button>;
   const DupRow = () => <button type="button" role="menuitem" className={row} onClick={dup}><Line d="M8 8h11v11H8zM5 16V5h11" size={16} />Duplicate</button>;
   return (
     <div data-shotmenu="" role="menu" style={{ left: m.x, top: m.y }} className="fixed z-[90] grid w-[220px] gap-0.5 rounded-[14px] border border-foreground/10 bg-background p-1.5 shadow-[0_18px_44px_rgba(0,0,0,.5)]">
       {m.hit.kind === "text" ? (
         <>
           <button type="button" role="menuitem" className={row} onClick={() => { setM(null); press(root, '#dock .tool[data-tool="text"]'); }}><Line d="M4 20h4L19 9l-4-4L4 16z" size={16} />Edit text</button>
-          <DupRow /><DelRow />
+          <SplitRow /><DupRow /><DelRow />
         </>
       ) : m.hit.kind === "photo" ? (
         <>
           <button type="button" role="menuitem" className={row} onClick={() => { setM(null); press(root, '#dock .tool[data-tool="layers"]'); }}><Line d="M4 20h4L19 9l-4-4L4 16z" size={16} />Edit photo</button>
-          <DupRow /><DelRow />
+          <SplitRow /><DupRow /><DelRow />
+        </>
+      ) : m.hit.kind === "music" ? (
+        <>
+          <SplitRow />
+          <button type="button" role="menuitem" className={`${row} ${songOut ? "" : "text-danger"}`} onClick={del}><Line d={songOut ? "M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7" : "M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"} size={16} />{songOut ? "Bring this part back" : "Take this part out"}<Key k="Del" /></button>
+          {(st?.songCuts ?? []).length > 0 && <button type="button" role="menuitem" className={row} onClick={() => { setM(null); st?.songJoin?.(); }}><Line d="M4 12h16" size={16} />Join the song again</button>}
+          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); press(root, '[data-open-step="s1"]'); }}><Sign name="Music" size={16} />Change song</button>
         </>
       ) : m.hit.kind === "move" ? (
         <>
@@ -568,12 +614,28 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
           <button type="button" role="menuitem" className={row} onClick={() => tool("kf")}><Sign name="Motion" size={16} />Keyframe<Key k="K" /></button>
           <button type="button" role="menuitem" className={row} onClick={() => { setM(null); void into().then(() => st?.shotLock?.()); }}><Line d={locked ? "M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5z" : "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"} size={16} />{locked ? "Unlock" : "Lock"}</button>
           <button type="button" role="menuitem" className={row} onClick={() => tool("dup")}><Line d="M8 8h11v11H8zM5 16V5h11" size={16} />Duplicate<Key k="Ctrl D" /></button>
-          <button type="button" role="menuitem" className={row} onClick={() => tool("split")}><Line d="M12 3v18M5 8l-3 4 3 4M19 8l3 4-3 4" size={16} />Split<Key k="S" /></button>
+          <button type="button" role="menuitem" className={row} onClick={split}><Line d={I.cut} size={16} />Split here<Key k="S" /></button>
           <button type="button" role="menuitem" className={`${row} text-danger`} onClick={() => tool("delete")}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={16} />Delete<Key k="Del" /></button>
         </>
       )}
     </div>
   );
+}
+
+/** Space play / pause, S split, Del delete (the Shortcuts card), on whatever is chosen */
+function useEditKeys(root: HTMLElement, on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey || t?.closest?.("input, textarea, select, [contenteditable], [role=dialog]") || document.querySelector("[data-shotmenu]")) return;
+      if (e.key === " ") { e.preventDefault(); press(root, "#play"); }
+      else if (e.key.toLowerCase() === "s") { e.preventDefault(); void splitIt(root); }
+      else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteIt(root); }
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [root, on]);
 }
 
 /** the keys the menu shows that the studio has no key for: K (keyframe), Ctrl D (duplicate) */
@@ -625,10 +687,12 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       const h = lanesOf(root)?.hit(e.clientX, e.clientY);
       setPick(h?.kind === "music" ? "song" : h?.kind === "photo" ? "photo" : "");
     };
-    box.addEventListener("pointerdown", down, true); box.addEventListener("pointerup", up, true);
-    return () => { box.removeEventListener("pointerdown", down, true); box.removeEventListener("pointerup", up, true); };
+    const menu = (e: MouseEvent) => { const h = lanesOf(root)?.hit(e.clientX, e.clientY); setPick(h?.kind === "music" ? "song" : h?.kind === "photo" ? "photo" : ""); };
+    box.addEventListener("pointerdown", down, true); box.addEventListener("pointerup", up, true); box.addEventListener("contextmenu", menu);
+    return () => { box.removeEventListener("pointerdown", down, true); box.removeEventListener("pointerup", up, true); box.removeEventListener("contextmenu", menu); };
   }, [root, on]);
   useShotKeys(root, on);
+  useEditKeys(root, on);
   // while it is open: no shade from the studio's popups behind it (they open in the right column here)
   useLayoutEffect(() => {
     if (!on) return;

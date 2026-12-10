@@ -5264,7 +5264,7 @@ function shotRipple(i, to){
 const hist = { u: [], r: [], cur: null, cand: '', base: '' };
 const HIST_MAX = 60;
 const lyOf = () => layers.map(L => { const c = JSON.parse(JSON.stringify({ ...L, fc: undefined, _box: undefined })); return c; });
-function histSnap(){ const ov = overlays.map(o => { const c = { ...o }; delete c.box; return c; }), ed = editOf(), ly = lyOf(); return { ed, ov, ly, sig: JSON.stringify([ed, ov, ly]) }; }
+function histSnap(){ const ov = overlays.map(o => { const c = { ...o }; delete c.box; return c; }), ed = editOf(), ly = lyOf(), mu = { mcut: [...(au.mcut || [])], moff: (au.moff || []).map(r => [...r]) }; return { ed, ov, ly, mu, sig: JSON.stringify([ed, ov, ly, mu]) }; }
 function histBase(){ return kind + '|' + sources.map(s => s.name + s.dur).join() + '|' + (buf ? buf.duration.toFixed(2) : ''); }
 function histTick(){
   if(restoring || exporting || recording || pending || playing) return;
@@ -5290,6 +5290,7 @@ function histGo(back){
   if(kind !== 'talk' && s.ed.length) restoreEdit(s.ed);
   overlays = s.ov.map(o => ({ ...o })); ovSel = -1; renderOvList();
   if(s.ly){ layers = s.ly.map(L => ({ ...L })); lySel = Math.min(lySel, layers.length - 1); lyUI(); clipMixKey = ''; }
+  if(s.mu){ au = { ...au, mcut: [...s.mu.mcut], moff: s.mu.moff.map(r => [...r]) }; applyVo(); }
   if(edit.length) showShot(Math.min(segAt(pos), edit.length - 1)); else redrawFrame();
   hist.cur = histSnap(); histUI(); notify(back ? 'Undone' : 'Redone');
 }
@@ -9031,7 +9032,7 @@ function voStat(t){ $('vostat').textContent = t; }
 // people speak), all (every shot's sound, a little under the song)
 // sfx: the automatic sound effects, on by default and few (sfxEvents: a boom on the drop, a whoosh now and then, at most
 // one every 6 s); off in one tap (Music → Sound effects), and more can be added by hand
-const AU0 = { mvol: 1, mfin: 0, mfout: 0, mfoutManual: false, vfx: 'none', ai: true, clip: 'mute', sfx: true, sfxv: 0.6 };
+const AU0 = { mvol: 1, mfin: 0, mfout: 0, mfoutManual: false, vfx: 'none', ai: true, clip: 'mute', sfx: true, sfxv: 0.6, mcut: [], moff: [] };   // mcut: where the song was split (s); moff: its parts taken out (silent), [from, to]
 const musicOut = () => au.mfoutManual ? au.mfout : (au.ai ? 0.8 : 0);
 let au = { ...AU0 }, clipMixKey = '';
 const fxCache = new Map();
@@ -9189,7 +9190,8 @@ function applyVo(){   // (the name stays: everything that changes the sound call
   const lyVoiced = layers.filter(L => L.vol > 0 && lmedia[L.m] && lmedia[L.m].pcm);
   const speech = ttsClips.filter(c => c.pcm);
   const fxEv = sfxEvents(), musShots = edit.some(e => e.cs && e.cs.mus !== undefined && e.cs.mus !== 1);
-  const plain = !vo && !shots.length && !speech.length && !lyVoiced.length && au.mvol === 1 && !au.mfin && !musicOut() && !fxEv.length && !musShots;
+  const offs = (au.moff || []).filter(r => r[1] > r[0]);
+  const plain = !vo && !shots.length && !speech.length && !lyVoiced.length && au.mvol === 1 && !au.mfin && !musicOut() && !fxEv.length && !musShots && !offs.length;
   if(plain){ buf = baseBuf; normGain = baseNorm; return; }
   const B = baseBuf, sr = B.sampleRate, N = B.length, v = voPcm() || new Float32Array(0), vr = vo ? vo.sr : sr;
   // voice loudness: its speaking parts at about -14 dBFS
@@ -9223,8 +9225,8 @@ function applyVo(){   // (the name stays: everything that changes the sound call
   const fxa = new Float32Array(N);
   for(const ev of fxEv){ const y = sfxSynth(ev.kind, sr), a = Math.round((ev.kind === 'riser' ? ev.at - y.length/sr : ev.at)*sr); for(let i=0;i<y.length;i++){ const j = a + i; if(j >= 0 && j < N) fxa[j] += y[i]*au.sfxv; } }
   let mg = null;
-  if(musShots){ mg = new Float32Array(N); const k = Math.exp(-1/(0.12*sr)); let g = 1;
-    let tg = 1; for(let i=0;i<N;i++){ if(!(i & 255)){ const e = edit[segAt(i/sr)]; tg = e && e.cs && e.cs.mus !== undefined ? e.cs.mus : 1; } g = tg + (g - tg)*k; mg[i] = g; } }
+  if(musShots || offs.length){ mg = new Float32Array(N); const k = Math.exp(-1/((offs.length ? 0.02 : 0.12)*sr)); let g = 1;   // a part taken out: a quick 20 ms fade
+    let tg = 1; for(let i=0;i<N;i++){ if(!(i & 255)){ const t = i/sr, e = edit[segAt(t)]; tg = offs.some(r => t >= r[0] && t < r[1]) ? 0 : e && e.cs && e.cs.mus !== undefined ? e.cs.mus : 1; } g = tg + (g - tg)*k; mg[i] = g; } }
   let env = 1, lv = 0;
   for(let c=0;c<2;c++){ const src = B.getChannelData(Math.min(c, B.numberOfChannels-1)), d = mix.getChannelData(c); env = 1; lv = 0;
     for(let i=0;i<N;i++){
@@ -9885,7 +9887,28 @@ async function pickRecent(fp){
 listRecent();
 
 const aiPrice = () => ({ on: !!aiOn && !aiLocked, cost: aiCostOf('reel'), chat: aiCostOf('small'), balance: aiBal(), low: !!aiOn && !aiLocked && (IN_APP || planNow !== 'free') && !!aiCostOf('reel') && aiBal() !== null && aiBal() < aiCostOf('reel') && lowAsked !== reelIdNow() });
-root.__studio = { moveOff: (i) => { const e = edit[i]; if(!e || !e.ak || !e.ak.length || lockedSay(i)) return false; stopAll(); e.ak = []; e.cam = null; e.kf = keyframesFor(e); renderEDL(true); editGen++; redrawFrame(); notify('Camera move removed from shot ' + (i + 1) + '.'); return true; }, get layerSel(){ return lySel; }, layerTimes: () => { lyUI(); redrawFrame(); }, shotLock, get shotLocked(){ return !!(edit.length && edit[segAt(pos)] && edit[segAt(pos)].lock); }, get previewStats(){ return previewStats; }, aiPrice, askShort, askLow: () => aiGate(true), get songR(){ return song && song.r; }, get now(){ return playing ? Math.max(0, curTime()) : (pos || 0); }, get playing(){ return playing; }, get dur(){ return buf ? buf.duration : 0; }, get songName(){ return song && song.name ? song.name.replace(/\.[^.]+$/, '') : ''; }, get title(){ return reelTitle; }, get hook(){ return hookText; }, get capsOn(){ return capsOn; }, segAt, drawTimeline, state: () => stateOf(), get pos(){ return pos; }, get playing(){ return playing; }, kfSet, kfTarget: () => kfTarget(), kfSeek, uAt, emph: emphAt, get capLines(){ return capLines; }, get editGen(){ return editGen; }, get vo(){ return vo; }, get base(){ return { buf: baseBuf, norm: baseNorm }; }, get overlays(){ return overlays; }, setOverlays: setOverlaysFromNative, get bg(){ return { mode: bgMode, mask: !!bgMask, err: bgErr }; }, get faceHow(){ return sources.map(s => s.faceHow); }, seek: t => { pos = t; const i = segAt(t); return prepare(i, t).then(()=>drawFrame(t)); }, get talk(){ return talk; }, get audio(){ return buf; }, get kind(){ return kind; }, get section(){ return { start: secStart, len: buf ? buf.duration : 0, auto: sec.auto, whole: song ? song.buf.duration : 0, words: capWords }; }, get wakeLockHeld(){ return !!wakeLock; }, get layers(){ return layers; }, subjectPop, finishSet, brandSave, get brandLayers(){ return layers.filter(L => L.brand || L.finish).map(L => ({ kind: (lmedia[L.m] || {}).kind, role: L.role, finish: L.finish, t0: L.t0, t1: L.t1 })); }, loseGL: () => GL && GL.gl.getExtension('WEBGL_lose_context'), renderedLook, get capLines(){ return capLines; }, faceYOnScreen, get edit(){ return edit; }, setEdit: list => restoreEdit(list), get plan(){ return plan; }, sources, gl: !!GL, get beats(){ return beats; }, get beatAccents(){ return beatAccents; }, get drumHits(){ return drumHits; }, get parts(){ return songPartsRel; }, get mode(){ return mode; }, get recipe(){ return recipeNow().name; }, planNow: () => adaptPlan().map(x => +x.start.toFixed(2)), get beatInfo(){ return beatInfo; }, get ref(){ return refProfile; }, fingerprint: () => refProfile ? fingerprintOf(refProfile) : null, copyMatch, get grade(){ return GRADES[look]; },
+root.__studio = {
+  // split where the playhead is: a text, a photo (its second part goes on in its video), the song (into parts)
+  ovSplit: (i) => { const o = overlays[i], at = pos || 0, D = buf ? buf.duration : 0; if(!o) return false;
+    const a = o.all ? 0 : o.t0, b = o.all ? D : o.t1; if(at <= a + 0.1 || at >= b - 0.1){ notify('Move the playhead inside the text to split it.'); return false; }
+    const A = { ...o, all: false, t0: a, t1: at }, B = { ...o, all: false, t0: at, t1: b }; delete A.box; delete B.box;
+    overlays.splice(i, 1, A, B); ovSel = i + 1; renderOvList(); redrawFrame(); notify('Text split in two.'); return true; },
+  layerSplit: (i) => { const L = layers[i], at = pos || 0; if(!L) return false;
+    if(at <= L.t0 + 0.1 || at >= L.t1 - 0.1){ notify('Move the playhead inside the photo to split it.'); return false; }
+    const B = { ...JSON.parse(JSON.stringify({ ...L, _box: undefined, fc: undefined })), id: ++lySeq, t0: at, in: (L.in || 0) + (at - L.t0) };
+    L.t1 = at; layers.splice(i + 1, 0, B); lySel = i + 1; lyUI(); clipMixKey = ''; applyVo(); redrawFrame(); notify('Photo split in two.'); return true; },
+  get songCuts(){ return [...(au.mcut || [])]; }, get songOff(){ return (au.moff || []).map(r => [...r]); },
+  songSplit: () => { const at = +(pos || 0).toFixed(2), D = buf ? buf.duration : 0, c = au.mcut || [];
+    if(!song || at < 0.2 || at > D - 0.2 || c.some(x => Math.abs(x - at) < 0.2)){ notify('Move the playhead to where the song should be split.'); return false; }
+    const parts = [0, ...c, D], k = parts.findIndex((x, j) => j && at < x) - 1, off = (au.moff || []).some(r => Math.abs(r[0] - parts[k]) < 0.01);
+    // a part taken out stays out on both sides of the new cut
+    au = { ...au, mcut: [...c, at].sort((x, y) => x - y), moff: off ? [...(au.moff || []).filter(r => Math.abs(r[0] - parts[k]) >= 0.01), [parts[k], at], [at, parts[k + 1]]] : [...(au.moff || [])] };
+    applyVo(); redrawFrame(); notify('Song split. Right-click a part to take it out.'); return true; },
+  songPart: (k, out) => { const D = buf ? buf.duration : 0, parts = [0, ...(au.mcut || []), D]; if(k < 0 || k >= parts.length - 1) return false;
+    const a = parts[k], b = parts[k + 1], rest = (au.moff || []).filter(r => Math.abs(r[0] - a) >= 0.01);
+    au = { ...au, moff: out ? [...rest, [a, b]] : rest }; stopAll(); applyVo(); redrawFrame(); notify(out ? 'That part of the song is off.' : 'That part of the song is back.'); return true; },
+  songJoin: () => { au = { ...au, mcut: [], moff: [] }; applyVo(); redrawFrame(); notify('The song is whole again.'); return true; },
+  moveOff: (i) => { const e = edit[i]; if(!e || !e.ak || !e.ak.length || lockedSay(i)) return false; stopAll(); e.ak = []; e.cam = null; e.kf = keyframesFor(e); renderEDL(true); editGen++; redrawFrame(); notify('Camera move removed from shot ' + (i + 1) + '.'); return true; }, get layerSel(){ return lySel; }, layerTimes: () => { lyUI(); redrawFrame(); }, shotLock, get shotLocked(){ return !!(edit.length && edit[segAt(pos)] && edit[segAt(pos)].lock); }, get previewStats(){ return previewStats; }, aiPrice, askShort, askLow: () => aiGate(true), get songR(){ return song && song.r; }, get now(){ return playing ? Math.max(0, curTime()) : (pos || 0); }, get playing(){ return playing; }, get dur(){ return buf ? buf.duration : 0; }, get songName(){ return song && song.name ? song.name.replace(/\.[^.]+$/, '') : ''; }, get title(){ return reelTitle; }, get hook(){ return hookText; }, get capsOn(){ return capsOn; }, segAt, drawTimeline, state: () => stateOf(), get pos(){ return pos; }, get playing(){ return playing; }, kfSet, kfTarget: () => kfTarget(), kfSeek, uAt, emph: emphAt, get capLines(){ return capLines; }, get editGen(){ return editGen; }, get vo(){ return vo; }, get base(){ return { buf: baseBuf, norm: baseNorm }; }, get overlays(){ return overlays; }, setOverlays: setOverlaysFromNative, get bg(){ return { mode: bgMode, mask: !!bgMask, err: bgErr }; }, get faceHow(){ return sources.map(s => s.faceHow); }, seek: t => { pos = t; const i = segAt(t); return prepare(i, t).then(()=>drawFrame(t)); }, get talk(){ return talk; }, get audio(){ return buf; }, get kind(){ return kind; }, get section(){ return { start: secStart, len: buf ? buf.duration : 0, auto: sec.auto, whole: song ? song.buf.duration : 0, words: capWords }; }, get wakeLockHeld(){ return !!wakeLock; }, get layers(){ return layers; }, subjectPop, finishSet, brandSave, get brandLayers(){ return layers.filter(L => L.brand || L.finish).map(L => ({ kind: (lmedia[L.m] || {}).kind, role: L.role, finish: L.finish, t0: L.t0, t1: L.t1 })); }, loseGL: () => GL && GL.gl.getExtension('WEBGL_lose_context'), renderedLook, get capLines(){ return capLines; }, faceYOnScreen, get edit(){ return edit; }, setEdit: list => restoreEdit(list), get plan(){ return plan; }, sources, gl: !!GL, get beats(){ return beats; }, get beatAccents(){ return beatAccents; }, get drumHits(){ return drumHits; }, get parts(){ return songPartsRel; }, get mode(){ return mode; }, get recipe(){ return recipeNow().name; }, planNow: () => adaptPlan().map(x => +x.start.toFixed(2)), get beatInfo(){ return beatInfo; }, get ref(){ return refProfile; }, fingerprint: () => refProfile ? fingerprintOf(refProfile) : null, copyMatch, get grade(){ return GRADES[look]; },
   snap: histSnap, unsnap: snapRestore, upsell, changeGate, keepOldReel, askNotDone, aiRetry,
   // Make Reel waits for Shubix's plan and nothing is running (flow.ts): its next step is tried again, then it is said (Retry / Close)
   aiKick: () => { if(sources.some(s => !s.ai && !s.aiFailed && !s.removed)) aiRun(); else if(buf && sources.length && !recording){ paceMaybe(); directorMaybe(); } }, aiStalled: () => { dirFailedKey = dirKey(); aiDown(); }, cancelled: () => ({ song: songCancelled, clips: clipsStopped }), guard: on => tasks.setGuard(on ? flowGuard : null), projId: () => proj ? proj.id : '', saveNow, shotOp, shotMove: shotReorder, shotRoll, ovSelect: i => { ovSel = overlays[i] ? i : -1; renderOvList(); redraw(); }, ovRefresh: () => { renderOvList(); redraw(); }, get ovSel(){ return ovSel; }, shotCs, shotSet, shotSlip, shotTrim, shotRipple, shotReverse, addMark, clearMarks, setTlZoom, sfxAdd, sfxEvents, ensureMix, setLook: k => { const b = $('look').querySelector('[data-l="' + k + '"]'); if(b) b.click(); return look; }, get marks(){ return userMarks; }, autoExport, extractAudio, autoSound, storyRun, setPart: t => { remakeOk(); sec.start = Math.max(0, +t || 0); sec.auto = false; return useSection(); }, saveLast: () => lastVideo && saveFile(lastVideo, lastName || 'reel.mp4'),
