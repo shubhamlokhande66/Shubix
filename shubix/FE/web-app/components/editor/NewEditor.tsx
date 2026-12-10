@@ -5,7 +5,7 @@
  * bottom. The studio (engine.ts, views.ts) keeps doing the work underneath: this presses its controls and shows its
  * live parts (the picture, the timeline, a tool's controls, a shot's options), so every tool works as before.
  * Computers for now (1024 px and wider); phones keep the studio's editor until the phone boards are built. */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { GLYPH_PATHS } from "@shubix/ui-web";
 import { DOCK_CATEGORIES_DEF } from "@shubix/core/lib/editor-tools";
@@ -394,6 +394,17 @@ function KeepBar({ name, onX, onOk }: { name: string; onX: () => void; onOk: () 
   );
 }
 
+/** a phone tool's ✕ / ✓, as VN: at the very bottom, ✕ left, ✓ right, the tool's name between */
+function PhoneKeep({ name, onX, onOk }: { name: string; onX: () => void; onOk: () => void }) {
+  return (
+    <div className="flex h-[52px] flex-none items-center border-t border-foreground/8 px-1.5">
+      <button type="button" aria-label="Cancel: put it back" title="Cancel" onClick={onX} className="grid size-11 flex-none place-items-center rounded-[12px] active:bg-foreground/8"><Line d={I.close} size={22} /></button>
+      <b className="min-w-0 flex-1 truncate text-center text-[13px] font-bold text-muted">{name}</b>
+      <button type="button" aria-label="Done: keep it" title="Done" onClick={onOk} className="grid size-11 flex-none place-items-center rounded-[12px] text-accent active:bg-foreground/8"><Line d="M5 12.5l4.5 4.5L19 7.5" size={24} /></button>
+    </div>
+  );
+}
+
 function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" | "song" | "photo" }) {
   const [all, setAll] = useState(false);
   const [act, setAct] = useState("");
@@ -562,7 +573,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
     // a phone: the selected shot tapped again (views.ts): the same menu, over the shot
     const again = (e: Event) => {
       const d = (e as CustomEvent<{ x: number; y: number; k: number }>).detail, t = lanesOf(root)?.tAt?.(d.x) ?? (studioOf(root) as MenuApi | undefined)?.now ?? 0;
-      setM({ x: Math.max(8, Math.min(d.x - 150, innerWidth - 308)), y: Math.max(8, d.y - 84), hit: { kind: "shot", i: d.k }, replace: false, t, phone: true });
+      setM({ x: Math.max(8, Math.min(d.x - 165, innerWidth - 338)), y: Math.max(8, d.y - 92), hit: { kind: "shot", i: d.k }, replace: false, t, phone: true });
     };
     box.addEventListener("contextmenu", open); root.addEventListener("edx-shotmenu", again);
     return () => { box.removeEventListener("contextmenu", open); root.removeEventListener("edx-shotmenu", again); };
@@ -599,14 +610,15 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   const SplitRow = () => <button type="button" role="menuitem" className={row} onClick={split}><Line d={I.cut} size={16} />Split here<Key k="S" /></button>;
   const DupRow = () => <button type="button" role="menuitem" className={row} onClick={dup}><Line d="M8 8h11v11H8zM5 16V5h11" size={16} />Duplicate</button>;
   if (m.phone && m.hit.kind === "shot" && !m.replace) {
-    const cell = "flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[10px] text-[10.5px] font-bold text-white active:bg-white/10";
+    const cell = "flex h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[12px] text-[11px] font-bold text-[#1a1405] active:bg-black/10";
     return (
-      <div data-shotmenu="" role="menu" style={{ left: m.x, top: m.y }} className="fixed z-[90] flex w-[300px] gap-0.5 rounded-[14px] bg-[#1d1a24] p-1 shadow-[0_14px_36px_rgba(0,0,0,.5)]">
-        <button type="button" role="menuitem" className={cell} onClick={() => setM({ ...m, phone: false, replace: true, y: Math.max(8, m.y - 160) })}><Sign name="Media" size={17} />Replace</button>
-        <button type="button" role="menuitem" className={cell} onClick={() => tool("kf")}><Sign name="Motion" size={17} />Keyframe</button>
-        <button type="button" role="menuitem" className={cell} onClick={() => { setM(null); void into().then(() => st?.shotLock?.()); }}><Line d={locked ? "M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5z" : "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"} size={17} />{locked ? "Unlock" : "Lock"}</button>
-        <button type="button" role="menuitem" className={cell} onClick={() => tool("dup")}><Line d="M8 8h11v11H8zM5 16V5h11" size={17} />Duplicate</button>
-        <button type="button" role="menuitem" className={`${cell} !text-[#ff6b6b]`} onClick={() => tool("delete")}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={17} />Delete</button>
+      <div data-shotmenu="" role="menu" style={{ left: m.x, top: m.y }} className="fixed z-[90] flex w-[330px] gap-0.5 rounded-[18px] bg-accent p-1 shadow-[0_14px_36px_rgba(0,0,0,.45)]">
+        <button type="button" role="menuitem" className={cell} onClick={() => setM({ ...m, phone: false, replace: true, y: Math.max(8, m.y - 160) })}><Sign name="Media" size={20} />Replace</button>
+        <button type="button" role="menuitem" className={cell} onClick={() => tool("kf")}><Sign name="Motion" size={20} />Keyframe</button>
+        <button type="button" role="menuitem" className={cell} onClick={() => tool("curve")}><Sign name="Speed curve" size={20} />Curve</button>
+        <button type="button" role="menuitem" className={cell} onClick={() => { setM(null); void into().then(() => st?.shotLock?.()); }}><Line d={locked ? "M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5z" : "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"} size={20} />{locked ? "Unlock" : "Lock"}</button>
+        <button type="button" role="menuitem" className={cell} onClick={() => tool("dup")}><Line d="M8 8h11v11H8zM5 16V5h11" size={20} />Duplicate</button>
+        <button type="button" role="menuitem" className={cell} onClick={() => tool("delete")}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={20} />Delete</button>
       </div>
     );
   }
@@ -724,11 +736,11 @@ function PictureBar({ root }: { root: HTMLElement }) {
  * the top bar (✕, the Reel's name, its shape, Export), the picture, a row of controls, the tracks, and a bar of tools at
  * the bottom (a shot tapped: that shot's tools, ‹ goes back); every popup slides up from the bottom (the studio's own) */
 const PHONE_SHOT: [string, string, string][] = [
-  ["split", "Split", I.cut], ["sp", "Speed", "M12 21a8 8 0 1 1 0-16 8 8 0 0 1 0 16zM12 13l4-3M9 2h6"], ["vol", "Volume", "M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"],
-  ["tr", "Transition", "M4 6l7 6-7 6zM20 6l-7 6 7 6z"], ["fx", "Effect", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"],
+  ["trim", "Trim", "M4 4h16v16H4zM10 9l-3 3 3 3M14 9l3 3-3 3"], ["fx", "Effect", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"], ["split", "Split", I.cut], ["delete", "Delete", I.bin], ["sp", "Speed", "M12 21a8 8 0 1 1 0-16 8 8 0 0 1 0 16zM12 13l4-3M9 2h6"], ["vol", "Volume", "M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"],
+  ["tr", "Transition", "M4 6l7 6-7 6zM20 6l-7 6 7 6z"],
   ["other", "Moment", "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"], ["dup", "Copy", "M8 8h11v11H8zM5 16V5h11"], ["freeze", "Freeze", "M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7"],
   ["crop", "Crop", "M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"], ["adjust", "Adjust", "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"],
-  ["rev", "Reverse", "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4"], ["delete", "Delete", I.bin],
+  ["rev", "Reverse", "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4"],
 ];
 /** ✕ at the top of the editor (board 37's popup): the Reel is a draft already; Leave goes, Keep editing stays */
 function LeaveAsk({ root }: { root: HTMLElement }) {
@@ -783,35 +795,39 @@ function ExportFormat({ root }: { root: HTMLElement }) {
 function PhoneBar({ root, s }: { root: HTMLElement; s: EditorState }) {
   const [using, setUsing] = useState("");
   useEffect(() => { if (!s.sheet && !s.tool) setUsing(""); }, [s.sheet, s.tool]);
-  const item = "relative grid w-[58px] flex-none justify-items-center gap-1 rounded-[12px] py-1.5 text-[10px] font-bold disabled:opacity-30 aria-pressed:bg-gold aria-pressed:text-[#1a1405]";
+  // as VN: a big outline icon, its name in grey under it; the one in use in gold
+  const item = "group relative grid w-[62px] flex-none justify-items-center gap-1 rounded-[12px] py-1 text-foreground disabled:opacity-30 aria-pressed:text-accent [&>span]:text-[11px] [&>span]:font-semibold [&>span]:text-muted aria-pressed:[&>span]:text-accent";
   // the shot's tools: the studio's own phone bar (#clipbar), so its popups open as before
   const cb = (k: string) => { setUsing(k); root.dataset.edxUsing = k; if (!press(root, `#clipbar [data-cb="${k}"]`)) press(root, `#shottoolgrid [data-st="${k}"]`); };
   if (s.picked) {
     const shown = new Set(PHONE_SHOT.map(([k]) => k)), rest = s.shotTools.filter((t) => !shown.has(t.act) && t.act !== "extract");
     return (
       <>
-        <nav aria-label={s.shotTitle + " tools"} className="flex h-[64px] flex-none items-center gap-0.5 overflow-x-auto border-t border-foreground/8 px-1 [scrollbar-width:none]">
+        <nav aria-label={s.shotTitle + " tools"} className="flex h-[72px] flex-none items-center gap-0.5 overflow-x-auto border-t border-foreground/8 px-1 [scrollbar-width:none]">
           <button type="button" aria-label="Back to the tools" title="Back to the tools" onClick={() => press(root, '#clipbar [data-cb="close"]')} className="grid size-10 flex-none place-items-center rounded-[12px] bg-foreground/8"><Line d="M15 18l-6-6 6-6" size={18} /></button>
-          {/* every tool of the shot in this row (scroll it), as VN: the usual four, Delete fifth (no scroll to find it), then the rest; no More */}
-          {[...PHONE_SHOT.filter(([k]) => k !== "delete").slice(0, 4), ...PHONE_SHOT.filter(([k]) => k === "delete"), ...PHONE_SHOT.filter(([k]) => k !== "delete").slice(4)].map(([k, n, d]) => (
-            <button key={k} type="button" aria-pressed={using === k} onClick={() => cb(k)} disabled={s.shotTools.find((t) => t.act === k)?.off}
-              className={`${item} ${k === "delete" ? "text-danger" : ""}`}><Line d={d} size={19} /><span>{n}</span></button>
+          {/* every tool of the shot in this row (scroll it), as VN: Trim, Effect, Split, Delete, a line, then the rest; no More */}
+          {PHONE_SHOT.map(([k, n, d], i) => (
+            <Fragment key={k}>
+              {i === 4 && <i aria-hidden="true" className="mx-1 h-9 w-px flex-none bg-foreground/15" />}
+              <button type="button" aria-pressed={using === k} onClick={() => cb(k)} disabled={s.shotTools.find((t) => t.act === k)?.off}
+                className={item}><Line d={d} size={24} /><span>{n}</span></button>
+            </Fragment>
           ))}
           {rest.filter((t) => t.act !== "delete").map((t) => (
             <button key={t.act} type="button" aria-pressed={using === t.act} onClick={() => cb(t.act)} disabled={t.off}
-              className={item}><Sign name={t.name} size={19} /><span className="max-w-[56px] truncate">{t.name}</span></button>
+              className={item}><Sign name={t.name} size={24} /><span className="max-w-[58px] truncate">{t.name}</span></button>
           ))}
         </nav>
       </>
     );
   }
   return (
-    <nav aria-label="Editor tools" className="flex h-[64px] flex-none items-center gap-0.5 overflow-x-auto border-t border-foreground/8 px-1 [scrollbar-width:none]">
-      <button type="button" onClick={() => press(root, "#tbchat")} className={`${item} text-accent`}><Line d={I.ask} size={19} /><span>Ask Shubix</span></button>
+    <nav aria-label="Editor tools" className="flex h-[72px] flex-none items-center gap-0.5 overflow-x-auto border-t border-foreground/8 px-1 [scrollbar-width:none]">
+      <button type="button" onClick={() => press(root, "#tbchat")} className={`${item} !text-accent [&>span]:!text-accent`}><Line d={I.ask} size={24} /><span>Ask Shubix</span></button>
       {DOCK_CATEGORIES_DEF.map(([k, name, pro]) => (
         <button key={k} type="button" aria-pressed={s.tool === k} onClick={() => press(root, `#dock .tool[data-tool="${k}"]`)}
-          className={`${item} opacity-85 aria-pressed:bg-gold aria-pressed:text-[#1a1405] aria-pressed:opacity-100`}>
-          <Sign name={name} size={19} /><span>{name}</span>
+          className={item}>
+          <Sign name={name} size={24} /><span>{name}</span>
           {pro && <b className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px] py-px text-[7px] leading-[1.2] font-extrabold text-on-accent">PRO</b>}
         </button>
       ))}
@@ -826,8 +842,7 @@ function ShapePanel({ root, was, close }: { root: HTMLElement; was: string; clos
   const pick = (a: string) => { setOn(a); if (a !== shapeNow(root)) press(root, `#aspect [data-a="${a}"]`); };
   return (
     <>
-      <KeepBar name="Shape" onX={() => { if (shapeNow(root) !== was) press(root, `#aspect [data-a="${was}"]`); close(); }} onOk={close} />
-      <div role="radiogroup" aria-label="Shape" className="grid grid-cols-4 gap-2 overflow-y-auto pb-4">
+      <div role="radiogroup" aria-label="Shape" className="grid min-h-0 flex-1 grid-cols-4 content-start gap-2 overflow-y-auto px-3 pt-3 pb-3">
         {SHAPES.map(([a, sub]) => (
           <button key={a} type="button" role="radio" aria-checked={on === a} onClick={() => pick(a)}
             className="grid min-h-[54px] content-center justify-items-center gap-0.5 rounded-[12px] border border-foreground/12 bg-foreground/5 text-[13.5px] font-bold aria-checked:!border-accent aria-checked:!bg-accent/15 aria-checked:!text-accent">
@@ -835,6 +850,7 @@ function ShapePanel({ root, was, close }: { root: HTMLElement; was: string; clos
           </button>
         ))}
       </div>
+      <PhoneKeep name="Shape" onX={() => { if (shapeNow(root) !== was) press(root, `#aspect [data-a="${was}"]`); close(); }} onOk={close} />
     </>
   );
 }
@@ -854,21 +870,20 @@ function SpeedPanel({ root }: { root: HTMLElement }) {
   const [v, setV] = useState(was), [smooth, setSmooth] = useState((cs?.smooth ?? 0) > 0), [all, setAll] = useState(false);
   const orig = e ? (e.end - e.start) * was : 0, vr = useRef(was);
   const put = () => { const x = vr.current; st?.shotSet?.({ curve: { a: x, b: x, c: x, d: x, e: x } }); };
-  const tab = "h-9 flex-1 rounded-[11px] text-[12.5px] font-bold";
+  // as VN: underlined tabs (Regular / Curve), "Duration 2.1s → 4.2s" (the new one in gold), the speed in a gold pill over the slider
+  const tab = "relative h-9 flex-1 text-[14px] font-bold";
   return (
-    <div className="grid gap-3 pb-2">
-      <div className="flex gap-2">
-        <button type="button" aria-pressed="true" className={`${tab} border border-accent bg-accent/15 text-accent`}>Normal</button>
-        <button type="button" aria-pressed="false" className={`${tab} bg-foreground/8`} onClick={() => { root.dataset.edxUsing = "curve"; press(root, '#shottoolgrid [data-st="curve"]'); }}>Speed curve</button>
+    <div className="grid gap-3 pb-1">
+      <div className="flex">
+        <button type="button" aria-pressed="true" className={`${tab} text-foreground after:absolute after:bottom-0 after:left-1/2 after:h-[3px] after:w-5 after:-translate-x-1/2 after:rounded-full after:bg-foreground`}>Regular</button>
+        <button type="button" aria-pressed="false" className={`${tab} text-muted`} onClick={() => { root.dataset.edxUsing = "curve"; press(root, '#shottoolgrid [data-st="curve"]'); }}>Curve</button>
       </div>
-      <div className="text-center">
-        <b className="block font-[family-name:var(--font-display)] text-[26px] font-extrabold text-accent">{spTxt(v)}</b>
-        {orig > 0 && <small className="text-[11.5px] text-muted">This shot: {orig.toFixed(1)} s → {(orig / v).toFixed(1)} s</small>}
-      </div>
-      <div>
+      {orig > 0 && <p className="text-[13.5px] font-semibold">Duration {orig.toFixed(2)}s → <b className="text-accent">{(orig / v).toFixed(2)}s</b></p>}
+      <div className="relative pt-8">
+        <b className="absolute top-0 -translate-x-1/2 rounded-[7px] bg-accent px-2 py-0.5 text-[13px] font-extrabold text-on-accent" style={{ left: `${Math.min(91, Math.max(9, spPos(v)))}%` }}>{spTxt(v)}</b>
         <input type="range" min={0} max={100} step={0.5} value={spPos(v)} aria-label="Speed" className="w-full accent-[var(--accent)]"
           onChange={(ev) => { vr.current = spOf(+ev.target.value); setV(vr.current); }} onPointerUp={put} onKeyUp={put} onTouchEnd={put} />
-        <div className="relative mt-1 h-3.5 text-[10px] font-bold text-muted">{[0.25, 0.5, 1, 2, 4].map((x) => <span key={x} className="absolute -translate-x-1/2" style={{ left: `${spPos(x)}%` }}>{x}×</span>)}</div>
+        <div className="relative mt-1 h-3.5 text-[10.5px] font-semibold text-muted">{[0.25, 0.5, 1, 2, 4].map((x) => <span key={x} className="absolute -translate-x-1/2" style={{ left: `${spPos(x)}%` }}>{x}×</span>)}</div>
       </div>
       <label className="flex items-center gap-3 rounded-[14px] bg-foreground/6 px-3.5 py-3">
         <span className="min-w-0 flex-1"><b className="block text-[13px]">Smooth slow-mo</b><small className="text-[11px] text-muted">Makes new frames so slow shots don&apos;t stutter</small></span>
@@ -902,7 +917,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
   return (
     // 100dvh and the safe area: Safari's bars (top and the floating bottom one) never cover the tools
     <div className="fixed inset-x-0 top-0 z-[75] flex h-[100dvh] flex-col bg-background pb-[env(safe-area-inset-bottom)] text-foreground">
-      <header className="flex h-[52px] flex-none items-center gap-2 px-3">
+      <header hidden={shape !== null || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
         <button type="button" aria-haspopup="true" aria-expanded={shape !== null} onClick={() => { if (s.tool) toolKeep(root, false); setShape((v) => (v === null ? shapeNow(root) : v)); }} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold aria-expanded:bg-gold aria-expanded:text-[#1a1405]">{shapeNow(root)} ▾</button>
@@ -933,15 +948,15 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         <button type="button" aria-label="Full screen" title="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={15} /></button>
       </div>
       {shape !== null && !s.tool && !s.sheet ? (
-        <div className="flex h-[46%] flex-none flex-col gap-2 border-t border-foreground/8 px-3 pt-2.5">
+        <div className="flex h-[40%] flex-none flex-col border-t border-foreground/8">
           <ShapePanel root={root} was={shape} close={() => setShape(null)} />
         </div>
       ) : s.tool || s.sheet ? (
         // a tool or a shot's popup: under the play row (the picture and play stay in view), ✕ puts back, ✓ keeps
-        <div className="flex h-[46%] flex-none flex-col gap-2 border-t border-foreground/8 px-3 pt-2.5">
-          <KeepBar name={s.tool ? DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "" : (PHONE_SHOT.find(([k]) => k === root.dataset.edxUsing)?.[1] ?? s.shotTools.find((t) => t.act === root.dataset.edxUsing)?.name ?? s.shotTitle)}
+        <div className="flex h-[42%] flex-none flex-col border-t border-foreground/8">
+          <PhoneKeep name={s.tool ? DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "" : (PHONE_SHOT.find(([k]) => k === root.dataset.edxUsing)?.[1] ?? s.shotTools.find((t) => t.act === root.dataset.edxUsing)?.name ?? s.shotTitle)}
             onX={() => (s.tool ? toolKeep(root, false) : popKeep(root, s.sheet, false))} onOk={() => (s.tool ? toolKeep(root, true) : popKeep(root, s.sheet, true))} />
-          <div className="min-h-0 flex-1 overflow-y-auto pb-4 [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
+          <div className="order-first min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
             {s.tool ? <Panel root={root} s={s} /> : s.sheet === "shot" && root.dataset.edxUsing === "sp" ? <SpeedPanel root={root} /> : <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />}
           </div>
         </div>

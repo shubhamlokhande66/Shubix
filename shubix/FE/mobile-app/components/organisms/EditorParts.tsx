@@ -236,7 +236,7 @@ export function Timeline({ clips, selected, overlays, studioLayers = [], song, n
 }
 
 /** A row of tool tiles (the clip's tools, or the tools' row): the sign over the name; a plan's tool its plan's tag. */
-export function ToolRow({ items, on, onPress, onBack }: { items: { key: string; name: string; glyph?: string; icon?: IconName; accent?: boolean; tag?: string; danger?: boolean }[]; on?: string; onPress: (key: string) => void; onBack?: () => void }) {
+export function ToolRow({ items, on, onPress, onBack }: { items: { key: string; name: string; glyph?: string; icon?: IconName; accent?: boolean; tag?: string; danger?: boolean; gap?: boolean }[]; on?: string; onPress: (key: string) => void; onBack?: () => void }) {
   const words = useStudioText();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-center gap-0.5 px-1 py-1">
@@ -244,21 +244,23 @@ export function ToolRow({ items, on, onPress, onBack }: { items: { key: string; 
       {items.map((t) => {
         const lit = on === t.key;
         return (
-          <Pressable key={t.key} onPress={() => onPress(t.key)} accessibilityRole="button" accessibilityState={{ selected: lit }} className={`min-h-[54px] w-[62px] items-center justify-center gap-1 rounded-[12px] px-1 ${lit ? "bg-accent" : ""}`}>
-            {t.icon ? <Icon name={t.icon} size={19} color={lit ? "onAccent" : t.accent ? "accent" : "foreground"} /> : <Glyph name={t.glyph ?? t.name} size={19} color={lit ? "onAccent" : t.danger ? "danger" : "foreground"} />}
-            <Text numberOfLines={1} className={`text-[10px] font-bold ${lit ? "text-on-accent" : t.danger ? "text-danger" : t.accent ? "text-accent" : "text-foreground"}`}>{words(t.name)}</Text>
+          <View key={t.key} className="flex-row items-center">{t.gap ? <View className="mx-1 h-9 w-px bg-border" /> : null}
+          <Pressable onPress={() => onPress(t.key)} accessibilityRole="button" accessibilityState={{ selected: lit }} className="min-h-[60px] w-[64px] items-center justify-center gap-1 rounded-[12px] px-1 active:bg-surface-2">
+            {t.icon ? <Icon name={t.icon} size={24} color={lit || t.accent ? "accent" : "foreground"} /> : <Glyph name={t.glyph ?? t.name} size={24} color={lit || t.accent ? "accent" : "foreground"} />}
+            <Text numberOfLines={1} className={`text-[11px] font-semibold ${lit || t.accent ? "text-accent" : "text-muted"}`}>{words(t.name)}</Text>
             {t.tag ? <View className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px]"><Text className="text-[7px] font-extrabold text-on-accent">{t.tag}</Text></View> : null}
-          </Pressable>
+          </Pressable></View>
         );
       })}
     </ScrollView>
   );
 }
 /** a shot's bar on the phone (the website's PHONE_SHOT): these, then More with the rest */
-export const PHONE_SHOT: { key: string; name: string; glyph?: string; icon?: IconName; danger?: boolean }[] = [
-  { key: "split", name: "Split" }, { key: "sp", name: "Speed" }, { key: "vol", name: "Volume" }, { key: "tr", name: "Transition" }, { key: "fx", name: "Effect" },
+export const PHONE_SHOT: { key: string; name: string; glyph?: string; icon?: IconName; danger?: boolean; gap?: boolean }[] = [
+  { key: "trim", name: "Trim" }, { key: "fx", name: "Effect" }, { key: "split", name: "Split" }, { key: "delete", name: "Delete" },
+  { key: "sp", name: "Speed", gap: true }, { key: "vol", name: "Volume" }, { key: "tr", name: "Transition" },
   { key: "other", name: "Moment", glyph: "Other moment" }, { key: "dup", name: "Copy", glyph: "Duplicate" }, { key: "freeze", name: "Freeze" }, { key: "crop", name: "Crop" },
-  { key: "adjust", name: "Adjust" }, { key: "rev", name: "Reverse" }, { key: "delete", name: "Delete", danger: true }, { key: "more", name: "More", icon: "more" },
+  { key: "adjust", name: "Adjust" }, { key: "rev", name: "Reverse" }, { key: "more", name: "More", icon: "more" },
 ];
 /** More for this shot: the shot's other tools in a grid */
 export function MoreTools({ open, title, items, onPick, onClose }: { open: boolean; title: string; items: { key: string; name: string }[]; onPick: (key: string, name: string) => void; onClose: () => void }) {
@@ -283,17 +285,17 @@ export function MoreTools({ open, title, items, onPick, onClose }: { open: boole
   );
 }
 /** the selected shot tapped again (board BS-Phone 5, as the website's): a small menu over the timeline */
-export const SHOT_MENU: { key: string; name: string; danger?: boolean }[] = [{ key: "kf", name: "Keyframe" }, { key: "dup", name: "Duplicate" }, { key: "split", name: "Split" }, { key: "delete", name: "Delete", danger: true }];
+export const SHOT_MENU: { key: string; name: string; danger?: boolean }[] = [{ key: "kf", name: "Keyframe" }, { key: "curve", name: "Curve" }, { key: "dup", name: "Duplicate" }, { key: "split", name: "Split" }, { key: "delete", name: "Delete" }];
 /** the selected shot tapped again (board BS-Phone 21, as the website's): a dark row of icons over the timeline */
 export function ShotMenu({ open, onPick, onClose }: { open: boolean; onPick: (key: string, name: string) => void; onClose: () => void }) {
   const words = useStudioText();
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable className="flex-1 justify-end" onPress={onClose} accessibilityLabel={words("Close")}>
-        <View className="mb-[40%] flex-row gap-0.5 self-center rounded-[14px] bg-[#1d1a24] p-1" style={{ width: 280, elevation: 12 }}>
+        <View className="mb-[40%] flex-row gap-0.5 self-center rounded-[18px] bg-accent p-1" style={{ width: 320, elevation: 12 }}>
           {SHOT_MENU.map((t) => (
-            <Pressable key={t.key} accessibilityRole="menuitem" onPress={() => onPick(t.key, t.name)} className="h-[54px] flex-1 items-center justify-center gap-1 rounded-[10px] active:bg-white/10">
-              <Glyph name={t.key === "kf" ? "Motion" : t.name} size={17} color={t.danger ? "#ff6b6b" : "#ffffff"} /><Text className={`text-[10.5px] font-bold ${t.danger ? "text-[#ff6b6b]" : "text-white"}`}>{words(t.name)}</Text>
+            <Pressable key={t.key} accessibilityRole="menuitem" onPress={() => onPick(t.key, t.name)} className="h-[58px] flex-1 items-center justify-center gap-1 rounded-[12px] active:bg-black/10">
+              <Glyph name={t.key === "kf" ? "Motion" : t.key === "curve" ? "Speed curve" : t.name} size={20} color="#1a1405" /><Text className="text-[11px] font-bold text-[#1a1405]">{words(t.name)}</Text>
             </Pressable>
           ))}
         </View>
@@ -310,14 +312,17 @@ export function ToolSheet({ tool, onCancel, onKeep, children }: { tool: { key: s
   const words = useStudioText();
   if (!tool) return null;
   return (
-    <View className="flex-1 gap-2 border-t border-border px-3 pt-2.5">
-      <View className="flex-row items-center gap-2">
-        <Sq icon="close" label={words("Cancel: put it back")} size={32} onPress={onCancel} />
-        <Text numberOfLines={1} className="min-w-0 flex-1 text-center text-[13.5px] font-bold text-foreground">{words(tool.name)}</Text>
-        <Sq icon="check" label={words("Done: keep it")} size={32} gold onPress={onKeep} />
+    // as VN: the tool's content, then ✕ (left) · its name · ✓ (right) at the very bottom
+    <View className="flex-1 border-t border-border">
+      <ScrollView className="flex-1" contentContainerClassName="gap-3 px-3 pt-3 pb-3" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {PANEL_NOTE[tool.key] ? <Text className="text-[12px] leading-[17px] text-muted">{words(PANEL_NOTE[tool.key])}</Text> : null}
+        {children}
+      </ScrollView>
+      <View className="h-[52px] flex-row items-center border-t border-border px-1.5">
+        <Pressable onPress={onCancel} accessibilityRole="button" accessibilityLabel={words("Cancel: put it back")} className="h-11 w-11 items-center justify-center rounded-[12px] active:bg-surface-2"><Icon name="close" size={22} color="foreground" /></Pressable>
+        <Text numberOfLines={1} className="min-w-0 flex-1 text-center text-[13px] font-bold text-muted">{words(tool.name)}</Text>
+        <Pressable onPress={onKeep} accessibilityRole="button" accessibilityLabel={words("Done: keep it")} className="h-11 w-11 items-center justify-center rounded-[12px] active:bg-surface-2"><Icon name="check" size={24} color="accent" /></Pressable>
       </View>
-      {PANEL_NOTE[tool.key] ? <Text className="text-[12px] leading-[17px] text-muted">{words(PANEL_NOTE[tool.key])}</Text> : null}
-      <ScrollView className="flex-1" contentContainerClassName="gap-3 pb-4" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
     </View>
   );
 }

@@ -178,12 +178,10 @@ const SP_LO = 0.25, SP_HI = 4;
 const spPos = (v: number) => (Math.log(Math.min(SP_HI, Math.max(SP_LO, v)) / SP_LO) / Math.log(SP_HI / SP_LO)) * 100;
 const spOf = (x: number) => { const v = SP_LO * Math.pow(SP_HI / SP_LO, x / 100); return Math.abs(v - 1) < 0.04 ? 1 : Math.round(v * 20) / 20; };
 const spTxt = (v: number) => (v < 1 ? v.toFixed(2).replace(/0$/, "") : v.toFixed(1).replace(/\.0$/, "")) + "×";
-/** a shot's row (as the website's phone editor and VN): every tool of the shot, the usual four, Delete fifth, then the rest; no More */
+/** a shot's row, as VN (and the website's phone editor): Trim, Effect, Split, Delete, a line, the rest of the shot's tools; no More */
 const SHOT_ROW = [
-  ...PHONE_SHOT.filter((t) => t.key !== "more" && t.key !== "delete").slice(0, 4),
-  ...PHONE_SHOT.filter((t) => t.key === "delete"),
-  ...PHONE_SHOT.filter((t) => t.key !== "more" && t.key !== "delete").slice(4),
-  ...SHOT_TOOLS.filter((t) => !PHONE_SHOT.some((x) => x.key === t.key) && t.key !== "extract" && t.key !== "delete").map((t) => ({ key: t.key, name: t.name, glyph: t.name })),
+  ...PHONE_SHOT.filter((t) => t.key !== "more"),
+  ...SHOT_TOOLS.filter((t) => !PHONE_SHOT.some((x) => x.key === t.key) && t.key !== "extract").map((t, i) => ({ key: t.key, name: t.name, glyph: t.name, gap: i === 0 })),
 ];
 
 export default function EditorScreen() {
@@ -944,14 +942,12 @@ export default function EditorScreen() {
       // one slider 0.25× … 4×, Smooth slow-mo, Apply to all shots
       case "sp": { const sp = clip?.speed ?? 1, orig = clip ? Math.max(0, clip.end - clip.start) : 0, tab = "h-9 flex-1 items-center justify-center rounded-[11px]";
         return <View className="gap-3">
-        <View className="flex-row gap-2">
-          <View className={`${tab} border border-accent bg-accent/15`}><Text className="text-[12.5px] font-bold text-accent">{words("Normal")}</Text></View>
-          <Pressable accessibilityRole="button" onPress={() => setTool({ key: "curve", name: "Speed curve" })} className={`${tab} bg-surface-2`}><Text className="text-[12.5px] font-bold text-foreground">{words("Speed curve")}</Text></Pressable>
+        {/* as VN: underlined tabs, "Duration 2.10s → 4.20s" (the new one in gold), the speed on the slider */}
+        <View className="flex-row">
+          <View className={tab}><Text className="text-[14px] font-bold text-foreground">{words("Regular")}</Text><View className="absolute bottom-0 h-[3px] w-5 rounded-full bg-foreground" /></View>
+          <Pressable accessibilityRole="button" onPress={() => setTool({ key: "curve", name: "Speed curve" })} className={tab}><Text className="text-[14px] font-bold text-muted">{words("Curve")}</Text></Pressable>
         </View>
-        <View className="items-center">
-          <Text className="text-[26px] font-extrabold text-accent">{spTxt(sp)}</Text>
-          {orig > 0 ? <Text className="text-[11.5px] text-muted">{words("This shot: {a} s → {b} s", { a: orig.toFixed(1), b: (orig / sp).toFixed(1) })}</Text> : null}
-        </View>
+        {orig > 0 ? <Text className="text-[13.5px] font-semibold text-foreground">{words("Duration")} {orig.toFixed(2)}s → <Text className="text-accent">{(orig / sp).toFixed(2)}s</Text></Text> : null}
         <Slider key={`sp${selected}`} label={words("Speed")} value={spPos(sp)} min={0} max={100} step={0.5} format={(x) => spTxt(spOf(x))} onDone={(x) => patch({ speed: spOf(x), speedRamp: undefined })} />
         <View className="h-3.5">{[0.25, 0.5, 1, 2, 4].map((x) => <Text key={x} className="absolute -ml-2 text-[10px] font-bold text-muted" style={{ left: `${spPos(x)}%` }}>{x}×</Text>)}</View>
         {p.studio ? <View className="flex-row items-center gap-3 rounded-[14px] bg-surface-2 px-3.5 py-3">
@@ -1165,16 +1161,16 @@ export default function EditorScreen() {
           <Text className="text-[12px] font-semibold text-accent">{words("See plans")}</Text>
         </Pressable>
       )}
-      <StudioBar title={p.title} shape={p.settings?.aspect ?? "9:16"} onShape={() => setTool({ key: "shape", name: "Shape" })} onBack={() => setLeaving(true)} onExport={() => { if (chatBusy) return tell(words("Shubix is changing your Reel. You can export when it's done."), "info"); if (!videoEngine.ready) return tell(words("Export needs the Shubix app (Expo Go has no video engine). Your Reel is saved on this phone."), "info"); setPlaying(false); setExporting(p);
+      {!tool && <StudioBar title={p.title} shape={p.settings?.aspect ?? "9:16"} onShape={() => setTool({ key: "shape", name: "Shape" })} onBack={() => setLeaving(true)} onExport={() => { if (chatBusy) return tell(words("Shubix is changing your Reel. You can export when it's done."), "info"); if (!videoEngine.ready) return tell(words("Export needs the Shubix app (Expo Go has no video engine). Your Reel is saved on this phone."), "info"); setPlaying(false); setExporting(p);
         // the creator's changes after Shubix made it (this editor's Undo steps): Admin's "Kept as Shubix made it"
-        void mobileApi.reelLog(p.id, { step: "export", msg: `Export started · ${p.clips.length} shots`, data: { changes: undo.current.length, opened: made !== "1", platform: "android", shots: p.clips.length } }).catch(() => undefined); }} />
+        void mobileApi.reelLog(p.id, { step: "export", msg: `Export started · ${p.clips.length} shots`, data: { changes: undo.current.length, opened: made !== "1", platform: "android", shots: p.clips.length } }).catch(() => undefined); }} />}
       {/* the picture, as big as the space allows; the play row; then a tool opened (✕ / ✓) or the timeline and the tools */}
       <View style={tool ? { flex: 1, minHeight: 0 } : { height: "50%" }} className="justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
           <Preview look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} /></Preview>
       </View>
       <Transport onCover={() => void saveCover()} canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
       {tool ? (
-        <View style={{ height: "46%" }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
+        <View style={{ height: "42%" }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
       ) : (<>
         <ScrollView style={{ flex: 1, minHeight: 0 }} className="border-t border-border" contentContainerClassName="pb-3" showsVerticalScrollIndicator={false}>
           <Timeline clips={clips} selected={selected} overlays={p.overlays} studioLayers={studioLayers} onLayer={(index) => { setStudioLayerIndex(index); setTool({ key: "layers", name: "Layers" }); }} song={p.audioName} now={now} playing={playing} onSelect={(i) => { if (picked && i === selected) return setShotMenu(true); go(i); setPicked(true); }} onSeek={seek} onTrim={trimTimelineClip} onMove={moveTimelineClip} onAddClip={() => void addClips()} onText={() => setTool({ key: "text", name: "Text" })} onVoice={() => use("voice", "Voice")} onMusic={() => setTool({ key: "music", name: "Music" })} />
