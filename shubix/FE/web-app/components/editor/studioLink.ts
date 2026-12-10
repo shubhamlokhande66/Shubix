@@ -21,11 +21,13 @@ type Studio = { playing?: boolean; now?: number; dur?: number };
 export const studioOf = (root: HTMLElement) => (root as HTMLElement & { __studio?: Studio }).__studio;
 
 /** press one of the studio's own controls (one the studio turned off is turned on for this press) */
-export function press(root: HTMLElement, selector: string) {
+/** clicks one of the studio's own controls; false when it is not there */
+export function press(root: HTMLElement, selector: string): boolean {
   const el = root.querySelector<HTMLElement>(selector);
-  if (!el) return;
+  if (!el) return false;
   if (el instanceof HTMLButtonElement && el.disabled) el.disabled = false;
   el.click();
+  return true;
 }
 
 const txt = (root: HTMLElement, sel: string) => root.querySelector(sel)?.textContent?.trim() ?? "";

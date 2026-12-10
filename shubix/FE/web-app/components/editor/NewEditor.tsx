@@ -686,6 +686,114 @@ function PictureBar({ root }: { root: HTMLElement }) {
   );
 }
 
+/* ---------------- the phone editor (Beat Sync phone boards 17-21): the same for the app and the website on a phone ----
+ * the top bar (✕, the Reel's name, its shape, Export), the picture, a row of controls, the tracks, and a bar of tools at
+ * the bottom (a shot tapped: that shot's tools, ‹ goes back); every popup slides up from the bottom (the studio's own) */
+const PHONE_SHOT: [string, string, string][] = [
+  ["split", "Split", I.cut], ["sp", "Speed", "M12 21a8 8 0 1 1 0-16 8 8 0 0 1 0 16zM12 13l4-3M9 2h6"], ["vol", "Volume", "M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"],
+  ["tr", "Transition", "M4 6l7 6-7 6zM20 6l-7 6 7 6z"], ["fx", "Effect", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"],
+  ["other", "Moment", "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"], ["dup", "Copy", "M8 8h11v11H8zM5 16V5h11"], ["freeze", "Freeze", "M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7"],
+  ["crop", "Crop", "M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"], ["adjust", "Adjust", "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"],
+  ["rev", "Reverse", "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4"], ["delete", "Delete", I.bin],
+];
+function PhoneBar({ root, s }: { root: HTMLElement; s: EditorState }) {
+  const [more, setMore] = useState(false);
+  const item = "relative grid w-[58px] flex-none justify-items-center gap-1 rounded-[12px] py-1.5 text-[10px] font-bold disabled:opacity-30";
+  // the shot's tools: the studio's own phone bar (#clipbar), so its popups open as before
+  const cb = (k: string) => { setMore(false); if (!press(root, `#clipbar [data-cb="${k}"]`)) press(root, `#shottoolgrid [data-st="${k}"]`); };
+  if (s.picked) {
+    const shown = new Set(PHONE_SHOT.map(([k]) => k)), rest = s.shotTools.filter((t) => !shown.has(t.act) && t.act !== "extract");
+    return (
+      <>
+        <nav aria-label={s.shotTitle + " tools"} className="flex h-[64px] flex-none items-center gap-0.5 overflow-x-auto border-t border-foreground/8 px-1 [scrollbar-width:none]">
+          <button type="button" aria-label="Back to the tools" onClick={() => press(root, '#clipbar [data-cb="close"]')} className="grid size-10 flex-none place-items-center rounded-[12px] bg-foreground/8"><Line d="M15 18l-6-6 6-6" size={18} /></button>
+          {PHONE_SHOT.map(([k, n, d]) => (
+            <button key={k} type="button" onClick={() => cb(k)} disabled={s.shotTools.find((t) => t.act === k)?.off}
+              className={`${item} ${k === "delete" ? "text-danger" : ""}`}><Line d={d} size={19} /><span>{n}</span></button>
+          ))}
+          <button type="button" onClick={() => setMore(true)} className={item}><Line d="M5 12h.01M12 12h.01M19 12h.01" size={19} /><span>More</span></button>
+        </nav>
+        {more && (
+          <div className="fixed inset-0 z-[88] flex flex-col justify-end bg-black/40" onClick={() => setMore(false)}>
+            <div role="dialog" aria-label="More for this shot" onClick={(e) => e.stopPropagation()} className="max-h-[60vh] overflow-y-auto rounded-t-[20px] bg-background p-4 pb-6">
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-foreground/20" />
+              <h3 className="m-0 mb-3 font-display text-[15px] font-extrabold">More for {s.shotTitle}</h3>
+              <div className="grid grid-cols-4 gap-2">
+                {rest.map((t) => (
+                  <button key={t.act} type="button" disabled={t.off} onClick={() => cb(t.act)}
+                    className="grid min-h-[64px] place-items-center gap-1 rounded-[12px] bg-foreground/6 p-2 text-[11px] font-bold disabled:opacity-30"><Sign name={t.name} size={18} /><span className="text-center leading-tight">{t.name}</span></button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
+  return (
+    <nav aria-label="Editor tools" className="flex h-[64px] flex-none items-center gap-0.5 overflow-x-auto border-t border-foreground/8 px-1 [scrollbar-width:none]">
+      <button type="button" onClick={() => press(root, "#tbchat")} className={`${item} text-accent`}><Line d={I.ask} size={19} /><span>Ask Shubix</span></button>
+      {DOCK_CATEGORIES_DEF.map(([k, name, pro]) => (
+        <button key={k} type="button" aria-pressed={s.tool === k} onClick={() => press(root, `#dock .tool[data-tool="${k}"]`)}
+          className={`${item} opacity-85 aria-pressed:bg-accent/14 aria-pressed:text-accent aria-pressed:opacity-100`}>
+          <Sign name={name} size={19} /><span>{name}</span>
+          {pro && <b className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px] py-px text-[7px] leading-[1.2] font-extrabold text-on-accent">PRO</b>}
+        </button>
+      ))}
+    </nav>
+  );
+}
+function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
+  return (
+    <div className="fixed inset-0 z-[75] flex flex-col bg-background text-foreground">
+      <header className="flex h-[52px] flex-none items-center gap-2 px-3">
+        <button type="button" aria-label="Close the editor" onClick={() => press(root, "#tbback")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
+        <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
+        <button type="button" onClick={() => press(root, "#tbaspbtn")} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold">{root.querySelector("#tbaspbtn")?.textContent?.trim().replace(/\s*▾?$/, "") || "Original"} ▾</button>
+        <button type="button" onClick={() => press(root, "#topexport")} className="h-8 flex-none rounded-[11px] bg-gold px-3.5 text-[13px] font-extrabold text-[#1a1405]">Export</button>
+      </header>
+      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5">
+        <div className="relative h-full max-h-full">
+          <Live root={root} sel="#s3 .pvbox, .pvbox" className="h-full"
+            add="!relative !m-0 !grid !h-full !w-auto !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!h-full [&_canvas#out]:!w-auto [&_canvas#out]:!rounded-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
+          <span className="pointer-events-none absolute left-2 top-2 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{s.look}</span>
+          <button type="button" onClick={() => press(root, "#tbchat")} className="absolute bottom-2 right-2 z-[4] h-7 whitespace-nowrap rounded-[10px] bg-gold px-2.5 text-[11.5px] font-extrabold text-[#1a1405]">✦ Chat with Shubix</button>
+        </div>
+      </div>
+      <div className="flex h-11 flex-none items-center gap-1 px-3">
+        <Clock root={root} />
+        <span className="flex-1" />
+        <button type="button" aria-label="Previous shot" onClick={() => press(root, "#pshot")} className={ICON_BTN}><Line d={I.prev} size={15} /></button>
+        <button type="button" aria-label={s.playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
+          {s.playing ? <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>}
+        </button>
+        <button type="button" aria-label="Next shot" onClick={() => press(root, "#nshot")} className={ICON_BTN}><Line d={I.next} size={15} /></button>
+        <span className="flex-1" />
+        <button type="button" aria-label="Undo" disabled={!s.canUndo} onClick={() => press(root, "#undo")} className={ICON_BTN}><Line d={I.undo} size={15} /></button>
+        <button type="button" aria-label="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} size={15} /></button>
+        <button type="button" aria-label="Full screen" onClick={() => press(root, "#pvfull")} className={ICON_BTN}><Line d={I.full} size={15} /></button>
+      </div>
+      <div className="h-[34%] min-h-[180px] flex-none overflow-y-auto overflow-x-hidden border-t border-foreground/8">
+        <Live root={root} sel="#timelinecard .lanesbox, .lanesbox" add="!m-0 !border-0 !bg-transparent !p-0" className="min-w-0" />
+      </div>
+      <PhoneBar root={root} s={s} />
+      <PictureBar root={root} />
+      {s.tool && (
+        // a tool: slides up from the bottom over the tracks (the computer's panel inside); Done keeps what was tried
+        <div className="fixed inset-x-0 bottom-0 z-[80] flex max-h-[58vh] flex-col rounded-t-[20px] border-t border-foreground/10 bg-background shadow-[0_-18px_40px_rgba(0,0,0,.35)] [animation:sheetUp_.22s_ease-out]">
+          <div className="mx-auto mt-2 h-1 w-10 flex-none rounded-full bg-foreground/20" />
+          <div className="flex flex-none items-center gap-2 px-4 pt-2">
+            <h3 className="m-0 flex-1 font-display text-[16px] font-extrabold">{DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1]}</h3>
+            <button type="button" onClick={() => { if (!press(root, "#pdone")) press(root, `#dock .tool[data-tool="${s.tool}"]`); }}
+              className="h-8 rounded-[10px] bg-gold px-3.5 text-[13px] font-extrabold text-[#1a1405]">Done</button>
+          </div>
+          <div className="min-h-0 overflow-y-auto [&>section]:!border-0 [&>section]:!pt-2 [&>section]:!pb-6 [&>section>h4]:!hidden"><Panel root={root} s={s} /></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Space play / pause, S split, Del delete (the Shortcuts card), on whatever is chosen */
 function useEditKeys(root: HTMLElement, on: boolean) {
   useEffect(() => {
@@ -738,7 +846,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     if (!s.editing && !entered.current && !s.editLocked) { entered.current = true; press(root, "#fedit"); return; }
     if (s.editing && !s.tool && !opened.current) { opened.current = true; press(root, '#dock .tool[data-tool="media"]'); }
   }, [root, wide, s.made, s.editing, s.tool, s.editLocked]);
-  const on = wide && s.made && s.editing;
+  const on = wide && s.made && s.editing, phoneOn = !wide && s.made && s.editing;
   // what was last clicked on the timeline: the song or a photo show their settings on the right (a shot: its own)
   const [pick, setPick] = useState<"" | "song" | "photo">("");
   useEffect(() => {
@@ -767,10 +875,18 @@ export function NewEditor({ root }: { root: HTMLElement }) {
   // element whose inside it sets as HTML)
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
-    if (!on) return;
+    if (!on && !phoneOn) return;
     const d = document.createElement("div"); d.dataset.neweditor = ""; root.append(d); setHost(d);
     return () => { d.remove(); setHost(null); };
-  }, [root, on]);
+  }, [root, on, phoneOn]);
+  // a phone: the studio's popups (tool sheets, the shot's) slide up over the phone editor; its own clip bar is ours here
+  useLayoutEffect(() => {
+    if (!phoneOn) return;
+    const c = ["[&_#clipbar]:!hidden", "[&_#s3]:![transform:none]", "before:!hidden", "[&_#panels]:!hidden"];   // (a transform there would keep the tool sheets under the editor; their own z is over it)
+    root.classList.add(...c);
+    return () => root.classList.remove(...c);
+  }, [root, phoneOn]);
+  if (phoneOn && host) return createPortal(<PhoneEditor root={root} s={s} />, host);
   if (!on || !host) return null;
   return createPortal(
     <Shell>

@@ -519,7 +519,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const g = lanes.getContext("2d")!; g.clearRect(0, 0, W, H);
     // the new editor on a computer (.edx): the Beat Sync boards' colours (texts violet, the song green, the voice cyan,
     // the chosen shot in gold with its handles, each shot's length on it); the old editor keeps its own
-    const ex = root.classList.contains("edx") && matchMedia("(min-width: 1024px)").matches, exLight = document.documentElement.dataset.theme === "light";
+    const ex = root.classList.contains("edx") && (matchMedia("(min-width: 1024px)").matches || root.classList.contains("editing")), exLight = document.documentElement.dataset.theme === "light";
     const EXC = { gold: exLight ? "#8f600c" : "#ebc66e", text: "rgba(139,108,255,.42)", textLine: "rgba(139,108,255,.75)", textInk: exLight ? "#3f2f9e" : "#e6deff",
       song: "rgba(46,230,176,.16)", songLine: "rgba(46,230,176,.45)", songBars: exLight ? "rgba(21,128,61,.55)" : "rgba(46,230,176,.55)", songInk: exLight ? "#14532d" : "#9ff3d8",
       voice: "rgba(47,214,240,.2)", voiceLine: "rgba(47,214,240,.55)", voiceBars: "rgba(47,214,240,.75)" };
