@@ -5,7 +5,7 @@
  * bottom. The studio (engine.ts, views.ts) keeps doing the work underneath: this presses its controls and shows its
  * live parts (the picture, the timeline, a tool's controls, a shot's options), so every tool works as before.
  * Computers for now (1024 px and wider); phones keep the studio's editor until the phone boards are built. */
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { GLYPH_PATHS } from "@shubix/ui-web";
 import { DOCK_CATEGORIES_DEF } from "@shubix/core/lib/editor-tools";
@@ -266,7 +266,7 @@ function Stage({ root, s }: { root: HTMLElement; s: EditorState }) {
  * (Speed, Volume, Transition, Effect, Filters, Adjust; the open one gold), that tool's options under them (the studio's
  * own, without their popup's heading), and "All tools for this shot" */
 const FIRST = ["sp", "vol", "tr", "fx", "filters", "adjust"];
-const SHEET_BARE = "!static !inset-auto !m-0 !flex !h-auto !min-h-0 !max-h-none !w-full !max-w-none ![transform:none] !flex-col !gap-3 !rounded-none !border-0 !bg-transparent !p-0 !shadow-none !animate-none [&_.ss-head]:!hidden [&_.ssh]:!hidden [&_.ctpoph]:!hidden [&_.sheetDescription]:!hidden [&_.sslab]:!hidden [&_.ctrow]:!hidden [&_.sheetFooter]:!hidden [&_.ss-body]:!overflow-visible [&_.ss-body]:!p-0 [&_.ctpopb]:!p-0 [&_.ctbody]:!flex [&_.ctbody]:!flex-col [&_.ctbody]:!gap-2.5 [&_.ctbody]:!p-0 [&_.cslide]:!grid [&_.cslide]:!grid-cols-[1fr_auto] [&_.cslide]:!items-center [&_.cslide]:!gap-x-2 [&_.cslide]:!gap-y-2 [&_.cslide]:!rounded-[12px] [&_.cslide]:!bg-foreground/5 [&_.cslide]:!p-3 [&_.cslide>span]:!text-[13px] [&_.cslide>span]:!font-bold [&_.cslide>output]:!col-start-2 [&_.cslide>output]:!row-start-1 [&_.cslide>output]:!text-[12px] [&_.cslide>output]:!font-bold [&_.cslide>output]:!text-muted [&_.cslide>input]:!col-span-2 [&_.cslide>input]:!w-full [&_.cnote]:!text-[12px] [&_.cnote]:!leading-[1.45] [&_.cnote]:!text-muted [&_.sstiles]:!grid [&_.sstiles]:!grid-cols-4 [&_.sstiles]:!gap-1.5 [&_.sstile]:!h-auto [&_.sstile]:!min-w-0 [&_.sstile]:!flex-col [&_.sstile]:!items-stretch [&_.sstile]:!gap-1 [&_.sstile]:!rounded-[10px] [&_.sstile]:!p-1 [&_.sstile]:!whitespace-normal [&_.sstimg]:!aspect-square [&_.sstimg]:!h-auto [&_.sstimg]:!w-full [&_.sstimg]:!rounded-[7px] [&_.sstt]:!line-clamp-2 [&_.sstt]:!text-center [&_.sstt]:!text-[10px] [&_.sstt]:!font-bold [&_.sstt]:!leading-tight [&_.sstile>svg]:!hidden [&_.sstile[aria-pressed=true]]:!outline-2 [&_.sstile[aria-pressed=true]]:!outline-accent [&_.sstile[aria-pressed=true]]:!outline-offset-1 [&_.sstile[aria-pressed=true]]:!bg-accent/15 [&_button[aria-pressed=true]:not(.sstile)]:!border-accent [&_button[aria-pressed=true]:not(.sstile)]:!bg-gold [&_button[aria-pressed=true]:not(.sstile)]:!text-[#1a1405] [&_.chip.on]:!bg-gold [&_.chip.on]:!text-[#1a1405] [&_.cb.on]:!text-accent";
+const SHEET_BARE = "before:!hidden [&_.ss-rs]:!hidden !static !inset-auto !m-0 !flex !h-auto !min-h-0 !max-h-none !w-full !max-w-none ![transform:none] !flex-col !gap-3 !rounded-none !border-0 !bg-transparent !p-0 !shadow-none !animate-none [&_.ss-head]:!hidden [&_.ssh]:!hidden [&_.ctpoph]:!hidden [&_.sheetDescription]:!hidden [&_.sslab]:!hidden [&_.ctrow]:!hidden [&_.sheetFooter]:!hidden [&_.ss-body]:!overflow-visible [&_.ss-body]:!p-0 [&_.ctpopb]:!p-0 [&_.ctbody]:!flex [&_.ctbody]:!flex-col [&_.ctbody]:!gap-2.5 [&_.ctbody]:!p-0 [&_.cslide]:!grid [&_.cslide]:!grid-cols-[1fr_auto] [&_.cslide]:!items-center [&_.cslide]:!gap-x-2 [&_.cslide]:!gap-y-2 [&_.cslide]:!rounded-[12px] [&_.cslide]:!bg-foreground/5 [&_.cslide]:!p-3 [&_.cslide>span]:!text-[13px] [&_.cslide>span]:!font-bold [&_.cslide>output]:!col-start-2 [&_.cslide>output]:!row-start-1 [&_.cslide>output]:!text-[12px] [&_.cslide>output]:!font-bold [&_.cslide>output]:!text-muted [&_.cslide>input]:!col-span-2 [&_.cslide>input]:!w-full [&_.cnote]:!text-[12px] [&_.cnote]:!leading-[1.45] [&_.cnote]:!text-muted [&_.sstiles]:!grid [&_.sstiles]:!grid-cols-4 [&_.sstiles]:!gap-1.5 [&_.sstile]:!h-auto [&_.sstile]:!min-w-0 [&_.sstile]:!flex-col [&_.sstile]:!items-stretch [&_.sstile]:!gap-1 [&_.sstile]:!rounded-[10px] [&_.sstile]:!p-1 [&_.sstile]:!whitespace-normal [&_.sstimg]:!aspect-square [&_.sstimg]:!h-auto [&_.sstimg]:!w-full [&_.sstimg]:!rounded-[7px] [&_.sstt]:!line-clamp-2 [&_.sstt]:!text-center [&_.sstt]:!text-[10px] [&_.sstt]:!font-bold [&_.sstt]:!leading-tight [&_.sstile>svg]:!hidden [&_.sstile[aria-pressed=true]]:!outline-2 [&_.sstile[aria-pressed=true]]:!outline-accent [&_.sstile[aria-pressed=true]]:!outline-offset-1 [&_.sstile[aria-pressed=true]]:!bg-accent/15 [&_button[aria-pressed=true]:not(.sstile)]:!border-accent [&_button[aria-pressed=true]:not(.sstile)]:!bg-gold [&_button[aria-pressed=true]:not(.sstile)]:!text-[#1a1405] [&_.chip.on]:!bg-gold [&_.chip.on]:!text-[#1a1405] [&_.cb.on]:!text-accent";
 /** one of the studio's sliders, drawn as the boards draw them (name and value on a line, the slider under) */
 function StudioRange({ root, id, name, show }: { root: HTMLElement; id: string; name: string; show: (v: number) => string }) {
   const el = root.querySelector<HTMLInputElement>("#" + id), [v, setV] = useState(() => +(el?.value ?? 0));
@@ -896,7 +896,7 @@ function SpeedPanel({ root }: { root: HTMLElement }) {
         <b className="absolute top-0 -translate-x-1/2 rounded-[7px] bg-accent px-2 py-0.5 text-[13px] font-extrabold text-on-accent" style={{ left: `${Math.min(91, Math.max(9, spPos(v)))}%` }}>{spTxt(v)}</b>
         <input type="range" min={0} max={100} step={0.5} value={spPos(v)} aria-label="Speed" className="w-full accent-[var(--accent)]"
           onChange={(ev) => { vr.current = spOf(+ev.target.value); setV(vr.current); }} onPointerUp={put} onKeyUp={put} onTouchEnd={put} />
-        <div className="relative mt-1 h-3.5 text-[10.5px] font-semibold text-muted">{[0.25, 0.5, 1, 2, 4].map((x) => <span key={x} className="absolute -translate-x-1/2" style={{ left: `${spPos(x)}%` }}>{x}×</span>)}</div>
+        <div className="relative mt-1 h-3.5 text-[10.5px] font-semibold text-muted">{[0.25, 0.5, 1, 2, 4].map((x, i) => <span key={x} className={`absolute ${i === 0 ? "" : i === 4 ? "-translate-x-full" : "-translate-x-1/2"}`} style={{ left: `${spPos(x)}%` }}>{x}×</span>)}</div>
       </div>
       <label className="flex items-center gap-3 rounded-[14px] bg-foreground/6 px-3.5 py-3">
         <span className="min-w-0 flex-1"><b className="block text-[13px]">Smooth slow-mo</b><small className="text-[11px] text-muted">Makes new frames so slow shots don&apos;t stutter</small></span>
@@ -908,7 +908,28 @@ function SpeedPanel({ root }: { root: HTMLElement }) {
   );
 }
 
+/** board 18, the editor the first time: three tips over it (pinch the timeline, tap a shot, tap +), once; Got it closes them */
+const TIPS_KEY = "shubix-edtips";
+function PhoneTips({ box }: { box: RefObject<HTMLDivElement | null> }) {
+  const [on, setOn] = useState(() => { try { return !localStorage.getItem(TIPS_KEY); } catch { return false; } });
+  const [r, setR] = useState<DOMRect | null>(null);
+  useLayoutEffect(() => { if (on && box.current) setR(box.current.getBoundingClientRect()); }, [on, box]);
+  if (!on || !r) return null;
+  const done = () => { try { localStorage.setItem(TIPS_KEY, "1"); } catch { /* private mode */ } setOn(false); };
+  const note = "absolute z-[2] max-w-[230px] rounded-[12px] bg-gold px-3 py-2 text-[12.5px] leading-[1.3] text-[#1a1405] shadow-[0_8px_24px_rgba(0,0,0,.45)]";
+  return (
+    <div role="dialog" aria-label="How the editor works" className="fixed inset-0 z-[90] bg-black/70" onClick={done}>
+      <button type="button" onClick={done} className="absolute left-1/2 h-12 -translate-x-1/2 -translate-y-1/2 rounded-[14px] bg-gold px-12 text-[16px] font-extrabold text-[#1a1405] shadow-[0_10px_30px_rgba(0,0,0,.5)]" style={{ top: r.top / 2 }}>Got it</button>
+      <div className={note} style={{ top: r.top - 6, right: 14, transform: "translateY(-100%)" }}><b className="block text-[13px]">Pinch the timeline</b>to zoom in for small cuts</div>
+      <div className={note} style={{ top: r.top + 44, left: "50%", transform: "translateX(-40%)" }}><b className="block text-[13px]">Tap a shot to edit it</b>Tap it again for Replace, Keyframe, Lock, Duplicate, Delete</div>
+      <span className="absolute w-[30px] rounded-[10px] border-2 border-dashed border-accent" style={{ top: r.top + 4, left: 6, height: Math.min(r.height - 8, 190) }} />
+      <div className={note} style={{ bottom: 80, left: 12 }}><b className="block text-[13px]">Tap + to add more</b>Clips, photos, text, music or sounds</div>
+    </div>
+  );
+}
+
 function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
+  const tl = useRef<HTMLDivElement>(null);
   // the shape button: its choices open where the tools do (the studio's own menu is in its old top bar, under this page)
   const [shape, setShape] = useState<string | null>(null), speed = useSpeed(root);
   useEffect(() => { if (s.tool || s.sheet) { setShape(null); if (speed.sp) speed.done(true); } }, [s.tool, s.sheet]); // eslint-disable-line react-hooks/exhaustive-deps   // (another tool opened: the shape stays as it is)
@@ -934,7 +955,7 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
         <button type="button" aria-haspopup="true" aria-expanded={shape !== null} onClick={() => { if (s.tool) toolKeep(root, false); setShape((v) => (v === null ? shapeNow(root) : v)); }} className="h-8 flex-none rounded-[10px] bg-foreground/8 px-2.5 text-[12px] font-bold aria-expanded:bg-gold aria-expanded:text-[#1a1405]">{shapeNow(root)} ▾</button>
-        <button type="button" aria-label="Export" title="Export" onClick={() => press(root, "#topexport")} className="grid size-9 flex-none place-items-center rounded-[11px] bg-gold text-[#1a1405]"><Line d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" size={18} /></button>
+        <button type="button" onClick={() => press(root, "#topexport")} className="h-9 flex-none rounded-[11px] bg-gold px-3.5 text-[13.5px] font-extrabold text-[#1a1405]">Export</button>
       </header>
       <div ref={stage} className={`relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${shape !== null || speed.sp || s.tool || s.sheet ? "min-h-0 flex-1" : "h-1/2 flex-none"}`}>{/* as VN: the picture has half the screen; a tool open: the room left */}
         <div className="relative" style={fit ? { width: fit[0], height: fit[1] } : { height: "100%", aspectRatio: "9 / 16" }}>
@@ -975,15 +996,21 @@ function PhoneEditor({ root, s }: { root: HTMLElement; s: EditorState }) {
           <PhoneKeep name={s.tool ? DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "" : (PHONE_SHOT.find(([k]) => k === root.dataset.edxUsing)?.[1] ?? s.shotTools.find((t) => t.act === root.dataset.edxUsing)?.name ?? s.shotTitle)}
             onX={() => (s.tool ? toolKeep(root, false) : popKeep(root, s.sheet, false))} onOk={() => (s.tool ? toolKeep(root, true) : popKeep(root, s.sheet, true))} />
           <div className="order-first min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 [&>section]:!border-0 [&>section]:!p-0 [&>section>h4]:!hidden">
-            {s.tool ? <Panel root={root} s={s} /> : <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />}
+            {s.tool ? <Panel root={root} s={s} /> : <div className="flex flex-col gap-3">
+              {s.sheet === "shot" && root.dataset.edxUsing === "fx" && <EffectTabs root={root} />}
+              <Live key={s.sheet} root={root} sel={s.sheet === "shot" ? "#shotsheet" : "#ctpop"} className="flex flex-col" add={SHEET_BARE} />
+              {s.sheet === "tool" && root.dataset.edxUsing === "vol" && <VolumeExtras root={root} />}
+              {s.sheet === "shot" && root.dataset.edxUsing === "fx" && <p className="m-0 text-[12px] leading-[1.45] text-muted">On the beat: the effect hits on the song&apos;s beats in this shot.</p>}
+            </div>}
           </div>
         </div>
       ) : (
         <>
-          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t border-foreground/8">{/* as tall as its tracks, scrolls when the screen is short: the song is never under the tools */}
+          <div ref={tl} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t border-foreground/8">{/* as tall as its tracks, scrolls when the screen is short: the song is never under the tools */}
             <Live root={root} sel="#timelinecard .lanesbox, .lanesbox" add="!m-0 !border-0 !bg-transparent !p-0" className="min-w-0" />
           </div>
           <PhoneBar root={root} s={s} />
+          <PhoneTips box={tl} />
         </>
       )}
       <PictureBar root={root} />
