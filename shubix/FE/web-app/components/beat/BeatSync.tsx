@@ -220,7 +220,8 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
   const pickLen = (l: string) => press(root, `#slen [data-l="${l}"]`);
   const setCustom = (v: number) => { const inp = root.querySelector<HTMLInputElement>("#slenc"); if (!inp) return; inp.disabled = false; inp.value = String(v); inp.dispatchEvent(new Event("change", { bubbles: true })); poke(); };
   const dropIn = s.drop != null && s.partLen > 0 && s.drop >= s.partStart && s.drop <= s.partStart + s.partLen;
-  const next = <button type="button" className={X.BTN(ready ? "gold" : "off", "lg")} disabled={!ready} onClick={() => press(root, "#fchnext")}>Next: your clips</button>;
+  const back = s.clips.total > 0;   // back on the song after adding clips (board Desk-6)
+  const next = <button type="button" className={X.BTN(ready ? "gold" : "off", "lg")} disabled={!ready} onClick={() => press(root, "#fchnext")}>{back ? "Back to your clips" : "Next: your clips"}</button>;
   const nudgeOff = s.partLen <= 0 || s.partLen >= s.whole;
   return (
     <Screen title="Beat Reel" heading="Your song" onBack={() => press(root, "#fback")} step={0} credits={s.ai.balance}
@@ -236,6 +237,7 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
             <small className={X.ADD_SMALL}>{s.song === "reading" && fromVideo ? "Only the sound is used. The video is not added to your clips. When it is done, Shubix finds its beats and the best part, like any song." : "An MP3, M4A or WAV song file."}</small>
             <span className={X.TAG}>✦ Shubix AI finds its beats and the best part</span>
           </button>
+          {s.song === "reading" && fromVideo && <p className={X.MUTED_SM + " text-center"}>The song is ready in a moment.</p>}
           <button type="button" className={X.ROW} onClick={() => { setFromVideo(true); press(root, "#mpick"); }}>
             <span className={X.VID} aria-hidden="true">{Ic.play}</span>
             <span className={X.ROW_TEXT}><b>Use the song from a video</b><small className={X.ROW_SMALL}>A Reel you saved, a WhatsApp video: only its sound is used</small></span><span aria-hidden="true">›</span>
@@ -248,7 +250,7 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
           <div className={X.SONG_HD}><span className={X.DISC} aria-hidden="true" /><div className={X.SONG_HD_TEXT}><b className={X.SONG_HD_B}>{s.songName}</b><small className={X.SONG_HD_SMALL}>{[s.bpm && `${s.bpm} BPM`, s.songLength].filter(Boolean).join(" · ")}</small></div><button type="button" className={X.LINK} onClick={() => press(root, "#mpick")}>Change</button></div>
           {s.auto && s.clips.seconds > 0 ? (
             // back after adding clips (board Desk-6): Auto fitted the song to them
-            <AiStrip title="Shubix AI fitted the song to your clips" sub={`Your clips are ${Math.round(s.partLen)} s, so the song plays ${Math.round(s.partLen)} s${dropIn ? ", with the drop inside" : ""}`} />
+            <AiStrip title="Shubix AI fitted the song to your clips" sub={`Your clips are ${Math.round(s.partLen)} s, so the song plays ${Math.round(s.partLen)} s${dropIn ? ", with the drop inside" : ""}. Add clips and it follows.`} />
           ) : <AiStrip title="Shubix AI picked the best part" sub={[s.bpm && `${s.bpm} BPM`, s.beats && `${s.beats} beats`, dropIn ? `the drop at ${clock(s.drop!)} goes on your best moment` : `from ${clock(s.partStart)}`].filter(Boolean).join(" · ")} />}
           <SongWave root={root} s={s} playing={playing} poke={poke} />
           <div className={X.TM}>
@@ -267,15 +269,25 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
             {[["15", "15 s"], ["30", "30 s"], ["60", "1 min"], ["c", "Custom"]].map(([l, t]) => { const on = !s.auto && s.len === l; return <button key={l} type="button" disabled={s.auto} aria-pressed={on} className={X.LEN(on)} onClick={() => pickLen(l)}>{t}</button>; })}
           </div>
           {!s.auto && s.len === "c" && <label className={X.CUSTOM}>Length <input type="number" inputMode="numeric" min={5} max={180} step={1} className={X.CUSTOM_IN} defaultValue={s.custom} onChange={(e) => { const v = +e.currentTarget.value; if (v >= 5 && v <= 180) setCustom(v); }} /> seconds</label>}
-          <p className={X.MUTED_SM}>{s.auto ? "Switch Auto off to pick 15 s, 30 s, 1 min or your own length." : "Drag on the waveform to choose the part yourself."}</p>
+          <p className={X.MUTED_SM}>{s.auto ? (back ? "Add or remove clips and the song follows. Drag End to set it yourself (Auto turns off)." : "Switch Auto off to pick 15 s, 30 s, 1 min or your own length.") : "Drag on the waveform to choose the part yourself."}</p>
         </div>
       )}
     </Screen>
   );
 }
 
+/** files dropped on the clips box: given to the studio's own picker (#vfile), as if browsed; only what its tab takes */
+function dropFiles(root: HTMLElement, files: File[]) {
+  const input = root.querySelector<HTMLInputElement>("#vfile"); if (!input || !files.length) return;
+  const takes = (f: File) => input.accept.split(",").some((a) => { a = a.trim().toLowerCase(); return a.endsWith("/*") ? f.type.startsWith(a.slice(0, -1)) : a.startsWith(".") ? f.name.toLowerCase().endsWith(a) : f.type === a; });
+  const ok = files.filter(takes); if (!ok.length) return;
+  const dt = new DataTransfer(); ok.forEach((f) => dt.items.add(f)); input.files = dt.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
 function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElement; s: StudioSnapshot; how: MakeHow; setHow: (h: MakeHow) => void; chat: boolean; setChat: (p: ChatPlace | null) => void }) {
   const has = s.clips.total > 0;
+  const [drag, setDrag] = useState(0);
   const tab = s.media;   // (the studio's own tab: Photos makes it a Photo Reel, the same screens)
   const pickTab = (t: typeof tab) => { if (t !== tab) press(root, `#ftabs [data-ft="${t}"]`); };
   const what = tab === "photos" ? { add: "Add your photos", more: "+ Add more" } : tab === "mix" ? { add: "Add your videos and photos", more: "+ Add more" } : { add: "Add your videos", more: "+ Add more" };
@@ -310,12 +322,18 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
       <div className={X.TABS} role="group" aria-label="Videos, photos or both">
         {(["videos", "photos", "mix"] as const).map((t) => <button key={t} type="button" aria-pressed={tab === t} className={X.TAB(tab === t)} onClick={() => pickTab(t)}>{t === "mix" ? "Mix" : t[0].toUpperCase() + t.slice(1)}</button>)}
       </div>
-      <div className={X.CLIPS(has)}>
+      {/* drag videos in from the computer (board Desk-2/3): the box lights up, then they go to the studio's own picker */}
+      <div className={X.CLIPS(has) + (drag ? " outline-2 outline-dashed outline-accent bg-accent/[0.06]" : "")}
+        onDragOver={(e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag(e.dataTransfer.items.length || 1); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(0); }}
+        onDrop={(e) => { e.preventDefault(); setDrag(0); dropFiles(root, [...e.dataTransfer.files]); }}>
+        {drag > 0 && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-[inherit] bg-black/55 text-[17px] font-extrabold text-accent">Drop to add {plural(drag, tab === "photos" ? "photo" : "video")}</div>}
         <Live root={root} id="clips" className={X.CLIP_CARDS} />
         <button type="button" className={X.ADDCLIP(has)} onClick={() => press(root, "#addv")}>
-          {has ? what.more : <><span className={X.ADDIC}>+</span><b className={X.ADD_B}>{what.add}</b><small className={X.ADD_SMALL}>Pick them in the order they should play.</small><span className={X.TAG}>{tab === "photos" ? "✦ Shubix AI moves each photo to the beat" : "✦ Shubix AI finds the best moment in each"}</span></>}
+          {has ? what.more : <><span className={X.ADDIC}>+</span><b className={X.ADD_B}>{what.add}</b><small className={X.ADD_SMALL}><span className="max-lg:hidden">Drag your {tab === "photos" ? "photos" : "videos"} here or browse your computer. </span>Pick them in the order they should play.</small><span className={X.TAG}>{tab === "photos" ? "✦ Shubix AI moves each photo on the beat" : "✦ Shubix AI finds the best moment in each"}</span></>}
         </button>
       </div>
+      {has && s.clips.total > 1 && <p className={X.MUTED_SM}>{s.clips.ready} of {s.clips.total} read{s.partLen > 0 ? ` · Reel of about ${Math.round(s.partLen)} s` : ""}{s.clips.bad ? ` · ${s.clips.bad} can't read` : ""}</p>}
       <div className={X.PHONE}>{ai}</div>
       {has && <div className={X.PHONE + " " + X.OPTS}>{reelBox(true)}{howBox(false)}</div>}
     </Screen>
@@ -338,7 +356,12 @@ function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; 
   const acts = m.acts.map((a, i) => ({ ...a, i })).filter((a) => !/discard/i.test(a.label));
   const cancel = acts.find((a) => /stop/i.test(a.label));
   const buttons = (desk: boolean) => <div className={X.MK_ACTS(desk)}>{acts.map((a) => <button key={a.i} type="button" className={X.BTN(/stop/i.test(a.label) ? "ghost" : "gold", "lg")} disabled={a.off} onClick={() => actBtn(a.i)}>{/stop/i.test(a.label) ? "Cancel" : a.label}</button>)}</div>;
-  const note = m.credit || (how === "ai" ? "Keep Shubix open and the screen on. If it fails, no credits are used." : "Free edit · no credits used · made on this device, no internet needed.");
+  // (board Desk-7/8 on a computer: the tab; board Phone-4: the app and the screen)
+  const desk = typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
+  const spent = how === "ai" && steps.findIndex(([id]) => id === "ai") >= 0 && running >= steps.findIndex(([id]) => id === "ai");
+  const note = how === "ai"
+    ? (spent ? `${m.credit ? m.credit + ". " : ""}If Shubix fails, the credits come back; if you stop, they do not.` : desk ? "Keep this tab open. If it fails, no credits are used." : "Keep Shubix open and the screen on. If it fails, no credits are used.")
+    : `Free edit · no credits used · made on this ${desk ? "computer" : "device"}, no internet needed.`;
   const tips = (
     <div className={X.TIPS}><p className={X.EYEBROW}>While you wait</p>
       <div className={X.TIP} key={tip}><b>{MAKING_TIPS[tip][0]}</b> {MAKING_TIPS[tip][1]}</div>
@@ -359,7 +382,7 @@ function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; 
           return (
             <li key={id} className={X.STAGE(st)}>
               <span className={X.STAGE_MK(st)} aria-hidden="true">{ok ? "✓" : ""}</span>
-              {now ? <div className={X.STNOW}><b>{words}</b>{t.detail && <small className={X.STNOW_SMALL}>{t.detail}</small>}{t.p !== null && <span className={X.STNOW_BAR}><i className={X.STNOW_FILL} style={{ width: `${Math.round((t.p ?? 0) * 100)}%` }} /></span>}</div> : <span>{words}</span>}
+              {now ? <div className={X.STNOW}><b>{words}</b>{id === "ai" && how === "ai" && <small className={X.STNOW_SMALL + " " + X.GOLD}>Credits are used from here</small>}{t.detail && <small className={X.STNOW_SMALL}>{t.detail}</small>}{t.p !== null && <span className={X.STNOW_BAR}><i className={X.STNOW_FILL} style={{ width: `${Math.round((t.p ?? 0) * 100)}%` }} /></span>}</div> : <span>{words}{id === "ai" && how === "ai" && !ok && <small className={X.STNOW_SMALL + " block"}>Credits are used from here</small>}</span>}
             </li>
           );
         })}
@@ -387,7 +410,9 @@ export function BeatSync({ root }: { root: HTMLElement }) {
   const onSteps = s.on && !s.making.on;
   useEffect(() => {
     if (!onSteps) return;
-    const off = () => toast.info(BEAT_MESSAGES["no-internet"].text);
+    const off = () => toast.info(s.step === "choose" || s.step === "adjust"
+      ? (s.song === "reading" ? "No internet. Taking the song from the video goes on: it happens on this device." : "No internet. Shubix AI needs the internet to make the Reel; you can still add your song and clips.")
+      : BEAT_MESSAGES["no-internet"].text);
     window.addEventListener("offline", off);
     return () => window.removeEventListener("offline", off);
   }, [onSteps]);

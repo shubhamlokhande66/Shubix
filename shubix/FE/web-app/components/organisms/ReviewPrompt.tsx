@@ -139,7 +139,7 @@ export function ReviewPrompt() {
               <span className="font-normal text-muted">We may show it on our Home page with your first name.</span>
             </label>
             <label className="flex flex-col gap-1 text-[12.5px] font-bold">
-              What should we improve?
+              What should we make better?
               <TextArea value={improvement} onChange={(e) => setImprovement(e.target.value)} maxLength={1000} rows={3} placeholder="Anything that was slow, missing or confusing" />
               <span className="font-normal text-muted">Only our team reads this.</span>
             </label>

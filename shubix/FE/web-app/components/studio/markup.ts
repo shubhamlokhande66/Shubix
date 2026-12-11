@@ -690,7 +690,7 @@ export const STUDIO_HTML = `
   <header class="${BX.TOP}"><span class="w-2" aria-hidden="true"></span><h2 id="fexph" class="${BX.TITLE} m-0! tracking-normal!">Exporting</h2></header>
   <div class="flex flex-1 flex-col gap-3.5 px-4 pb-4">
     <div class="${BX.MK_RING} mx-auto mt-5 size-[200px]!" id="fexpring" style="--p:0"><div class="${BX.MK_IN} size-[176px]!"><i class="${BX.MK_SCENE}"></i><i class="${BX.MK_SCAN}"></i><b class="${BX.MK_PCT} text-[40px]!" id="fexppct">0%</b></div></div>
-    <div class="grid gap-1 text-center"><h2 class="${DONE_H}">Shubix is exporting your Reel</h2><p class="${BX.MUTED}">This may take a few moments. Please keep this screen open.</p></div>
+    <div class="grid gap-1 text-center"><h2 class="${DONE_H}">Shubix is exporting your Reel</h2><p class="${BX.MUTED} lg:hidden">This may take a few moments. Please keep this screen open.</p><p class="${BX.MUTED} max-lg:hidden">This may take a few moments. Please keep this tab open.</p></div>
     <p class="${BX.BADGE} mx-auto my-0 empty:hidden" id="fexpinfo"></p>
     <div class="flex items-center gap-3 rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-card)] px-3 py-2.5"><span class="${BX.BEATS} h-5 w-9" aria-hidden="true">${[1, 2, 3, 4, 5].map((n) => `<i class="${BX.BEAT(n)}"></i>`).join("")}</span><p class="${BX.MUTED} flex-1 text-[12.5px]!">Written straight to your phone, any length: nothing is lost if it takes a while.</p></div>
     <ul class="faiList fanList" id="fexplist" hidden><li data-at="0.02">${IC.scan}<span>Preparing clips</span></li><li data-at="0.3">${IC.spark}<span>Applying effects</span></li><li data-at="0.85">${IC.image}<span>Rendering video</span></li><li data-at="1">${IC.music}<span>Finalizing audio</span></li></ul>

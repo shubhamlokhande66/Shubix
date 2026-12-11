@@ -879,7 +879,7 @@ export default function EditorScreen() {
       case "bg": return <Seg k="bg" items={BGS} box="bgmode" attr="data-b" />;
       case "captions": return <View className="gap-3">
         {/* board 33: Auto captions, the caption styles, the language */}
-        <SwitchRow title="Auto captions" sub="From the words in your song or clips" on={captionSettings.enabled} onToggle={() => void setStudioCaptions(!captionSettings.enabled)} />
+        <SwitchRow title="Auto captions" sub="From the voice in your clips" on={captionSettings.enabled} onToggle={() => void setStudioCaptions(!captionSettings.enabled)} />
         <Tiles items={[["pop", "Word pop", "WOW"], ["clean", "Clean", "Aa"], ["box", "Box", "Aa"], ["karaoke", "Karaoke", "la la"]].map(([k, n, t]) => ({ k, label: n, top: t }))} on={captionSettings.style} onPick={(style) => {
           setCaptionSettings((old) => ({ ...old, style })); void engine.tool("captionStyle", { style }).catch((e) => tell(errorMessage(e), "danger"));
         }} />
@@ -1072,6 +1072,7 @@ export default function EditorScreen() {
           <Tiles items={shown.map((x) => ({ k: x.id, label: x.id === "hard" || x.id === "none" ? "None" : x.n, img: shotPic, none: x.id === "hard" || x.id === "none" }))} on={cur} onPick={set} />
           <Pressable onPress={() => { setClips(clips.map((c, k) => (tr && k === 0 ? c : { ...c, ...(tr ? { transition: cur } : { effect: cur }) }))); void studioStyleAll(tr ? "transition" : "effect", cur); tell(words("Applied to all shots"), "success"); }}
             className="items-center py-1"><Text className="text-[12.5px] font-bold text-accent">{words("Apply to all shots")}</Text></Pressable>
+          {!tr && <Text className="text-center text-[11.5px] text-muted">{words("On the beat: the effect hits on the song's beats in this shot.")}</Text>}
         </View>;
       }
       case "adjust": return <View className="gap-2">{p.studio && <FineTune key={`a${selected}`} fields={ADJUST_FINE} patch={studioPatch} />}<Choices items={["Reset colour", "Brighten", "More contrast", "Warm cinematic", "Vivid colour", "Matte film"]} onPick={(v) => {

@@ -1929,6 +1929,7 @@ async function readVideo(src){
       window.__shubixReport && window.__shubixReport('clip', 'Clip not readable at "' + stage + '": ' + String(e && e.message || e).slice(0, 160) + ' · ' + (f.type || 'no type') + ' · .' + String(src.name || '').split('.').pop().toLowerCase(),
         JSON.stringify({ size: f.size, dur: src.dur, w: src.w, h: src.h, ready: v && v.readyState, net: v && v.networkState, mediaError: me ? me.code + ' ' + (me.message || '') : null, webcodecs: typeof VideoDecoder !== 'undefined' })); }catch(x){}
     dd.textContent = src.edFail === 'limit' && src.edErr ? src.edErr : src.edFail === 'broken' ? 'This file looks damaged or incomplete (a copy that did not finish?). Copy it again from your phone and add it.' : src.edFail === 'signin' ? 'This camera format needs converting: sign in and add it again.' : src.edFail === 'offline' ? 'This format needs converting: connect to the internet and add it again.' : src.edFail === 'big' ? 'This camera format is too big to convert online: save it as MP4 (H.264) and add it again.' : 'This video\'s format cannot be opened here. Save it as MP4 (H.264) and add it again, or remove it with ×.'; dd.dataset.st = 'bad';
+    { const t = document.createElement('b'); t.className = 'block text-danger'; t.textContent = "Couldn't read this video"; dd.prepend(t); }   // (board Desk-3: the card says so first)
     card.style.borderColor = 'var(--drop)'; card.dataset.bad = '1';
   }finally{ clearTimeout(slow); }
 }
@@ -3017,7 +3018,7 @@ function aiLog(text, rep){
 function chatProposal(pd){
   chatClearWait();
   const rep = planData(pd.slots, pd.story, pd.changed), box = reportBox(rep), go = document.createElement('button');
-  go.type = 'button'; go.className = `${Button.primary} repgo`; go.textContent = 'Generate Reel';
+  go.type = 'button'; go.className = `${Button.primary} repgo`; go.textContent = edit.length ? 'Change my Reel' : 'Generate Reel';   // (board 36: a Reel made already is changed)
   go.addEventListener('click', () => chatGenerate(go), SIG);
   box.appendChild(go); $('chatlog').appendChild(box); $('chatlog').scrollTop = $('chatlog').scrollHeight;
   chatMsgs.push({ at: Date.now(), who: 'ai', text: 'Plan ready: ' + (pd.story || plan.length + ' shots'), rep });

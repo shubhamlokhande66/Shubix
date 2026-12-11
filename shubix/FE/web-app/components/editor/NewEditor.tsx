@@ -323,8 +323,9 @@ function SongPanel({ root }: { root: HTMLElement }) {
         if (!mv) return;
         if (+mv.value > 0) { mv.dataset.was = mv.value; mv.value = "0"; } else mv.value = mv.dataset.was && +mv.dataset.was > 0 ? mv.dataset.was : "1";
         mv.dispatchEvent(new Event("input", { bubbles: true })); mv.dispatchEvent(new Event("change", { bubbles: true })); tick((x) => x + 1);
-      }}>{muted ? "Turn music on" : "Mute music"}</button>
-      <p className="m-0 text-[12px] text-muted">Beats show on the Music track.</p>
+      }}>{muted ? "Put the music back" : "Remove music"}</button>
+      {/* (board Desk-10: the fades are shown on the track too) */}
+      <p className="m-0 text-[12px] text-muted">In {secs(+(root.querySelector<HTMLInputElement>("#mfin")?.value ?? 0))} · out {secs(+(root.querySelector<HTMLInputElement>("#mfout")?.value ?? 0))} · shown on the track, with the beats.</p>
     </>
   );
 }

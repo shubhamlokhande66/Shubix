@@ -22,6 +22,8 @@ export function AskSheet({ root }: { root: HTMLElement }) {
   if (!box) return null;
   if (!open) return <ChangedBar root={root} />;
   const chips = [...root.querySelectorAll<HTMLButtonElement>("#chatchips [data-say]")];
+  // (board 36: what a message costs; Admin sets it)
+  const chatCost = (root as HTMLElement & { __studio?: { aiPrice?: () => { chat?: number } } }).__studio?.aiPrice?.().chat ?? 0;
   const send = (t: string) => {
     const tin = root.querySelector<HTMLTextAreaElement>("#chatin"), form = root.querySelector<HTMLFormElement>("#chatform");
     if (!tin || !form || !t.trim()) return; tin.value = t.trim(); tin.dispatchEvent(new Event("input", { bubbles: true })); form.requestSubmit(); setSay("");
@@ -44,7 +46,7 @@ export function AskSheet({ root }: { root: HTMLElement }) {
             className="max-h-28 min-h-9 flex-1 resize-none bg-transparent py-2 text-[14px] outline-none" />
           <button type="submit" aria-label="Send" disabled={!say.trim()} className="grid size-9 flex-none place-items-center rounded-[12px] bg-gold text-[15px] text-[#1a1405] disabled:opacity-40">➤</button>
         </form>
-        <small className="flex-none text-center text-[11.5px] text-muted">A change to your Reel says its cost first.</small>
+        <small className="flex-none text-center text-[11.5px] text-muted">{chatCost ? `${chatCost} credit${chatCost > 1 ? "s" : ""} a message · ` : ""}a change to the Reel says its cost first.</small>
       </section>
     </div>
   );

@@ -181,7 +181,7 @@ export function TaskHost({ cancel, cancelReel, cantCancel, hide, words = (s) => 
                 return (
                   <View key={id} className="flex-row items-center gap-3">
                     <View className={`h-6 w-6 items-center justify-center rounded-full ${ok ? "bg-success/15" : now ? "bg-accent/15" : "border border-border"}`}>{ok ? <Icon name="check" size={13} stroke={2.8} color="success" /> : now ? <View className="h-2 w-2 rounded-full bg-accent" /> : null}</View>
-                    <Text className={`flex-1 text-[13.5px] ${now ? "font-semibold text-foreground" : "text-muted"}`}>{words(line)}</Text>
+                    <View className="flex-1"><Text className={`text-[13.5px] ${now ? "font-semibold text-foreground" : "text-muted"}`}>{words(line)}</Text>{id === "ai" && !ok && <Text className="text-[11px] font-semibold text-accent">{words("Credits are used from here")}</Text>}</View>
                   </View>
                 );
               })}

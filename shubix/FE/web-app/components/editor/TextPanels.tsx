@@ -119,7 +119,7 @@ export function CaptionsPanel({ root }: { root: HTMLElement }) {
     <div className="grid gap-3">
       <button type="button" role="switch" aria-checked={!!caps?.checked} disabled={!can} onClick={() => caps?.click()}
         className="flex items-center gap-3 rounded-[14px] border border-foreground/10 bg-foreground/5 p-3 text-left disabled:opacity-50">
-        <span className="grid flex-1 gap-0.5"><b className="text-[14px]">Auto captions</b><small className="text-[12px] text-muted">{can ? "From the words in your song or clips" : wrap?.title || "No words found in this song or video"}</small></span>
+        <span className="grid flex-1 gap-0.5"><b className="text-[14px]">Auto captions</b><small className="text-[12px] text-muted">{can ? "From the voice in your clips" : wrap?.title || "No words found in this song or video"}</small></span>
         <span aria-hidden="true" className={`relative h-6 w-11 flex-none rounded-full transition ${caps?.checked ? "bg-accent" : "bg-foreground/20"}`}><i className={`absolute top-0.5 size-5 rounded-full bg-white transition-all ${caps?.checked ? "left-[22px]" : "left-0.5"}`} /></span>
       </button>
       <div className="grid grid-cols-4 gap-2">{CAP_STYLES.map(([k, a, n]) => (

@@ -437,7 +437,7 @@ function CreateFlowScreen() {
   const needSong = kind !== "talking";
   const button = {
     intro: { title: words(kind === "copy" ? "Pick the Reel to match" : "Let's start"), on: true, press: () => go(order[1]) },
-    choose: { title: words(kind === "copy" ? (!song ? "Add your song to continue" : "Next") : photos ? "Next: your photos" : "Next: your clips"), on: !!song, press: () => go("clips") },
+    choose: { title: words(kind === "copy" ? (!song ? "Add your song to continue" : "Next") : media.length ? (photos ? "Back to your photos" : "Back to your clips") : photos ? "Next: your photos" : "Next: your clips"), on: !!song, press: () => go("clips") },
     adjust: { title: words("Done"), on: true, press: () => go("clips") },
     clips: { title: words(!media.length ? (photos ? "Add your photos to continue" : "Add your clips to continue") : needSong && !song ? "Add your song first" : "Make Reel"), on: !!media.length && (!needSong || !!song), press: () => void make() },
     analyse: null,
