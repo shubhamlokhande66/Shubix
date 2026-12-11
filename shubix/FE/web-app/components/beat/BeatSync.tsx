@@ -377,7 +377,7 @@ function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; 
     const lost = spent ? s.ai.cost : 0;
     const ok = await confirmAction(lost
       ? { title: "Stop now? Your credits will not come back", body: `Shubix AI has started: ${plural(lost, "credit")} ${lost === 1 ? "is" : "are"} already used. If you stop now, they are not returned and the Reel is not made.`, ok: `Stop and lose ${plural(lost, "credit")}`, cancel: "Keep making", danger: true }
-      : { title: "Stop making your Reel?", body: `Your song and clips stay as they are.${how === "ai" ? " No credits have been used yet." : ""}`, ok: "Stop", cancel: "Keep making" });
+      : { title: "Stop making your Reel?", body: `Your song and clips stay as they are.${how === "ai" ? " No credits have been used yet." : ""}`, ok: "Stop", cancel: "Keep making", keep: true });
     if (ok) actBtn(cancel.i);
   };
   const tips = (
