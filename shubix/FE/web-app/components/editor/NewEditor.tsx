@@ -391,12 +391,14 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
   const shot = s.picked ? s.shotTitle : "", last = useRef("");
   useEffect(() => { if (shot && shot !== last.current) { if (last.current) { setAct(""); setAll(false); } last.current = shot; } }, [shot]);
   // a shot clicked with nothing open: its Speed opens by itself (board 8, "Speed first")
-  const firstOpen = useRef("");
+  const firstOpen = useRef(""), spOpen = useRef(false);
+  spOpen.current = !!speed.sp;
   useEffect(() => {
     if (!shot || firstOpen.current === shot) return;
     firstOpen.current = shot;
     const t = setTimeout(() => { if (!s.sheet && !speed.sp) open("sp"); }, 250);
-    return () => clearTimeout(t);
+    const t2 = setTimeout(() => { if (!spOpen.current && firstOpen.current === shot) press(root, '#shottoolgrid [data-st="sp"]'); }, 1100);
+    return () => { clearTimeout(t); clearTimeout(t2); };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once a shot
   }, [shot]);
   const byAct = new Map(s.shotTools.map((t) => [t.act, t]));
@@ -596,7 +598,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
   const row = "flex h-[34px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px] font-bold hover:bg-foreground/8";
   const Key = ({ k: t }: { k: string }) => t ? <kbd className="ml-auto rounded-[6px] bg-foreground/8 px-1.5 py-px font-sans text-[10.5px] font-bold text-muted">{t}</kbd> : null;
   const DelRow = () => <button type="button" role="menuitem" className={`${row} text-danger`} onClick={del}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={16} />{m.hit.kind === "effect" ? "Remove effect" : m.hit.kind === "move" ? "Remove move" : "Delete"}<Key k="Del" /></button>;
-  const SplitRow = () => <button type="button" role="menuitem" className={row} onClick={split}><Line d={I.cut} size={16} />Split here<Key k="S" /></button>;
+  const SplitRow = () => <button type="button" role="menuitem" className={row} onClick={split}><Line d={I.cut} size={16} />Split<Key k="S" /></button>;
   const DupRow = () => <button type="button" role="menuitem" className={row} onClick={dup}><Line d="M8 8h11v11H8zM5 16V5h11" size={16} />Duplicate</button>;
   if (m.phone && m.hit.kind === "shot" && !m.replace) {
     const cell = "flex h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[12px] text-[11px] font-bold text-[#1a1405] active:bg-black/10";
@@ -658,7 +660,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
           <button type="button" role="menuitem" className={row} onClick={() => tool("kf")}><Sign name="Motion" size={16} />Keyframe<Key k="K" /></button>
           <button type="button" role="menuitem" className={row} onClick={() => { setM(null); void into().then(() => st?.shotLock?.()); }}><Line d={locked ? "M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5z" : "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"} size={16} />{locked ? "Unlock" : "Lock"}</button>
           <button type="button" role="menuitem" className={row} onClick={() => tool("dup")}><Line d="M8 8h11v11H8zM5 16V5h11" size={16} />Duplicate<Key k="Ctrl D" /></button>
-          <button type="button" role="menuitem" className={row} onClick={split}><Line d={I.cut} size={16} />Split here<Key k="S" /></button>
+          <button type="button" role="menuitem" className={row} onClick={split}><Line d={I.cut} size={16} />Split<Key k="S" /></button>
           <button type="button" role="menuitem" className={`${row} text-danger`} onClick={() => tool("delete")}><Line d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={16} />Delete<Key k="Del" /></button>
         </>
       )}
@@ -849,27 +851,30 @@ function SpeedPanel({ root }: { root: HTMLElement }) {
   const [v, setV] = useState(was), [smooth, setSmooth] = useState((cs?.smooth ?? 0) > 0), [all, setAll] = useState(false);
   const orig = e ? (e.end - e.start) * was : 0, vr = useRef(was);
   const put = () => { const x = vr.current; st?.shotSet?.({ curve: { a: x, b: x, c: x, d: x, e: x } }); };
-  // as VN: underlined tabs (Regular / Curve), "Duration 2.1s → 4.2s" (the new one in gold), the speed in a gold pill over the slider
-  const tab = "relative h-9 flex-1 text-[14px] font-bold";
+  // boards 9 / Phone-6: Normal | Speed curve, the speed big in gold, "This shot: 2.1 s → 4.2 s", the slider, its marks
+  const seg = "h-9 flex-1 rounded-[11px] text-[13px] font-bold text-muted aria-pressed:border aria-pressed:border-accent/60 aria-pressed:bg-accent/15 aria-pressed:text-accent";
+  const len = (x: number) => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, "") + " s";
   return (
     <div className="grid gap-3 pb-1">
-      <div className="flex">
-        <button type="button" aria-pressed="true" className={`${tab} text-foreground after:absolute after:bottom-0 after:left-1/2 after:h-[3px] after:w-5 after:-translate-x-1/2 after:rounded-full after:bg-foreground`}>Regular</button>
-        <button type="button" aria-pressed="false" className={`${tab} text-muted`} onClick={() => { root.dataset.edxUsing = "curve"; press(root, '#shottoolgrid [data-st="curve"]'); }}>Curve</button>
+      <div className="flex gap-1 rounded-[13px] bg-foreground/5 p-1">
+        <button type="button" aria-pressed="true" className={seg}>Normal</button>
+        <button type="button" aria-pressed="false" className={seg} onClick={() => { root.dataset.edxUsing = "curve"; press(root, '#shottoolgrid [data-st="curve"]'); }}>Speed curve</button>
       </div>
-      {orig > 0 && <div className="text-[13.5px] font-semibold">Duration {orig.toFixed(2)}s → <b className="text-accent">{(orig / v).toFixed(2)}s</b></div>}
-      <div className="relative pt-8">
-        <b className="absolute top-0 -translate-x-1/2 rounded-[7px] bg-accent px-2 py-0.5 text-[13px] font-extrabold text-on-accent" style={{ left: `${Math.min(91, Math.max(9, spPos(v)))}%` }}>{spTxt(v)}</b>
+      <div className="text-center">
+        <b className="font-display text-[30px] leading-none font-extrabold text-accent">{spTxt(v)}</b>
+        {orig > 0 && <p className="m-0 mt-1 text-[12px] text-muted">This shot: {len(orig)} → {len(orig / v)}</p>}
+      </div>
+      <div>
         <input type="range" min={0} max={100} step={0.5} value={spPos(v)} aria-label="Speed" className="w-full accent-[var(--accent)]"
           onChange={(ev) => { vr.current = spOf(+ev.target.value); setV(vr.current); }} onPointerUp={put} onKeyUp={put} onTouchEnd={put} />
-        <div className="relative mt-1 h-3.5 text-[10.5px] font-semibold text-muted">{[0.25, 0.5, 1, 2, 4].map((x, i) => <span key={x} className={`absolute ${i === 0 ? "" : i === 4 ? "-translate-x-full" : "-translate-x-1/2"}`} style={{ left: `${spPos(x)}%` }}>{x}×</span>)}</div>
+        <div className="mt-1 flex justify-between text-[10.5px] font-semibold text-muted">{[0.25, 0.5, 1, 2, 4].map((x) => <span key={x}>{x}×</span>)}</div>
       </div>
-      <label className="flex items-center gap-3 rounded-[14px] bg-foreground/6 px-3.5 py-3">
-        <span className="min-w-0 flex-1"><b className="block text-[13px]">Smooth slow-mo</b><small className="text-[11px] text-muted">Makes new frames so slow shots don&apos;t stutter</small></span>
+      <label className="flex items-center gap-3 rounded-[14px] bg-foreground/5 px-3 py-[9px]">
+        <span className="min-w-0 flex-1"><b className="block text-[13.5px]">Smooth slow-mo</b><small className="text-[11.5px] font-medium text-muted">Makes new frames so slow shots don&apos;t stutter</small></span>
         <input type="checkbox" role="switch" checked={smooth} onChange={(ev) => { setSmooth(ev.target.checked); st?.shotSet?.({ smooth: ev.target.checked ? 1 : 0 }); }}
           className="relative h-[26px] w-[46px] flex-none cursor-pointer appearance-none rounded-full bg-foreground/20 transition-colors checked:bg-accent before:absolute before:left-[3px] before:top-[3px] before:size-5 before:rounded-full before:bg-white before:transition-transform checked:before:translate-x-5" />
       </label>
-      <button type="button" disabled={all} onClick={() => { st?.shotSet?.({ curve: { a: v, b: v, c: v, d: v, e: v }, all: true }); setAll(true); }} className="justify-self-center text-[12.5px] font-bold text-accent disabled:text-muted">{all ? "Applied to all shots ✓" : "Apply to all shots"}</button>
+      <button type="button" disabled={all} onClick={() => { st?.shotSet?.({ curve: { a: v, b: v, c: v, d: v, e: v }, all: true }); setAll(true); }} className="justify-self-center text-[12.5px] font-bold text-muted hover:text-foreground disabled:opacity-60">{all ? "Applied to all shots ✓" : "Apply to all shots"}</button>
     </div>
   );
 }

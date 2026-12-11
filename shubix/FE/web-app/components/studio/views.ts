@@ -386,7 +386,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   const ZMAX = 40, RUL = 18, EDGE = 12; // the most zoom, the time ruler's height, how near an edge counts (css px)
   let zoom = 1, t0 = 0; // the view: the song from t0, a 1/zoom part of it
   let trim: Trim | null = null; // a shot's end (or, on a phone, its start) being dragged
-  const labW = () => (lanes.clientWidth > 700 ? 132 : 58); // the tracks' heads: icon, name, a round + (a phone: the icon and the +, the timeline gets the room)
+  const labW = () => 58; // the tracks' heads, phone and computer (boards Desk-9 / Phone-6): the icon in its box and a gold +, the timeline gets the room
   // the song's loudness, measured once per song part: the louder of its samples every 5 ms (the waveform under the beats)
   const PEAK_DT = 0.005;
   let peaksOf: AudioBuffer | null = null, peaks = new Float32Array(0);
@@ -517,7 +517,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     // the ruler, as the design: "TRACKS" over the heads, then 00:05 marks over a hairline
     const mmss = (t: number) => String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(Math.floor(t % 60)).padStart(2, "0");
     const line = css("--border", "rgba(0,0,0,.12)");
-    g.font = `800 ${8.5 * dpr}px system-ui, sans-serif`; g.fillStyle = muted; g.fillText("T R A C K S", 8 * dpr, rul / 2);
+    if (lab >= 90 * dpr) { g.font = `800 ${8.5 * dpr}px system-ui, sans-serif`; g.fillStyle = muted; g.fillText("T R A C K S", 8 * dpr, rul / 2); }
     g.fillStyle = line; g.fillRect(lab, rul - dpr, W - lab, dpr);
     g.font = `600 ${9.5 * dpr}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     track(() => { g.fillStyle = muted; for (let t = Math.max(0, Math.floor(t0 / step) * step); t <= Math.min(D, t0 + D / zoom + step); t += step) { if (X(t) < lab) continue; g.fillRect(X(t), rul - 6 * dpr, dpr, 6 * dpr); g.fillText(step < 1 ? fmt(t) : mmss(t), X(t) + 3 * dpr, rul / 2 - dpr); } });
@@ -544,12 +544,14 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
         g.beginPath(); g.arc(cx, my, r, 0, 7); g.fillStyle = css("--surface", "#fff"); g.fill(); g.lineWidth = dpr; g.strokeStyle = line; g.stroke();
         g.fillStyle = muted; g.fillRect(cx - 4 * dpr, my - 0.6 * dpr, 8 * dpr, 1.2 * dpr); g.fillRect(cx - 0.6 * dpr, my - 4 * dpr, 1.2 * dpr, 8 * dpr);
       } else {
-        // a phone's narrow heads: the track's icon and its round + (Music: its speaker, red when the song is off)
-        glyph(SIGN_OF[s] ?? "Shots", 4 * dpr, my, 14, acc);
-        const cx = lab - 14 * dpr;
-        if (s === "Music") { const off = muted0(); glyph("Volume", cx - 7 * dpr, my, 13, off ? "#d9534f" : muted); if (off) { g.fillStyle = "#d9534f"; g.fillRect(cx - 7 * dpr, my - 0.5 * dpr, 14 * dpr, 1.5 * dpr); } }
-        else if (s !== "Effects") { g.beginPath(); g.arc(cx, my, 8 * dpr, 0, 7); g.fillStyle = css("--surface", "#fff"); g.fill(); g.lineWidth = dpr; g.strokeStyle = line; g.stroke();
-          g.fillStyle = muted; g.fillRect(cx - 4 * dpr, my - 0.6 * dpr, 8 * dpr, 1.2 * dpr); g.fillRect(cx - 0.6 * dpr, my - 4 * dpr, 1.2 * dpr, 8 * dpr); }
+        // the narrow heads (boards Desk-9 / Phone-6): the track's icon in a small box and a gold + (a phone's Music: its
+        // speaker, red when the song is off)
+        const bs = 26 * dpr; g.fillStyle = chip; rr(5 * dpr, my - bs / 2, bs, bs, 8 * dpr); g.fill();
+        glyph(SIGN_OF[s] ?? "Shots", 11 * dpr, my, 14, acc);
+        const cx = lab - 13 * dpr;
+        if (s === "Music" && !wide) { const off = muted0(); glyph("Volume", cx - 7 * dpr, my, 13, off ? "#d9534f" : muted); if (off) { g.fillStyle = "#d9534f"; g.fillRect(cx - 7 * dpr, my - 0.5 * dpr, 14 * dpr, 1.5 * dpr); } }
+        else if (s !== "Effects") { g.beginPath(); g.arc(cx, my, 7 * dpr, 0, 7); g.fillStyle = acc; g.fill();
+          g.fillStyle = css("--on-accent", "#1a1405"); g.fillRect(cx - 3.5 * dpr, my - 0.7 * dpr, 7 * dpr, 1.4 * dpr); g.fillRect(cx - 0.7 * dpr, my - 3.5 * dpr, 1.4 * dpr, 7 * dpr); }
       }
       g.font = `${11 * dpr}px system-ui, sans-serif`;
     };
@@ -937,7 +939,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (root.classList.contains("edx") && !wide() && yy >= voice && yy < music) { ins("sound"); return; }
     if (yy >= music && !(st.songName && st.audio)) { const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="music"]'); if (b && tool !== "music") b.click(); return; } // no song yet: add one
     // the Music head: its sound on / off (a computer: the speaker; "+ Add" there opens Music)
-    if (yy >= music && (!wide() || (x > labW() - 54 && x < labW() - 34))) { muteMusic(); return; } // phones: the whole lane; computers: its speaker
+    if (yy >= music && !wide()) { muteMusic(); return; } // phones: the whole lane
+    if (yy >= music) { const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="music"]'); if (b && tool !== "music") b.click(); return; } // computers: its + opens Music (Remove music is there)
     if (yy >= RUL && yy < RUL + FXH) { const k = Math.max(0, st.segAt(st.now)); openShot(k, 1, xOf((st.edit[k].start + st.edit[k].end) / 2)); }
     else if (yy >= VTOP && yy < photo) $("addv").click();
     else if (yy >= photo && yy < text) { const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="layers"]'); if (b && tool !== "layers") b.click(); }
