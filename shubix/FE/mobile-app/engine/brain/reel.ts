@@ -102,6 +102,16 @@ function makeEditNow(){
   if(!ES.buf || !ES.sources.length) return;
   const keptUk = EH.ukKeep();
   EH.stopAll(); ES.plan = EH.adaptPlan(); { const pc = EH.paceNow(); if(pc) ES.plan = EH.beatEdit(endWell(EH.noFlashCuts(EH.withPartCuts(repace(ES.basePlan, pc.secs.map(x => ({ ...x, every: x.every === 'hits' ? 1 : x.every === 'flicker' ? 8 : x.every })), ES.beats, ES.buf.duration, ES.mode, ES.downbeats || [])))), pc.secs); } EH.styleEdit(); let dirInfo = EH.applyDirectorStyle(); if(!dirInfo) EH.finishTransitions(); EH.tastePlan();
+  if(!ES.plan || !ES.plan.length) return;
+  // fewer shots than clips (a song with no clear cuts gave one 22 s shot, and In my order put it all on the first 6 s
+  // clip, 2026-12-11): the longest shot is cut in two on the beat nearest its middle until every clip has a shot
+  { const live = ES.sources.filter(s => !s.removed).length;
+    for(let guard = 0; ES.plan.length < live && guard < 64; guard++){
+      let k = 0; ES.plan.forEach((s, i) => { if(s.end - s.start > ES.plan[k].end - ES.plan[k].start) k = i; });
+      const s = ES.plan[k], mid = (s.start + s.end)/2, len = s.end - s.start; if(len < 1) break;
+      const bt = (ES.beats || []).filter(t => t > s.start + 0.4 && t < s.end - 0.4).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0] ?? mid;
+      ES.plan.splice(k, 1, { ...s, end: bt }, { ...s, type: 'cut', start: bt });
+    } }
   if(ES.slowAll && ES.plan) ES.plan.forEach(s => { s.sp = EH.SPEED.slow; });   // slow motion asked for in words: every shot, whatever the style gave it
   const gmax = Math.max(1e-6, ...ES.sources.flatMap(s=>s.samples.map(x=>x.m)));
   const used = ES.sources.map(()=>[]);

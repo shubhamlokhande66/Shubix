@@ -432,6 +432,8 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
   // another shot picked: its chips start closed (not when the pick blinks off while a popup closes and opens)
   const shot = s.picked ? s.shotTitle : "", last = useRef("");
   useEffect(() => { if (shot && shot !== last.current) { if (last.current) { setAct(""); setAll(false); } last.current = shot; } }, [shot]);
+  // a shot picked: the text chosen before is let go (Split and Delete then acted on that text, not the shot, 2026-12-11)
+  useEffect(() => { if (shot) { const st = studioOf(root) as PicApi | undefined; if ((st?.ovSel ?? -1) >= 0) st?.ovSelect?.(-1); } }, [shot, root]);
   // a shot clicked with nothing open: its Speed opens by itself (board 8, "Speed first")
   // (the pick blinks off for a moment after a click: the timers are not cancelled by it, they check the shot is still the one)
   const firstOpen = useRef(""), spOpen = useRef(false), shotNow = useRef(""), openRef = useRef<(k: string) => void>(() => {});
@@ -774,7 +776,7 @@ function PictureBar({ root }: { root: HTMLElement }) {
       const w = Math.max(160, at.b[2] + 24), h = Math.max(34, at.b[3] + 8);
       return createPortal(
         <input autoFocus key={at.i} defaultValue={ti.value} maxLength={80} aria-label="Text on the picture" onFocus={(e) => e.currentTarget.select()}
-          onChange={(e) => { ti.value = e.target.value; ti.dispatchEvent(new Event("input", { bubbles: true })); }}
+          onChange={(e) => { ti.value = e.target.value; ti.dispatchEvent(new Event("input", { bubbles: true })); root.dispatchEvent(new CustomEvent("edx-typed")); }}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); setTyping(false); } e.stopPropagation(); }} onBlur={() => setTyping(false)}
           style={{ left: at.b[0] + at.b[2] / 2 - w / 2, top: at.b[1] + at.b[3] / 2 - h / 2, width: w, height: h }}
           className="fixed z-[81] rounded-[8px] border-2 border-accent bg-black/70 px-2 text-center text-[15px] font-extrabold text-white outline-none" />,

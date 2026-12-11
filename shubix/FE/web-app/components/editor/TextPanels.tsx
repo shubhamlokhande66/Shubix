@@ -33,6 +33,9 @@ export function TextPanel({ root }: { root: HTMLElement }) {
   useWatch(root, "#ovlist");
   useWatch(root, "#emojis");
   const [tab, setTab] = useState<"style" | "font" | "colour" | "anim">("style");
+  // typed on the picture (NewEditor PictureBar): this box shows the new words
+  const [typed, setTyped] = useState(0);
+  useEffect(() => { const on = () => setTyped((n) => n + 1); root.addEventListener("edx-typed", on); return () => root.removeEventListener("edx-typed", on); }, [root]);
   const row = root.querySelector<HTMLElement>("#ovlist .ov.sel") ?? (root.querySelectorAll("#ovlist .ov").length === 1 ? root.querySelector<HTMLElement>("#ovlist .ov") : null);
   const $ = <T extends Element>(c: string) => row?.querySelector<T>(c) ?? null;
   const tpl = opts(root.querySelector<HTMLSelectElement>("#ovtpl")).filter((o) => o.v), ready = opts(root.querySelector<HTMLSelectElement>("#ovpreset")).filter((o) => o.v);
@@ -69,7 +72,7 @@ export function TextPanel({ root }: { root: HTMLElement }) {
   const on = emoji ? "anim" : tab;
   return (
     <div className="grid gap-3">
-      <input key={[...root.querySelectorAll("#ovlist .ov")].indexOf(row)} defaultValue={ti?.value} readOnly={emoji} placeholder="Write your text" maxLength={80} aria-label="Text"
+      <input key={[...root.querySelectorAll("#ovlist .ov")].indexOf(row) + ":" + typed} defaultValue={ti?.value} readOnly={emoji} placeholder="Write your text" maxLength={80} aria-label="Text"
         onChange={(e) => fire(ti, e.target.value, "input")}
         className="h-11 rounded-[12px] border border-accent/60 bg-foreground/5 px-3 text-[15px] font-bold outline-none focus:border-accent" />
       <div role="tablist" className="flex gap-1">{tabs.map(([k, n]) => <button key={k} type="button" role="tab" aria-pressed={on === k} onClick={() => setTab(k)} className={TAB}>{n}</button>)}</div>

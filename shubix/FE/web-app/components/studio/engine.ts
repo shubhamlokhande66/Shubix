@@ -4762,6 +4762,15 @@ function makeEditNow(){
   // no shot in the plan (the song's beats not known yet): no Reel yet. It threw here, and with it the song's reading
   // stopped: "Reading the song…" for ever (2026-11-12)
   if(!plan || !plan.length) return;
+  // fewer shots than clips (a song with no clear cuts gave one 22 s shot, and In my order put it all on the first 6 s
+  // clip, 2026-12-11): the longest shot is cut in two on the beat nearest its middle until every clip has a shot
+  { const live = sources.filter(s => !s.removed).length;
+    for(let guard = 0; plan.length < live && guard < 64; guard++){
+      let k = 0; plan.forEach((s, i) => { if(s.end - s.start > plan[k].end - plan[k].start) k = i; });
+      const s = plan[k], mid = (s.start + s.end)/2, len = s.end - s.start; if(len < 1) break;
+      const bt = (beats || []).filter(t => t > s.start + 0.4 && t < s.end - 0.4).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0] ?? mid;
+      plan.splice(k, 1, { ...s, end: bt }, { ...s, type: 'cut', start: bt });
+    } }
   if(slowAll) plan.forEach(s => { s.sp = SPEED.slow; });   // slow motion asked for in words: every shot, whatever the style gave it
   const gmax = Math.max(1e-6, ...sources.flatMap(s=>s.samples.map(x=>x.m)));
   const used = sources.map(()=>[]);
