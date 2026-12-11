@@ -183,7 +183,8 @@ export const CLIP_CARDS =
   // never a file name (safe UI messages); the studio's own number mark is not shown: the order number is drawn here
   "[&_.clip_.meta_.nm]:hidden! [&_.clip_.meta_canvas]:hidden! [&_.clip_.cnum]:hidden! " +
   "[&_.clip_.meta]:absolute! [&_.clip_.meta]:inset-x-0! [&_.clip_.meta]:bottom-0! [&_.clip_.meta]:pt-4! [&_.clip_.meta]:px-1.5! [&_.clip_.meta]:pb-1.5! [&_.clip_.meta]:bg-[linear-gradient(transparent,rgba(10,9,16,.85))]! [&_.clip_.meta]:text-white! [&_.clip_.meta]:font-bold! [&_.clip_.meta]:text-[10px]! [&_.clip_.meta]:leading-[1.3]! " +
-  "[&_.clip_.clip-status]:absolute! [&_.clip_.clip-status]:inset-[auto_6px_6px_auto]! [&_.clip_.clip-status]:size-5! [&_.clip_.clip-status]:rounded-[7px]! [&_.clip_.clip-status]:text-[10.5px]! [&_.clip_.clip-status]:z-3! " +
+  // (boards Desk-3 / Phone-2: a card says its state in words only, no badge)
+  "[&_.clip_.clip-status]:hidden! " +
   "[&_.clip]:before:content-[counter(bxclip)]! [&_.clip]:before:absolute! [&_.clip]:before:z-3! [&_.clip]:before:left-1.5! [&_.clip]:before:top-1.5! [&_.clip]:before:h-5! [&_.clip]:before:min-w-5! [&_.clip]:before:px-[5px]! [&_.clip]:before:box-border! [&_.clip]:before:rounded-[7px]! [&_.clip]:before:grid! [&_.clip]:before:place-items-center! [&_.clip]:before:bg-[rgba(10,9,16,.7)]! [&_.clip]:before:text-white! [&_.clip]:before:font-extrabold! [&_.clip]:before:text-[10.5px]! " +
   "[&_.clip_.del]:absolute! [&_.clip_.del]:right-1.5! [&_.clip_.del]:top-1.5! [&_.clip_.del]:size-[22px]! [&_.clip_.del]:rounded-[7px]! [&_.clip_.del]:grid! [&_.clip_.del]:place-items-center! [&_.clip_.del]:bg-[rgba(0,0,0,.55)]! [&_.clip_.del]:text-white! " +
   "[&_.clip:has(.clip-status.is-failed)]:outline-solid! [&_.clip:has(.clip-status.is-failed)]:outline-[1.5px]! [&_.clip:has(.clip-status.is-failed)]:outline-[rgba(255,107,107,.7)]! [&_.clip:has(.clip-status.is-failed)]:-outline-offset-[1.5px]! [&_.clip:has(.clip-status.is-reading)_.th]:opacity-55!";

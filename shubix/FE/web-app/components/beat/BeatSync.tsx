@@ -65,19 +65,26 @@ function AiStrip({ title, sub, chat }: { title: string; sub: string; chat?: () =
 }
 
 type ChatPlace = "song" | "clips";
-type ChatProps = { root: HTMLElement; s: StudioSnapshot; place: ChatPlace; close: () => void };
+type ChatProps = { root: HTMLElement; s: StudioSnapshot; place: ChatPlace; close: () => void; act?: ReactNode };
 
 /** Chat with Shubix AI (the design's sheet on phones, the right-hand panel on computers). The talking is the studio's own
  * Ask Shubix box (engine.ts askBar: the same AI, its credits, its voice typing), moved in here while the chat is open, so
  * what is said here is used when the Reel is made, as before. Each message costs credits (the server's chat price). */
-function Chat({ root, s, place, close }: ChatProps) {
+function Chat({ root, s, place, close, act }: ChatProps) {
   "use memo";
+  // the ideas sit just above the typing box (boards Desk-2/3, Phone-2): a spot inside the studio's own chat box for them
+  const [chipsAt, setChipsAt] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const field = root.querySelector("#askbody .askfield"); if (!field) return;
+    const d = document.createElement("div"); field.before(d); setChipsAt(d);
+    return () => { d.remove(); setChipsAt(null); };
+  }, [root]);
   useLayoutEffect(() => {
     const bar = root.querySelector("#askbar"), y = scrollY;
     if (bar && !bar.classList.contains("open")) press(root, "#asktoggle");   // opens the box with its messages in it
     const keep = setTimeout(() => scrollTo({ top: y, behavior: "instant" }), 120);   // (the box scrolls itself into view: here it is already)
     const inp = root.querySelector<HTMLInputElement>("#askin"), was = inp?.placeholder ?? "";
-    if (inp) inp.placeholder = "Tell Shubix AI, or type / for commands";
+    if (inp) inp.placeholder = "Tell Shubix AI…";
     const t = setTimeout(() => inp?.focus({ preventScroll: true }), 80);
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     addEventListener("keydown", key);
@@ -101,8 +108,9 @@ function Chat({ root, s, place, close }: ChatProps) {
         </div>
         <p className={X.CHAT_HI}><span className={X.CHAT_AV} aria-hidden="true">✦</span><span className={X.CHAT_HI_TEXT}>{place === "song" ? "Hi, I'm Shubix AI. Want a different part of the song, or a feel for the Reel? Tell me." : "Hi, I'm Shubix AI. Tell me how your Reel should feel and I'll make it that way."}</span></p>
         <Live root={root} id="askbar" className={X.ASK} />
-        <div className={X.CHAT_CHIPS}>{CHAT_SUGGESTIONS[place].map((c) => <button key={c} type="button" className={X.CHIP(false, "h-8 flex-none whitespace-nowrap")} onClick={() => say(c)}>{c}</button>)}</div>
+        {chipsAt && createPortal(<div className={X.CHAT_CHIPS}>{CHAT_SUGGESTIONS[place].map((c) => <button key={c} type="button" className={X.CHIP(false, "h-8 flex-none whitespace-nowrap")} onClick={() => say(c)}>{c}</button>)}</div>, chipsAt)}
         <p className={X.UNDER}>{cost ? chatLine({ perMessage: cost, balance: s.ai.balance ?? 0 }, place) : place === "song" ? "Shubix AI remembers this chat on Your clips and while making." : "Your words are used when Shubix AI makes the Reel."}</p>
+        {act && <div className="grid flex-none gap-1.5 max-lg:hidden">{act}</div>}
       </section>
     </>
   );
@@ -226,7 +234,7 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
   return (
     <Screen title="Beat Reel" heading="Your song" onBack={() => press(root, "#fback")} step={0} credits={s.ai.balance}
       side={<><p className={X.EYEBROW}>{ready ? "Reel length" : "Next"}</p><p className={X.MUTED}>{ready ? (s.auto ? "✦ Auto is on: the song plays as long as your clips." : "Auto is off: pick how long the Reel is.") : "Add a song first. Shubix finds its beats and picks the best part."}</p><span className={X.GROW} /><div className={X.SIDEBTN}>{next}</div></>}
-      foot={next} chat={chat && <Chat root={root} s={s} place="song" close={() => setChat(null)} />}>
+      foot={next} chat={chat && <Chat root={root} s={s} place="song" close={() => setChat(null)} act={next} />}>
       <h2 className={X.H}>Your song</h2>
       {ready && !chat && <button type="button" className={X.AIFAB} onClick={() => setChat("song")}>✦ Chat with Shubix AI</button>}
       {!ready ? (
@@ -314,7 +322,7 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
   return (
     <Screen title="Beat Reel" heading="Add your clips" onBack={() => press(root, "#fback")} step={1} credits={s.ai.balance}
       side={<><p className={X.EYEBROW}>Your Reel</p>{has && reelBox(false)}{ai}{has && <><p className={X.EYEBROW}>How to make it</p>{howBox(true)}</>}<span className={X.GROW} /><div className={X.SIDEBTN}>{make}{under}</div></>}
-      foot={<>{make}{under}</>} chat={chat && <Chat root={root} s={s} place="clips" close={() => setChat(null)} />}>
+      foot={<>{make}{under}</>} chat={chat && <Chat root={root} s={s} place="clips" close={() => setChat(null)} act={<>{make}{under}</>} />}>
       <h2 className={X.H}>Add your clips</h2>
       <button type="button" className={X.SONGBAR} onClick={() => press(root, "#fback")}>
         <Beats n={5} h={20} /><span className={X.SONGBAR_TEXT}><b>{s.songName || "Your song"}{s.song === "ready" ? ` · from ${clock(s.partStart)}` : ""}</b><small className={X.SONGBAR_SMALL}>{s.auto ? <><b className={X.GOLD}>✦ Auto</b> · as long as your clips</> : `${clock(s.partLen)} of the song`}</small></span><span className={X.CHANGE}><span className="max-lg:hidden">Change </span>›</span>
