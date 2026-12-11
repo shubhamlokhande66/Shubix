@@ -1,3 +1,4 @@
+import { ReviewPrompt } from "./ReviewPrompt";
 import { useAdPlan } from "../molecules/AdBanner";
 import { showInterstitial } from "../../lib/ads";
 import { useEffect, useState } from "react";
@@ -148,6 +149,7 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
     </View>
   );
   return (
+    <>
     <Modal visible={!!reel} animationType="slide" onRequestClose={step === "make" && !failed ? cancel : onClose} statusBarTranslucent>
       <ThemeLayer className="bg-background">
         <ScrollView contentContainerClassName="gap-4 px-5" contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20 }}>
@@ -236,5 +238,8 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
         </ScrollView>
       </ThemeLayer>
     </Modal>
+    {/* board BS-Phone 9: How was your Reel?, a moment after the export */}
+    <ReviewPrompt reelId={done && reel ? reel.id : null} />
+    </>
   );
 }
