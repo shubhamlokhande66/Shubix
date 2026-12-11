@@ -168,6 +168,7 @@ export function TaskHost({ cancel, cancelReel, cantCancel, hide, words = (s) => 
                 <Text className="text-[11px] font-bold uppercase tracking-[2.4px] text-accent">{words("Shubix Studio")}</Text>
                 <Text className="text-[22px] font-semibold tracking-tight text-foreground">{words("Crafting your Reel")}</Text>
                 <Text className="text-[13px] leading-[19px] text-muted">{line || words("Every beat, every clip, every moment.")}{reelTime ? ` · ${words(reelTime)}` : ""}</Text>
+                <Text className="mt-1 text-[11.5px] leading-[16px] text-muted">{words("Keep Shubix open and the screen on. If it fails, no credits are used.")}</Text>
               </View>
             </View>
           )}
