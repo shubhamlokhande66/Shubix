@@ -192,7 +192,8 @@ export function createHost(initial, io = {}){
     ES.musicKey = ES.song.key + (ES.secStart || ES.buf !== W ? '@' + ES.secStart.toFixed(2) + '+' + ES.buf.duration.toFixed(2) : '');
     applyAnalysis(r); loudness();
     ES.pos = 0; ES.baseBuf = ES.buf; ES.baseNorm = ES.normGain;
-    if(ES.sources.length) brain.makeEdit();
+    // "Keep my cuts" after a new song in the editor (the website's keepCutsOnce): the shots keep their lengths
+    if(ES.sources.length){ if(ES.keepCutsOnce) ES.keepCutsOnce = false; else brain.makeEdit(); }
   }
   /** `channels`: the song's sound, one Float32Array each; `mono`: their mix; `r`: its analysis */
   async function setSong(song){

@@ -326,6 +326,7 @@ export function createNativeEngine(io: NativeIo) {
       io.task?.("progress", "song", undefined, "Finding the beats, drops and breaks");
       const r = await analyse(mono, sampleRate);
       if (stops !== g) throw new Error("Stopped");
+      host.ES.keepCutsOnce = !!a.keepCuts;
       await host.setSong({ channels, mono, r, name, sampleRate });
       io.task?.("done", "song", "Song ready");
       return facts();

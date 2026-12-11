@@ -4,7 +4,7 @@ import { BackHandler, PanResponder, Platform, Pressable, ScrollView, Switch, Tex
 import { router, useLocalSearchParams } from "expo-router";
 import { useStudioText } from "@mobile/hooks";
 import { asksForAllClips } from "@mobile/core/lib/chatSize";
-import { Button, IconButton, Segmented, Slider, confirmAction, tell, useColors } from "@mobile/ui-mobile";
+import { Button, IconButton, Segmented, Slider, askAction, confirmAction, tell, useColors } from "@mobile/ui-mobile";
 import { errorMessage } from "@mobile/api-client";
 import { clipDuration, projectDuration, splitClip, type ChatLine, type ProjectClip, type ReelProject } from "@mobile/validations";
 import { evaluateSpeedRamp, recordEdit, slipClip, stepEditHistory } from "@mobile/video-engine";
@@ -616,15 +616,17 @@ export default function EditorScreen() {
 
   // a Shubix song (Add music → Shubix songs): downloaded once, then the Reel's song, as one picked from the phone
   const [library, setLibrary] = useState<{ id: string; name: string; artist: string }[] | null>(null), [soundTab, setSoundTab] = useState("fx"), [photoTab, setPhotoTab] = useState("size"), [layerTab, setLayerTab] = useState("add");
+  // a new song (boards Phone-7 / Desk-11): the cuts move onto its beats, or the shots keep their lengths
+  const recutAsk = async () => !clips.length || (await askAction({ title: words("Cut your shots on the new beats?"), body: words("Shubix can move every cut onto the beats of the new song. Your text, photos and sounds stay."), ok: words("Cut on the new beats"), cancel: words("Keep my cuts") })) === 0;
   async function pickLibrarySong(id: string, name: string) {
     if (!p) return;
     try { tell(words("Getting the song…"), "info"); const got = await fetchWithToken(mobileApi.absoluteAsset(`/api/songs/${id}/file`), `song-${id}.mp3`);
-      const uri = await keepPickedFile(p.id, got, `${name}.mp3`); if (p.studio && engine.holds(p.id)) await engine.song(uri, name); change({ audioUri: uri, audioName: name }); setTool(null); }
+      const uri = await keepPickedFile(p.id, got, `${name}.mp3`); if (p.studio && engine.holds(p.id)) await engine.song(uri, name, !(await recutAsk())); change({ audioUri: uri, audioName: name }); setTool(null); }
     catch (e) { tell(errorMessage(e), "danger"); }
   }
   async function chooseSong() {
     if (!p) return;
-    try { const s = await pickSong(); if (s) { const uri = await keepPickedFile(p.id, s.uri, `${s.name}.m4a`); if (p.studio && engine.holds(p.id)) await engine.song(uri, s.name); change({ audioUri: uri, audioName: s.name }); } } catch (e) { tell(errorMessage(e), "danger"); }
+    try { const s = await pickSong(); if (s) { const uri = await keepPickedFile(p.id, s.uri, `${s.name}.m4a`); if (p.studio && engine.holds(p.id)) await engine.song(uri, s.name, !(await recutAsk())); change({ audioUri: uri, audioName: s.name }); } } catch (e) { tell(errorMessage(e), "danger"); }
   }
   async function removeShot() {
     if (clips.length === 1) return tell(words("A Reel needs at least one shot."), "info");

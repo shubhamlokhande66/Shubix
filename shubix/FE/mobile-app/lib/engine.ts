@@ -99,7 +99,8 @@ const pathOf = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\//, "")
 
 export const engine = {
   /** the song: the website analyses it (beats, drops, breaks) and checks its beats */
-  song: (uri: string, name: string) => call<SongAnalysis>("song", { path: pathOf(uri), name }),
+  /** keepCuts: a new song in the editor, "Keep my cuts" (boards Phone-7 / Desk-11): the shots keep their lengths */
+  song: (uri: string, name: string, keepCuts = false) => call<SongAnalysis>("song", { path: pathOf(uri), name, keepCuts }),
   /** Copy a Reel: the Reel to match is read (its cuts, transitions, moves and look: video-engine refReader.ts, as the website) */
   /** Copy a Reel's "Copy its texts": on, its texts with their words; off, none of them */
   refWords: (on: boolean) => call("refWords", { on }).catch(() => undefined),

@@ -10,6 +10,7 @@
  * Plain JS on purpose (ported from the standalone page); the page mounts it with initStudio(root).
  */
 import { createTasks } from './tasks';
+import { confirmAction } from '@/components/molecules/ConfirmDialog';
 import { safeMessage } from '@shubix/utils';
 import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, activity } from './dub';
 import { createDirectorPlan, createAutonomousReelPlan, validateAutonomousReelPlan, assessAutonomousRenderQuality, inferAutonomousMood, evaluateKeyframes, reviewAutonomousEdit, describeEditReview, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, shortReelFor, SHORT_REEL, ONE_TAKE, clearOfFaces, textBoxEstimate } from '@shubix/video-engine';
@@ -267,6 +268,7 @@ function snap(t, w){
 
 /* =============== STEP 1: MUSIC =============== */
 let plan = [], basePlan = [], normGain = 1, mode = 'auto', musicToken = 0, editGen = 0;
+let keepCutsOnce = false;   // "Keep my cuts" after a new song in the editor: the next section leaves the edit as it is
 let refReading = false, refRun = 0, refJob = Promise.resolve(), refWaiters = [];   // a Reel to copy is being read: the AI waits for it (its pace and plan are for the copy)
 // Copy a Reel: clips added while the Reel to copy is read wait for it (one heavy job at a time on a phone), and no Reel is
 // made meanwhile (it would be an ordinary Reel, replaced moments later by the copy)
@@ -625,6 +627,10 @@ async function loadMusic(file, cached = null){
     beatIntervalsMs: (r.beats || []).slice(1).map((b, i) => +((b - r.beats[i]) * 1000).toFixed(1)),
     beatAccents: r.beatAccents || [], drumHits: r.drumHits || [],
     downbeats: (r.downbeats || []).length, beatJudge: r.beatJudge || null, parts: r.parts || [], beats: (r.beats || []).map(b => +b.toFixed(3)), cuts: (r.cuts || []).slice(0, 120).map((c, i) => ({ t: +c.toFixed(3), type: r.cutType && r.cutType[i], fx: r.cutFx && r.cutFx[i] })) }, 'info', performance.now() - songT0);
+  // a new song in the editor (boards Desk-11 / Phone-7): the cuts move onto its beats, or the shots keep their lengths
+  if(edit.length && root.classList.contains('made') && !keepSaved && !restoring && kind !== 'talk' && location.pathname !== '/engine')
+    keepCutsOnce = !(await confirmAction({ title: 'Cut your shots on the new beats?', body: 'Shubix can move every cut onto the beats of the new song. Your text, photos and sounds stay.', ok: 'Cut on the new beats', cancel: 'Keep my cuts' }));
+  if(token !== musicToken) return;
   await useSection(token);
   if(token !== musicToken) return;
   songBusy(false); $('s1st').textContent = 'Ready'; $('s1').classList.add('done'); $('s2').classList.remove('locked'); $('lenrow').hidden = kind === 'talk';
@@ -848,7 +854,7 @@ async function useSection(token = musicToken){
   $('sinfo').textContent = sec.len && buf === W ? 'the song is ' + fmt(D).replace(/\.\d+$/,'') + ' long: all of it is used' : buf !== W ? fmt(secStart).replace(/\.\d+$/,'') + ' – ' + fmt(secStart + buf.duration).replace(/\.\d+$/,'') + (sec.auto ? ' · best part' : ' · your pick') : '';
   pos = 0; baseBuf = buf; baseNorm = normGain; if(vo) applyVo();
   if(capsOn){ if(capAll && (secStart < capAll.from || secStart + buf.duration > capAll.from + 180)) loadCaptions(); else shiftCaptions(); }
-  if(sources.length && !recording) makeEdit();
+  if(sources.length && !recording){ if(keepCutsOnce) keepCutsOnce = false; else makeEdit(); }
 }
 // resolves once the song's part is cut and the Reel made again at this length
 function setLen(L){
