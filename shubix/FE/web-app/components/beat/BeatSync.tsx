@@ -107,9 +107,9 @@ function Chat({ root, s, place, close, act }: ChatProps) {
           <b className={X.CHAT_HD_B}>✦ Chat with Shubix AI</b>
           {s.ai.balance !== null ? <span className={X.CREDITS}>{plural(s.ai.balance, "credit")}</span> : <span className={X.X0} />}
         </div>
-        <p className={X.CHAT_HI}><span className={X.CHAT_AV} aria-hidden="true">✦</span><span className={X.CHAT_HI_TEXT}>{place === "song" ? "Hi, I'm Shubix AI. Want a different part of the song, or a feel for the Reel? Tell me." : "Hi, I'm Shubix AI. Tell me how your Reel should feel and I'll make it that way."}</span></p>
+        <p className={X.CHAT_HI}><span className={X.CHAT_AV} aria-hidden="true">✦</span><span className={X.CHAT_HI_TEXT}>{place === "song" && s.song !== "ready" ? "Hi, I'm Shubix AI. Tell me the feel you want for your Reel, then add your song: I find its beats and the best part." : place === "song" ? "Hi, I'm Shubix AI. Want a different part of the song, or a feel for the Reel? Tell me." : "Hi, I'm Shubix AI. Tell me how your Reel should feel and I'll make it that way."}</span></p>
         <Live root={root} id="askbar" className={X.ASK} />
-        {chipsAt && createPortal(<div className={X.CHAT_CHIPS}>{CHAT_SUGGESTIONS[place].map((c) => <button key={c} type="button" className={X.CHIP(false, "h-8 flex-none whitespace-nowrap")} onClick={() => say(c)}>{c}</button>)}</div>, chipsAt)}
+        {chipsAt && createPortal(<div className={X.CHAT_CHIPS}>{CHAT_SUGGESTIONS[place === "song" && s.song !== "ready" ? "clips" : place].map((c) => <button key={c} type="button" className={X.CHIP(false, "h-8 flex-none whitespace-nowrap")} onClick={() => say(c)}>{c}</button>)}</div>, chipsAt)}
         <p className={X.UNDER}>{cost ? chatLine({ perMessage: cost, balance: s.ai.balance ?? 0 }, place) : place === "song" ? "Shubix AI remembers this chat on Your clips and while making." : "Your words are used when Shubix AI makes the Reel."}</p>
         {act && <div className="grid flex-none gap-1.5 max-lg:hidden">{act}</div>}
       </section>
@@ -235,10 +235,10 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
   return (
     <Screen title="Beat Reel" heading="Your song" onBack={() => press(root, "#fback")} step={0} credits={s.ai.balance}
       side={<><p className={X.EYEBROW}>{ready ? "Reel length" : "Next"}</p><p className={X.MUTED}>{ready ? (s.auto ? "✦ Auto is on: the song plays as long as your clips." : "Auto is off: pick how long the Reel is.") : "Add a song first. Shubix finds its beats and picks the best part."}</p>
-        {ready && !chat && <div className="mt-3"><AiStrip title="Chat with Shubix AI" sub="Ask for another part of the song, or a feel for the Reel" chat={() => setChat("song")} /></div>}<span className={X.GROW} /><div className={X.SIDEBTN}>{next}</div></>}
+        {!chat && <div className="mt-3"><AiStrip title="Chat with Shubix AI" sub={ready ? "Ask for another part of the song, or a feel for the Reel" : "Say how you want your Reel: the feel, the pace, the moments"} chat={() => setChat("song")} /></div>}<span className={X.GROW} /><div className={X.SIDEBTN}>{next}</div></>}
       foot={next} chat={chat && <Chat root={root} s={s} place="song" close={() => setChat(null)} act={next} />}>
       <h2 className={X.H}>Your song</h2>
-      {ready && !chat && <button type="button" className={X.AIFAB + " lg:hidden!"} onClick={() => setChat("song")}>✦ Chat with Shubix AI</button>}
+      {!chat && <button type="button" className={X.AIFAB + " lg:hidden!"} onClick={() => setChat("song")}>✦ Chat with Shubix AI</button>}
       {!ready ? (
         <>
           <button type="button" className={X.ADD(s.song === "reading")} onClick={() => press(root, "#mpick")} aria-busy={s.song === "reading"}>
