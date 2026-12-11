@@ -34,7 +34,6 @@ const TRANSITIONS = ["Cut", "Fade in", "Dissolve", "Whip pan", "Zoom", "Flash", 
 const TRANSITION_IDS = ["hard", "fadein", "dissolve", "whip", "zoom", "flash", "glitch", "dip", "iris", "wipe", "spin", "slideleft", "slideright", "slideup", "slidedown", "swipeup", "zoomout", "blur", "flip", "luma", "pixelate", "clock", "doors", "ripple", "burn", "dropin", "bars", "diamond", "heart", "star", "stripes", "blinds", "checker", "dots", "noise", "splith", "wave", "dipwhite", "chroma", "tiles", "zoomblur", "flashblur", "stretch", "shake", "squeeze", "rotatein", "cube", "cubeup", "flip3d", "swing", "panels", "hpanels", "vpanels", "window"];
 const EFFECTS = ["None", "Zoom punch", "Soft zoom", "Ken Burns", "Zoom burst", "Slow drift", "Shake", "Beat bounce", "Tilt punch", "Photo snap", "Hook zoom", "Punch-in (jump cut)", "Ken Burns beat", "Box pulse", "Grid pulse", "Strip pulse", "Circle pulse", "Heart pulse", "Star pulse", "Frame in frame", "Mirror", "Kaleidoscope", "Triple split", "VHS retro", "Strobe", "RGB pulse", "Blur pulse", "Film grain", "Light leak", "Rainbow", "Negative", "Halftone", "8-bit pixels", "CRT screen", "Fisheye", "Swirl", "Sketch", "Duotone", "3D zoom", "Soft glow", "Light sweep", "Chromatic", "Digital glitch", "Sparkles", "Bokeh lights", "Snow", "Rain", "Tilt-shift", "Thermal", "X-ray", "Comic", "Radial blur", "Four split"];
 const EFFECT_IDS = ["none", "punch", "punch-soft", "pan-soft", "zoomburst", "drift", "shake", "bounce", "tilt", "snap", "hook", "jump", "pan", "boxgrow", "grid", "strips", "circle", "heartbeat", "starbeat", "frame", "mirror", "kaleido", "triple", "vhs", "strobe", "rgbpulse", "blurpulse", "grain", "leak", "rainbow", "negative", "halftone", "pixel8", "crt", "fisheye", "swirl", "sketch", "duotone", "zoom3d", "glow", "shine", "chromatic", "glitchfx", "sparkle", "bokeh", "snow", "rain", "tiltshift", "thermal", "xray", "comic", "radialblur", "quad"];
-const VOLUMES = ["0%", "25%", "50%", "75%", "100%"];
 const VOL_FIELDS: [string, string, number, number, number][] = [["vol", "Clip sound", 0, 2, 0.05], ["mus", "Music under this shot", 0, 2, 0.05], ["fin", "Fade in", 0, 2, 0.1], ["fout", "Fade out", 0, 2, 0.1]];
 const STICKERS = ["✨", "🔥", "❤️", "😂", "🎉", "⭐", "👀", "💯", "😍", "🙏", "👑", "💥", "🎵", "📍", "✅", "🚀", "■", "●", "▲", "★", "♥", "◆", "➜", "━", "○", "□"];   // the last ten are shapes (in the text colour)
 // the website's tool panels (components/studio/markup.ts): their choices, as its buttons' values and names
@@ -615,7 +614,7 @@ export default function EditorScreen() {
   }
 
   // a Shubix song (Add music → Shubix songs): downloaded once, then the Reel's song, as one picked from the phone
-  const [library, setLibrary] = useState<{ id: string; name: string; artist: string }[] | null>(null), [soundTab, setSoundTab] = useState("fx"), [photoTab, setPhotoTab] = useState("size");
+  const [library, setLibrary] = useState<{ id: string; name: string; artist: string }[] | null>(null), [soundTab, setSoundTab] = useState("fx"), [photoTab, setPhotoTab] = useState("size"), [layerTab, setLayerTab] = useState("add");
   async function pickLibrarySong(id: string, name: string) {
     if (!p) return;
     try { tell(words("Getting the song…"), "info"); const got = await fetchWithToken(mobileApi.absoluteAsset(`/api/songs/${id}/file`), `song-${id}.mp3`);
@@ -728,7 +727,7 @@ export default function EditorScreen() {
           {photoTab === "mask" && <Tiles items={[["none", "None"], ["circle", "Circle"], ["rect", "Rectangle"], ["heart", "Heart"], ["star", "Star"], ["diamond", "Diamond"], ["hexagon", "Hexagon"], ["triangle", "Triangle"]].map(([k, n]) => ({ k, label: n, none: k === "none" }))}
             on={layer.mask || "none"} onPick={(mask) => void studioLayerAction("layerSet", { key: "mask", value: mask })} />}
           <View className="flex-row gap-2">
-            <Button className="flex-1" variant="secondary" title={words("More")} onPress={() => setTool({ key: "layers", name: "Layers" })} />
+            <Button className="flex-1" variant="secondary" title={words("More")} onPress={() => { setLayerTab("photo"); setTool({ key: "layers", name: "Layers" }); }} />
             <Button className="flex-1" variant="danger" title={words("Delete")} onPress={() => { void studioLayerAction("layerDelete"); setTool(null); }} />
           </View>
         </View>; }
@@ -903,29 +902,34 @@ export default function EditorScreen() {
         <Button full variant="danger" title={words("Remove generated speech")} onPress={() => void engine.tool("ttsClear").then(() => tell(words("Generated speech removed"), "success")).catch((e) => tell(errorMessage(e), "danger"))} />
         <Text className="text-[11px] text-muted">{words("Generated voice is mixed into the Studio export and saved with this Reel.")}</Text>
       </View>;
-      case "layers": return <View className="gap-2">
-        <Button full icon="image" title={words("Add photo / video layer")} onPress={() => void addStudioLayer()} />
-        <Label>{words("Finish")}</Label>
-        <View className="flex-row flex-wrap gap-2">
-          {([["bars", "Cinematic bars"], ["tint", "Colour flash on the beat"], ["bw", "B&W until the drop"]] as const).map(([k, label]) => <Button key={k} size="sm" variant={fin[k] ? "primary" : "secondary"} title={words(label)} onPress={() => void setFinish(k)} />)}
-        </View>
-        <Label>{words("My brand · on every Reel you make here")}</Label>
-        <TextInput defaultValue={myBrand.handle} onEndEditing={(e) => void keepBrand({ ...myBrand, handle: e.nativeEvent.text.trim().slice(0, 40) })} placeholder="@yourname" placeholderTextColor={look.muted} autoCapitalize="none" maxLength={40} className="h-12 rounded-xl border border-border bg-surface-2 px-4 text-[14px] text-foreground" />
-        <View className="flex-row flex-wrap gap-2">
-          <Button size="sm" variant="secondary" icon="image" title={words(myBrand.logoPath ? "Change logo" : "Add logo")} onPress={() => void pickLogo()} />
-          {!!myBrand.logoPath && <Button size="sm" variant="secondary" title={words("Remove logo")} onPress={() => void keepBrand({ ...myBrand, logoPath: null })} />}
-          <Button size="sm" variant={myBrand.mark ? "primary" : "secondary"} title={words("Logo in the corner")} onPress={() => void keepBrand({ ...myBrand, mark: !myBrand.mark })} />
-          <Button size="sm" variant={myBrand.end ? "primary" : "secondary"} title={words("End card")} onPress={() => void keepBrand({ ...myBrand, end: !myBrand.end })} />
-        </View>
-        <Button full variant="secondary" icon="sparkle" loading={popBusy} disabled={popBusy} title={words("Pop out the subject")} onPress={() => void popOut()} />
-        <Text className="text-[11px] leading-[16px] text-muted">{words("A car, a bike or a person cut out of a shot: small at first while the Reel plays behind it, growing until the Reel cuts to it.")}</Text>
-        <TextInput value={picDraft} onChangeText={setPicDraft} maxLength={400} multiline placeholder={words("AI picture: describe it (a chai stall in the rain at night…)")} placeholderTextColor={look.muted}
-          className="min-h-[64px] rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-foreground" />
-        <Button full variant="secondary" icon="sparkle" loading={picBusy} disabled={picBusy} title={words("Make AI picture and add it here")} onPress={() => void addAiPicture()} />
-        <Button full variant="secondary" icon="sparkle" loading={autoPicBusy} disabled={autoPicBusy} title={words("Pictures for what you say")} onPress={() => void autoPictures()} />
-        <Text className="text-[11px] leading-[16px] text-muted">{words("Talking Reels: Shubix AI finds the moments a picture helps and shows it as the word is said. Free photos first.")}</Text>
-        <Text className="text-[11px] leading-[16px] text-muted">{words("Layers are composited by the Studio renderer for export. The Android preview currently shows the base shot and text overlays; complex layer blends and masks are visible in the final Studio render.")}</Text>
-        {studioLayers.length > 0 && <>
+      // the photos on top, the finish, your brand (tabs, as the boards); "This photo": every setting of the one picked
+      case "layers": return <View className="gap-3">
+        <Tabs items={[["add", "Add"], ["finish", "Finish"], ["brand", "Brand"], ...(studioLayers.length ? [["photo", "This photo"]] as [string, string][] : [])]} on={layerTab === "photo" && !studioLayers.length ? "add" : layerTab} onPick={setLayerTab} />
+        {layerTab === "add" && <View className="gap-2">
+          <Button full icon="image" title={words("Add photo / video layer")} onPress={() => void addStudioLayer()} />
+          <Button full variant="secondary" icon="sparkle" loading={popBusy} disabled={popBusy} title={words("Pop out the subject")} onPress={() => void popOut()} />
+          <Text className="text-[11px] leading-[16px] text-muted">{words("A car, a bike or a person cut out of a shot: small at first while the Reel plays behind it, growing until the Reel cuts to it.")}</Text>
+          <TextInput value={picDraft} onChangeText={setPicDraft} maxLength={400} multiline placeholder={words("AI picture: describe it (a chai stall in the rain at night…)")} placeholderTextColor={look.muted}
+            className="min-h-[64px] rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-foreground" />
+          <Button full variant="secondary" icon="sparkle" loading={picBusy} disabled={picBusy} title={words("Make AI picture and add it here")} onPress={() => void addAiPicture()} />
+          <Button full variant="secondary" icon="sparkle" loading={autoPicBusy} disabled={autoPicBusy} title={words("Pictures for what you say")} onPress={() => void autoPictures()} />
+          <Text className="text-[11px] leading-[16px] text-muted">{words("Talking Reels: Shubix AI finds the moments a picture helps and shows it as the word is said. Free photos first.")}</Text>
+          <Text className="text-[11px] leading-[16px] text-muted">{words("Layers are composited by the Studio renderer for export. The Android preview currently shows the base shot and text overlays; complex layer blends and masks are visible in the final Studio render.")}</Text>
+        </View>}
+        {layerTab === "finish" && <View className="gap-2">
+          {([["bars", "Cinematic bars", "Black bars over and under the picture"], ["tint", "Colour flash on the beat", "A short flash of colour on the strong beats"], ["bw", "B&W until the drop", "Black and white, then colour when the song drops"]] as const).map(([k, label, sub]) => <SwitchRow key={k} title={label} sub={sub} on={!!fin[k]} onToggle={() => void setFinish(k)} />)}
+        </View>}
+        {layerTab === "brand" && <View className="gap-2">
+          <Text className="text-[12px] leading-[17px] text-muted">{words("Your brand is on every Reel you make here.")}</Text>
+          <TextInput defaultValue={myBrand.handle} onEndEditing={(e) => void keepBrand({ ...myBrand, handle: e.nativeEvent.text.trim().slice(0, 40) })} placeholder="@yourname" placeholderTextColor={look.muted} autoCapitalize="none" maxLength={40} className="h-12 rounded-xl border border-border bg-surface-2 px-4 text-[14px] text-foreground" />
+          <View className="flex-row flex-wrap gap-2">
+            <Button size="sm" variant="secondary" icon="image" title={words(myBrand.logoPath ? "Change logo" : "Add logo")} onPress={() => void pickLogo()} />
+            {!!myBrand.logoPath && <Button size="sm" variant="secondary" title={words("Remove logo")} onPress={() => void keepBrand({ ...myBrand, logoPath: null })} />}
+            <Button size="sm" variant={myBrand.mark ? "primary" : "secondary"} title={words("Logo in the corner")} onPress={() => void keepBrand({ ...myBrand, mark: !myBrand.mark })} />
+            <Button size="sm" variant={myBrand.end ? "primary" : "secondary"} title={words("End card")} onPress={() => void keepBrand({ ...myBrand, end: !myBrand.end })} />
+          </View>
+        </View>}
+        {layerTab === "photo" && studioLayers.length > 0 && <View className="gap-2">
           <Label>Overlay layers</Label>
           <Choices items={studioLayers.map((layer) => `Layer ${layer.index + 1}`)} on={`Layer ${studioLayerIndex + 1}`} onPick={(v) => {
             const index = Math.max(0, Number(v.replace("Layer ", "")) - 1); setStudioLayerIndex(index);
@@ -1005,7 +1009,7 @@ export default function EditorScreen() {
             else void (async () => { await studioLayerAction("layerSet", { key: "t0", value: 0 }); await studioLayerAction("layerSet", { key: "t1", value: total }); })();
           }} />
           <Button full variant="danger" title={words("Delete selected layer")} onPress={() => void studioLayerAction("layerDelete")} />
-        </>}
+        </View>}
       </View>;
       case "canvas": return <View className="gap-2">
         <Choices items={["Fill", "Fit"]} on={clip?.fit === "contain" ? "Fit" : "Fill"} onPick={(v) => patch({ fit: v === "Fit" ? "contain" : "cover" })} />
@@ -1131,7 +1135,7 @@ export default function EditorScreen() {
         catch (e) { tell(errorMessage(e), "danger"); }
       })()} />;
       // board 30: the clip's own sound, the music under this shot, its fades (sliders, as the website's Volume)
-      case "vol": return p.studio && engine.holds(p.id) ? <FineTune key={`v${selected}`} fields={VOL_FIELDS} patch={studioPatch} /> : <Choices items={VOLUMES} on={clip?.muted ? "0%" : `${Math.round((clip?.volume ?? 1) * 100)}%`} onPick={(v) => { const volume = parseInt(v) / 100; patch({ volume, muted: v === "0%" }); void studioPatch({ vol: v === "0%" ? 0 : volume }); }} />;
+      case "vol": return p.studio && engine.holds(p.id) ? <FineTune key={`v${selected}`} fields={VOL_FIELDS} patch={studioPatch} /> : <View className="gap-2 rounded-xl border border-border bg-surface-2 p-3"><Slider key={`cv${selected}`} label={words("Clip sound")} value={clip?.muted ? 0 : clip?.volume ?? 1} min={0} max={2} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onDone={(volume) => patch({ volume, muted: volume === 0 })} /></View>;
       case "trim": return clip && (
         <View className="gap-2">
           <Text className="text-center text-[13px] text-muted">{clip.start.toFixed(1)}s – {clip.end.toFixed(1)}s · {(clip.end - clip.start).toFixed(1)}s</Text>
