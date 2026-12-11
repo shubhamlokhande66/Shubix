@@ -5461,15 +5461,18 @@ function playersAround(i){
 // busy (an iPhone may not answer at all), and the song must start anyway; the shot catches up while it plays.
 async function prepare(i, t, quick, lead = 0){
   const e = edit[i]; if(!e) return;
-  if(layers.length && !playing) await prepLayers(t);   // lead: the next shot waits this much earlier in its clip, to be moving already at its cut
+  // Play waiting (quick): the photos get a moment, not as long as they take (heavy clips held Play at 0:00 for seconds)
+  if(layers.length && !playing){ if(quick) await Promise.race([prepLayers(t), new Promise(r => setTimeout(r, 300))]); else await prepLayers(t); }   // lead: the next shot waits this much earlier in its clip, to be moving already at its cut
   if(e !== edit[i]) return;
   playersAround(i);
   const local = Math.max(0, t - e.start), target = Math.max(0, srcPos(e, local) - lead*(e.cs && e.cs.rev ? 0 : rateAt(e, local)));
   // A cold decoder often needs longer than 600 ms (especially the first 4K/HEVC preview). Wait for a real frame before starting audio, rather than letting the picture catch up with a visible hitch.
-  if(e.el.readyState < 2){ try{ await videoData(e.el, quick ? 700 : 6000); }catch(err){} }
+  // Play: the song starts within a moment, like VN, and the picture catches up (catchUp); a heavy clip held the time at
+  // 0:00 for seconds and then started by itself (2026-12-11)
+  if(e.el.readyState < 2){ try{ await videoData(e.el, quick ? 300 : 6000); }catch(err){} }
   if(lead && (e._rolled || (playing && curIdx >= i))) return;   // it plays already (a slow cue answering late)
   e.el.pause(); const r0 = rateAt(e, local); if(r0>0) e.el.playbackRate = r0;
-  if(Math.abs(e.el.currentTime - target) > 0.04){ e.el.currentTime = target; try{ await waitEv(e.el,'seeked', quick ? 650 : 4000); }catch(err){} }
+  if(Math.abs(e.el.currentTime - target) > 0.04){ e.el.currentTime = target; try{ await waitEv(e.el,'seeked', quick ? 300 : 4000); }catch(err){} }
 }
 const srcPosF = (e, l) => e.in + e.sp.pos(l)*e.scaleR;
 const srcPos = (e, l) => e.cs && e.cs.rev ? e.in + (e.sp.pos(e.end - e.start) - e.sp.pos(l))*e.scaleR : srcPosF(e, l);
