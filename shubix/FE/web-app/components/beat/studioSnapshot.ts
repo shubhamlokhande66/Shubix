@@ -6,7 +6,7 @@
  * nothing drawn has changed, so a busy engine (it redraws its own page all the time) never re-renders the screens. */
 import { summarizeClips, withoutFileNames, type ClipLine, type ClipSummary } from "@shubix/core/lib/beat-sync";
 
-export type TaskState = { run: boolean; done: boolean; p: number | null; detail: string };
+export type TaskState = { run: boolean; done: boolean; p: number | null; detail: string; at?: number };
 export type FlowStep = "intro" | "choose" | "adjust" | "clips" | "analyse";
 export interface StudioSnapshot {
   /** the Create flow is on screen (not the editor) */
@@ -125,7 +125,7 @@ export function createStudioStore(root: HTMLElement) {
     const d = (e as CustomEvent<{ id: string; state: string; p: number | null; detail?: string }>).detail;
     if (d?.id) {
       const t = tasks[d.id] ?? { run: false, done: false, p: null, detail: "" };
-      if (d.state === "start" || d.state === "progress") Object.assign(t, { run: true, done: false, p: d.p ?? t.p, detail: withoutFileNames(d.detail ?? "") });   // (never a file name on screen)
+      if (d.state === "start" || d.state === "progress") Object.assign(t, { run: true, done: false, p: d.p ?? t.p, detail: withoutFileNames(d.detail ?? ""), at: d.state === "start" || !t.run ? Date.now() : t.at });   // (never a file name on screen)
       else if (d.state === "done") Object.assign(t, { run: false, done: true, p: 1, detail: "" });
       else Object.assign(t, { run: false, detail: "" });
       tasks[d.id] = t;

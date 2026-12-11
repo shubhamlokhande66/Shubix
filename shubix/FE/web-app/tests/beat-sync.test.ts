@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { BEAT_MESSAGES, BEAT_POPUPS, autoSongSeconds, canChat, chatLine, clock, makeButton, makeLine, makingPercent, MAKING_STEPS, summarizeClips, withoutFileNames } from "@shubix/core/lib/beat-sync";
+import { BEAT_MESSAGES, BEAT_POPUPS, autoSongSeconds, canChat, chatLine, clock, makeButton, makeLine, makingLeft, makingPercent, MAKING_STEPS, summarizeClips, withoutFileNames } from "@shubix/core/lib/beat-sync";
 
 /** Beat Sync's shared rules and words (Shared/core/src/lib/beat-sync.ts), which the website and the Android app both draw. */
 describe("Beat Sync shared rules", () => {
@@ -40,6 +40,12 @@ describe("Beat Sync shared rules", () => {
     expect(makingPercent(ids, {})).toBe(0);
     expect(makingPercent(ids, { song: { done: true, run: false, p: 1 }, beats: { done: true, run: false, p: 1 }, clips: { done: false, run: true, p: 0.5 } })).toBe(63);
     expect(makingPercent(ids, Object.fromEntries(ids.map((id) => [id, { done: true, run: false, p: 1 }])))).toBe(100);
+    expect(makingLeft(60, 50)).toBe("about 1 min left");
+    expect(makingLeft(10, 50)).toBe("about 10 s left");
+    expect(makingLeft(1, 50)).toBe("");
+    // a song read before has no "done" mark, and Checking every beat cannot say how far it is: the circle still moves
+    expect(makingPercent(ids, { beats: { done: false, run: true, p: null } })).toBe(38);
+    expect(makingPercent(ids, { ai: { done: false, run: true, p: null } })).toBe(88);
   });
 
   it("Making: a step's line never shows a file name", () => {

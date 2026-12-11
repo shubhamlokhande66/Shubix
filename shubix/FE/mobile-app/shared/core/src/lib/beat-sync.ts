@@ -155,11 +155,25 @@ export const MAKING_TIPS = [
   ["Post with the song as its own sound.", "Export \"Without the song\", then add the song in Instagram."],
   ["Want a shorter Reel?", "On Your song, switch Auto off and pick 15 s or 30 s."],
 ] as const;
-/** how far the whole Reel is, 0 to 100: each step counts the same, the one running by its own share */
-export function makingPercent(steps: readonly string[], state: Record<string, { done: boolean; run: boolean; p: number | null }>): number {
+/** how far the whole Reel is, 0 to 100: each step counts the same, the one running by its own share. A step before the
+ * one running is behind us, even when it was not needed (a song read before has no "done"); a running step that cannot
+ * say how far it is (Checking every beat, Shubix AI) creeps on with its time (`at`, when it started; `now`), else counts
+ * half, so the circle moves from the start and never jumps at the end */
+export function makingPercent(steps: readonly string[], state: Record<string, { done: boolean; run: boolean; p: number | null; at?: number }>, now?: number): number {
+  const running = steps.reduce((at, id, i) => (state[id]?.run && !state[id]?.done ? i : at), -1);
   let sum = 0;
-  for (const id of steps) { const t = state[id]; sum += t?.done ? 1 : t?.run ? Math.min(1, Math.max(0, t.p ?? 0)) : 0; }
+  steps.forEach((id, i) => {
+    const t = state[id];
+    const creep = t?.at && now ? 0.9 * (1 - Math.exp(-Math.max(0, now - t.at) / 45_000)) : 0.5;
+    sum += t?.done || i < running ? 1 : t?.run ? (t.p === null ? creep : Math.min(1, Math.max(0, t.p))) : 0;
+  });
   return Math.round((sum / Math.max(1, steps.length)) * 100);
+}
+/** the time left for the whole Reel, from how long it has taken so far and how far it is ("" until it can say) */
+export function makingLeft(elapsedSeconds: number, percent: number): string {
+  if (percent < 5 || percent >= 100 || elapsedSeconds < 3) return "";
+  const s = (elapsedSeconds * (100 - percent)) / percent;
+  return s < 1.5 ? "almost done" : s < 60 ? `about ${Math.max(5, Math.round(s / 5) * 5)} s left` : `about ${Math.ceil(s / 60)} min left`;
 }
 /** a line the studio says about its work, without any file name in it (memory: safe UI messages) */
 export const withoutFileNames = (t: string) => t.split(/\s*·\s*/)

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Animated, Easing, Modal, Text, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 import type { IconName } from "@mobile/ui-core";
 import { Button } from "../atoms/Button";
 import { Icon } from "../atoms/Icon";
@@ -61,6 +62,32 @@ export const tasks = {
   note: (text: string) => { note = text; emit(); },
 };
 
+/** The Reel's circle (board BS-Phone 4): how far the whole Reel is, as the website (Shared/core beat-sync.ts makingPercent,
+ * makingLeft): a step behind the one running counts done, a running step that cannot say how far it is creeps on with its
+ * time; the time left for the whole Reel from the time so far */
+function reelPercent(steps: { done: boolean; run: boolean; p: number | null; at: number }[], now: number) {
+  const running = steps.reduce((at, t, i) => (t.run ? i : at), -1);
+  const sum = steps.reduce((n, t, i) => n + (t.done || i < running ? 1 : t.run ? (t.p === null ? 0.9 * (1 - Math.exp(-Math.max(0, now - t.at) / 45_000)) : Math.min(1, Math.max(0, t.p))) : 0), 0);
+  return Math.round((sum / steps.length) * 100);
+}
+function reelLeft(elapsed: number, pc: number) {
+  if (pc < 5 || pc >= 100 || elapsed < 3) return "";
+  const s = (elapsed * (100 - pc)) / pc;
+  return s < 1.5 ? "almost done" : s < 60 ? `about ${Math.max(5, Math.round(s / 5) * 5)} s left` : `about ${Math.ceil(s / 60)} min left`;
+}
+function Ring({ pc }: { pc: number }) {
+  const r = 34, c = 2 * Math.PI * r;
+  return (
+    <View className="h-[84px] w-[84px] items-center justify-center">
+      <Svg width={84} height={84} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
+        <Circle cx={42} cy={42} r={r} stroke="rgba(235,198,110,0.16)" strokeWidth={7} fill="none" />
+        <Circle cx={42} cy={42} r={r} stroke="#ebc66e" strokeWidth={7} fill="none" strokeLinecap="round" strokeDasharray={`${c}`} strokeDashoffset={c * (1 - pc / 100)} />
+      </Svg>
+      <Text className="text-[19px] font-extrabold text-foreground">{pc}%</Text>
+    </View>
+  );
+}
+
 const left = (s: number) => (s < 1.5 ? "almost done" : s < 60 ? `about ${Math.ceil(s)} s left` : `about ${Math.ceil(s / 60)} min left`);
 const SIGN: Record<TaskKind, IconName> = { music: "music", clips: "video", ai: "sparkle", export: "download", cloud: "upload", voice: "mic" };
 
@@ -116,8 +143,14 @@ function TaskCard({ t }: { t: Task }) {
 export function TaskHost({ cancel, cancelReel, cantCancel, hide, words = (s) => s }: { cancel: string; cancelReel: string; cantCancel: string; hide: string; words?: (s: string) => string }) {
   const all = useSyncExternalStore(subscribe, () => list), g = useSyncExternalStore(subscribe, () => guard), lock = useSyncExternalStore(subscribe, () => locked), hush = useSyncExternalStore(subscribe, () => quiet), line = useSyncExternalStore(subscribe, () => note), asking = useAskOpen();
   const [hidden, setHidden] = useState<string[]>([]), [late, setLate] = useState(false);
+  // the circle and the time left move every second while the Reel is made
+  const [now, setNow] = useState(() => Date.now()), began = useRef(0);
   const running = all.filter((t) => t.kind !== "export" && !hidden.includes(t.id)), own = running.filter((t) => t.id !== "flow"), shown = own.length ? own : running;
   const on = shown.length > 0;
+  useEffect(() => { if (!on || !g) { began.current = 0; return; } if (!began.current) began.current = Date.now(); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [on, g]);
+  const taskOf = (key: string) => all.find((t) => t.state === "run" && (t.id === key || (t.id === "flow" && t.kind === ({ song: "music", clips: "clips", ai: "ai" } as Record<string, TaskKind>)[key])));
+  const pc = reelPercent(STEPS.map(([id]) => { const t = taskOf(id); return { run: !!t, done: !t && doneSteps.has(id), p: t?.p ?? null, at: t?.t0 ?? now }; }), now);
+  const reelTime = began.current ? reelLeft((now - began.current) / 1000, pc) : "";
   useEffect(() => { setLate(false); if (!on) { setHidden([]); return; } const t = setTimeout(() => setLate(true), 30_000); return () => clearTimeout(t); }, [on]);
   // while the AI works: why to stay, one short line after another
   const notes = lock || shown.some((t) => t.kind === "ai" && t.state === "run") ? [words("You can switch apps or turn the screen off while Shubix makes your Reel."), ...(g && lock ? [cantCancel] : [])] : [];
@@ -129,10 +162,13 @@ export function TaskHost({ cancel, cancelReel, cantCancel, hide, words = (s) => 
         <View accessibilityViewIsModal className="w-full max-w-[560px] gap-5 overflow-hidden rounded-[32px] border border-accent/30 bg-surface p-6 shadow-2xl shadow-accent/30">
           <View pointerEvents="none" className="absolute inset-x-10 top-0 h-px bg-accent/80" />
           {g && (
-            <View className="items-center gap-1.5">
-              <Text className="text-[11px] font-bold uppercase tracking-[2.4px] text-accent">{words("Shubix Studio")}</Text>
-              <Text className="text-center text-[24px] font-semibold tracking-tight text-foreground">{words("Crafting your Reel")}</Text>
-              <Text className="text-center text-[13px] leading-[20px] text-muted">{line || words("Every beat, every clip, every moment.")}</Text>
+            <View className="flex-row items-center gap-4">
+              <Ring pc={pc} />
+              <View className="min-w-0 flex-1 gap-1">
+                <Text className="text-[11px] font-bold uppercase tracking-[2.4px] text-accent">{words("Shubix Studio")}</Text>
+                <Text className="text-[22px] font-semibold tracking-tight text-foreground">{words("Crafting your Reel")}</Text>
+                <Text className="text-[13px] leading-[19px] text-muted">{line || words("Every beat, every clip, every moment.")}{reelTime ? ` · ${words(reelTime)}` : ""}</Text>
+              </View>
             </View>
           )}
           {shown.slice(-1).map((t) => <TaskCard key={t.id} t={t} />)}

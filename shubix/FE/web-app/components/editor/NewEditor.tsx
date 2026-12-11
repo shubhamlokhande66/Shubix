@@ -107,7 +107,7 @@ function TopBar({ root, s }: { root: HTMLElement; s: EditorState }) {
       <button type="button" aria-label="Redo" title="Redo" disabled={!s.canRedo} onClick={() => press(root, "#redo")} className={ICON_BTN}><Line d={I.redo} /></button>
       <LookMenu root={root} s={s} />
       <button type="button" onClick={() => press(root, "#topexport")}
-        aria-label="Export" title="Export" className="grid size-[38px] place-items-center rounded-[14px] bg-gold text-[#1a1405] shadow-[0_8px_22px_-8px_rgba(217,164,65,.7)] hover:brightness-105"><Line d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" size={18} /></button>
+        className="h-[38px] rounded-[12px] bg-gold px-[18px] text-[14px] font-extrabold text-[#1a1405] shadow-[0_8px_22px_-8px_rgba(217,164,65,.7)] hover:brightness-105">Export</button>
     </header>
   );
 }
@@ -384,6 +384,15 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
   // another shot picked: its chips start closed (not when the pick blinks off while a popup closes and opens)
   const shot = s.picked ? s.shotTitle : "", last = useRef("");
   useEffect(() => { if (shot && shot !== last.current) { if (last.current) { setAct(""); setAll(false); } last.current = shot; } }, [shot]);
+  // a shot clicked with nothing open: its Speed opens by itself (board 8, "Speed first")
+  const firstOpen = useRef("");
+  useEffect(() => {
+    if (!shot || firstOpen.current === shot) return;
+    firstOpen.current = shot;
+    const t = setTimeout(() => { if (!s.sheet && !speed.sp) open("sp"); }, 250);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once a shot
+  }, [shot]);
   const byAct = new Map(s.shotTools.map((t) => [t.act, t]));
   const main = FIRST.map((k) => k === "filters" ? { act: k, name: "Filters", off: false } : byAct.get(k)).filter((t): t is NonNullable<typeof t> => !!t);
   const tools = all ? [...main, ...s.shotTools.filter((t) => !FIRST.includes(t.act))] : main;

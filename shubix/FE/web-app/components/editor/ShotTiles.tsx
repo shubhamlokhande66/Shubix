@@ -46,6 +46,7 @@ export function ShotTiles({ root, kind }: { root: HTMLElement; kind: "tr" | "fx"
       </div>
       <button type="button" disabled={all} onClick={() => { const v = sel.value; root.querySelectorAll<HTMLTableRowElement>("#edl tr").forEach((_, k) => { if (kind === "fx" || k > 0) put(selOf(root, k, col), v); }); setAll(true); }}
         className="justify-self-center text-[12.5px] font-bold text-accent disabled:text-muted">{all ? "Applied to all shots ✓" : "Apply to all shots"}</button>
+      {kind === "fx" && <p className="m-0 text-center text-[11.5px] leading-[1.45] text-muted">On the beat: the effect starts with the shot, on the song&apos;s beat.</p>}
     </div>
   );
 }

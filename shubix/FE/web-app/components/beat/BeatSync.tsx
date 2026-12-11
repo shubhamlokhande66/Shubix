@@ -8,7 +8,7 @@
  * They are the only Beat Sync screens: the old switch (?beat=old) is deleted. */
 import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BEAT_STEPS, CHAT_SUGGESTIONS, MAKING_STEPS, MAKING_TIPS, STEP_NAMES, chatLine, clock, makeButton, makeLine, makingPercent, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
+import { BEAT_STEPS, CHAT_SUGGESTIONS, MAKING_STEPS, MAKING_TIPS, STEP_NAMES, chatLine, clock, makeButton, makeLine, makingLeft, makingPercent, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
 import { createStudioStore, type StudioSnapshot } from "./studioSnapshot";
 import * as X from "./bx";
 
@@ -320,7 +320,10 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
 function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; how: MakeHow }) {
   "use memo";
   const steps = MAKING_STEPS[how], m = s.making;
-  const pct = makingPercent(steps.map(([id]) => id), m.tasks);
+  // the circle and the time left move every second (a step that cannot say how far it is creeps on with its time)
+  const [now, setNow] = useState(() => Date.now()), [began] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const pct = makingPercent(steps.map(([id]) => id), m.tasks, now), left = m.left || makingLeft((now - began) / 1000, pct);
   const running = steps.reduce((at, [id], i) => (m.tasks[id]?.run ? i : at), -1);
   const [tip, setTip] = useState(0);
   useEffect(() => { const t = setInterval(() => setTip((n) => (n + 1) % MAKING_TIPS.length), 4500); return () => clearInterval(t); }, []);
@@ -341,7 +344,7 @@ function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; 
         <div className={X.MK_RING} style={{ "--p": pct } as CSSProperties}>
           <div className={X.MK_IN}><i className={X.MK_SCENE} /><i className={X.MK_SCAN} /><b className={X.MK_PCT}>{pct}%</b></div>
         </div>
-        <div><p className={X.EYEBROW}>Shubix Studio</p><h2 className={X.MK_H}>Crafting your Reel</h2><p className={X.MUTED}>Every beat, every clip, every moment.{m.left ? ` · ${m.left}` : ""}</p></div>
+        <div><p className={X.EYEBROW}>Shubix Studio</p><h2 className={X.MK_H}>Crafting your Reel</h2><p className={X.MUTED}>Every beat, every clip, every moment.{left ? ` · ${left}` : ""}</p></div>
       </div>
       <ol className={X.STAGES} aria-label="Steps">
         {steps.map(([id, words], i) => {
