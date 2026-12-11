@@ -164,7 +164,7 @@ function TimelineClip({ clip, index, selected, width, px, onSelect, onTrim, onMo
 /** The timeline (the website's phone timeline, as VN): its head (the time, clips and layers, zoom − / + and Fit), the
  * tracks' heads, and the tracks sliding under the playhead in the middle: playing moves them, a swipe scrubs (`onSeek`),
  * two fingers or − / + zoom. A tap on a clip selects it. */
-export function Timeline({ clips, selected, overlays, studioLayers = [], song, now, playing, onSelect, onSeek, onTrim, onMove, onAddClip, onText, onVoice, onMusic, onLayer }: { clips: ProjectClip[]; selected: number; overlays: { id: string; text: string; start: number; end: number }[]; studioLayers?: { index: number; t0: number; t1: number }[]; song?: string; now: number; playing: boolean; onSelect: (i: number) => void; onSeek: (t: number) => void; onTrim: (i: number, edge: "start" | "end", deltaSeconds: number) => void; onMove: (i: number, deltaSeconds: number) => void; onAddClip: () => void; onText: () => void; onVoice: () => void; onMusic: () => void; onLayer?: (index: number) => void }) {
+export function Timeline({ clips, selected, overlays, studioLayers = [], song, now, playing, onSelect, onSeek, onTrim, onMove, onAddClip, onText, onVoice, onMusic, onSong, onLayer }: { onSong?: () => void; clips: ProjectClip[]; selected: number; overlays: { id: string; text: string; start: number; end: number }[]; studioLayers?: { index: number; t0: number; t1: number }[]; song?: string; now: number; playing: boolean; onSelect: (i: number) => void; onSeek: (t: number) => void; onTrim: (i: number, edge: "start" | "end", deltaSeconds: number) => void; onMove: (i: number, deltaSeconds: number) => void; onAddClip: () => void; onText: () => void; onVoice: () => void; onMusic: () => void; onLayer?: (index: number) => void }) {
   const words = useStudioText(), total = clips.reduce((t, c) => t + clipDuration(c), 0), laneDefs = [...LANES, ...(studioLayers.length ? [["Layers", "Layers", 36] as [string, string, number]] : [])];
   const [px, setPx] = useState(34), [view, setView] = useState(240), [snapEnabled, setSnapEnabled] = useState(true), scroller = useRef<ComponentRef<typeof ScrollView>>(null), dragging = useRef(false), pinchFrom = useRef(34);
   const clamp = (to: number) => Math.max(8, Math.min(160, to)), frame = useRef(0), want = useRef(34);
@@ -222,7 +222,7 @@ export function Timeline({ clips, selected, overlays, studioLayers = [], song, n
                     <Text numberOfLines={1} className="text-[10px] text-foreground">{words("Overlay")} {layer.index + 1}</Text>
                   </Pressable>
                 ))}</View>}
-                <View className="h-9"><Pressable onPress={onMusic} className={`h-8 flex-row items-center gap-1 overflow-hidden rounded-md px-2 ${song ? "border border-[#476452] bg-[#476452]/40" : "bg-surface-2"}`} style={{ width: Math.max(song ? 110 : view / 2, total * px) }}>
+                <View className="h-9"><Pressable onPress={song && onSong ? onSong : onMusic} className={`h-8 flex-row items-center gap-1 overflow-hidden rounded-md px-2 ${song ? "border border-[#476452] bg-[#476452]/40" : "bg-surface-2"}`} style={{ width: Math.max(song ? 110 : view / 2, total * px) }}>
                   {song ? <><Glyph name="Music" size={12} color="#9fc2a6" /><Text numberOfLines={1} className="text-[10px] text-foreground">{song}</Text></> : <Text numberOfLines={1} className="text-[11px] font-semibold text-muted">{words("Tap to add music")}</Text>}
                 </Pressable></View>
               </View>

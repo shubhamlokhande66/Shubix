@@ -14,6 +14,7 @@ import * as MediaLibrary from "expo-media-library";
 import { getThumbnailAsync } from "expo-video-thumbnails";
 import { pickSong } from "../lib/songs";
 import { mobileApi } from "../lib/api";
+import { fetchWithToken } from "../lib/device";
 import { picturesFor, sentences, shownUntil, wordAt, type Word } from "../lib/brollAuto";
 import { AskShubix, styleFromWords } from "../components/organisms/AskShubix";
 import { ExportScreen } from "../components/organisms/ExportScreen";
@@ -616,6 +617,14 @@ export default function EditorScreen() {
     }
   }
 
+  // a Shubix song (Add music → Shubix songs): downloaded once, then the Reel's song, as one picked from the phone
+  const [library, setLibrary] = useState<{ id: string; name: string; artist: string }[] | null>(null), [soundTab, setSoundTab] = useState("fx"), [photoTab, setPhotoTab] = useState("size");
+  async function pickLibrarySong(id: string, name: string) {
+    if (!p) return;
+    try { tell(words("Getting the song…"), "info"); const got = await fetchWithToken(mobileApi.absoluteAsset(`/api/songs/${id}/file`), `song-${id}.mp3`);
+      const uri = await keepPickedFile(p.id, got, `${name}.mp3`); if (p.studio && engine.holds(p.id)) await engine.song(uri, name); change({ audioUri: uri, audioName: name }); setTool(null); }
+    catch (e) { tell(errorMessage(e), "danger"); }
+  }
   async function chooseSong() {
     if (!p) return;
     try { const s = await pickSong(); if (s) { const uri = await keepPickedFile(p.id, s.uri, `${s.name}.m4a`); if (p.studio && engine.holds(p.id)) await engine.song(uri, s.name); change({ audioUri: uri, audioName: s.name }); } } catch (e) { tell(errorMessage(e), "danger"); }
@@ -711,6 +720,56 @@ export default function EditorScreen() {
             </Pressable>))}</View>
           <Choices items={STICKERS} onPick={(t) => addText(t)} />
         </View>);
+      // board 32: a photo on top, tapped: Size · Opacity · Animation · Mask, Delete (the studio's own layer)
+      case "photo": { const layer = studioLayers.find((x) => x.index === studioLayerIndex); if (!layer) return <Text className="text-[12.5px] text-muted">{words("Tap a photo on the timeline.")}</Text>;
+        return <View className="gap-3">
+          <Tabs items={[["size", "Size"], ["op", "Opacity"], ["anim", "Animation"], ["mask", "Mask"]]} on={photoTab} onPick={setPhotoTab} />
+          {photoTab === "size" && <Slider key={`s${layer.index}`} label={words("Size")} value={layer.scale} min={0.05} max={1.5} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onDone={(v) => void studioLayerAction("layerSet", { key: "s", value: v })} />}
+          {photoTab === "op" && <Slider key={`o${layer.index}`} label={words("Opacity")} value={layer.opacity} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onDone={(v) => void studioLayerAction("layerSet", { key: "op", value: v })} />}
+          {photoTab === "anim" && <Tiles cols={4} items={[["none", "None"], ["in", "Fade in"], ["out", "Fade out"], ["both", "Both"]].map(([k, n]) => ({ k, label: n }))} onPick={(k) => void (async () => {
+            await studioLayerAction("layerSet", { key: "fin", value: k === "in" || k === "both" ? 0.5 : 0 }); await studioLayerAction("layerSet", { key: "fout", value: k === "out" || k === "both" ? 0.5 : 0 }); })()} />}
+          {photoTab === "mask" && <Tiles items={[["none", "None"], ["circle", "Circle"], ["rect", "Rectangle"], ["heart", "Heart"], ["star", "Star"], ["diamond", "Diamond"], ["hexagon", "Hexagon"], ["triangle", "Triangle"]].map(([k, n]) => ({ k, label: n, none: k === "none" }))}
+            on={layer.mask || "none"} onPick={(mask) => void studioLayerAction("layerSet", { key: "mask", value: mask })} />}
+          <View className="flex-row gap-2">
+            <Button className="flex-1" variant="secondary" title={words("More")} onPress={() => setTool({ key: "layers", name: "Layers" })} />
+            <Button className="flex-1" variant="danger" title={words("Delete")} onPress={() => { void studioLayerAction("layerDelete"); setTool(null); }} />
+          </View>
+        </View>; }
+      // board 27: + on the Music track
+      case "addmusic": return (
+        <View className="gap-2">
+          {([["Your songs", "A song from your phone", () => void chooseSong()],
+            ["Shubix songs", "Free to use songs picked for Reels", () => { if (!library) void mobileApi.librarySongs().then((r) => setLibrary(r.songs)).catch((e) => tell(errorMessage(e), "danger")); else setLibrary(null); }],
+            ["From a video", "Use the sound of one of your videos", () => use("extract", "Extract audio")]] as [string, string, () => void][]).map(([t, sub, go]) => (
+            <Pressable key={t} onPress={go} accessibilityRole="button" className="flex-row items-center gap-3 rounded-[14px] border border-border bg-surface-2 p-3.5">
+              <View className="flex-1 gap-0.5"><Text className="text-[14px] font-bold text-foreground">{words(t)}</Text><Text className="text-[12px] text-muted">{words(sub)}</Text></View>
+              <Text className="text-[18px] text-muted">›</Text>
+            </Pressable>))}
+          {library?.map((x) => (
+            <Pressable key={x.id} onPress={() => void pickLibrarySong(x.id, x.name)} className="flex-row items-center gap-3 rounded-[12px] px-3 py-2.5 active:bg-accent/10">
+              <Text className="text-[16px] text-accent">♪</Text>
+              <View className="flex-1"><Text numberOfLines={1} className="text-[13.5px] font-bold text-foreground">{x.name}</Text><Text numberOfLines={1} className="text-[11.5px] text-muted">{x.artist}</Text></View>
+              <Text className="text-[12.5px] font-bold text-accent">{words("Use")}</Text>
+            </Pressable>))}
+          <Text className="text-[11.5px] leading-[16px] text-muted">{words("A new song: Shubix finds its beats and can cut your shots on them again.")}</Text>
+        </View>
+      );
+      // board 28: + on the Sounds track: effects, record, AI voice
+      case "addsound": return (
+        <View className="gap-3">
+          <Tabs items={[["fx", "Effects"], ["rec", "Record"], ["ai", "AI voice"]]} on={soundTab} onPick={(k) => { if (k === "fx") setSoundTab(k); else use("voice", "Voice"); }} />
+          {SOUNDS.map(([kind, n]) => (
+            <View key={kind} className="flex-row items-center gap-3 rounded-[12px] border border-border bg-surface-2 px-3 py-2.5">
+              <Text className="flex-1 text-[13.5px] font-bold text-foreground">{words(n)}</Text>
+              <Pressable onPress={() => void (async () => {
+                if (!p.studio || !engine.holds(p.id)) return tell(words("This tool needs a Reel made by Shubix Studio."), "info");
+                try { await engine.edit(p); const r = await engine.tool("sfx", { kind, time: now }) as { ok?: boolean }; tell(words(r?.ok ? "Sound added" : "This sound is not available"), r?.ok ? "success" : "info"); }
+                catch (e) { tell(errorMessage(e), "danger"); }
+              })()} className="rounded-[10px] border border-accent/60 px-3 py-1.5"><Text className="text-[12.5px] font-bold text-accent">{words("Add")}</Text></Pressable>
+            </View>))}
+          <Text className="text-[11.5px] text-muted">{words("It is added at the playhead. Record and AI voice are in the Voice tools.")}</Text>
+        </View>
+      );
       case "look": return (
         <View className="gap-3">
           {/* board 24: the Reel's looks as tiles on the shot's picture (the chosen one gold), the shot's own filter, touch-ups */}
@@ -1197,7 +1256,7 @@ export default function EditorScreen() {
         <View style={{ height: "42%" }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
       ) : (<>
         <ScrollView style={{ flex: 1, minHeight: 0 }} className="border-t border-border" contentContainerClassName="pb-3" showsVerticalScrollIndicator={false}>
-          <Timeline clips={clips} selected={selected} overlays={p.overlays} studioLayers={studioLayers} onLayer={(index) => { setStudioLayerIndex(index); setTool({ key: "layers", name: "Layers" }); }} song={p.audioName} now={now} playing={playing} onSelect={(i) => { if (picked && i === selected) return setShotMenu(true); go(i); setPicked(true); }} onSeek={seek} onTrim={trimTimelineClip} onMove={moveTimelineClip} onAddClip={() => void addClips()} onText={() => setTool({ key: "text", name: "Text" })} onVoice={() => use("voice", "Voice")} onMusic={() => setTool({ key: "music", name: "Music" })} />
+          <Timeline clips={clips} selected={selected} overlays={p.overlays} studioLayers={studioLayers} onLayer={(index) => { setStudioLayerIndex(index); void engine.tool("layerSelect", { index }).catch(() => {}); setTool({ key: "photo", name: "Photo" }); }} song={p.audioName} now={now} playing={playing} onSelect={(i) => { if (picked && i === selected) return setShotMenu(true); go(i); setPicked(true); }} onSeek={seek} onTrim={trimTimelineClip} onMove={moveTimelineClip} onAddClip={() => void addClips()} onText={() => setTool({ key: "text", name: "Text" })} onVoice={() => setTool({ key: "addsound", name: "Add a sound" })} onMusic={() => setTool({ key: "addmusic", name: "Add music" })} onSong={() => setTool({ key: "music", name: "Music" })} />
           <View className="mt-3 flex-row items-center justify-between px-4">
             <Text className="text-[13px] font-semibold text-foreground">{words("Shot")} {String(selected + 1).padStart(2, "0")} · {clip ? clipDuration(clip).toFixed(1) : "0.0"} s</Text>
 
@@ -1217,6 +1276,15 @@ export default function EditorScreen() {
         <MoreTools open={more} title={`${words("Shot")} ${selected + 1}`} items={SHOT_TOOLS.filter((t) => !PHONE_SHOT.some((x) => x.key === t.key) && t.key !== "extract")} onPick={(k, n) => { setMore(false); use(k, n); }} onClose={() => setMore(false)} />
       </>)}
       <ExportScreen reel={exporting ? p : null} format={p.settings?.aspect ?? "9:16"} onFormat={(a) => void choose("aspect", a, "aspect", "data-a", () => ({}))} onClose={() => setExporting(null)} />
+      {/* board 37: after a Shubix AI change, with the chat closed: what happened and Undo */}
+      {review && tool?.key !== "ask" && (
+        <View pointerEvents="box-none" className="absolute inset-x-3 bottom-24 flex-row items-center gap-2.5 rounded-[16px] border border-border bg-surface p-2.5 pl-3 shadow-lg">
+          <View className="h-7 w-7 items-center justify-center rounded-full bg-accent"><Text className="text-[13px] font-black text-on-accent">✓</Text></View>
+          <Text numberOfLines={2} className="flex-1 text-[13px] font-bold text-foreground">{words("Shubix changed your Reel")}</Text>
+          <Pressable onPress={() => { setReview(false); void undoNow().then(() => addChat((l) => [...l, { at: Date.now(), me: false, text: words("Undone: your Reel is back as it was before this change.") }])); }} className="rounded-[11px] border border-accent/60 px-3 py-2"><Text className="text-[13px] font-extrabold text-accent">{words("Undo")}</Text></Pressable>
+          <Pressable onPress={() => setReview(false)} accessibilityLabel={words("Keep")} className="h-9 w-9 items-center justify-center rounded-[11px] bg-surface-2"><Text className="text-[14px] text-foreground">✕</Text></Pressable>
+        </View>
+      )}
       <LeaveAsk open={leaving} onStay={() => setLeaving(false)} onLeave={() => { setLeaving(false); back(); }} />
     </View>
   );
