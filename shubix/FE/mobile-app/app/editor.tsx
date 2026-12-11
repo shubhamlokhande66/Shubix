@@ -19,7 +19,7 @@ import { picturesFor, sentences, shownUntil, wordAt, type Word } from "../lib/br
 import { AskShubix, styleFromWords } from "../components/organisms/AskShubix";
 import { ExportScreen } from "../components/organisms/ExportScreen";
 import { pickInOrder } from "../components/organisms/Gallery";
-import { isNativeEffectSupported, isNativeTransitionSupported, previewSpec, smoothReady, videoEngine } from "../lib/video";
+import { isNativeTransitionSupported, previewSpec, smoothReady, videoEngine } from "../lib/video";
 import { ShubixPreviewView, type PreviewRef } from "../modules/shubix-video";
 import { type AiPlan, type MyBrand, brandGet, brandSave, engine, onChatStat, textsOf } from "../lib/engine";
 import { TEXT_TEMPLATES } from "@mobile/core/lib/text-templates";
@@ -34,9 +34,6 @@ const TRANSITIONS = ["Cut", "Fade in", "Dissolve", "Whip pan", "Zoom", "Flash", 
 const TRANSITION_IDS = ["hard", "fadein", "dissolve", "whip", "zoom", "flash", "glitch", "dip", "iris", "wipe", "spin", "slideleft", "slideright", "slideup", "slidedown", "swipeup", "zoomout", "blur", "flip", "luma", "pixelate", "clock", "doors", "ripple", "burn", "dropin", "bars", "diamond", "heart", "star", "stripes", "blinds", "checker", "dots", "noise", "splith", "wave", "dipwhite", "chroma", "tiles", "zoomblur", "flashblur", "stretch", "shake", "squeeze", "rotatein", "cube", "cubeup", "flip3d", "swing", "panels", "hpanels", "vpanels", "window"];
 const EFFECTS = ["None", "Zoom punch", "Soft zoom", "Ken Burns", "Zoom burst", "Slow drift", "Shake", "Beat bounce", "Tilt punch", "Photo snap", "Hook zoom", "Punch-in (jump cut)", "Ken Burns beat", "Box pulse", "Grid pulse", "Strip pulse", "Circle pulse", "Heart pulse", "Star pulse", "Frame in frame", "Mirror", "Kaleidoscope", "Triple split", "VHS retro", "Strobe", "RGB pulse", "Blur pulse", "Film grain", "Light leak", "Rainbow", "Negative", "Halftone", "8-bit pixels", "CRT screen", "Fisheye", "Swirl", "Sketch", "Duotone", "3D zoom", "Soft glow", "Light sweep", "Chromatic", "Digital glitch", "Sparkles", "Bokeh lights", "Snow", "Rain", "Tilt-shift", "Thermal", "X-ray", "Comic", "Radial blur", "Four split"];
 const EFFECT_IDS = ["none", "punch", "punch-soft", "pan-soft", "zoomburst", "drift", "shake", "bounce", "tilt", "snap", "hook", "jump", "pan", "boxgrow", "grid", "strips", "circle", "heartbeat", "starbeat", "frame", "mirror", "kaleido", "triple", "vhs", "strobe", "rgbpulse", "blurpulse", "grain", "leak", "rainbow", "negative", "halftone", "pixel8", "crt", "fisheye", "swirl", "sketch", "duotone", "zoom3d", "glow", "shine", "chromatic", "glitchfx", "sparkle", "bokeh", "snow", "rain", "tiltshift", "thermal", "xray", "comic", "radialblur", "quad"];
-const UNAVAILABLE_TRANSITIONS = TRANSITIONS.filter((_, index) => !isNativeTransitionSupported(TRANSITION_IDS[index]));
-const UNAVAILABLE_EFFECTS = EFFECTS.filter((_, index) => !isNativeEffectSupported(EFFECT_IDS[index]));
-const SPEEDS = ["0.5×", "1×", "1.6×"];
 const VOLUMES = ["0%", "25%", "50%", "75%", "100%"];
 const VOL_FIELDS: [string, string, number, number, number][] = [["vol", "Clip sound", 0, 2, 0.05], ["mus", "Music under this shot", 0, 2, 0.05], ["fin", "Fade in", 0, 2, 0.1], ["fout", "Fade out", 0, 2, 0.1]];
 const STICKERS = ["✨", "🔥", "❤️", "😂", "🎉", "⭐", "👀", "💯", "😍", "🙏", "👑", "💥", "🎵", "📍", "✅", "🚀", "■", "●", "▲", "★", "♥", "◆", "➜", "━", "○", "□"];   // the last ten are shapes (in the text colour)
