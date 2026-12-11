@@ -7648,11 +7648,14 @@ async function startPlayback(from, destNode){
       else {   // speed ramps + gentle catch-up: nudge the speed a little instead of jumping (a jump shows as a hitch)
         const diff = want - e.el.currentTime, tNow = performance.now();
         if(IOS){   // Safari hitches each time a video's speed is set, and a seek stops it for a moment: both only when it has really drifted
-          if(Math.abs(diff) > 0.45 && !e.el.seeking && tNow - (e.el.__seekAt || 0) > 1500){ e.el.__seekAt = tNow; e.el.currentTime = want; }
+          if(Math.abs(diff) > 0.45 && !e.el.seeking && tNow - (e.el.__seekAt || 0) > 1500) catchUp(e.el, want, r, tNow);
           const nr = Math.max(0.0625, Math.min(16, Math.abs(diff) > 0.12 ? r * (1 + Math.max(-0.2, Math.min(0.2, diff*1.2))) : r));
           if(Math.abs(e.el.playbackRate - nr) > 0.03 && tNow - (e.el.__rateAt || 0) > 400){ e.el.__rateAt = tNow; e.el.playbackRate = nr; }
         } else {
-          if(Math.abs(diff) > 0.45) e.el.currentTime = want;
+          // fallen behind: one seek, never one on top of another, at most once a second (a heavy 4K clip seeks slower than a
+          // frame: it was sent to the song's time again every frame, never got there, and the picture stood still while the
+          // song played; a pause, a seek and a wait "fixed" it, 2026-12-11)
+          if(Math.abs(diff) > 0.45 && !e.el.seeking && tNow - (e.el.__seekAt || 0) > 1000) catchUp(e.el, want, r, tNow);
           // a speed set almost every frame (the nudge followed each tiny drift) made the browser re-time the video each
           // time: a small drift is left alone, and the speed changes at most 4 times a second
           const nr = Math.max(0.0625, Math.min(16, Math.abs(diff) > 0.06 ? r * (1 + Math.max(-0.2, Math.min(0.2, diff*1.2))) : r));
@@ -7696,6 +7699,14 @@ async function startPlayback(from, destNode){
   timer = setInterval(()=>{ if(document.hidden) safeLoop(); }, 33);
 }
 const PREROLL = 0.3;   // seconds
+// a player behind the song seeks to where the song will be when the seek is done: ahead by the time its last seek took
+// (a slow seek in a heavy clip landed behind again)
+function catchUp(el, want, rate, now){
+  if(!el.__lagOn){ el.__lagOn = true; el.addEventListener('seeked', () => { if(el.__mine){ el.__mine = false; el.__seekLag = Math.min(1, (performance.now() - el.__seekAt)/1000); } }); }
+  el.__seekAt = now; el.__mine = true;
+  const to = want + (el.__seekLag || 0)*rate, d = el.duration;
+  el.currentTime = d > 0 ? Math.min(d - 0.05, to) : to;
+}
 // a shot's player that stopped moving while it should play (the song goes on, the picture stays on the shot's first
 // frame): a phone's browser sometimes leaves a video without a decoder after the heavy work of making the Reel (a page
 // refresh "fixed" it). After 1.2 s without a new frame it is loaded again where the shot is, at most once in 3 s.
