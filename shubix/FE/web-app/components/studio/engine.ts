@@ -639,7 +639,7 @@ async function loadMusic(file, cached = null){
     beatAccents: r.beatAccents || [], drumHits: r.drumHits || [],
     downbeats: (r.downbeats || []).length, beatJudge: r.beatJudge || null, parts: r.parts || [], beats: (r.beats || []).map(b => +b.toFixed(3)), cuts: (r.cuts || []).slice(0, 120).map((c, i) => ({ t: +c.toFixed(3), type: r.cutType && r.cutType[i], fx: r.cutFx && r.cutFx[i] })) }, 'info', performance.now() - songT0);
   // a new song in the editor (boards Desk-11 / Phone-7): the cuts move onto its beats, or the shots keep their lengths
-  if(edit.length && root.classList.contains('made') && !keepSaved && !restoring && kind !== 'talk' && location.pathname !== '/engine')
+  if(edit.length && root.classList.contains('made') && !root.classList.contains('fopen') && !keepSaved && !restoring && kind !== 'talk' && location.pathname !== '/engine')
     keepCutsOnce = !(await confirmAction({ title: 'Cut your shots on the new beats?', body: 'Shubix can move every cut onto the beats of the new song. Your text, photos and sounds stay.', ok: 'Cut on the new beats', cancel: 'Keep my cuts' }));
   if(token !== musicToken) return;
   await useSection(token);
