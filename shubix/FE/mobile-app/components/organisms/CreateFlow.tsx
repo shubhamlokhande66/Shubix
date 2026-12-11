@@ -256,13 +256,12 @@ export const LENGTHS = [0, 15, 30, 60];
 
 /** Adjust Music (the website's waves): the song in a row, its bars, the part the Reel uses as a box (Shubix places it
  * on the best part; drag it anywhere, a tap plays it from there), a line where the song is, and the Reel's length. */
-export function FlowAdjust({ song, music, length, start, onLength, onStart, locked = false }: { song: Song; music?: SongAnalysis | null; length: number; start: number; onLength: (n: number) => void; onStart: (t: number) => void; locked?: boolean }) {
+export function FlowAdjust({ song, music, length, start, onLength, onStart, locked = false, onAuto }: { song: Song; music?: SongAnalysis | null; length: number; start: number; onLength: (n: number) => void; onAuto?: (on: boolean) => void; onStart: (t: number) => void; locked?: boolean }) {
   const words = useStudioText(), look = useColors(), player = useAudioPlayer(song.uri), status = useAudioPlayerStatus(player);
   const duration = music?.duration || song.duration || status.duration || 0, len = length && duration ? Math.min(length, duration) : duration;
   const [drag, setDrag] = useState<number | null>(null), from = drag ?? start, box = useRef({ width: 1, grab: 0, moved: false, x0: 0 });
   const left = duration ? from / duration : 0, used = duration ? len / duration : 1, heard = duration ? status.currentTime / duration : 0;
   const [custom, setCustom] = useState(!LENGTHS.includes(length)), [typed, setTyped] = useState(LENGTHS.includes(length) ? 45 : length);
-  const [showTiming, setShowTiming] = useState(false);
   useEffect(() => () => { try { player.pause(); } catch { /* already gone */ } }, [player]);
   const playFrom = (t: number) => { void player.seekTo(t); player.play(); };
   // the typed length, kept between 5 s and 3 min (as the website's), applied when the box is left
@@ -288,6 +287,12 @@ export function FlowAdjust({ song, music, length, start, onLength, onStart, lock
         <View className="h-11 w-11 items-center justify-center rounded-xl bg-accent/15"><Icon name="music" size={20} color="accent" /></View>
         <View className="min-w-0 flex-1"><Text numberOfLines={1} className="text-[15px] font-semibold text-foreground">{song.name}</Text><Text className="text-[12.5px] text-muted">{words("Song")} · {duration ? clock(duration) : "—"}</Text></View>
       </View>
+      {music && (
+        <View className="flex-row items-center gap-2.5 rounded-2xl border border-accent/30 bg-accent/[0.08] px-3 py-2.5">
+          <View className="h-7 w-7 items-center justify-center overflow-hidden rounded-lg"><Gold /><Text className="text-[13px] font-black text-[#1a1405]">✦</Text></View>
+          <View className="min-w-0 flex-1"><Text className="text-[13px] font-bold text-foreground">{words("Shubix AI picked the best part")}</Text><Text numberOfLines={2} className="text-[11.5px] text-muted">{Math.round(music.bpm)} BPM · {music.beatTimes.length} {words("beats")}</Text></View>
+        </View>
+      )}
       <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface-2 p-3">
         <IconButton icon={status.playing ? "pause" : "play"} look="main" label={words(status.playing ? "Pause" : "Play")} size={40} onPress={toggle} className="overflow-hidden"/>
         <View {...pan.panHandlers} onLayout={(e) => { box.current.width = e.nativeEvent.layout.width; }} accessibilityLabel={words("Drag on the waveform to choose the part yourself.")} className="h-[86px] flex-1 flex-row items-center gap-[2px]">
@@ -299,45 +304,33 @@ export function FlowAdjust({ song, music, length, start, onLength, onStart, lock
           <View pointerEvents="none" className="absolute bottom-0 top-0 w-0.5 bg-foreground" style={{ left: `${Math.min(1, status.playing || (heard >= left && heard <= left + used) ? heard : left) * 100}%` }} />
         </View>
       </View>
-      {length > 0 && <Text className="text-[12px] text-muted">{words("Drag on the waveform to choose the part yourself.")}</Text>}
-      <View className="flex-row flex-wrap gap-x-5 gap-y-2">
-        {([["Length", clock(music?.duration ?? duration)], ["BPM", music ? String(music.bpm) : "—"], ["Beats", music ? String(music.beatTimes.length) : "—"], ["Drum hits", music ? String(music.drumHits.length) : "—"], ["Drops", music ? String(music.drops) : "—"], ["Breaks", music ? String(music.breaks) : "—"]] as const).map(([k, v]) => (
-          <Text key={k} className="text-[14px] text-muted">{words(k)} <Text className="font-mono font-semibold text-foreground">{v}</Text></Text>
-        ))}
+      {/* (board BS-Phone 1 "part chosen": where it starts and ends, play it, Auto or a length) */}
+      <View className="flex-row gap-2">
+        <View className="flex-1 rounded-xl border border-foreground/10 bg-surface-2 px-3 py-2"><Text className="text-[10px] font-bold tracking-[1px] text-muted">{words("START")}</Text><Text className="text-[16px] font-extrabold text-foreground">{clock(from)}</Text></View>
+        <View className="flex-1 rounded-xl border border-foreground/10 bg-surface-2 px-3 py-2"><Text className="text-[10px] font-bold tracking-[1px] text-muted">{words("END")}</Text><Text className="text-[16px] font-extrabold text-foreground">{locked ? words("Auto") : clock(from + len)}</Text></View>
       </View>
-      {music?.beatTimes?.length ? <View className="gap-2 rounded-xl border border-border bg-surface-2 p-3">
-        <Pressable onPress={() => setShowTiming((v) => !v)} className="flex-row items-center justify-between">
-          <Text className="text-[13px] font-semibold text-foreground">{words("Beat timestamps")} ({music.beatTimes.length})</Text>
-          <Text className="text-[12px] text-accent">{words(showTiming ? "Hide" : "View")}</Text>
+      <Pressable onPress={() => { if (status.playing) player.pause(); else playFrom(from); }} accessibilityRole="button" className="self-start overflow-hidden rounded-[11px] px-3.5 py-2 active:opacity-80"><Gold /><Text className="text-[13px] font-extrabold text-[#1a1405]">{status.playing ? "❚❚ " + words("Pause") : "▶ " + words("Play this part")}</Text></Pressable>
+      {onAuto && (
+        <Pressable onPress={() => onAuto(!locked)} accessibilityRole="switch" accessibilityState={{ checked: locked }} className="flex-row items-center gap-3 rounded-2xl border border-foreground/10 bg-surface-2 px-3.5 py-3">
+          <View className="min-w-0 flex-1"><Text className="text-[14px] font-bold text-foreground"><Text className="text-accent">✦</Text> {words("Auto")}</Text><Text className="text-[12px] text-muted">{words("The song is as long as your clips")}</Text></View>
+          <View className={`h-[24px] w-[42px] justify-center rounded-full px-[3px] ${locked ? "items-end bg-accent" : "items-start bg-foreground/15"}`}><View className="h-[18px] w-[18px] rounded-full bg-white" /></View>
         </Pressable>
-        {showTiming && <>
-          <ScrollView horizontal showsHorizontalScrollIndicator>
-            <Text className="font-mono text-[11px] leading-5 text-muted">{music.beatTimes.map((t, i) => t.toFixed(3) + "s " + (music.beatAccents[i]?.level ?? "beat")).join("  ·  ")}</Text>
-          </ScrollView>
-          <Text className="text-[12px] text-muted">{words("Kick")}: {music.drumHits.filter((h) => h.band === "kick").length}  ·  {words("Snare")}: {music.drumHits.filter((h) => h.band === "snare").length}  ·  {words("Hi-hat")}: {music.drumHits.filter((h) => h.band === "hihat").length}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator>
-            <Text className="font-mono text-[11px] leading-5 text-muted">{music.drumHits.slice(0, 60).map((h) => h.band + " " + h.t.toFixed(3) + "s").join("  ·  ")}</Text>
-          </ScrollView>
-        </>}
-      </View> : null}
-      <View className="gap-2.5">
-        <Label>{words("Reel length")}</Label>
-        {/* "Make the Reel as long as my clips": the clips decide, these are off */}
-        {locked && <Text className="-mt-1 text-[12px] text-muted">{words("Set by your clips (Match the Reel to my clips, under More options)")}</Text>}
+      )}
+      <View className="gap-2">
         <View className={`flex-row flex-wrap gap-2 ${locked ? "opacity-40" : ""}`} pointerEvents={locked ? "none" : "auto"}>
           {[...LENGTHS, -1].map((n) => {
             const on = n === -1 ? custom : !custom && length === n; // -1: Custom
             return (
-              <Pressable key={n} onPress={() => { setCustom(n === -1); onLength(n === -1 ? typed : n); }} accessibilityRole="radio" accessibilityState={{ checked: on }} className={`h-10 items-center justify-center overflow-hidden rounded-xl px-4 ${on ? "" : "border border-border bg-surface-2"}`}>
+              <Pressable key={n} onPress={() => { setCustom(n === -1); onLength(n === -1 ? typed : n); }} accessibilityRole="radio" accessibilityState={{ checked: on }} className={`h-10 min-w-[64px] flex-1 items-center justify-center overflow-hidden rounded-[12px] border ${on ? "border-transparent" : "border-foreground/10 bg-surface-2"}`}>
                 {on && <Gold />}
-                <Text className={`text-[13px] font-semibold ${on ? "text-on-accent" : "text-foreground"}`}>{words(n === -1 ? "Custom" : n === 0 ? "Full" : n === 60 ? "1 min" : `${n} s`)}</Text>
+                <Text className={`text-[13px] font-bold ${on ? "text-[#1a1405]" : "text-foreground"}`}>{words(n === -1 ? "Custom" : n === 0 ? "Full" : n === 60 ? "1 min" : `${n} s`)}</Text>
               </Pressable>
             );
           })}
         </View>
-        {custom && <View className="w-[140px]"><Input keyboardType="number-pad" maxLength={3} autoFocus selectTextOnFocus returnKeyType="done" value={typed ? String(typed) : ""} accessibilityLabel={words("Reel length")} right={<Text className="text-[13px] text-muted">s</Text>}
+        {custom && !locked && <View className="w-[140px]"><Input keyboardType="number-pad" maxLength={3} autoFocus selectTextOnFocus returnKeyType="done" value={typed ? String(typed) : ""} accessibilityLabel={words("Reel length in seconds")}
           onChangeText={(v) => { const n = Number(v.replace(/\D/g, "")); setTyped(n); if (n >= 5) onLength(Math.min(180, n)); }} onEndEditing={applyTyped} onBlur={applyTyped} onSubmitEditing={applyTyped} /></View>}
-        {duration > 0 && <Text className="text-[12.5px] text-muted">{clock(from)} – {clock(from + len)}</Text>}
+        <Text className="text-[12px] text-muted">{words(locked ? "Switch Auto off to pick 15 s, 30 s, 1 min or your own length." : "Drag on the waveform to choose the part yourself.")}</Text>
       </View>
     </FlowCard>
   );
