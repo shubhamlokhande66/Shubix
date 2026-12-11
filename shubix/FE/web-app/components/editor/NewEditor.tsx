@@ -476,6 +476,10 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
     setTimeout(check, 80);
   };
   openRef.current = open;
+  // a trim, split or delete on the timeline: the open popup closes first, its unkept changes put back (views.ts)
+  const closeRef = useRef(() => {});
+  closeRef.current = () => { if (speed.sp) speed.done(false); if (s.sheet) popKeep(root, s.sheet, false); setAct(""); };
+  useEffect(() => { const on = () => closeRef.current(); root.addEventListener("edx-before-edit", on); return () => root.removeEventListener("edx-before-edit", on); }, [root]);
   return (
     <aside aria-label="The shot's settings" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-l border-foreground/8 p-4">
       {pick === "song" ? <SongPanel root={root} /> : pick === "photo" ? <PhotoPanel root={root} /> : textOn && !s.picked ? (
@@ -1087,6 +1091,9 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
   useEffect(() => { if (s.tool || s.sheet) setIns(null); }, [s.tool, s.sheet]);
   // the Reel is edited square (1:1); its shape for posting is chosen in Export (ExportFormat)
   const speed = useSpeed(root);
+  // a trim, split or delete on the timeline: Speed closes first, its unkept change put back (views.ts "edx-before-edit")
+  const spClose = useRef(() => {}); spClose.current = () => { if (speed.sp) speed.done(false); };
+  useEffect(() => { const on = () => spClose.current(); root.addEventListener("edx-before-edit", on); return () => root.removeEventListener("edx-before-edit", on); }, [root]);
   useEffect(() => { if ((s.tool || s.sheet) && speed.sp) speed.done(true); }, [s.tool, s.sheet]); // eslint-disable-line react-hooks/exhaustive-deps   // (another tool opened: the shape stays as it is)
   // the picture's box in pixels: the space there and the Reel's shape (Safari sized a box from its canvas's height as 0 wide)
   const stage = useRef<HTMLDivElement>(null), [fit, setFit] = useState<[number, number] | null>(null);

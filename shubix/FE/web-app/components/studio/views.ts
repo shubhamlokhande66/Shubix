@@ -216,7 +216,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       // Shots, as on the phone: the clip under the playhead, selected (its tools are in the bar), not a panel of the same tools
       if (k === "shots") { const st = S(); if (st && st.edit.length) { if (!editing) setEditing(true); selectClip(Math.max(0, st.segAt(st.now))); } return; }
       tool = tool === k ? "" : k; // a second tap closes it again
-      if (sel >= 0) selectClip(-1, false);
+      if (sel >= 0 && k !== "look") selectClip(-1, false);   // (Filters colours the picked shot: it stays picked; the right panel's Filters lost it, and Adjust with it)
       apply();
       return;
     }
@@ -830,10 +830,13 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     try { lanes.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
     pts.set(e.pointerId, e.clientX);
     if (pts.size === 2) { const { d, m } = spread(), r = lanes.getBoundingClientRect(); trim = null; pan = null; ovDrag = null; if (press) { clearTimeout(press.tm); press = null; } move = null; pinch = { d0: d, z0: zoom, tm: tAt(m), f: (m - r.left - labW()) / (r.width - labW()) }; return; }
-    if (leftEdgeAt(e.clientX, e.clientY)) { trim = { i: sel, to: st.edit[sel].start, left: true, off: xOf(st.edit[sel].start) - e.clientX }; lanesKey = ""; return; }
-    if (rightEdgeAt(e.clientX, e.clientY)) { trim = { i: sel, to: st.edit[sel].end, off: xOf(st.edit[sel].end) - e.clientX }; lanesKey = ""; return; }
+    // a direct edit on the timeline: an open popup (Speed, Volume…) closes first, its own unkept changes put back, so the
+    // edit is not undone when it closes later (a trim went when Volume was opened after the Speed that opened itself)
+    const before = () => root.dispatchEvent(new CustomEvent("edx-before-edit"));
+    if (leftEdgeAt(e.clientX, e.clientY)) { before(); trim = { i: sel, to: st.edit[sel].start, left: true, off: xOf(st.edit[sel].start) - e.clientX }; lanesKey = ""; return; }
+    if (rightEdgeAt(e.clientX, e.clientY)) { before(); trim = { i: sel, to: st.edit[sel].end, off: xOf(st.edit[sel].end) - e.clientX }; lanesKey = ""; return; }
     const k = vn() ? -1 : edgeAt(e.clientX, e.clientY);
-    if (k >= 0) { trim = { i: k, to: st.edit[k].end }; lanesKey = ""; return; }
+    if (k >= 0) { before(); trim = { i: k, to: st.edit[k].end }; lanesKey = ""; return; }
     const oh = ovAt(e.clientX, e.clientY);
     if (oh) { ovDrag = { ...oh, x0: e.clientX, moved: false }; return; }
     const lh = lyAt(e.clientX, e.clientY);
@@ -1071,7 +1074,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     else await into(sel);
     if (k === "sp") { speedOpen(sel); return; }
     if (k === "tr" || k === "fx") { openShot(sel, { tr: 0, fx: 1 }[k], xOf((st.edit[sel].start + st.edit[sel].end) / 2)); return; }
-    if (k === "split" || k === "dup" || k === "freeze" || k === "delete") { if (st.shotOp(k)) { shotKey = ""; selectClip(Math.max(0, st.segAt(st.now)), false); } return; }
+    if (k === "split" || k === "dup" || k === "freeze" || k === "delete") { root.dispatchEvent(new CustomEvent("edx-before-edit")); if (st.shotOp(k)) { shotKey = ""; selectClip(Math.max(0, st.segAt(st.now)), false); } return; }
     if (k === "other") { other(); clipbar.dataset.k = ""; renderClipBar(); return; }
     if (k === "reset") { st.shotSet(null); clipbar.dataset.k = ""; renderClipBar(); return; }
     const c = st.shotCs(); if (!c) return;
