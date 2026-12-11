@@ -106,10 +106,12 @@ function makeEditNow(){
   // fewer shots than clips (a song with no clear cuts gave one 22 s shot, and In my order put it all on the first 6 s
   // clip, 2026-12-11): the longest shot is cut in two on the beat nearest its middle until every clip has a shot
   { const live = ES.sources.filter(s => !s.removed).length;
+    // each half at least as long as the edit's shortest shot (1-2.4 s): a calm Reel's 3 s phrases were cut to 1.9 s
+    const m = Math.max(1, Math.min(2.4, ...ES.plan.map(s => s.end - s.start)));
     for(let guard = 0; ES.plan.length < live && guard < 64; guard++){
       let k = 0; ES.plan.forEach((s, i) => { if(s.end - s.start > ES.plan[k].end - ES.plan[k].start) k = i; });
-      const s = ES.plan[k], mid = (s.start + s.end)/2, len = s.end - s.start; if(len < 1) break;
-      const bt = (ES.beats || []).filter(t => t > s.start + 0.4 && t < s.end - 0.4).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0] ?? mid;
+      const s = ES.plan[k], mid = (s.start + s.end)/2, len = s.end - s.start; if(len < 2*m) break;
+      const bt = (ES.beats || []).filter(t => t >= s.start + m && t <= s.end - m).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0] ?? mid;
       ES.plan.splice(k, 1, { ...s, end: bt }, { ...s, type: 'cut', start: bt });
     } }
   if(ES.slowAll && ES.plan) ES.plan.forEach(s => { s.sp = EH.SPEED.slow; });   // slow motion asked for in words: every shot, whatever the style gave it

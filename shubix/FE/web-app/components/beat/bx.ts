@@ -116,7 +116,7 @@ export const VID = "size-[34px] rounded-[10px] grid place-items-center bg-[#25d3
 
 /** the recent songs (the studio's own list, moved in): one row a song (play, name and length, Use, ✕) */
 export const RECENT =
-  "lg:max-w-[760px] [&_#recent:not([hidden])]:grid! [&_#recent:not([hidden])]:gap-2! " +
+  "lg:max-w-[760px] [&_.rsong[hidden]]:hidden! [&_.rmore]:justify-self-center! [&_.rmore]:py-1! [&_.rmore]:text-[13px]! [&_.rmore]:font-bold! [&_.rmore]:text-accent! [&_#recent:not([hidden])]:grid! [&_#recent:not([hidden])]:gap-2! " +
   "[&_#recent_.label]:font-bold! [&_#recent_.label]:text-[12.5px]! [&_#recent_.label]:text-[var(--bx-muted)]! [&_#recent_.label]:normal-case! [&_#recent_.label]:tracking-normal! " +
   "[&_#rlist]:grid! [&_#rlist]:grid-cols-1! [&_#rlist]:grid-flow-row! [&_#rlist]:auto-cols-auto! [&_#rlist]:overflow-visible! [&_#rlist]:gap-2! " +
   "[&_.rsong]:relative! [&_.rsong]:flex! [&_.rsong]:items-center! [&_.rsong]:gap-2.5! [&_.rsong]:w-auto! [&_.rsong]:min-w-0! [&_.rsong]:h-auto! [&_.rsong]:py-[9px]! [&_.rsong]:px-3! [&_.rsong]:rounded-2xl! [&_.rsong]:bg-[var(--bx-card)]! [&_.rsong]:border! [&_.rsong]:border-[var(--bx-line)]! [&_.rsong]:shadow-none! [&_.rsong]:animate-[bxrise_.5s_both]! " +

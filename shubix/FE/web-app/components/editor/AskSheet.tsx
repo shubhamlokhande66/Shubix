@@ -1,7 +1,7 @@
 "use client";
 /** Ask Shubix (board 36), React and Tailwind: the chat with Shubix AI over the editor. The messages are the studio's own
  * (#chatlog, its buttons work), the ideas are its chips, sending goes through its form: the AI and its credits as before. */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Live } from "./studioLink";
 
 const LOG = "flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto !p-0 [&>p]:m-0 [&>p]:max-w-[85%] [&>p]:rounded-[16px] [&>p]:px-3.5 [&>p]:py-2.5 [&>p]:text-[13.5px] [&>p]:leading-[1.45] "
@@ -10,7 +10,9 @@ const LOG = "flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto !p-0 [&>p]:m-0
   + "[&_ol]:m-0 [&_ol]:grid [&_ol]:gap-1 [&_ol]:pl-4 [&_ol]:text-[12px] [&_.chg]:text-accent [&_button]:mt-1 [&_button]:h-9 [&_button]:rounded-[11px] [&_button]:bg-accent [&_button]:px-3 [&_button]:text-[13px] [&_button]:font-extrabold [&_button]:text-on-accent "
   + "[&_.wait]:animate-pulse [&_.wait]:text-muted";
 
-export function AskSheet({ root }: { root: HTMLElement }) {
+/** desk: a computer, where the chat is the left panel (board 34: Tools -> Ask Shubix), in the place of `slot` (the panel
+ * there when the chat is closed); a phone: a sheet from the bottom */
+export function AskSheet({ root, desk, slot }: { root: HTMLElement; desk?: boolean; slot?: ReactNode }) {
   const box = root.querySelector<HTMLElement>("#chatbox");
   const [open, setOpen] = useState(!!box && !box.hidden), [say, setSay] = useState("");
   useEffect(() => {
@@ -19,8 +21,9 @@ export function AskSheet({ root }: { root: HTMLElement }) {
     root.classList.add("[&_#chatbox]:!invisible", "[&_#chatfab]:!hidden");
     return () => { mo.disconnect(); root.classList.remove("[&_#chatbox]:!invisible", "[&_#chatfab]:!hidden"); };
   }, [root, box]);
-  if (!box) return null;
-  if (!open) return <ChangedBar root={root} />;
+  useEffect(() => { if (desk) root.dataset.asking = open ? "1" : ""; }, [root, desk, open]);
+  if (!box) return <>{slot}</>;
+  if (!open) return <>{slot}<ChangedBar root={root} /></>;
   const chips = [...root.querySelectorAll<HTMLButtonElement>("#chatchips [data-say]")];
   // (board 36: what a message costs; Admin sets it)
   const chatCost = (root as HTMLElement & { __studio?: { aiPrice?: () => { chat?: number } } }).__studio?.aiPrice?.().chat ?? 0;
@@ -28,12 +31,11 @@ export function AskSheet({ root }: { root: HTMLElement }) {
     const tin = root.querySelector<HTMLTextAreaElement>("#chatin"), form = root.querySelector<HTMLFormElement>("#chatform");
     if (!tin || !form || !t.trim()) return; tin.value = t.trim(); tin.dispatchEvent(new Event("input", { bubbles: true })); form.requestSubmit(); setSay("");
   };
-  return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/45 lg:items-center" onClick={(e) => { if (e.target === e.currentTarget) root.querySelector<HTMLButtonElement>("#chatclose")?.click(); }}>
-      <section role="dialog" aria-label="Chat with Shubix AI" className="flex h-[78svh] w-full max-w-[560px] flex-col gap-3 rounded-t-[24px] border border-foreground/10 bg-background p-4 shadow-2xl lg:h-[70vh] lg:rounded-[24px]">
+  const body = (
+      <section role={desk ? "region" : "dialog"} aria-label="Chat with Shubix AI" className={desk ? "flex min-h-0 flex-col gap-3 overflow-hidden border-r border-foreground/8 p-4" : "flex h-[78svh] w-full max-w-[560px] flex-col gap-3 rounded-t-[24px] border border-foreground/10 bg-background p-4 shadow-2xl"}>
         <header className="flex flex-none items-center gap-2.5">
           <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[conic-gradient(from_180deg,#FFD54A,#ff9f43,#ff6fd8,#4da3ff,#FFD54A)] text-[15px] text-black">✦</span>
-          <b className="flex-1 font-display text-[16px] font-extrabold">Chat with Shubix AI</b>
+          <b className="flex-1 font-display text-[16px] font-extrabold">{desk ? "Ask Shubix" : "Chat with Shubix AI"}</b>
           <button type="button" aria-label="Close" onClick={() => root.querySelector<HTMLButtonElement>("#chatclose")?.click()} className="grid size-9 place-items-center rounded-[11px] bg-foreground/8 text-[15px]">✕</button>
         </header>
         <Live root={root} sel="#chatlog" className="flex min-h-0 flex-1 flex-col" add={LOG} />
@@ -48,6 +50,11 @@ export function AskSheet({ root }: { root: HTMLElement }) {
         </form>
         <small className="flex-none text-center text-[11.5px] text-muted">{chatCost ? `${chatCost} credit${chatCost > 1 ? "s" : ""} a message · ` : ""}a change to the Reel says its cost first.</small>
       </section>
+  );
+  if (desk) return body;
+  return (
+    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/45" onClick={(e) => { if (e.target === e.currentTarget) root.querySelector<HTMLButtonElement>("#chatclose")?.click(); }}>
+      {body}
     </div>
   );
 }

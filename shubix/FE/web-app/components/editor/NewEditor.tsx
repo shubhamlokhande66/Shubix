@@ -117,9 +117,9 @@ function Rail({ root, s }: { root: HTMLElement; s: EditorState }) {
   const item = "relative grid w-[62px] flex-none justify-items-center gap-[3px] rounded-[12px] py-[7px] text-[10px] font-bold transition";
   return (
     <nav aria-label="Editor tools" className="row-span-3 flex flex-col items-center gap-0.5 overflow-y-auto border-r border-foreground/8 py-2.5 [scrollbar-width:none]">
-      <button type="button" onClick={() => press(root, "#tbchat")} className={`${item} text-accent hover:bg-foreground/8`}><Line d={I.ask} /><span>Ask Shubix</span></button>
+      <button type="button" aria-pressed={root.dataset.asking === "1"} onClick={() => press(root, root.dataset.asking === "1" ? "#chatclose" : "#tbchat")} className={`${item} text-accent hover:bg-foreground/8 aria-pressed:bg-gold aria-pressed:text-[#1a1405]`}><Line d={I.ask} /><span>Ask Shubix</span></button>
       {DOCK_CATEGORIES_DEF.map(([k, name, pro]) => (
-        <button key={k} type="button" aria-pressed={railOn(root, s.tool, k)} onClick={() => press(root, `#dock .tool[data-tool="${k}"]`)}
+        <button key={k} type="button" aria-pressed={root.dataset.asking !== "1" && railOn(root, s.tool, k)} onClick={() => { if (root.dataset.asking === "1") press(root, "#chatclose"); press(root, `#dock .tool[data-tool="${k}"]`); }}
           className={`${item} opacity-80 hover:bg-foreground/8 hover:opacity-100 aria-pressed:bg-gold aria-pressed:text-[#1a1405] aria-pressed:opacity-100`}>
           <Sign name={name} /><span>{name}</span>
           {pro && <b className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px] py-px text-[7px] leading-[1.2] font-extrabold text-on-accent">PRO</b>}
@@ -202,10 +202,11 @@ function FiltersPanel({ root }: { root: HTMLElement }) {
       </div>
       {tab === "f" ? (
         <>
-          <div className="grid grid-cols-4 gap-2">
+          {/* a phone: one row to scroll sideways, Strength and Apply to all in view under it (board Phone-6) */}
+          <div className="grid grid-cols-4 gap-2 max-lg:flex max-lg:overflow-x-auto max-lg:[scrollbar-width:none]">
             {FILTERS.map((f, i) => (
               <button key={f.name} type="button" aria-pressed={pick === i} onClick={() => { setPick(i); set(recipe(i, amt / 100)); }}
-                className="group grid min-w-0 justify-items-center gap-1 text-[11px] font-bold text-muted aria-pressed:text-accent">
+                className="group grid min-w-0 justify-items-center gap-1 text-[11px] font-bold text-muted aria-pressed:text-accent max-lg:w-[62px] max-lg:flex-none">
                 <span className="block aspect-square w-full rounded-[10px] border-2 border-transparent bg-foreground/10 bg-cover bg-center group-aria-pressed:border-accent group-aria-pressed:shadow-[0_0_0_2px_rgba(212,168,67,.45)]"
                   style={{ backgroundImage: th ? `url(${th})` : undefined, filter: f.css }} />
                 <span className="truncate">{f.name}</span>
@@ -1116,6 +1117,7 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
       <header hidden={!!ins || !!songOpen || !!speed.sp || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
+        <LookMenu root={root} s={s} />{/* (board Phone-5: the look beside Export, as on a computer) */}
         <button type="button" onClick={() => press(root, "#topexport")} className="h-9 flex-none rounded-[11px] bg-gold px-3.5 text-[13.5px] font-extrabold text-[#1a1405]">Export</button>
       </header>
       <div ref={stage} className={`${full ? "!fixed !inset-0 !z-[95] !h-auto !bg-black !p-0" : ""} relative flex items-center justify-center overflow-hidden bg-black/25 px-3 py-2 in-data-[theme=light]:bg-black/5 ${ins || songOpen || speed.sp || s.tool || s.sheet ? "min-h-0 flex-1" : "min-h-[28%] flex-1"}`}>{/* the picture: the room the tracks leave (every track in view, the S24 Ultra too); a tool open: the room left */}
@@ -1305,7 +1307,8 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     <Shell>
       <TopBar root={root} s={s} />
       <Rail root={root} s={s} />
-      {s.tool ? <Panel root={root} s={s} /> : deskIns ? <InsertSheet root={root} k={deskIns} close={() => setDeskIns(null)} desk /> : <div className="border-r border-foreground/8" />}
+      {/* Ask Shubix: the left panel while the chat is open (board 34), the tool's panel otherwise */}
+      <AskSheet root={root} desk slot={s.tool ? <Panel root={root} s={s} /> : deskIns ? <InsertSheet root={root} k={deskIns} close={() => setDeskIns(null)} desk /> : <div className="border-r border-foreground/8" />} />
       <Stage root={root} s={s} />
       <Right root={root} s={s} pick={s.picked ? "" : pick} />
       <Controls root={root} s={s} />
@@ -1314,7 +1317,6 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       <PictureBar root={root} />
       <ExportFormat root={root} />
       <LeaveAsk root={root} />
-      <AskSheet root={root} />
       <FirstTips phone={false} />
     </Shell>,
     host,

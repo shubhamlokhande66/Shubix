@@ -254,6 +254,7 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
           </button>
           <Live root={root} id="recent" className={X.RECENT} />
           <p className={X.MUTED + " text-center"}>No song? <button type="button" className={X.LINK} onClick={() => press(root, "#mget")}>Get songs</button></p>
+          {!chat && <span className="block h-12 lg:hidden" aria-hidden="true" />}{/* (room under it: the Chat button stood over Get songs) */}
         </>
       ) : (
         <div className={X.SONG}>
