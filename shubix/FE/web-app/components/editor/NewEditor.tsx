@@ -920,7 +920,7 @@ function SpeedPanel({ root }: { root: HTMLElement }) {
 }
 
 /** boards 30 and 31: what a tap on the empty Music track or the Sounds track adds (a phone) */
-function InsertSheet({ root, k, close }: { root: HTMLElement; k: "music" | "sound"; close: () => void }) {
+function InsertSheet({ root, k, close, desk }: { root: HTMLElement; k: "music" | "sound"; close: () => void; desk?: boolean }) {
   const [tab, setTab] = useState(0), [added, setAdded] = useState("");
   const go = (sel: string) => { close(); press(root, sel); };
   const row = "flex w-full items-center gap-3 rounded-[14px] bg-foreground/6 px-3.5 py-3 text-left active:bg-foreground/10";
@@ -928,7 +928,8 @@ function InsertSheet({ root, k, close }: { root: HTMLElement; k: "music" | "soun
   const sfx = [...root.querySelectorAll<HTMLButtonElement>("#sfxadd [data-sfx]")];
   const seg = "h-9 flex-1 rounded-[11px] text-[13px] font-bold text-muted aria-pressed:border aria-pressed:border-accent/60 aria-pressed:bg-accent/15 aria-pressed:text-accent";
   return (
-    <div className="flex h-[46%] flex-none flex-col border-t border-foreground/8">
+    <div className={desk ? "flex min-h-0 flex-col border-r border-foreground/8" : "flex h-[46%] flex-none flex-col border-t border-foreground/8"}>
+      {desk && <div className="flex items-center gap-2 px-4 pt-4"><h4 className="m-0 flex-1 font-display text-[17px] font-extrabold">{k === "music" ? "Add music" : "Add a sound"}</h4><button type="button" aria-label="Close" onClick={close} className="grid size-8 place-items-center rounded-[10px] bg-foreground/8 hover:bg-foreground/12"><Line d={I.close} size={14} /></button></div>}
       <div className={`min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 ${QUIET}`}>
         {k === "music" ? (
           <div className="grid gap-2">
@@ -957,7 +958,7 @@ function InsertSheet({ root, k, close }: { root: HTMLElement; k: "music" | "soun
           </div>
         )}
       </div>
-      <PhoneKeep name={k === "music" ? "Add music" : "Add a sound"} onX={close} onOk={close} />
+      {!desk && <PhoneKeep name={k === "music" ? "Add music" : "Add a sound"} onX={close} onOk={close} />}
     </div>
   );
 }
@@ -1178,6 +1179,13 @@ function Shell({ children }: { children: ReactNode }) {
 export function NewEditor({ root }: { root: HTMLElement }) {
   const s = useEditorState(root);
   const wide = useWide();
+  // a computer: + on the Music or Sounds track opens Add music / Add a sound in the left column (boards 29, 30)
+  const [deskIns, setDeskIns] = useState<"music" | "sound" | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setDeskIns((e as CustomEvent<{ k: "music" | "sound" }>).detail.k);
+    root.addEventListener("edx-insert", on); return () => root.removeEventListener("edx-insert", on);
+  }, [root]);
+  useEffect(() => { if (s.tool) setDeskIns(null); }, [s.tool]);
   // straight into editing once the Reel is made (unless editing is a plan's tool this account lacks), the Media panel open
   const entered = useRef(false), opened = useRef(false);
   useEffect(() => {
@@ -1245,7 +1253,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     <Shell>
       <TopBar root={root} s={s} />
       <Rail root={root} s={s} />
-      {s.tool ? <Panel root={root} s={s} /> : <div className="border-r border-foreground/8" />}
+      {s.tool ? <Panel root={root} s={s} /> : deskIns ? <InsertSheet root={root} k={deskIns} close={() => setDeskIns(null)} desk /> : <div className="border-r border-foreground/8" />}
       <Stage root={root} s={s} />
       <Right root={root} s={s} pick={s.picked ? "" : pick} />
       <Controls root={root} s={s} />

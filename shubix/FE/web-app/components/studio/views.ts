@@ -937,8 +937,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const [vh, th, oh, , ph] = ROWS(), photo = VTOP + vh + GAP, text = photo + ph + GAP, voice = text + th + GAP, music = voice + oh + GAP;
     // the new editor on a phone: the boards' Add music (30) and Add a sound (31) sheets
     const ins = (k: string) => root.dispatchEvent(new CustomEvent("edx-insert", { detail: { k } }));
-    if (root.classList.contains("edx") && !wide() && yy >= music && !(st.songName && st.audio)) { ins("music"); return; }
-    if (root.classList.contains("edx") && !wide() && yy >= voice && yy < music) { ins("sound"); return; }
+    if (root.classList.contains("edx") && (wide() || !(st.songName && st.audio)) && yy >= music) { ins("music"); return; }   // (a computer: its + always, boards 29)
+    if (root.classList.contains("edx") && yy >= voice && yy < music) { ins("sound"); return; }   // (boards 30)
     if (yy >= music && !(st.songName && st.audio)) { const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="music"]'); if (b && tool !== "music") b.click(); return; } // no song yet: add one
     // the Music head: its sound on / off (a computer: the speaker; "+ Add" there opens Music)
     if (yy >= music && !wide()) { muteMusic(); return; } // phones: the whole lane

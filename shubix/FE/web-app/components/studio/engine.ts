@@ -8294,9 +8294,11 @@ function sheetPaint(){
   for(const b of $('xfps').children) b.classList.toggle('crowned', b.dataset.f === '60' && !R.fps60);
   $('xwm').disabled = !wmPaid; $('xwm').checked = wmPaid && xq.nowm; $('xwmpro').hidden = wmPaid;
   wmOff = wmPaid && xq.nowm;
-  const cb = $('xgocloud'), note = $('xcloudnote'), my = $('xmy');
-  cb.hidden = true;
+  const note = $('xcloudnote'), my = $('xmy');
   $('xmyrow').hidden = note.hidden = !cloudInfo;
+  // a computer (board 36): Download beside Export & save to My Reels; with nothing to save to, one Download
+  const saves = !!cloudInfo && cloudInfo.used < cloudInfo.limit && xq.my;
+  $('xgolbl').textContent = saves ? 'Export & save to My Reels' : 'Download'; $('xgodl').hidden = !saves; $('xgo').classList.toggle('lg:col-span-2', !saves);
   if(cloudInfo){
     const full = cloudInfo.used >= cloudInfo.limit;
     my.disabled = full; my.checked = xq.my && !full;
@@ -8345,8 +8347,8 @@ $('xwm').addEventListener('change', e => { if(!wmPaid){ e.target.checked = false
 $('xmy').addEventListener('change', e => { xq.my = e.target.checked; sheetPick(); }, SIG);
 $('xgo').addEventListener('click', async () => { const L = lockedUsed(); if(L.length){ if(!(await planGate(L))) return; renderEDL(true); renderOvList(); sheetPaint(); }
   wmOff = wmPaid && xq.nowm; sheetOpen(false); runExport(!!cloudInfo && cloudInfo.used < cloudInfo.limit && xq.my); }, SIG);
-$('xgocloud').addEventListener('click', async () => { const L = lockedUsed(); if(L.length){ if(!(await planGate(L))) return; renderEDL(true); renderOvList(); }
-  sheetOpen(false); runExport(true); }, SIG);
+$('xgodl').addEventListener('click', async () => { const L = lockedUsed(); if(L.length){ if(!(await planGate(L))) return; renderEDL(true); renderOvList(); sheetPaint(); }
+  wmOff = wmPaid && xq.nowm; sheetOpen(false); runExport(false); }, SIG);
 $('export').onclick = () => { if(recording || exportBusy) return; if(root.classList.contains('aineed') && !$('aiaskgo').dataset.change){ $('aiaskgo').click(); return; } sheetOpen(true); };
 
 async function saveToMyReels(blob){
