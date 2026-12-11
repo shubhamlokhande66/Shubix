@@ -590,7 +590,7 @@ export const STUDIO_TEXTS: [key: string, text: string, page: string, section: st
   ["studio.555cbe68", "Keep", "Names: effects, filters & fonts", "Names", "Titles & buttons"],
   ["studio.71fd4acf", "Undo", "Names: effects, filters & fonts", "Names", "Titles & buttons"],
   ["studio.d65113cd", "Undone: your Reel is back as it was before this change.", "Editor messages", "Other", "Lines & messages"],
-  ["studio.7a68fd13", "That is how your Reel already is, so nothing changed and no credits were used. Tell me what to do differently.", "Editor messages", "Shubix AI & credits", "Lines & messages"],
+  ["studio.7c486a56", "Sorry, I didn't get that, or your Reel is already that way. Tell me how it should feel, for example \"faster cuts\" or \"more of the beach\". No credit was used for this.", "Editor messages", "Shubix AI & credits", "Lines & messages"],
   ["studio.16d8bfde", "Changing just that part", "Editor messages", "Other", "Titles & buttons"],
   ["studio.0dbc70d5", "Shubix could not change it (", "Editor messages", "Shubix AI & credits", "Lines & messages"],
   ["studio.65190d28", "I could not tell which shot to change. Name it, e.g. \"shot 3: slow-mo\" or \"the first clip: the dance\".", "Editor messages", "Clips & photos", "Lines & messages"],

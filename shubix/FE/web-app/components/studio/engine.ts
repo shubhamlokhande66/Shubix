@@ -3273,7 +3273,7 @@ let chatCost = 0;
 // the Reel as it is now, cut by cut, sent with a chat change: the server gives the credits back when its answer changes
 // nothing (chat.unchanged), and the chat says so instead of offering a plan that is the Reel as it is
 const chatCurrent = () => edit.slice(0, 150).map((e, i) => ({ i, clip: 'c' + (e.src + 1), at: +e.in.toFixed(2), transition: e.tr || 'hard', effect: e.efx || 'none', speed: speedKey(e.sp) }));
-const CHAT_SAME = 'That is how your Reel already is, so nothing changed and no credits were used. Tell me what to do differently.';
+const CHAT_SAME = 'Sorry, I didn\'t get that, or your Reel is already that way. Tell me how it should feel, for example "faster cuts" or "more of the beach". No credit was used for this.';   // (boards Desk-3 / Phone-2: the server gave the credit back: nothing changed)
 let chatSame = false;
 async function chatPatch(text, n, id){
   chatWaiting = true; chatPending = null; $('chatsend').disabled = true; chatSay('ai', 'Changing just that part', true);
