@@ -426,6 +426,9 @@ function PhoneKeep({ name, onX, onOk }: { name: string; onX: () => void; onOk: (
 function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" | "song" | "photo" }) {
   const [all, setAll] = useState(false), speed = useSpeed(root);
   const [act, setAct] = useState("");
+  // a text chosen on the picture or the timeline: said here, not "Nothing selected" (its settings are in the Text panel)
+  const [textOn, setTextOn] = useState(false);
+  useEffect(() => { const t = setInterval(() => setTextOn(((studioOf(root) as PicApi | undefined)?.ovSel ?? -1) >= 0), 300); return () => clearInterval(t); }, [root]);
   // another shot picked: its chips start closed (not when the pick blinks off while a popup closes and opens)
   const shot = s.picked ? s.shotTitle : "", last = useRef("");
   useEffect(() => { if (shot && shot !== last.current) { if (last.current) { setAct(""); setAll(false); } last.current = shot; } }, [shot]);
@@ -470,7 +473,16 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
   openRef.current = open;
   return (
     <aside aria-label="The shot's settings" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-l border-foreground/8 p-4">
-      {pick === "song" ? <SongPanel root={root} /> : pick === "photo" ? <PhotoPanel root={root} /> : !s.picked ? (
+      {pick === "song" ? <SongPanel root={root} /> : pick === "photo" ? <PhotoPanel root={root} /> : textOn && !s.picked ? (
+        <>
+          <h4 className="m-0 font-display text-[15px] font-extrabold">Text</h4>
+          <p className="m-0 text-[13px] text-muted">Double-click it on the picture to type. Drag it to move it; its style, font, colour and animation are in the Text panel.</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => editIt(root, "text")} className="h-10 flex-1 rounded-[12px] bg-foreground/8 text-[13px] font-bold hover:bg-foreground/12">Edit text</button>
+            <button type="button" onClick={() => { const i = (studioOf(root) as PicApi | undefined)?.ovSel ?? -1; if (i >= 0) deleteIt(root, { kind: "text", i }); }} className="h-10 flex-1 rounded-[12px] bg-danger/12 text-[13px] font-bold text-danger hover:bg-danger/20">Delete</button>
+          </div>
+        </>
+      ) : !s.picked ? (
         <>
           <h4 className="m-0 font-display text-[15px] font-extrabold">Nothing selected</h4>
           <p className="m-0 text-[12.5px] leading-[1.45] text-muted">Click a shot, the song, a text or a photo on the timeline to change it here.</p>
@@ -657,12 +669,12 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
     <div data-shotmenu="" role="menu" style={{ left: m.x, top: m.y }} className="fixed z-[90] grid w-[220px] gap-0.5 rounded-[14px] border border-foreground/10 bg-background p-1.5 shadow-[0_18px_44px_rgba(0,0,0,.5)]">
       {m.hit.kind === "text" ? (
         <>
-          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); press(root, '#dock .tool[data-tool="text"]'); }}><Line d="M4 20h4L19 9l-4-4L4 16z" size={16} />Edit text</button>
+          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); editIt(root, "text"); }}><Line d="M4 20h4L19 9l-4-4L4 16z" size={16} />Edit text</button>
           <SplitRow /><DupRow /><DelRow />
         </>
       ) : m.hit.kind === "photo" ? (
         <>
-          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); press(root, '#dock .tool[data-tool="layers"]'); }}><Line d="M4 20h4L19 9l-4-4L4 16z" size={16} />Edit photo</button>
+          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); editIt(root, "photo"); }}><Line d="M4 20h4L19 9l-4-4L4 16z" size={16} />Edit photo</button>
           <SplitRow /><DupRow /><DelRow />
         </>
       ) : m.hit.kind === "music" ? (
@@ -710,16 +722,29 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
 
 /** a text or photo chosen on the picture (as CapCut / VN): a small bar over it: Edit, smaller, bigger, Duplicate, Delete
  * (drag it to move, its corner to resize: the studio's own) */
-type OnPic = { x: number; y: number; kind: "text" | "photo"; i: number };
+type OnPic = { x: number; y: number; kind: "text" | "photo"; i: number; b: [number, number, number, number] };
 type PicApi = MenuApi & { overlays?: (Ov & { box?: number[]; size?: number; y?: number })[]; layers?: { t0: number; t1: number; s: number; y: number; _box?: number[] }[] };
+/** the pencil over a text or photo: its tool opened (never closed: pressing an open tool closes it, and ✕ put a new text
+ * back, so the text went away, 2026-12-11), then the cursor in the text's own box, ready to type */
+function editIt(root: HTMLElement, kind: "text" | "photo") {
+  const tool = kind === "text" ? "text" : "layers";
+  if (root.dataset.tool !== tool) press(root, `#dock .tool[data-tool="${tool}"]`);
+  if (kind === "text") root.dispatchEvent(new CustomEvent("edx-typetext"));   // typed right on the picture (PictureBar)
+}
 function PictureBar({ root }: { root: HTMLElement }) {
-  const [at, setAt] = useState<OnPic | null>(null);
+  const [at, setAt] = useState<OnPic | null>(null), [typing, setTyping] = useState(false);
+  // the pencil, or a double click on a text: a box right over the text on the picture, to type in place
+  useEffect(() => {
+    const on = () => setTyping(true);
+    root.addEventListener("edx-typetext", on); return () => root.removeEventListener("edx-typetext", on);
+  }, [root]);
   useEffect(() => {
     const cv = root.querySelector<HTMLCanvasElement>("#out");
     if (!cv) return;
     let down = false, tm = 0, side = { key: "", up: true };
-    const onDown = () => { down = true; setAt(null); }, onUp = () => { down = false; };
-    cv.addEventListener("pointerdown", onDown); addEventListener("pointerup", onUp);
+    const onDown = () => { down = true; setAt(null); setTyping(false); }, onUp = () => { down = false; };
+    const onDbl = () => { const st = studioOf(root) as PicApi | undefined; if ((st?.ovSel ?? -1) >= 0) editIt(root, "text"); };
+    cv.addEventListener("pointerdown", onDown); addEventListener("pointerup", onUp); cv.addEventListener("dblclick", onDbl);
     const tick = () => {
       tm = window.setTimeout(tick, 150);
       const st = studioOf(root) as PicApi | undefined;
@@ -734,13 +759,28 @@ function PictureBar({ root }: { root: HTMLElement }) {
       const key = kind + i, fitsUp = top - 44 >= 62, fitsDown = bottom + 52 <= innerHeight;
       if (side.key !== key || (side.up && !fitsUp) || (!side.up && !fitsDown)) side = { key, up: fitsUp };
       const y = side.up ? top - 44 : Math.min(innerHeight - 50, bottom + 8);
-      setAt((p) => p && p.kind === kind && p.i === i && Math.abs(p.x - x) < 1 && Math.abs(p.y - y) < 1 ? p : { x, y, kind, i });
+      const bx: OnPic["b"] = [r.left + box[0] * r.width, top, box[2] * r.width, box[3] * r.height];
+      setAt((p) => p && p.kind === kind && p.i === i && Math.abs(p.x - x) < 1 && Math.abs(p.y - y) < 1 && Math.abs(p.b[2] - bx[2]) < 1 ? p : { x, y, kind, i, b: bx });
     };
     tick();
-    return () => { clearTimeout(tm); cv.removeEventListener("pointerdown", onDown); removeEventListener("pointerup", onUp); };
+    return () => { clearTimeout(tm); cv.removeEventListener("pointerdown", onDown); removeEventListener("pointerup", onUp); cv.removeEventListener("dblclick", onDbl); };
   }, [root]);
   if (!at) return null;
   const st = studioOf(root) as PicApi | undefined;
+  if (typing && at.kind === "text") {
+    const row = root.querySelector<HTMLElement>("#ovlist .ov.sel") ?? root.querySelectorAll<HTMLElement>("#ovlist .ov")[at.i] ?? null;
+    const ti = row?.querySelector<HTMLInputElement>(".ovt");
+    if (ti && !ti.readOnly) {
+      const w = Math.max(160, at.b[2] + 24), h = Math.max(34, at.b[3] + 8);
+      return createPortal(
+        <input autoFocus key={at.i} defaultValue={ti.value} maxLength={80} aria-label="Text on the picture" onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => { ti.value = e.target.value; ti.dispatchEvent(new Event("input", { bubbles: true })); }}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); setTyping(false); } e.stopPropagation(); }} onBlur={() => setTyping(false)}
+          style={{ left: at.b[0] + at.b[2] / 2 - w / 2, top: at.b[1] + at.b[3] / 2 - h / 2, width: w, height: h }}
+          className="fixed z-[81] rounded-[8px] border-2 border-accent bg-black/70 px-2 text-center text-[15px] font-extrabold text-white outline-none" />,
+        document.body);
+    }
+  }
   const size = (by: number) => {
     if (at.kind === "text") { const o = st?.overlays?.[at.i]; if (o) { o.size = Math.max(0.3, Math.min(4, +((o.size ?? 1) * by).toFixed(2))); st?.ovRefresh?.(); } }
     else { const L = st?.layers?.[at.i]; if (L) { L.s = Math.max(0.1, Math.min(1.2, +(L.s * by).toFixed(3))); st?.layerTimes?.(); } }
@@ -753,7 +793,7 @@ function PictureBar({ root }: { root: HTMLElement }) {
   return createPortal(
     <div role="toolbar" aria-label={at.kind === "text" ? "This text" : "This photo"} style={{ left: at.x, top: at.y }}
       className="fixed z-[80] flex -translate-x-1/2 items-center gap-0.5 rounded-[12px] bg-[#16131f]/95 p-1 text-white shadow-[0_10px_28px_rgba(0,0,0,.45)]">
-      <button type="button" title="Edit" aria-label="Edit" className={b} onClick={() => press(root, at.kind === "text" ? '#dock .tool[data-tool="text"]' : '#dock .tool[data-tool="layers"]')}><Line d="M4 20h4L19 9l-4-4L4 16z" size={15} /></button>
+      <button type="button" title="Edit" aria-label="Edit" className={b} onClick={() => editIt(root, at.kind)}><Line d="M4 20h4L19 9l-4-4L4 16z" size={15} /></button>
       <button type="button" title="Smaller" aria-label="Smaller" className={b} onClick={() => size(1 / 1.12)}>A−</button>
       <button type="button" title="Bigger" aria-label="Bigger" className={b} onClick={() => size(1.12)}>A+</button>
       <button type="button" title="Duplicate" aria-label="Duplicate" className={b} onClick={dup}><Line d="M8 8h11v11H8zM5 16V5h11" size={15} /></button>
