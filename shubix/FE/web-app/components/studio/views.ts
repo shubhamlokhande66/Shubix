@@ -19,7 +19,7 @@ type Trim = { i: number; to: number; left?: boolean ; off?: number };
 type Studio = {
   now: number; playing: boolean; dur: number; audio: AudioBuffer | null; beats: number[]; songName: string; songCuts?: number[]; songOff?: number[][]; title: string; hook: string; capsOn: boolean;
   edit: Shot[]; overlays: Ov[]; vo: unknown; kind: string; editGen: number;
-  sources: { name: string; card?: HTMLElement; strip?: { t: number; c: HTMLCanvasElement }[] }[]; shotCs: ClipApi["shotCs"]; shotSet: ClipApi["shotSet"]; shotSlip: ClipApi["shotSlip"]; shotTrim: ClipApi["shotTrim"]; shotExtract: ClipApi["shotExtract"]; shotReverse: ClipApi["shotReverse"]; shotOp: (op: "split" | "dup" | "delete" | "replace" | "freeze", arg?: number) => boolean; snap: () => unknown; unsnap: (s: unknown) => boolean; shotRipple: (i: number, to: number) => boolean; shotMove: (from: number, to: number) => boolean; shotRoll: (i: number, to: number) => boolean;
+  sources: { name: string; card?: HTMLElement; strip?: { t: number; c: HTMLCanvasElement }[] }[]; shotCs: ClipApi["shotCs"]; shotSet: ClipApi["shotSet"]; shotSlip: ClipApi["shotSlip"]; shotTrim: ClipApi["shotTrim"]; shotExtract: ClipApi["shotExtract"]; shotReverse: ClipApi["shotReverse"]; shotOp: (op: "split" | "dup" | "delete" | "replace" | "freeze", arg?: number) => boolean; snap: () => unknown; unsnap: (s: unknown) => boolean; shotRipple: (i: number, to: number) => boolean; shotTrimIn: (i: number, to: number) => boolean; shotMove: (from: number, to: number) => boolean;
   ovSelect: (i: number) => void; ovRefresh: () => void; ovSel: number; layers?: { t0: number; t1: number; m: number }[]; lmedia?: { name: string; kind: string }[]; layerSel?: number; layerSelect?: (i: number) => unknown; layerTimes?: () => void;
   kfTarget: () => { what: string; a: number; b: number } | null;
   section: { start: number; len: number; whole: number; auto: boolean };
@@ -46,6 +46,15 @@ import { Glyph, GLYPH_PATHS } from "./markup";
 import { Button, Chip } from "./ui";
 
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+/** a shot's speed in words: one steady speed set in the Speed panel is a "curve" of five equal speeds, shown as "2×",
+ * not "Custom curve" (2026-12-11) */
+function spShow(e: { sp?: { label?: string }; cs?: { curve?: Record<string, number> } }) {
+  const lb = e.sp?.label ?? "", c = e.cs?.curve;
+  if (lb !== "Custom curve" || !c) return lb;
+  const v = ["a", "b", "c", "d", "e"].map((k) => +c[k] || 1);
+  return v.every((x) => Math.abs(x - v[0]) < 0.001) ? (v[0] < 1 ? v[0].toFixed(2).replace(/0$/, "") : v[0].toFixed(1).replace(/\.0$/, "")) + "×" : lb;
+}
 
 export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   const ac = new AbortController(), sig = { signal: ac.signal };
@@ -325,7 +334,10 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   const rowOf = (i: number) => root.querySelectorAll<HTMLTableRowElement>("#edl tr")[i];
   const shotUI = () => {
     const st = S(); if (!st || !made() || !st.edit.length) return;
-    const i = st.segAt(st.now), e = st.edit[i], row = rowOf(i); if (!e || !row) return;
+    // the picked shot (a click on the timeline does not move the playhead), else the one at the playhead: the right panel
+    // named the shot under the playhead while another was picked, 2026-12-11
+    let i = st.segAt(st.now); try { if (sel >= 0 && sel < st.edit.length) i = sel; } catch { /* (before the timeline is set up) */ }
+    const e = st.edit[i], row = rowOf(i); if (!e || !row) return;
     const durStr = (e.end - e.start).toFixed(1) + " s";
     setText($("inspect-shot-title"), "Shot " + String(i + 1).padStart(2, "0"));
     setText($("inspect-shot-dur"), durStr);
@@ -450,7 +462,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (yy >= VTOP && yy < VTOP + vidH()) {
       const near = st.edit.findIndex((s, j) => j > 0 && Math.abs(xOf(s.start) - x) < 10);
       if (near > 0 && st.edit[near].tr && st.edit[near].tr !== "hard") return "Transition: " + nameOf("tr", st.edit[near].tr);
-      return "Shot " + (k + 1) + " · " + (e.end - e.start).toFixed(2) + " s" + (e.sp && e.sp.label !== "1×" ? " · speed " + e.sp.label : "") + (e.acc && e.acc.length ? " · " + e.acc.length + " hit" + (e.acc.length > 1 ? "s" : "") + " on the beat" : "");
+      return "Shot " + (k + 1) + " · " + (e.end - e.start).toFixed(2) + " s" + (e.sp && e.sp.label !== "1×" ? " · speed " + spShow(e) : "") + (e.acc && e.acc.length ? " · " + e.acc.length + " hit" + (e.acc.length > 1 ? "s" : "") + " on the beat" : "");
     }
     return "";
   };
@@ -562,7 +574,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     // where each shot is drawn: while an end is dragged that shot stretches and the shots after it move with it; while a
     // start is dragged (a phone) the cut moves: the shot before ends there, this one starts there
     const at = (k: number) => { const e = st.edit[k];
-      if (trim && trim.left) return [k === trim.i ? trim.to : e.start, k === trim.i - 1 ? trim.to : e.end];
+      if (trim && trim.left) return [k === trim.i ? trim.to : e.start, e.end];   // (the left edge trims this shot: shotTrimIn)
       const sh = trim && k > trim.i ? dt : 0; return [e.start + sh, trim && k === trim.i ? trim.to : e.end + sh]; };
     // a small box with a word in it (an effect, a speed), as the pro editors show them on their tracks
     const tag = (x: number, yy: number, maxW: number, h: number, text: string, bg: string, fg = "#fff") => {
@@ -624,7 +636,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
         if (!ex && vis > 56 * dpr && x1 - 14 * dpr > lab) { const px = x1 - 12 * dpr, py = y + h - 11 * dpr; g.beginPath(); g.moveTo(px, py - 4 * dpr); g.lineTo(px + 6 * dpr, py); g.lineTo(px, py + 4 * dpr); g.closePath(); g.fillStyle = "rgba(255,255,255,.9)"; g.fill(); }
         g.font = `${11 * dpr}px system-ui, sans-serif`; g.restore(); }
       // speed: a small box at the bottom left
-      if (e.sp && e.sp.label && e.sp.label !== "1×" && x1 - Math.max(x0, lab) > 56 * dpr) tag(Math.max(x0, lab) + 4 * dpr, y + h - 16 * dpr, x1 - Math.max(x0, lab) - 8 * dpr, 13 * dpr, "⏱ " + e.sp.label, "rgba(0,0,0,.55)");
+      if (e.sp && e.sp.label && e.sp.label !== "1×" && x1 - Math.max(x0, lab) > 56 * dpr) tag(Math.max(x0, lab) + 4 * dpr, y + h - 16 * dpr, x1 - Math.max(x0, lab) - 8 * dpr, 13 * dpr, "⏱ " + spShow(e), "rgba(0,0,0,.55)");
       // keyframes: yours (light blue), Shubix's camera moves (violet), the hits on the beat (gold)
       const ky = y + h - 8 * dpr, r = 4 * dpr;
       for (const q of e.ak || []) diamond(X(a + q.t), ky, r, "#e3cfa4");
@@ -858,7 +870,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       lanesKey = ""; return; }
     if (trim) { const i = trim.i;
       const tx = tAt(e.clientX + (trim.off ?? 0));   // (a handle held at the screen's edge: the end moves as far as the finger)
-      trim.to = trim.left ? Math.max(st.edit[i - 1].start + 0.3, Math.min(st.edit[i].end - 0.3, tx)) : Math.max(st.edit[i].start + 0.3, Math.min(st.dur - 0.3, tx));
+      trim.to = trim.left ? Math.max(i > 0 ? st.edit[i - 1].start + 0.3 : 0, Math.min(st.edit[i].end - 0.3, tx)) : Math.max(st.edit[i].start + 0.3, Math.min(st.dur - 0.3, tx));
       lanesKey = ""; return; }
     if (pan) { const r = lanes.getBoundingClientRect(), dx = e.clientX - pan.x; if (Math.abs(dx) > 4) pan.moved = true;
       const now = performance.now(), dtm = Math.max(1, now - pan.lt); pan.vx = 0.7 * pan.vx + 0.3 * ((e.clientX - pan.lx) / dtm); pan.lt = now; pan.lx = e.clientX;
@@ -883,7 +895,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       return; }
     if (trim && st && e.type === "pointerup") {
       const t = trim; trim = null;
-      if (t.left && Math.abs(t.to - st.edit[t.i].start) >= 0.02) { if (st.shotRoll(t.i, t.to)) { shotKey = ""; if (vn()) selectClip(t.i, false); } }
+      if (t.left && Math.abs(t.to - st.edit[t.i].start) >= 0.02) { if (st.shotTrimIn(t.i, t.to)) { shotKey = ""; if (vn()) selectClip(t.i, false); } }
       else if (!t.left && Math.abs(t.to - st.edit[t.i].end) >= 0.02) { st.shotRipple(t.i, t.to); shotKey = ""; if (vn()) selectClip(t.i, false); }
       else if (!vn()) pan = { x: e.clientX, t0, now: st.now, moved: false, vx: 0, lt: 0, lx: e.clientX }; // pressed, not dragged: a tap
     }

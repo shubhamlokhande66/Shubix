@@ -5267,28 +5267,32 @@ function shotTrim(dir){
   if(L[i+1].uk) L[i+1].uk = L[i+1].uk.map(k => ({ ...k, t: k.t - d })).filter(k => k.t >= 0);
   if(!restoreEdit(L)) return false; changed(i, true); changed(i+1, true); pos = edit[i].start + 0.05; showShot(i); return true;
 }
-// ripple (dragging a shot's end on the timeline): shot i ends at `to` (on the nearest beat when one is close), every
-// later shot moves with it, and the last shot still ends with the song (it gives or takes the difference)
-// a shot's left edge dragged (VN's trim from the start): the cut between it and the shot before moves to `to`; the shot
-// before gets longer or shorter, this one starts later or earlier in its clip and still ends where it did (the rest stays)
-function shotRoll(i, to){
-  if(!edit.length || kind === 'talk' || exporting || recording || !edit[i] || i < 1 || lockedSay(i) || lockedSay(i - 1)) return false;
-  const a = edit[i-1], e = edit[i];
+// a shot's left edge dragged (VN): its start in the clip moves (the first seconds cut, or earlier footage shown) and the shots
+// after it move with it, as shotRipple does for the right edge (the left edge rolled the cut into the shot before, and on
+// the first shot did nothing: "I cannot cut the first 5 s", 2026-12-11)
+function shotTrimIn(i, to){
+  if(!edit.length || kind === 'talk' || exporting || recording || !edit[i] || lockedSay(i)) return false;
+  const D = buf.duration, e = edit[i];
   const nb = beats.reduce((b, x) => Math.abs(x - to) < Math.abs(b - to) ? x : b, Infinity);
   if(Math.abs(nb - to) < 0.12) to = nb;
-  to = Math.max(a.start + MIN_SHOT, Math.min(e.end - MIN_SHOT, to));
-  const d = to - e.start; if(Math.abs(d) < 0.01) return false;
-  stopAll();
-  const L = editOf(), x = L[i], rate = (e.sp && e.sp.at ? e.sp.at(0) : 1)*(e.scaleR || 1);
+  to = Math.min(e.end - MIN_SHOT, to);
+  let d = to - e.start; if(Math.abs(d) < 0.01) return false;
+  const rate = (e.sp && e.sp.at ? e.sp.at(0) : 1)*(e.scaleR || 1);
   let inn = d > 0 ? srcPosF(e, d) : e.in + d*rate;
-  if(inn < 0){ to -= inn/rate; inn = 0; if(to - e.start > -0.01){ notify('This is the start of the clip.'); return false; } }
-  const dd = to - e.start;
-  L[i-1].end = to; x.start = to; x.in = inn;
-  if(x.uk) x.uk = x.uk.map(q => ({ ...q, t: q.t - dd })).filter(q => q.t >= 0);
-  if(!restoreEdit(L)) return false;
-  changed(i - 1, true); changed(i, true);
-  pos = edit[i].start + 0.05; showShot(i); return true;
+  if(inn < 0){ d -= inn/rate; inn = 0; if(Math.abs(d) < 0.01){ notify('This is the start of the clip.'); return false; } }
+  stopAll();
+  const L = editOf(), x = L[i]; x.in = inn; x.end -= d;
+  if(x.uk) x.uk = x.uk.map(q => ({ ...q, t: q.t - d })).filter(q => q.t >= 0);
+  for(let k = i + 1; k < L.length; k++){ L[k].start -= d; L[k].end -= d; }
+  const out = L.filter(y => y.start < D - MIN_SHOT); out[out.length - 1].end = D;
+  if(!restoreEdit(out)) return false;
+  changed(i, true); if(edit.length - 1 !== i) changed(edit.length - 1, true);
+  pos = edit[i].start + 0.05; showShot(i);
+  notify('Shot ' + (i + 1) + (d > 0 ? ': its first ' + d.toFixed(1) + ' s cut' : ': ' + (-d).toFixed(1) + ' s more of its start') + ' · the shots after it moved.');
+  return true;
 }
+// ripple (dragging a shot's end on the timeline): shot i ends at `to` (on the nearest beat when one is close), every
+// later shot moves with it, and the last shot still ends with the song (it gives or takes the difference)
 function shotRipple(i, to){
   if(!edit.length || kind === 'talk' || exporting || recording || !edit[i] || lockedSay(i)) return false;
   const D = buf.duration, e = edit[i];
@@ -9977,7 +9981,7 @@ root.__studio = {
   moveOff: (i) => { const e = edit[i]; if(!e || !e.ak || !e.ak.length || lockedSay(i)) return false; stopAll(); e.ak = []; e.cam = null; e.kf = keyframesFor(e); renderEDL(true); editGen++; redrawFrame(); notify('Camera move removed from shot ' + (i + 1) + '.'); return true; }, get layerSel(){ return lySel; }, layerTimes: () => { lyUI(); redrawFrame(); }, shotLock, get shotLocked(){ return !!(edit.length && edit[segAt(pos)] && edit[segAt(pos)].lock); }, get previewStats(){ return previewStats; }, aiPrice, askShort, askLow: () => aiGate(true), get songR(){ return song && song.r; }, get now(){ return playing ? Math.max(0, curTime()) : (pos || 0); }, get playing(){ return playing; }, get dur(){ return buf ? buf.duration : 0; }, get songName(){ return song && song.name ? song.name.replace(/\.[^.]+$/, '') : ''; }, get title(){ return reelTitle; }, get hook(){ return hookText; }, get capsOn(){ return capsOn; }, segAt, drawTimeline, state: () => stateOf(), get pos(){ return pos; }, get playing(){ return playing; }, kfSet, kfTarget: () => kfTarget(), kfSeek, uAt, emph: emphAt, get capLines(){ return capLines; }, get editGen(){ return editGen; }, get vo(){ return vo; }, get base(){ return { buf: baseBuf, norm: baseNorm }; }, get overlays(){ return overlays; }, setOverlays: setOverlaysFromNative, get bg(){ return { mode: bgMode, mask: !!bgMask, err: bgErr }; }, get faceHow(){ return sources.map(s => s.faceHow); }, seek: t => { pos = t; const i = segAt(t); return prepare(i, t).then(()=>drawFrame(t)); }, get talk(){ return talk; }, get audio(){ return buf; }, get kind(){ return kind; }, get section(){ return { start: secStart, len: buf ? buf.duration : 0, auto: sec.auto, whole: song ? song.buf.duration : 0, words: capWords }; }, get wakeLockHeld(){ return !!wakeLock; }, get layers(){ return layers; }, subjectPop, finishSet, brandSave, get brandLayers(){ return layers.filter(L => L.brand || L.finish).map(L => ({ kind: (lmedia[L.m] || {}).kind, role: L.role, finish: L.finish, t0: L.t0, t1: L.t1 })); }, loseGL: () => GL && GL.gl.getExtension('WEBGL_lose_context'), renderedLook, get capLines(){ return capLines; }, faceYOnScreen, get edit(){ return edit; }, setEdit: list => restoreEdit(list), get plan(){ return plan; }, sources, gl: !!GL, get beats(){ return beats; }, get beatAccents(){ return beatAccents; }, get drumHits(){ return drumHits; }, get parts(){ return songPartsRel; }, get mode(){ return mode; }, get recipe(){ return recipeNow().name; }, planNow: () => adaptPlan().map(x => +x.start.toFixed(2)), get beatInfo(){ return beatInfo; }, get ref(){ return refProfile; }, fingerprint: () => refProfile ? fingerprintOf(refProfile) : null, copyMatch, get grade(){ return GRADES[look]; },
   snap: histSnap, unsnap: snapRestore, upsell, changeGate, keepOldReel, askNotDone, aiRetry,
   // Make Reel waits for Shubix's plan and nothing is running (flow.ts): its next step is tried again, then it is said (Retry / Close)
-  aiKick: () => { if(sources.some(s => !s.ai && !s.aiFailed && !s.removed)) aiRun(); else if(buf && sources.length && !recording){ paceMaybe(); directorMaybe(); } }, aiStalled: () => { dirFailedKey = dirKey(); aiDown(); }, cancelled: () => ({ song: songCancelled, clips: clipsStopped }), guard: on => tasks.setGuard(on ? flowGuard : null), projId: () => proj ? proj.id : '', saveNow, shotOp, shotMove: shotReorder, shotRoll, ovSelect: i => { ovSel = overlays[i] ? i : -1; renderOvList(); redraw(); }, ovRefresh: () => { renderOvList(); redraw(); }, get ovSel(){ return ovSel; }, shotCs, shotSet, shotSlip, shotTrim, shotRipple, shotReverse, addMark, clearMarks, setTlZoom, sfxAdd, sfxEvents, ensureMix, setLook: k => { const b = $('look').querySelector('[data-l="' + k + '"]'); if(b) b.click(); return look; }, get marks(){ return userMarks; }, autoExport, extractAudio, autoSound, storyRun, setPart: t => { remakeOk(); sec.start = Math.max(0, +t || 0); sec.auto = false; return useSection(); }, saveLast: () => lastVideo && saveFile(lastVideo, lastName || 'reel.mp4'),
+  aiKick: () => { if(sources.some(s => !s.ai && !s.aiFailed && !s.removed)) aiRun(); else if(buf && sources.length && !recording){ paceMaybe(); directorMaybe(); } }, aiStalled: () => { dirFailedKey = dirKey(); aiDown(); }, cancelled: () => ({ song: songCancelled, clips: clipsStopped }), guard: on => tasks.setGuard(on ? flowGuard : null), projId: () => proj ? proj.id : '', saveNow, shotOp, shotMove: shotReorder, ovSelect: i => { ovSel = overlays[i] ? i : -1; renderOvList(); redraw(); }, ovRefresh: () => { renderOvList(); redraw(); }, get ovSel(){ return ovSel; }, shotCs, shotSet, shotSlip, shotTrim, shotRipple, shotTrimIn, shotReverse, addMark, clearMarks, setTlZoom, sfxAdd, sfxEvents, ensureMix, setLook: k => { const b = $('look').querySelector('[data-l="' + k + '"]'); if(b) b.click(); return look; }, get marks(){ return userMarks; }, autoExport, extractAudio, autoSound, storyRun, setPart: t => { remakeOk(); sec.start = Math.max(0, +t || 0); sec.auto = false; return useSection(); }, saveLast: () => lastVideo && saveFile(lastVideo, lastName || 'reel.mp4'),
   wantPaint: clipWantPaint,
   get work(){ return { song: !!song || kind === 'talk', songReady: kind === 'talk' || !!(song && buf && song.r), beats: beatsBusy, pending, clips: sources.length, shots: edit.length, ai: aiBusy, dir: dirBusy, pace: paceBusy,
     // Shubix AI is on for this Reel and its plan has not come yet (nor failed): the Reel is not final (the phone app waits)
