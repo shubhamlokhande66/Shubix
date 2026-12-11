@@ -72,7 +72,6 @@
 .brs .sinfo{font:13px var(--mono);color:var(--muted)}
 .brs .hint{margin:0;font-size:13px;color:var(--muted)}
 .brs canvas.wave.drag{touch-action:none;cursor:grab}
-.brs .kindrow{margin:0 0 14px;align-items:center;gap:10px}
 .brs .talkrow{align-items:center;gap:10px}
 .brs.talkmode #s1 .legend,.brs.talkmode #s1 .stats span:not(:first-child){display:none}
 
@@ -122,9 +121,7 @@
 .brs [hidden]{display:none !important}
 
 /* ---- top bar ---- */
-.brs .tb-name{font-family:var(--display);font-size:21px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brs .tb-sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brs .tb-brand,.brs .tb-nav,.brs .tb-right,.brs .tb-gap{display:none}
+
 /* the administrator's View as Free (views.ts): the studio as a free plan sees it, tags and crowns */
 
 .brs .cslide{display:grid;grid-template-columns:92px 1fr 52px;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
@@ -191,9 +188,6 @@
 .brs #capwrap:not([hidden]) ~ .capnone{display:none}
 .brs:not(.talkmode) .talkonly{display:none}
 .brs.talkmode .musiconly{display:none}
-
-.brs .autocard{grid-column:1/-1;background:var(--gold-gradient,var(--chipbg));border-color:transparent}
-.brs .autocard small{color:inherit;opacity:.8}
 .brs #aogo{width:100%}
 .brs.autoing [data-tasks],.brs.autoing .toasts{display:none}   /* Auto Reel: its own progress only */
 .brs .aitog{display:flex;gap:8px;align-items:flex-start;margin-bottom:12px;font-size:13px;color:var(--muted)}
@@ -219,7 +213,6 @@
 .brs .shh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .brs .shh b{font-size:14px}
 .brs .shh span{font-size:12px;color:var(--muted)}
-.brs .chipset{display:grid;gap:6px}
 .brs .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .brs .chips::-webkit-scrollbar{display:none}
 .brs .inspector{gap:8px;align-content:start;min-width:0}
@@ -238,17 +231,6 @@
 /* ---- computers ---- */
 @media (min-width:760px){ .brs .wrap{padding:24px 24px 120px} }
 @media (min-width:1000px){
-  .brs .tb-menu{display:none}
-  .brs .tb-brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font:600 20px var(--display);white-space:nowrap}
-  .brs .tb-logo{width:34px;height:34px;border-radius:10px;background:var(--accent);color:var(--background);display:grid;place-items:center;font:600 18px var(--display)}
-  .brs .tb-nav{display:flex;gap:2px;flex-wrap:nowrap;overflow:hidden}
-  .brs .tbl{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;font-size:14px;color:var(--muted);text-decoration:none;white-space:nowrap}
-  .brs .tbl:hover{color:var(--ink);background:var(--surface-2)}
-  .brs .tbl svg{display:none}
-  .brs .tb-gap{display:block;flex:1}
-  .brs .tb-right{display:flex;align-items:center;gap:10px}
-  .brs .tbcred{font-size:13.5px;color:var(--muted);text-decoration:none;white-space:nowrap}
-  .brs .tbavatar{width:42px;height:42px;border-radius:21px;border:0;background:var(--surface-2);color:var(--ink);font:600 15px var(--body);cursor:pointer}
 
   /* the preview beside the tools (the editor's own grid, v-one at the end, takes over from 1024px) */
   .brs.made .create{grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:28px;align-items:start}
@@ -273,7 +255,7 @@
 @media (min-width:760px){ .brs .wrap{padding:0 0 24px} }
 
 /* the Reel's own row: its name and "saved", undo / redo and Export (the app's top bar is above) */
-.brs .tb-name{font-size:26px}
+
 
 /* cards and panels: the app's corners and shadow */
 .brs .panel,.brs .shotcard{border-radius:16px;box-shadow:var(--shadow)}
@@ -620,7 +602,6 @@
 .brs .fgen svg{width:19px;height:19px}
 .brs .fnote{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;color:var(--muted);font-size:12.5px;text-align:center}
 .brs .fnote svg{width:15px;height:15px;flex:none}
-.brs .fsmall{font-size:11.5px}
 
 /* the phones' intro and Analysing screens */
 .brs .fan{display:grid;justify-items:center;gap:16px;text-align:center;padding:8px 0}
@@ -776,7 +757,6 @@
   .brs.fpost .bar{order:0}
   .brs.fpost .transport{order:1;display:flex;justify-content:space-between;padding:0 2px}
   .brs.fpost .transport :is(#pshot,#nshot,#cover){display:none}
-  .brs.fpost :is(.tlbar,.lanesbox){order:2}
   .brs.fpost .lanes{display:block;width:100%}
   .brs.fpost .tl{height:54px;border-radius:12px}
   .brs.fpost :is(#xmsg,#saverow){order:4}
@@ -975,12 +955,10 @@
 .brs.made.v-one #xmsg.err:not([hidden]){background:color-mix(in srgb,var(--warning) 10%,var(--surface));border-color:color-mix(in srgb,var(--warning) 45%,var(--line))}
 .brs.made.v-one #xmsg.err:not([hidden])::before{content:"!";background:var(--warning)}
 /* the timeline's bar: a beat where the playhead is, zoom */
-.brs .tlbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}
-.brs .tlbar .tlzs{margin-left:auto;display:inline-flex;align-items:center;gap:4px}
+
 .brs .tlscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;min-width:0}
 .brs .tlscroll > canvas{min-width:100%;max-width:none}
 .brs .lanesbox{min-width:0}
-.brs .tlbar #tlz{min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
 /* an item of a higher plan: a crown; it can be tried, the export asks */
 .brs .crowned::after{content:" 👑";font-size:.85em}
 .brs .ask .gl{margin:6px 0 10px;padding-left:18px;font-size:14px;line-height:1.5}
@@ -999,7 +977,7 @@
    Top bar: ← Back, the Reel's name, ↶ ↷, Export · the preview (9:16, ▶ inside) · the play bar: ▶/⏸, 0:03.20 / 0:15.00,
    Change Reel · the timeline · the tools (a rail on a computer, a bar at the bottom of a phone) · a tool's panel (on the
    right on a computer, a sheet over the editor on a phone) · the shot sheet (a shot tapped on the timeline). */
-.brs.made:not(.fopen) .tb-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 
 /* the play bar: ▶/⏸ · the time (current / total) · previous / next shot · Change Reel at the end */
 .brs.made.v-one .transport{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0}
@@ -1030,8 +1008,6 @@
 @media (max-width:1023px){
   /* ---- the phone editor (the finished Reel) ---- */
   body:has(.brs.fpost) .brs .fcrumbs{display:none}
-  .brs.fpost .tb-name{font-size:16px;font-weight:600}
-  .brs.fpost .tb-sub{font-size:11px}
   /* the old "Your Reel is ready" screen: its title, line and big buttons go (the top bar has Export, the play bar Change Reel) */
   .brs.fpost :is(.sumh,.sumi,.summary > button){display:none !important}
   .brs.fpost #export{display:none !important}
@@ -1089,7 +1065,6 @@
 .brs #pvfull{display:none}
 .brs .pvbox:fullscreen{display:grid;place-items:center;background:#000;padding:0}
 .brs .pvbox:fullscreen #out{max-height:100vh !important;max-width:100vw;height:100vh;width:auto;border-radius:0}
-.brs .tlbar #tlfit svg{width:15px;height:15px}
 @media (max-width:1023px){ .brs.fpost .transport :is(#pvfull){display:none} }
 @media (max-width:1023px){ .brs.fpost .transport #play{order:0} .brs.fpost .transport #remix{margin-left:auto} }
 
@@ -1148,7 +1123,7 @@
 .brs .ov .ovsz{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .brs .ov .ovsz input{width:90px;accent-color:var(--accent)}
 
-.brs .ov .ovclab,.brs .ov .ovtl{font:600 12px var(--body);color:var(--muted)}
+.brs .ov .ovclab{font:600 12px var(--body);color:var(--muted)}
 .brs .ov .ovc{display:inline-flex;gap:6px;flex-wrap:wrap}
 .brs .ov .ovc .sw{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);cursor:pointer}
 .brs .ov .ovc .sw.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
@@ -1162,8 +1137,6 @@
 .brs .ov .tog.switch input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
 .brs .ov .tog.switch input:checked{background:var(--accent)}
 .brs .ov .tog.switch input:checked::after{transform:translateX(16px)}
-.brs .ov .ovtime{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.brs .ov .ovtime .ovtm{padding:6px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font:600 12px var(--mono);color:var(--ink)}
 .brs .ov .ovdel2{margin-left:auto;color:var(--danger,#f87171);border-color:color-mix(in srgb,var(--danger,#f87171) 45%,var(--line))}
 
 /* ---- Layers (the design's frame 6): Layout and Mask as tiles with a small drawing; green screen colours; Remove ---- */
@@ -1456,13 +1429,12 @@
 .brs .tr-undo,.brs .clipbar{display:none}
 
 @media (max-width:1023px){   /* an administrator's check, for a computer */
-  .brs.fpost.editing .tb-name{font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-  .brs.fpost.editing .tb-sub{display:none}
+
   .brs.fpost.editing .chatfab{display:none !important}
   /* the preview: big, with nothing over the picture (play is in the bar under it) */
   .brs.fpost.editing .pvbox{height:40svh !important;min-height:220px}
   .brs.fpost.editing .playov{display:none !important}
-  .brs.fpost.editing .stage .bar,.brs.fpost.editing .tlbar,.brs.fpost.editing .tog.safe,.brs.fpost.editing #xmsg,.brs.fpost.editing .feditbar{display:none !important}
+  .brs.fpost.editing .stage .bar,.brs.fpost.editing .tog.safe,.brs.fpost.editing #xmsg,.brs.fpost.editing .feditbar{display:none !important}
   .brs.fpost.editing .transport{display:flex !important;align-items:center;gap:6px;padding:4px 2px;margin:0;border:0;flex-wrap:nowrap}
   .brs.fpost.editing .transport :is(#pshot,#nshot,#cover){display:none !important}
   .brs.fpost.editing .transport .tc{font:600 12.5px var(--mono);color:var(--ink)}
@@ -1747,9 +1719,8 @@
 /* the editor's format menu (9:16 ▾): a button and a small list with each shape drawn */
 @keyframes aspin{from{opacity:0;transform:translateY(-4px)}}
 /* the Reel's name in the editor's top bar: a quiet title, cut with … when long */
-.brs .tb-name{font-size:18px;letter-spacing:-.01em;max-width:min(420px,100%)}
-.brs .tb-sub{font-size:11.5px}
-@media (max-width:1023px){ .brs .tb-name,.brs.fpost .tb-name,.brs.fpost.editing .tb-name{font-size:14.5px} }
+
+
 
 /* the editor on a computer, laid out like the phone: the Reel first and large, the play bar, the timeline, the tools at the
    bottom; a tool's panel opens beside the Reel (✕ or the tool again closes it) */
@@ -1855,7 +1826,7 @@
 /* a clip pop-up's ✕ (cancel: back as it was) and ✓ (apply); the ✕ in the clip-tool pop-up and ✓ in the picker are for computers */
 
 /* computers: no zoom buttons (− 1× +) or "whole Reel" square on the timeline (Ctrl + wheel still zooms) */
-@media (min-width:1024px){ .brs.made.v-one:not(.fopen) .tlzs{display:none !important} }
+
 /* Export (computers): a calm two-column dialog: the Reel on the left, compact choices on the right */
 @media (min-width:1024px){
   .brs .xsheet .xsh{width:min(760px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow-y:auto;padding:22px 24px;gap:10px;border-radius:22px;
@@ -1882,7 +1853,6 @@
 @media (min-width:1024px){
   .brs.made.v-one:not(.fopen) .create{margin-bottom:84px}
   .brs.made.v-one:not(.fopen) .lanesbox{margin-bottom:4px}
-  .brs.made.v-one:not(.fopen) .tlbar{padding-top:6px;padding-bottom:2px}
   .brs.made.v-one:not(.fopen) .savebar{display:none !important}
 }
 
@@ -1910,7 +1880,6 @@
 @media (min-width:1024px){
   .brs.made.v-one:not(.fopen) .create{height:max(calc(100vh - 85px),705px)}
   .brs.made.v-one:not(.fopen) :is(.stage .msg,#xmsg){grid-column:2;grid-row:5;justify-self:end;align-self:center;margin:0 16px 0 0;z-index:2}
-  .brs.made.v-one:not(.fopen) .tlbar{min-height:44px}
 }
 /* phones: under the timeline only the room of the bar that is showing (the tools, or a selected clip's two-row toolbar) */
 @media (max-width:1023px){
@@ -2019,7 +1988,6 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 }
 @media (prefers-reduced-motion:reduce){
   .brs .panel.on,.brs.openfail .openload{animation:none}
-  .brs :is(.step,.panel,.tool,.ptabs button,.ct,#out,#openback){transition:none}
   .brs .step:not(.locked):hover,.brs.openfail .openload #openback:hover{transform:none}
 }
 
