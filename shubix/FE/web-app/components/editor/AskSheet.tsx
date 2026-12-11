@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Live } from "./studioLink";
 
-const LOG = "flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto !p-0 [&>p]:m-0 [&>p]:max-w-[85%] [&>p]:rounded-[16px] [&>p]:px-3.5 [&>p]:py-2.5 [&>p]:text-[13.5px] [&>p]:leading-[1.45] "
+const LOG = "flex !min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto !p-0 [&>p]:m-0 [&>p]:max-w-[85%] [&>p]:rounded-[16px] [&>p]:px-3.5 [&>p]:py-2.5 [&>p]:text-[13.5px] [&>p]:leading-[1.45] "
   + "[&>.me]:self-end [&>.me]:rounded-br-[6px] [&>.me]:bg-accent/15 [&>.me]:text-foreground [&>.ai]:self-start [&>.ai]:rounded-bl-[6px] [&>.ai]:border [&>.ai]:border-foreground/10 [&>.ai]:bg-foreground/5 "
   + "[&>.rep]:grid [&>.rep]:gap-1.5 [&>.rep]:max-w-[92%] [&>.rep]:rounded-[16px] [&>.rep]:p-3 [&>.rep]:text-[13px] [&_summary]:cursor-pointer [&_summary]:text-[12.5px] [&_summary]:font-bold [&_summary]:text-accent "
   + "[&_ol]:m-0 [&_ol]:grid [&_ol]:gap-1 [&_ol]:pl-4 [&_ol]:text-[12px] [&_.chg]:text-accent [&_button]:mt-1 [&_button]:h-9 [&_button]:rounded-[11px] [&_button]:bg-accent [&_button]:px-3 [&_button]:text-[13px] [&_button]:font-extrabold [&_button]:text-on-accent "
@@ -38,7 +38,7 @@ export function AskSheet({ root, desk, slot }: { root: HTMLElement; desk?: boole
           <b className="flex-1 font-display text-[16px] font-extrabold">{desk ? "Ask Shubix" : "Chat with Shubix AI"}</b>
           <button type="button" aria-label="Close" onClick={() => root.querySelector<HTMLButtonElement>("#chatclose")?.click()} className="grid size-9 place-items-center rounded-[11px] bg-foreground/8 text-[15px]">✕</button>
         </header>
-        <Live root={root} sel="#chatlog" className="flex min-h-0 flex-1 flex-col" add={LOG} />
+        <Live root={root} sel="#chatlog" className="flex min-h-0 flex-1 flex-col overflow-hidden" add={LOG} />{/* (the studio gives #chatlog 120 px at least: on a short window it lay over the ideas and the typing box) */}
         <div className="flex flex-none gap-1.5 overflow-x-auto [scrollbar-width:none]">
           {chips.map((b) => <button key={b.dataset.say} type="button" onClick={() => send(b.dataset.say ?? "")} className="h-8 flex-none rounded-full border border-foreground/12 bg-foreground/5 px-3 text-[12.5px] font-bold hover:border-accent/60">{b.textContent}</button>)}
         </div>
