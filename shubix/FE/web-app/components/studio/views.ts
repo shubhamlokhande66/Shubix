@@ -181,6 +181,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
         return;
       }
       if (sheet.classList.contains("docked")) closeShot();
+      root.dataset.sub = k === "stickers" ? "stickers" : "";
       tool = k === "stickers" ? "text" : k === "filters" ? "look" : k; apply();
       if (k === "stickers") $("ovsticker").scrollIntoView({ block: "nearest" });
       return;
@@ -200,7 +201,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       const k = b.dataset.tool!;
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- plain DOM code, the pricing page is a full load
       if (locked(k)) { planAsk(b.querySelector("span, b")?.textContent?.trim() || b.textContent?.trim() || "This tool", k); return; } // a tool in a bigger plan: asked first (board 35)
-      if (k === "stickers") { tool = "text"; apply(); $("ovsticker")?.click(); return; }
+      root.dataset.sub = k === "stickers" ? "stickers" : "";   // (the Text tool opened as Stickers: its heading says so)
+      if (k === "stickers") { tool = "text"; apply(); if ($("emojis")?.hidden !== false) $("ovsticker")?.click(); return; }   // (the grid opened, never toggled shut)
       if (k === "filters") { tool = "look"; apply(); return; }
       // Shots, as on the phone: the clip under the playhead, selected (its tools are in the bar), not a panel of the same tools
       if (k === "shots") { const st = S(); if (st && st.edit.length) { if (!editing) setEditing(true); selectClip(Math.max(0, st.segAt(st.now))); } return; }

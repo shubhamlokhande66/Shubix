@@ -119,7 +119,7 @@ function Rail({ root, s }: { root: HTMLElement; s: EditorState }) {
     <nav aria-label="Editor tools" className="row-span-3 flex flex-col items-center gap-0.5 overflow-y-auto border-r border-foreground/8 py-2.5 [scrollbar-width:none]">
       <button type="button" onClick={() => press(root, "#tbchat")} className={`${item} text-accent hover:bg-foreground/8`}><Line d={I.ask} /><span>Ask Shubix</span></button>
       {DOCK_CATEGORIES_DEF.map(([k, name, pro]) => (
-        <button key={k} type="button" aria-pressed={s.tool === k} onClick={() => press(root, `#dock .tool[data-tool="${k}"]`)}
+        <button key={k} type="button" aria-pressed={railOn(root, s.tool, k)} onClick={() => press(root, `#dock .tool[data-tool="${k}"]`)}
           className={`${item} opacity-80 hover:bg-foreground/8 hover:opacity-100 aria-pressed:bg-gold aria-pressed:text-[#1a1405] aria-pressed:opacity-100`}>
           <Sign name={name} /><span>{name}</span>
           {pro && <b className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px] py-px text-[7px] leading-[1.2] font-extrabold text-on-accent">PRO</b>}
@@ -239,11 +239,14 @@ function FiltersPanel({ root }: { root: HTMLElement }) {
  * and one set of text sizes everywhere, so no field, placeholder or note is bigger than the rest */
 const PANEL_TEXT = "!static !m-0 !flex !flex-col !gap-3 !border-0 !bg-transparent !p-0 !text-[13px] !shadow-none [&_.sheetHeader]:!hidden [&_.sheetDescription]:!hidden [&_.label]:!m-0 [&_.label]:!mt-1 [&_.label]:!text-[11.5px] [&_.label]:!tracking-[.06em] [&_.tog]:!text-[13px] [&_.tog]:!leading-[1.4] [&_.fname]:!text-[12px] [&_p]:!text-[12px] [&_p]:!leading-[1.45] [&_.hint]:!text-[12px] [&_button]:!text-[12.5px] [&_input]:!text-[13.5px] [&_input::placeholder]:!text-[13px] [&_textarea]:!text-[13.5px] [&_textarea::placeholder]:!text-[13px] [&_select]:!h-10 [&_select]:!text-[13px] [&_select]:!min-w-0 [&_select]:!max-w-full [&_.row]:!flex-wrap [&_.row]:!gap-2 [&_[aria-pressed]]:!h-8 [&_[aria-pressed]]:!min-h-0 [&_[aria-pressed]]:!px-2.5 [&_[aria-pressed]]:!py-0 [&_[aria-pressed]]:!text-[12.5px] [&_[role=group]]:!flex-wrap [&_[role=group]]:!gap-1 [&_[aria-pressed]]:!min-w-fit [&_[aria-pressed]]:!flex-auto [&_[data-shape]]:!size-8 [&_[data-shape]]:!min-h-0 [&_[data-shape]]:!p-0 [&_.ovlist_input]:!h-10 [&_.ovlist_button]:!min-h-0 [&_.sstile[aria-pressed=true]]:!outline-2 [&_.sstile[aria-pressed=true]]:!outline-accent [&_.sstile[aria-pressed=true]]:!outline-offset-1 [&_.sstile[aria-pressed=true]]:!bg-accent/15 [&_button[aria-pressed=true]:not(.sstile)]:!border-accent [&_button[aria-pressed=true]:not(.sstile)]:!bg-gold [&_button[aria-pressed=true]:not(.sstile)]:!text-[#1a1405] [&_.chip.on]:!bg-gold [&_.chip.on]:!text-[#1a1405] [&_.cb.on]:!text-accent";
 
+/** the rail's lit tool: Stickers is the Text tool opened at its stickers, so the one that was pressed is lit */
+const railOn = (root: HTMLElement, tool: string, k: string) => k === "stickers" ? tool === "text" && root.dataset.sub === "stickers" : k === "text" ? tool === "text" && root.dataset.sub !== "stickers" : tool === k;
+
 /** the open tool's controls: the studio's own panel for that tool, here (its heading, then everything it has) */
 const wideNow = () => typeof matchMedia !== "undefined" && matchMedia("(min-width: 1024px)").matches;
 function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
   if (!s.tool) return <div />;
-  const name = DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "";
+  const name = s.tool === "text" && root.dataset.sub === "stickers" ? "Stickers" : DOCK_CATEGORIES_DEF.find(([k]) => k === s.tool)?.[1] ?? "";
   return (
     <section aria-label={name} className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-r border-foreground/8 p-4">
       {s.tool === "media" || !wideNow() ? <h4 className="m-0 font-display text-[17px] font-extrabold">{name}</h4>
@@ -899,7 +902,7 @@ function PhoneBar({ root, s }: { root: HTMLElement; s: EditorState }) {
     <nav aria-label="Editor tools" className="flex h-[72px] flex-none items-center gap-0.5 overflow-x-auto border-t border-foreground/8 px-1 [scrollbar-width:none]">
       <button type="button" onClick={() => press(root, "#tbchat")} className={`${item} !text-accent [&>span]:!text-accent`}><Line d={I.ask} size={24} /><span>Ask Shubix</span></button>
       {DOCK_CATEGORIES_DEF.map(([k, name, pro]) => (
-        <button key={k} type="button" aria-pressed={s.tool === k} onClick={() => press(root, `#dock .tool[data-tool="${k}"]`)}
+        <button key={k} type="button" aria-pressed={railOn(root, s.tool, k)} onClick={() => press(root, `#dock .tool[data-tool="${k}"]`)}
           className={item}>
           <Sign name={name} size={24} /><span>{name}</span>
           {pro && <b className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px] py-px text-[7px] leading-[1.2] font-extrabold text-on-accent">PRO</b>}
