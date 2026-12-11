@@ -6,9 +6,10 @@
  * their drag and remove, the song's waveform, the recent songs) are moved into this page as they are, so nothing is
  * done twice and nothing is slower. Words: Shared/core/src/lib/beat-sync.ts (the Android app draws the same).
  * They are the only Beat Sync screens: the old switch (?beat=old) is deleted. */
+import { toast } from "@/lib/toast";
 import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BEAT_STEPS, CHAT_SUGGESTIONS, MAKING_STEPS, MAKING_TIPS, STEP_NAMES, chatLine, clock, makeButton, makeLine, makingLeft, makingPercent, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
+import { BEAT_MESSAGES, BEAT_STEPS, CHAT_SUGGESTIONS, MAKING_STEPS, MAKING_TIPS, STEP_NAMES, chatLine, clock, makeButton, makeLine, makingLeft, makingPercent, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
 import { createStudioStore, type StudioSnapshot } from "./studioSnapshot";
 import * as X from "./bx";
 
@@ -376,6 +377,14 @@ export function BeatSync({ root }: { root: HTMLElement }) {
     root.classList.add("bnew");
     return () => { host.remove(); root.classList.remove("bnew"); };
   }, [root, host]);
+  // the internet goes while choosing the song or the clips: a message at the top, by itself (boards 2, 5: "No internet")
+  const onSteps = s.on && !s.making.on;
+  useEffect(() => {
+    if (!onSteps) return;
+    const off = () => toast.info(BEAT_MESSAGES["no-internet"].text);
+    window.addEventListener("offline", off);
+    return () => window.removeEventListener("offline", off);
+  }, [onSteps]);
   // the new screens cover the flow's song and clip steps; Making (the old Analysing screen for now) and the editor show as they were
   const making = s.on && s.making.on;
   const mine = s.on && (making || s.step !== "analyse");

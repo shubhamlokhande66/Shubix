@@ -9356,7 +9356,8 @@ function autoTools(){
     else if(st && st.b > 0.82) csAutoSet(e, { bri: -0.12 });
     // the clips' own sound, as chosen (a shot's own volume set by hand always stays)
     if(au.clip === 'all') csAutoSet(e, { vol: 0.7 });
-    else if(au.clip === 'voices' && speechShare(s, e.in, e.in + need) > 0.4) csAutoSet(e, { vol: 0.9 });
+    // (and the song lowered under the voices: board 28's "Lower under voices")
+    else if(au.clip === 'voices' && speechShare(s, e.in, e.in + need) > 0.4) csAutoSet(e, { vol: 0.9, mus: 0.35 });
   });
   // the AI director's own look for a shot (mirror, black and white, a framed photo, a fade...), like a person's clip tools
   // fitted to the shot's picture first (lookFit.ts): a mask round the subject, a key only on a green screen, gentle curves

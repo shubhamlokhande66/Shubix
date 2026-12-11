@@ -13,6 +13,7 @@ import { ClipPanel } from "./ClipPanel";
 import { ShotTiles } from "./ShotTiles";
 import { CaptionsPanel, TextPanel } from "./TextPanels";
 import { ToolPanel } from "./ToolPanel";
+import { FirstTips } from "./FirstTips";
 import { AskSheet } from "./AskSheet";
 import { Live, press, studioOf, useEditorState, useWide, type EditorState } from "./studioLink";
 
@@ -302,6 +303,10 @@ function SongPanel({ root }: { root: HTMLElement }) {
       <StudioRange key={"v" + muted} root={root} id="mvol" name="Volume" show={pct} />
       <StudioRange root={root} id="mfin" name="Fade in" show={secs} />
       <StudioRange root={root} id="mfout" name="Fade out" show={secs} />
+      <button type="button" role="switch" aria-checked={cs === "voices"} onClick={() => { press(root, `#csnd [data-c="${cs === "voices" ? "mute" : "voices"}"]`); tick((x) => x + 1); }} className={row}>
+        <span className="grid text-left">Lower under voices<small className="text-[11.5px] font-semibold text-muted">Keeps the voices in your clips, the song goes down under them</small></span>
+        <span className={`relative h-[22px] w-[38px] flex-none rounded-full transition-colors ${cs === "voices" ? "bg-gold" : "bg-foreground/15"}`}><i className={`absolute top-[3px] size-4 rounded-full bg-white transition-all ${cs === "voices" ? "left-[19px]" : "left-[3px]"}`} /></span>
+      </button>
       {root.querySelector("#clipsnd:not([hidden])") && (
         <div className="grid gap-1.5">
           <b className="text-[13px]">Clips&apos; own sound</b>
@@ -1188,7 +1193,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     root.classList.add(...c);
     return () => root.classList.remove(...c);
   }, [root, phoneOn]);
-  if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} song={pick === "song" && !s.picked} unsong={() => setPick("")} /><ShotMenu root={root} s={s} /><ExportFormat root={root} /><LeaveAsk root={root} /><AskSheet root={root} /></>, host);
+  if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} song={pick === "song" && !s.picked} unsong={() => setPick("")} /><ShotMenu root={root} s={s} /><ExportFormat root={root} /><LeaveAsk root={root} /><AskSheet root={root} /><FirstTips phone /></>, host);
   if (!on || !host) return null;
   return createPortal(
     <Shell>
@@ -1204,6 +1209,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       <ExportFormat root={root} />
       <LeaveAsk root={root} />
       <AskSheet root={root} />
+      <FirstTips phone={false} />
     </Shell>,
     host,
   );
