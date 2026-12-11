@@ -26,6 +26,7 @@ import { TEXT_TEMPLATES } from "@mobile/core/lib/text-templates";
 import { STICKERS as SHAPES } from "@mobile/core/lib/stickers";
 import { SFX_REC } from "@mobile/core/lib/sfx-recorded";
 import Svg, { Path } from "react-native-svg";
+import { FirstTips } from "../components/organisms/FirstTips";
 import { Choices, DOCK, LeaveAsk, SwitchRow, Tabs, Tiles, useShotPicture, MoreTools, PHONE_SHOT, ShotMenu, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
 
 type Overlay = ReelProject["overlays"][number];
@@ -1277,6 +1278,7 @@ export default function EditorScreen() {
         <ShotMenu open={shotMenu} onPick={(k, n) => { setShotMenu(false); use(k, n); }} onClose={() => setShotMenu(false)} />
         <MoreTools open={more} title={`${words("Shot")} ${selected + 1}`} items={SHOT_TOOLS.filter((t) => !PHONE_SHOT.some((x) => x.key === t.key) && t.key !== "extract")} onPick={(k, n) => { setMore(false); use(k, n); }} onClose={() => setMore(false)} />
       </>)}
+      <FirstTips />
       <ExportScreen reel={exporting ? p : null} format={p.settings?.aspect ?? "9:16"} onFormat={(a) => void choose("aspect", a, "aspect", "data-a", () => ({}))} onClose={() => setExporting(null)} />
       {/* board 37: after a Shubix AI change, with the chat closed: what happened and Undo */}
       {review && tool?.key !== "ask" && (

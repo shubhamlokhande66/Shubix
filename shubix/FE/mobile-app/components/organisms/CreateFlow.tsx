@@ -155,7 +155,7 @@ function LibrarySongs({ busy, song, onPick }: { busy: boolean; song: Song | null
   );
 }
 
-export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRecent, onForget }: { kind: FlowKind; song: Song | null; recent: Song[]; busy: boolean; onPick: () => void; onPickReel: () => void; onRecent: (s: Song) => void; onForget: (uri: string) => void }) {
+export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRecent, onForget, fromVideo = false }: { fromVideo?: boolean; kind: FlowKind; song: Song | null; recent: Song[]; busy: boolean; onPick: () => void; onPickReel: () => void; onRecent: (s: Song) => void; onForget: (uri: string) => void }) {
   const words = useStudioText();
   return (
     <View className="gap-4">
@@ -181,8 +181,8 @@ export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRec
           <Pressable onPress={onPick} disabled={busy} accessibilityRole="button" accessibilityLabel={words("Add your song")}
             className={`h-[186px] items-center justify-center gap-1.5 rounded-[22px] border-2 border-dashed border-accent/55 bg-accent/[0.06] px-4 active:opacity-80 ${busy ? "opacity-70" : ""}`}>
             <View className="h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full"><Gold />{busy ? <ActivityIndicator color="#1a1405" /> : <Icon name="music" size={26} color="#1a1405" />}</View>
-            <Text className="text-[19px] font-extrabold text-foreground">{words("Add your song")}</Text>
-            <Text className="max-w-[260px] text-center text-[12.5px] text-muted">{words("An MP3, M4A or WAV song file")}</Text>
+            <Text className="text-[19px] font-extrabold text-foreground">{busy && fromVideo ? "✦ " + words("Taking the song from your video…") : busy ? words("Reading the song…") : words("Add your song")}</Text>
+            <Text className="max-w-[280px] text-center text-[12.5px] text-muted">{busy && fromVideo ? words("Only the sound is used. The video is not added to your clips.") + " " + words("When it is done, Shubix finds its beats and the best part, like any song.") : words("An MP3, M4A or WAV song file")}</Text>
             <View className="mt-1 overflow-hidden rounded-[9px] px-2.5 py-[5px]"><Gold /><Text className="text-[11.5px] font-extrabold text-[#1a1405]">✦ {words("Shubix AI finds its beats and the best part")}</Text></View>
           </Pressable>
           {/* most people have the song only in a video (a Reel they saved, a WhatsApp video): its sound is the song */}
@@ -256,11 +256,12 @@ export const LENGTHS = [0, 15, 30, 60];
 
 /** Adjust Music (the website's waves): the song in a row, its bars, the part the Reel uses as a box (Shubix places it
  * on the best part; drag it anywhere, a tap plays it from there), a line where the song is, and the Reel's length. */
-export function FlowAdjust({ song, music, length, start, onLength, onStart, locked = false, onAuto }: { song: Song; music?: SongAnalysis | null; length: number; start: number; onLength: (n: number) => void; onAuto?: (on: boolean) => void; onStart: (t: number) => void; locked?: boolean }) {
+export function FlowAdjust({ song, music, length, start, onLength, onStart, locked = false, onAuto, hasClips = false }: { hasClips?: boolean; song: Song; music?: SongAnalysis | null; length: number; start: number; onLength: (n: number) => void; onAuto?: (on: boolean) => void; onStart: (t: number) => void; locked?: boolean }) {
   const words = useStudioText(), look = useColors(), player = useAudioPlayer(song.uri), status = useAudioPlayerStatus(player);
   const duration = music?.duration || song.duration || status.duration || 0, len = length && duration ? Math.min(length, duration) : duration;
   const [drag, setDrag] = useState<number | null>(null), from = drag ?? start, box = useRef({ width: 1, grab: 0, moved: false, x0: 0 });
   const left = duration ? from / duration : 0, used = duration ? len / duration : 1, heard = duration ? status.currentTime / duration : 0;
+  const fitted = locked && hasClips && len > 0;   // back on the song after adding clips, Auto on (board Desk-6 / Phone-1)
   const [custom, setCustom] = useState(!LENGTHS.includes(length)), [typed, setTyped] = useState(LENGTHS.includes(length) ? 45 : length);
   useEffect(() => () => { try { player.pause(); } catch { /* already gone */ } }, [player]);
   const playFrom = (t: number) => { void player.seekTo(t); player.play(); };
@@ -290,7 +291,7 @@ export function FlowAdjust({ song, music, length, start, onLength, onStart, lock
       {music && (
         <View className="flex-row items-center gap-2.5 rounded-2xl border border-accent/30 bg-accent/[0.08] px-3 py-2.5">
           <View className="h-7 w-7 items-center justify-center overflow-hidden rounded-lg"><Gold /><Text className="text-[13px] font-black text-[#1a1405]">✦</Text></View>
-          <View className="min-w-0 flex-1"><Text className="text-[13px] font-bold text-foreground">{words("Shubix AI picked the best part")}</Text><Text numberOfLines={2} className="text-[11.5px] text-muted">{Math.round(music.bpm)} BPM · {music.beatTimes.length} {words("beats")}</Text></View>
+          <View className="min-w-0 flex-1"><Text className="text-[13px] font-bold text-foreground">{words(fitted ? "Shubix AI fitted the song to your clips" : "Shubix AI picked the best part")}</Text><Text numberOfLines={2} className="text-[11.5px] text-muted">{fitted ? words("Your clips are {n} s, so the song plays {n} s", { n: String(Math.round(len)) }) : `${Math.round(music.bpm)} BPM · ${music.beatTimes.length} ${words("beats")}`}</Text></View>
         </View>
       )}
       <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface-2 p-3">
@@ -330,7 +331,7 @@ export function FlowAdjust({ song, music, length, start, onLength, onStart, lock
         </View>
         {custom && !locked && <View className="w-[140px]"><Input keyboardType="number-pad" maxLength={3} autoFocus selectTextOnFocus returnKeyType="done" value={typed ? String(typed) : ""} accessibilityLabel={words("Reel length in seconds")}
           onChangeText={(v) => { const n = Number(v.replace(/\D/g, "")); setTyped(n); if (n >= 5) onLength(Math.min(180, n)); }} onEndEditing={applyTyped} onBlur={applyTyped} onSubmitEditing={applyTyped} /></View>}
-        <Text className="text-[12px] text-muted">{words(locked ? "Switch Auto off to pick 15 s, 30 s, 1 min or your own length." : "Drag on the waveform to choose the part yourself.")}</Text>
+        <Text className="text-[12px] text-muted">{words(locked ? (fitted ? "Add or remove clips and the song follows. Drag End to set it yourself (Auto turns off)." : "Switch Auto off to pick 15 s, 30 s, 1 min or your own length.") : "Drag on the waveform to choose the part yourself.")}</Text>
       </View>
     </FlowCard>
   );
@@ -464,7 +465,7 @@ export function FlowClips({ kind, pick, onTab, media, states, bests, onAdd, onRe
         </Row>
       )}
       {kind !== "talking" && (
-        <Row label={words("Opening text")} note={words((settings.text ?? "none") === "none" ? "No text unless you add one" : "A short line in the first 2 seconds when your Reel has no text")}>
+        <Row label={words("Opening text")} note={words((settings.text ?? "none") === "none" ? "No opening text" : "A short line in the first 2 seconds when your Reel has no text")}>
           <Segmented small value={settings.text ?? "none"} onChange={(text) => onSettings({ text })} options={[{ value: "auto" as const, label: words("Auto") }, { value: "none" as const, label: words("None") }]} />
         </Row>
       )}

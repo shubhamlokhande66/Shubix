@@ -681,7 +681,9 @@ export function createNativeEngine(io: NativeIo) {
     /** Shubix AI's price for this Reel and the person's balance, read again each time: shown before Make Reel */
     aiPrice: async () => { signedIn = true; await host.account().catch(() => false); return { on: !!host.ES.aiOn, cost: host.brain.aiCostOf("reel") as number, balance: host.brain.aiBal() as number | null, paid: host.ES.planNow !== "free" }; },
     /** Make Reel was pressed with the price on the screen: that is the person's answer, so nothing is asked again */
-    ai: async () => {
+    ai: async (a: Args = {}) => {
+      // the Free edit chosen before Make (the website's aiGate with data-how="free"): the phone's own edit, no AI, no credits
+      if (a.free) return { went: true };
       // asked again at every Make Reel: an earlier check that failed (signed in a moment later, no network) left
       // Shubix AI off for the whole session, with no word of it
       signedIn = true; await host.account().catch(() => false);

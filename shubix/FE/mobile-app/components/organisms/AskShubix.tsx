@@ -28,7 +28,7 @@ function ShotThumb({ pic }: { pic: ShotPic }) {
   const t = useThumb(pic.uri, pic.kind, pic.at);
   return <View className="h-11 w-8 overflow-hidden rounded-md bg-black/70">{t ? <Image source={{ uri: t }} style={{ width: "100%", height: "100%" }} resizeMode="cover" /> : null}</View>;
 }
-export function AskShubix({ onAsk, plan, planned, log: kept, onLog, status, review, onKeep, onUndo, versions, onVersion, shotPics, sheet }: { onAsk: (text: string) => string | Promise<string>; plan?: { story: string; lines: string[] } | null; planned?: boolean; log?: ChatLine[]; onLog?: (add: (l: ChatLine[]) => ChatLine[]) => void;
+export function AskShubix({ onAsk, plan, planned, log: kept, onLog, status, review, onKeep, onUndo, versions, onVersion, shotPics, sheet, hi }: { onAsk: (text: string) => string | Promise<string>; plan?: { story: string; lines: string[] } | null; planned?: boolean; log?: ChatLine[]; onLog?: (add: (l: ChatLine[]) => ChatLine[]) => void;
   /** what Shubix is doing now (a change in the editor: no full-screen popup), `review`: the change just made, with Keep and Undo */
   status?: string; review?: boolean; onKeep?: () => void; onUndo?: () => void;
   /** the Reel before each change (this visit): one tap goes back to it */
@@ -36,7 +36,9 @@ export function AskShubix({ onAsk, plan, planned, log: kept, onLog, status, revi
   /** each shot's picture (its clip at the moment the shot starts), beside its line in the shot list, when they match */
   shotPics?: ShotPic[];
   /** in the editor's sheet (board 36): open at once, "Chat with Shubix AI", the ideas over the box */
-  sheet?: boolean }) {
+  sheet?: boolean;
+  /** before the Reel is made: Shubix AI's hello at the top, and "Tell Shubix AI…" in the box */
+  hi?: string }) {
   const words = useStudioText(), look = useColors();
   const [older, setOlder] = useState(false), [open, setOpen] = useState(!!sheet), [said, setSaid] = useState(""), [own, setOwn] = useState<ChatLine[]>([]), [busy, setBusy] = useState(false), [shots, setShots] = useState(false);
   const log = kept ?? own, setLog = onLog ?? setOwn;
@@ -79,6 +81,8 @@ export function AskShubix({ onAsk, plan, planned, log: kept, onLog, status, revi
         </View>
         <View style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}><Icon name="down" size={20} color="muted" /></View>
       </Pressable>}
+      {/* before the Reel is made (boards BS-Phone 1-2): Shubix AI says hello first */}
+      {sheet && hi && <View className="mt-1 flex-row items-start gap-2"><View className="h-7 w-7 items-center justify-center overflow-hidden rounded-full"><Gold /><Text className="text-[12px] font-black text-[#1a1405]">✦</Text></View><View className="flex-1 rounded-2xl rounded-tl-md border border-foreground/10 bg-foreground/5 px-3 py-2"><Text className="text-[13.5px] leading-[19px] text-foreground">{words(hi)}</Text></View></View>}
       {open && (
         <View className={sheet ? "gap-3" : "gap-3 border-t border-border px-3.5 pb-3.5 pt-3"}>
           {plan ? (
@@ -135,7 +139,7 @@ export function AskShubix({ onAsk, plan, planned, log: kept, onLog, status, revi
             {IDEAS.map(([label, say]) => <ChatChip key={label} label={words(label)} onPress={() => void ask(words(say))} />)}
           </ScrollView>}
           <View className="flex-row items-center gap-2 rounded-2xl border border-border bg-surface-2 pl-3.5 pr-1.5">
-            <TextInput value={said} onChangeText={setSaid} onSubmitEditing={() => void ask(said)} returnKeyType="send" maxLength={300} placeholder={hearing ? words("Listening… speak now") : words(sheet ? "Say what to change…" : "e.g. Fast cuts, or type / for commands")} placeholderTextColor={look.muted} className="h-11 flex-1 text-[14px] text-foreground" />
+            <TextInput value={said} onChangeText={setSaid} onSubmitEditing={() => void ask(said)} returnKeyType="send" maxLength={300} placeholder={hearing ? words("Listening… speak now") : words(hi ? "Tell Shubix AI…" : sheet ? "Say what to change…" : "e.g. Fast cuts, or type / for commands")} placeholderTextColor={look.muted} className="h-11 flex-1 text-[14px] text-foreground" />
             {canHear ? <>
               <Pressable onPress={nextLang} disabled={hearing} accessibilityRole="button" accessibilityLabel={words("Voice language")} className="h-7 items-center justify-center rounded-full border border-border px-2"><Text className="text-[11px] font-semibold text-muted">{VOICE_LANGS.find(([k]) => k === vlang)?.[1]}</Text></Pressable>
               <Pressable onPress={() => void hear()} disabled={busy} accessibilityRole="button" accessibilityLabel={words(hearing ? "Stop listening" : "Speak to Shubix")} accessibilityState={{ busy: hearing }} className={`h-9 w-9 items-center justify-center rounded-full ${hearing ? "bg-red-500" : "border border-border"} ${busy ? "opacity-40" : ""}`}><Icon name="mic" size={17} color={hearing ? "#ffffff" : "foreground"} /></Pressable>

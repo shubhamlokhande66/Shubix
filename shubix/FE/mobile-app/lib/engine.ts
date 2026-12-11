@@ -218,7 +218,8 @@ export const engine = {
   /** The popup's Cancel: the studio stops what is running; what is done stays done */
   cancel: () => call<{ ok: boolean }>("cancel"),
   /** Next after the clips: Shubix AI's question, then its work; false when the person closed the question or cancelled */
-  ai: () => call<{ went: boolean }>("ai").then((r) => r.went),
+  /** Shubix AI edits the Reel; `free`: the Free edit chosen before Make (board BS-Phone 2): the phone's own cut on the beat, no credits */
+  ai: (free = false) => call<{ went: boolean }>("ai", { free }).then((r) => r.went),
   /** Make new Reel: charged as a new Reel; Keep old Reel: the studio holds that Reel again */
   newReel: () => call<{ ok: boolean }>("newReel"),
   keptOldReel: () => call<{ ok: boolean }>("keptOldReel"),
