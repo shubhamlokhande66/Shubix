@@ -77,7 +77,7 @@ export function createStudioStore(root: HTMLElement) {
       song: busy ? "reading" : name ? "ready" : "none",
       songName: name,
       bpm: text("mbpm") && String(Math.round(Number(text("mbpm"))) || text("mbpm")),   // 128, not 128.0 (as the design)
-      songLength: text("mdur").replace(/\.\d+$/, ""),   // 1:12, not 1:12.00
+      songLength: text("mdur").replace(/\.\d+/g, ""),   // 1:12, not 1:12.00 (also "0:19 of 0:30")
       beats: text("mbeatcount"),
       partStart: st?.section?.start ?? 0,
       partLen: st?.section?.len ?? 0,

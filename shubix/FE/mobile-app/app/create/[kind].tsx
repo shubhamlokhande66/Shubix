@@ -83,7 +83,8 @@ function CreateFlowScreen() {
   const styleNow = () => styleFromWords(wish);
   // leaving the screen: the studio drops everything (no AI keeps working), so what it held is read again
   const making = useRef(false), stage = useRef<"song" | "clips" | "ai">("song"), askAgain = useRef(false), songStopped = useRef(false), madeReel = useRef<{ id: string; sig: string; media: ImagePicker.ImagePickerAsset[]; song: Song | null; start: number; length: number; kept: { uris: string[]; clips: ProjectClip[] } } | null>(null), kept = useRef<{ uris: string[]; clips: ProjectClip[] }>({ uris: [], clips: [] }), fresh = useRef(false), heard = useRef("");
-  const longTold = useRef("");   // the clips a long reading was told for
+  const longTold = useRef("");
+  const spent = useRef(false);   // Shubix AI has started on this Reel: its credits are used   // the clips a long reading was told for
   const read = useRef<{ key: string; clips: ProjectClip[]; sources: ProjectClip[]; names: string[] } | null>(null), draft = useRef(`draft-${Date.now()}`);
   const stop = () => { making.current = false; tasks.clear("flow"); read.current = null; heard.current = ""; fresh.current = true; engine.stop(); };
   // the popup's Cancel: the studio stops what is running, what is done stays done, and Next goes on from there
@@ -93,14 +94,23 @@ function CreateFlowScreen() {
     if (stage.current === "clips") askAgain.current = true;
     if (stage.current === "ai") setStep("clips");
   };
+  // Cancel while making asks first (board Phone-4): before Shubix AI starts nothing is lost; after, the credits are
+  async function askStop() {
+    if (stage.current !== "ai") return cancelWork();
+    const lost = spent.current ? price?.cost ?? 0 : 0;
+    const v = await askAction(lost
+      ? { title: words("Stop now? Your credits will not come back"), body: words("Shubix AI has started: {n} credits are already used. If you stop now, they are not returned and the Reel is not made.", { n: lost }), ok: words("Keep making"), cancel: words("Stop and lose {n} credits", { n: lost }) }
+      : { title: words("Stop making your Reel?"), body: words(how === "free" ? "Your song and clips stay as they are." : "Your song and clips stay as they are. No credits have been used yet."), ok: words("Keep making"), cancel: words("Stop") });
+    if (v === 1 && stage.current === "ai") { spent.current = false; cancelWork(); }
+  }
   // Discard Reel: nothing of it stays, back to Home
   async function cancelReel() {
     if (!(await confirmAction({ title: words("Discard this Reel?"), body: words("Your song, clips and progress for this Reel will be removed."), ok: words("Discard Reel"), cancel: words("Keep working"), danger: true }))) return;
     stop(); forgetKeptFiles(draft.current); void AsyncStorage.removeItem(DRAFT); router.replace("/");
   }
-  const act = useRef({ cancelWork, cancelReel }); act.current = { cancelWork, cancelReel };
+  const act = useRef({ cancelWork, cancelReel, askStop }); act.current = { cancelWork, cancelReel, askStop };
   useFocusEffect(useCallback(() => {
-    setFocused(true); onScreen.current = true; tasks.quiet(true); tasks.guard({ onCancel: () => act.current.cancelWork(), onCancelReel: () => void act.current.cancelReel() });
+    setFocused(true); onScreen.current = true; tasks.quiet(true); tasks.guard({ onCancel: () => void act.current.askStop(), onCancelReel: () => void act.current.cancelReel() });
     return () => { setFocused(false); onScreen.current = false; tasks.quiet(false); tasks.guard(null); if (making.current) stop(); };
   }, [])); // eslint-disable-line react-hooks/exhaustive-deps
   const back = () => { if (step === "adjust") return go("clips"); const i = order.indexOf(step); if (i <= 0) router.back(); else go(order[i - 1]); };
@@ -151,14 +161,27 @@ function CreateFlowScreen() {
     if (!engineOn) { tell(words("The song's beats and the Reel's edit are made by the Shubix app: Expo Go cannot run them."), "info"); return false; }
     startFresh(); stage.current = "song"; making.current = true; tasks.start("flow", "music", words("Adding your song"), s.name);
     try {
-      const m = await engine.song(s.uri, s.name); setMusic(m); heard.current = s.uri;
+      const m = await engine.song(s.uri, s.name);
+      // a song under 10 s (board Phone-1): too short to cut a Beat Reel on
+      if (!talking && m.duration > 0 && m.duration < 10) { making.current = false; tasks.clear("flow"); void songAgain("short", m.duration); return false; }
+      setMusic(m); heard.current = s.uri;
       await readRef(s);
       // the Reel's length until the person chooses one: 30 s on the song's best part, a short song whole
       if (!lengthChosen.current && m.duration > 45) { setLength(30); setStart((await engine.choose({ length: 30 })).start); }
       return true;
     }
-    catch (e) { if (making.current) tell(errorMessage(e), "danger"); return false; }
+    catch { if (making.current) { making.current = false; tasks.clear("flow"); void songAgain(/\.(mov|mp4|m4v|webm|3gp)$/i.test(s.uri) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(s.name) ? "video" : "unread"); } return false; }
     finally { making.current = false; tasks.clear("flow"); }
+  }
+  // the song could not be used (board Phone-1): a popup, and the way to pick another
+  async function songAgain(why: "short" | "video" | "unread", secs = 0) {
+    const o = why === "short"
+      ? { title: words("This song is too short"), body: words("It is {n} s long. A Beat Reel needs a song of at least 10 s.", { n: Math.max(1, Math.round(secs)) }), ok: words("Choose another song") }
+      : why === "video" ? { title: words("This video has no sound"), body: words("Pick a video with music in it, or add a song file."), ok: words("Choose another video") }
+      : { title: words("We couldn't read this song"), body: words("The file may be broken or not a song. Try another MP3, M4A or WAV file."), ok: words("Choose another song") };
+    setSong(null); setMusic(null); heard.current = "";
+    if (order.includes("choose")) go("choose");
+    await askAction({ ...o, cancel: words("Close") });
   }
   // the Reel's length: the website's engine places the part on the song's best part (without it, from the start)
   async function lengthTo(n: number) {
@@ -359,7 +382,7 @@ function CreateFlowScreen() {
         await engine.choose({ aspect: settings.aspect });
         if (again) await engine.newReel();
         await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0, captions: settings.captions !== false, lang: settings.capLang ?? "", words: !!settings.broll, dub: settings.dub ?? "" });
-        const went = await engine.ai();
+        spent.current = !!price?.on; const went = await engine.ai(); spent.current = false;
         if (!went && again && making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return void keepOldReel(old); }
         if (!went || !making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return; }
         const sources = await withPreviews(read0);
@@ -371,7 +394,7 @@ function CreateFlowScreen() {
         tasks.start("flow", "ai", words("Shubix at work"), words("Getting your Reel ready…"));
         await engine.choose({ order: settings.order, text: settings.text ?? "none", aspect: settings.aspect, mode: style || "auto" }); // (the length and the part are set already)
         if (again) await engine.newReel();
-        const went = await engine.ai(how === "free" && !!price?.on);
+        spent.current = how !== "free" && !!price?.on; const went = await engine.ai(how === "free" && !!price?.on); spent.current = false;
         if (!went && again && making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return void keepOldReel(old); }   // Shubix AI's question closed: the old Reel
         if (!went || !making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return; }
         const sources = await withPreviews(read0);

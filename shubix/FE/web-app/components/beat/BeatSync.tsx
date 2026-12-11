@@ -7,6 +7,7 @@
  * done twice and nothing is slower. Words: Shared/core/src/lib/beat-sync.ts (the Android app draws the same).
  * They are the only Beat Sync screens: the old switch (?beat=old) is deleted. */
 import { toast } from "@/lib/toast";
+import { confirmAction } from "@/components/molecules/ConfirmDialog";
 import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BEAT_MESSAGES, BEAT_STEPS, CHAT_SUGGESTIONS, MAKING_STEPS, MAKING_TIPS, STEP_NAMES, chatLine, clock, makeButton, makeLine, makingLeft, makingPercent, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
@@ -363,13 +364,22 @@ function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; 
   const actBtn = (i: number) => press(root, `:scope > [data-tasks] [data-acts] button:nth-child(${i + 1})`);
   const acts = m.acts.map((a, i) => ({ ...a, i })).filter((a) => !/discard/i.test(a.label));
   const cancel = acts.find((a) => /stop/i.test(a.label));
-  const buttons = (desk: boolean) => <div className={X.MK_ACTS(desk)}>{acts.map((a) => <button key={a.i} type="button" className={X.BTN(/stop/i.test(a.label) ? "ghost" : "gold", "lg")} disabled={a.off} onClick={() => actBtn(a.i)}>{/stop/i.test(a.label) ? "Cancel" : a.label}</button>)}</div>;
+  const buttons = (desk: boolean) => <div className={X.MK_ACTS(desk)}>{acts.map((a) => <button key={a.i} type="button" className={X.BTN(/stop/i.test(a.label) ? "ghost" : "gold", "lg")} disabled={a.off} onClick={() => (/stop/i.test(a.label) ? void stop() : actBtn(a.i))}>{/stop/i.test(a.label) ? "Cancel" : a.label}</button>)}</div>;
   // (board Desk-7/8 on a computer: the tab; board Phone-4: the app and the screen)
   const desk = typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
   const spent = how === "ai" && steps.findIndex(([id]) => id === "ai") >= 0 && running >= steps.findIndex(([id]) => id === "ai");
   const note = how === "ai"
     ? (spent ? `${m.credit ? m.credit + ". " : ""}If Shubix fails, the credits come back; if you stop, they do not.` : desk ? "Keep this tab open. If it fails, no credits are used." : "Keep Shubix open and the screen on. If it fails, no credits are used.")
     : `Free edit · no credits used · made on this ${desk ? "computer" : "device"}, no internet needed.`;
+  // Cancel, Back or ✕ asks first (boards Desk-8 / Phone-4): before Shubix AI starts nothing is lost; after, the credits are
+  const stop = async () => {
+    if (!cancel) return;
+    const lost = spent ? s.ai.cost : 0;
+    const ok = await confirmAction(lost
+      ? { title: "Stop now? Your credits will not come back", body: `Shubix AI has started: ${plural(lost, "credit")} ${lost === 1 ? "is" : "are"} already used. If you stop now, they are not returned and the Reel is not made.`, ok: `Stop and lose ${plural(lost, "credit")}`, cancel: "Keep making", danger: true }
+      : { title: "Stop making your Reel?", body: `Your song and clips stay as they are.${how === "ai" ? " No credits have been used yet." : ""}`, ok: "Stop", cancel: "Keep making" });
+    if (ok) actBtn(cancel.i);
+  };
   const tips = (
     <div className={X.TIPS}><p className={X.EYEBROW}>While you wait</p>
       <div className={X.TIP} key={tip}><b>{MAKING_TIPS[tip][0]}</b> {MAKING_TIPS[tip][1]}</div>
@@ -377,7 +387,7 @@ function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; 
     </div>
   );
   return (
-    <Screen title="Making your Reel" onBack={() => cancel && actBtn(cancel.i)} back="✕" step={2} side={tips} foot={buttons(false)}>
+    <Screen title="Making your Reel" onBack={() => void stop()} back="✕" step={2} side={tips} foot={buttons(false)}>
       <div className={X.MK_HEAD}>
         <div className={X.MK_RING} style={{ "--p": pct } as CSSProperties}>
           <div className={X.MK_IN}><i className={X.MK_SCENE} /><i className={X.MK_SCAN} /><b className={X.MK_PCT}>{pct}%</b></div>

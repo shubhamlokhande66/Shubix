@@ -567,6 +567,15 @@ async function clipMono(file, most = MONO_MAX){
 function songBusy(on){ const b = $('mpick'); b.classList.toggle('busy', on); b.setAttribute('aria-busy', String(on)); b.disabled = on;
   b.querySelector('span').textContent = on ? 'Reading the song…' : 'Add your song'; $('rlist').classList.toggle('busy', on); }
 let lastSong = null, songCancelled = false, clipsStopped = false;   // what the popup's Cancel stopped: Next offers it again
+// the song could not be used (boards Desk-2 / Phone-1): said in a popup, with a way to pick another
+function songAgain(file, why, secs = 0){
+  const vid = /^video\//.test(file.type || '') || /\.(mov|mp4|m4v|webm)$/i.test(file.name || '');
+  const o = why === 'short'
+    ? { title: 'This song is too short', text: 'It is ' + Math.max(1, Math.round(secs)) + ' s long. A Beat Reel needs a song of at least 10 s.', ok: 'Choose another song' }
+    : vid ? { title: 'This video has no sound', text: 'Pick a video with music in it, or add a song file.', ok: 'Choose another video' }
+    : { title: "We couldn't read this song", text: 'The file may be broken or not a song. Try another MP3, M4A or WAV file.', ok: 'Choose another song' };
+  void askCredits({ ...o, bal: null, no: 'Close' }).then(v => { if(v) $('mfile').click(); });
+}
 async function loadMusic(file, cached = null){
   remakeOk(); wipKeep(file); wipNote({ song: fileFp(file) }); lastSong = file; songCancelled = false;
   const name = file.name, token = ++musicToken;   // a newer song wins over anything still running for an older one
@@ -576,7 +585,9 @@ async function loadMusic(file, cached = null){
   tasks.start('song', 'music', 'Adding your song', 'Reading the sound of ' + name.replace(/\.[^.]+$/, ''));
   let whole;
   try{ whole = await decodeAnyAudio(file); }
-  catch(e){ if(token !== musicToken) return; songBusy(false); console.warn('song not readable', e); rlog('song', 'Song could not be read: ' + String(e && e.message || e), { name }, 'error'); tasks.fail('song', 'This file has no sound we can read. Try an MP3, M4A or WAV.'); $('s1st').textContent = 'Could not read the sound of this file. Use MP3, M4A, WAV or a video with sound. (Songs in the Apple Music app are protected and cannot be opened by websites.)'; return; }
+  catch(e){ if(token !== musicToken) return; songBusy(false); console.warn('song not readable', e); rlog('song', 'Song could not be read: ' + String(e && e.message || e), { name }, 'error'); tasks.clear('song'); $('s1st').textContent = 'Could not read the sound of this file. Use MP3, M4A, WAV or a video with sound. (Songs in the Apple Music app are protected and cannot be opened by websites.)'; songAgain(file, 'unread'); return; }
+  // a song under 10 s (boards Desk-2 / Phone-1): too short to cut a Beat Reel on
+  if(kind !== 'talk' && whole.duration < 10 && !restoring && !keepSaved){ songBusy(false); tasks.clear('song'); rlog('song', 'Song too short: ' + whole.duration.toFixed(1) + ' s', { name }, 'warn'); $('s1st').textContent = 'This song is too short.'; songAgain(file, 'short', whole.duration); return; }
   if(token !== musicToken) return;
   // A plain average can cancel the kick/snare almost completely when a stereo file has
   // one channel polarity-inverted (common in phone/edited audio). Pick the strongest
