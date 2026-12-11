@@ -205,6 +205,9 @@ function SongWave({ root, s, playing, poke }: { root: HTMLElement; s: StudioSnap
 function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: StudioSnapshot; chat: boolean; setChat: (p: ChatPlace | null) => void; poke: () => void }) {
   "use memo";
   const ready = s.song === "ready";
+  // the song from a video (board Desk-1 screen 3): its own words while its sound is taken
+  const [fromVideo, setFromVideo] = useState(false);
+  useEffect(() => { if (s.song === "none" && fromVideo) { const t = setTimeout(() => setFromVideo(false), 4000); return () => clearTimeout(t); } }, [s.song, fromVideo]);
   // Play this part: the studio plays it (engine playPart); its state is read while it may be playing
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
@@ -229,11 +232,11 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
         <>
           <button type="button" className={X.ADD(s.song === "reading")} onClick={() => press(root, "#mpick")} aria-busy={s.song === "reading"}>
             <span className={X.ADDIC}>{Ic.music}</span>
-            <b className={X.ADD_B}>{s.song === "reading" ? "Reading the song…" : "Add your song"}</b>
-            <small className={X.ADD_SMALL}>An MP3, M4A or WAV song file.</small>
+            <b className={X.ADD_B}>{s.song === "reading" ? (fromVideo ? "✦ Taking the song from your video…" : "Reading the song…") : "Add your song"}</b>
+            <small className={X.ADD_SMALL}>{s.song === "reading" && fromVideo ? "Only the sound is used. The video is not added to your clips. When it is done, Shubix finds its beats and the best part, like any song." : "An MP3, M4A or WAV song file."}</small>
             <span className={X.TAG}>✦ Shubix AI finds its beats and the best part</span>
           </button>
-          <button type="button" className={X.ROW} onClick={() => press(root, "#mpick")}>
+          <button type="button" className={X.ROW} onClick={() => { setFromVideo(true); press(root, "#mpick"); }}>
             <span className={X.VID} aria-hidden="true">{Ic.play}</span>
             <span className={X.ROW_TEXT}><b>Use the song from a video</b><small className={X.ROW_SMALL}>A Reel you saved, a WhatsApp video: only its sound is used</small></span><span aria-hidden="true">›</span>
           </button>
@@ -243,7 +246,10 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
       ) : (
         <div className={X.SONG}>
           <div className={X.SONG_HD}><span className={X.DISC} aria-hidden="true" /><div className={X.SONG_HD_TEXT}><b className={X.SONG_HD_B}>{s.songName}</b><small className={X.SONG_HD_SMALL}>{[s.bpm && `${s.bpm} BPM`, s.songLength].filter(Boolean).join(" · ")}</small></div><button type="button" className={X.LINK} onClick={() => press(root, "#mpick")}>Change</button></div>
-          <AiStrip title="Shubix AI picked the best part" sub={[s.bpm && `${s.bpm} BPM`, s.beats && `${s.beats} beats`, dropIn ? `the drop at ${clock(s.drop!)} goes on your best moment` : `from ${clock(s.partStart)}`].filter(Boolean).join(" · ")} />
+          {s.auto && s.clips.seconds > 0 ? (
+            // back after adding clips (board Desk-6): Auto fitted the song to them
+            <AiStrip title="Shubix AI fitted the song to your clips" sub={`Your clips are ${Math.round(s.partLen)} s, so the song plays ${Math.round(s.partLen)} s${dropIn ? ", with the drop inside" : ""}`} />
+          ) : <AiStrip title="Shubix AI picked the best part" sub={[s.bpm && `${s.bpm} BPM`, s.beats && `${s.beats} beats`, dropIn ? `the drop at ${clock(s.drop!)} goes on your best moment` : `from ${clock(s.partStart)}`].filter(Boolean).join(" · ")} />}
           <SongWave root={root} s={s} playing={playing} poke={poke} />
           <div className={X.TM}>
             <div className={X.TBOX}><small className={X.TBOX_SMALL}>Start</small><div className={X.TBOX_ROW}><button type="button" className={X.TBOX_BTN} onClick={() => nudge(-1)} aria-label="Start 1 second earlier" disabled={nudgeOff}>−</button><b className={X.TBOX_B}>{clock(s.partStart)}</b><button type="button" className={X.TBOX_BTN} onClick={() => nudge(1)} aria-label="Start 1 second later" disabled={nudgeOff}>+</button></div></div>
