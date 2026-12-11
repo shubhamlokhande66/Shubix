@@ -26,9 +26,11 @@ const CHIP = "h-8 rounded-[10px] border border-foreground/12 bg-foreground/5 px-
 function Slide({ name, v, min, max, step, u = "", set }: { name: string; v: number; min: number; max: number; step: number; u?: string; set: (v: number) => void }) {
   const [x, setX] = useState(v);
   return (
-    <label className="grid gap-1.5 rounded-[12px] bg-foreground/5 p-3">
-      <span className="flex justify-between text-[13px] font-bold">{name}<output className="text-[12px] text-muted">{show(x, u)}</output></span>
+    // boards 10 / Phone-6: the name and its value on a line, the slider, its marks (0 · 100% · 200%) under it
+    <label className="grid gap-1.5 rounded-[14px] bg-foreground/5 px-3 py-2.5">
+      <span className="flex justify-between text-[13px] font-bold">{name}<output className="text-[12px] font-semibold text-muted">{show(x, u)}</output></span>
       <input type="range" min={min} max={max} step={step} value={x} onChange={(e) => { setX(+e.target.value); set(+e.target.value); }} className="w-full accent-[var(--accent)]" />
+      <span className="flex justify-between text-[10.5px] font-bold text-muted">{[min, (min + max) / 2, max].map((t, i) => <span key={i}>{t === 0 ? "0" : show(t, u)}</span>)}</span>
     </label>
   );
 }
@@ -49,7 +51,7 @@ export function ClipPanel({ root, k }: { root: HTMLElement; k: string }) {
   const fitFirst = <Chips>{btn("Fit the whole picture first", () => set({ fit: true }))}</Chips>;
   let body: ReactNode = null;
   switch (k) {
-    case "vol": body = <>{S("vol", "Clip sound", c.vol, 0, 2, 0.05, "%")}{S("pitch", "Pitch", (c as { pitch?: number }).pitch ?? 0, -12, 12, 1, "st")}{S("mus", "Music under this shot", (c as { mus?: number }).mus ?? 1, 0, 1.5, 0.05, "%")}<Chips>{btn("Enhance voice", () => set({ enh: !c.enh }), !!c.enh)}</Chips></>; break;
+    case "vol": body = <>{S("vol", "Clip sound", c.vol, 0, 2, 0.05, "%")}{S("pitch", "Pitch", (c as { pitch?: number }).pitch ?? 0, -12, 12, 1, "st")}{S("mus", "Music under this shot", (c as { mus?: number }).mus ?? 1, 0, 2, 0.05, "%")}<Chips>{btn("Enhance voice", () => set({ enh: !c.enh }), !!c.enh)}</Chips></>; break;
     case "extract": body = <Chips>{btn("Use this clip's sound as the song", () => void A.shotExtract())}</Chips>; break;
     case "crop": body = <>{S("zoom", "Zoom", c.zoom, 1, 3, 0.05, "x")}{S("cx", "Across", c.cx ?? 0.5, 0, 1, 0.01, "%", (v) => set({ cx: v, cy: c.cy ?? 0.5 }))}{S("cy", "Down", c.cy ?? 0.5, 0, 1, 0.01, "%", (v) => set({ cx: c.cx ?? 0.5, cy: v }))}
       <Chips>{btn(c.cx == null ? "Following the face" : "Follow the face", () => set({ zoom: 1, cx: null, cy: null }), c.cx == null)}</Chips></>; break;

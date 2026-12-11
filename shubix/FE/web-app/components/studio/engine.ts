@@ -1879,7 +1879,7 @@ async function readVideo(src){
     // action + scene changes and faces are read at the same time (two decoders): about 40% faster per clip
     const tq = performance.now(); let pm = 0, pf = 0;
     const show = () => { const f = pm*0.6 + pf*0.4; dd.textContent = 'Finding the best moments ' + Math.round(f*100) + '%'; dd.dataset.p = String(Math.round(f*100)); if(previewBatchUi) previewBatchShow(src, 'Analysing selected videos… '+Math.round((batchDone+f)/Math.max(1,batchN)*100)+'%', (batchDone+f)/Math.max(1,batchN));
-      tasks.update('clips', (batchDone + f) / Math.max(1, batchN), 'Clip ' + Math.min(batchN, batchDone + 1) + ' of ' + batchN + ' · ' + src.name); };
+      tasks.update('clips', (batchDone + f) / Math.max(1, batchN), 'Clip ' + Math.min(batchN, batchDone + 1) + ' of ' + batchN); };   // (no file names on screen)
     src.readMs = {};
     const kept = await scanGet(src);   // read before (a saved Reel opened again, or the same clip added again): used as it is
     if(kept){
@@ -9929,6 +9929,12 @@ listRecent();
 
 const aiPrice = () => ({ on: !!aiOn && !aiLocked, cost: aiCostOf('reel'), chat: aiCostOf('small'), balance: aiBal(), low: !!aiOn && !aiLocked && (IN_APP || planNow !== 'free') && !!aiCostOf('reel') && aiBal() !== null && aiBal() < aiCostOf('reel') && lowAsked !== reelIdNow() });
 root.__studio = {
+  // the chosen photo on top, for the editor's photo panel (board Desk-11): its size, opacity, fades, mask; a value set; a new
+  // picture in its place (same time, place and size)
+  lyNow: () => { const L = layers[lySel]; return L ? { s: L.s, op: L.op ?? 1, fin: L.fin || 0, fout: L.fout || 0, mask: L.mask || 'none' } : null; },
+  lyPut: (k, v) => { if(!layers[lySel]) return; if(k === 's') layers[lySel].s = Math.max(0.05, Math.min(2, v)); else lySet(k, v); lyUI(); redrawFrame(); },
+  lyReplace: async (f) => { const L = layers[lySel]; if(!L || !f) return; let M; try{ M = await addLayerMedia(f); }catch(err){ notify(String(err.message || err), 'err'); return; }
+    lmedia.push(M); L.m = lmedia.length - 1; L.in = 0; lyUI(); await prepLayers(pos); redrawFrame(); },
   // split where the playhead is: a text, a photo (its second part goes on in its video), the song (into parts)
   ovSplit: (i) => { const o = overlays[i], at = pos || 0, D = buf ? buf.duration : 0; if(!o) return false;
     const a = o.all ? 0 : o.t0, b = o.all ? D : o.t1; if(at <= a + 0.1 || at >= b - 0.1){ notify('Move the playhead inside the text to split it.'); return false; }

@@ -720,9 +720,11 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
         }
         g.restore();
         g.fillStyle = ex ? EXC.gold : acc;
-        for (const bt of st.beats) if (bt >= t0 && bt <= t0 + D / zoom) g.fillRect(Math.round(X(bt)), y + h - 5 * dpr, dpr, 3 * dpr);
+        // the beats as gold dots along the song (boards Desk-9 / Phone-6); when zoomed out, never closer than 6 px
+        let lastDot = -1e9;
+        for (const bt of st.beats) if (bt >= t0 && bt <= t0 + D / zoom) { const bx = X(bt); if (bx < lab || bx - lastDot < 6 * dpr) continue; lastDot = bx; g.beginPath(); g.arc(bx, y + h - 7 * dpr, 2 * dpr, 0, 7); g.fill(); }
         g.font = `600 ${10 * dpr}px system-ui, sans-serif`;
-        const nm = "♪ " + st.songName + (muted0() ? "  ·  muted" : ""), nx = Math.max(X(0), lab) + 6 * dpr, nw = Math.min(g.measureText(nm).width + 4 * dpr, W - nx - 4 * dpr);
+        const nm = "♪ " + st.songName + (muted0() ? "  ·  muted" : " · beats"), nx = Math.max(X(0), lab) + 6 * dpr, nw = Math.min(g.measureText(nm).width + 4 * dpr, W - nx - 4 * dpr);
         g.save(); g.beginPath(); g.rect(nx, y, nw, h); g.clip(); g.fillStyle = ex ? EXC.songInk : ink; g.fillText(nm, nx, y + 10 * dpr); g.restore();
         if (muted0()) { g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(Math.max(X(0), lab), y + dpr, X(D) - Math.max(X(0), lab), h - 2 * dpr); }
         g.font = `${11 * dpr}px system-ui, sans-serif`;

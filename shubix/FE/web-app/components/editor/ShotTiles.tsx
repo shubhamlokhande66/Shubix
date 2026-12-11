@@ -25,6 +25,7 @@ export function ShotTiles({ root, kind }: { root: HTMLElement; kind: "tr" | "fx"
   const opts = [...sel.options].map((o) => ({ v: o.value, n: o.text.replace(/^👑\s*/, "") }))
     .filter((o) => kind === "tr" || o.v === sel.value || FX_TABS[tab][1].test(o.n));
   const none = (v: string) => v === "hard" || v === "none";
+  opts.sort((a, b) => Number(none(b.v)) - Number(none(a.v)));   // None first (boards 10 / Phone-6)
   return (
     <div className="grid gap-3">
       {kind === "fx" && (

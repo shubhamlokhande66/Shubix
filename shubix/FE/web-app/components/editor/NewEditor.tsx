@@ -290,53 +290,92 @@ const pct = (v: number) => Math.round(v * 100) + "%", secs = (v: number) => v.to
 /** the song, clicked on the timeline (board 28): its name, volume, fades, the clips' own sound, its part, Change song,
  * Mute music */
 function SongPanel({ root }: { root: HTMLElement }) {
-  const [, tick] = useState(0);
+  // board Desk-10: a list, each row its icon in a gold box, its name and its value; Volume and Fade open their sliders
+  const [, tick] = useState(0), [openRow, setOpenRow] = useState("");
   const st = studioOf(root) as { songName?: string; section?: { start: number } } | undefined;
   const mv = root.querySelector<HTMLInputElement>("#mvol"), muted = mv?.value === "0";
   const cs = root.querySelector<HTMLElement>('#csnd [aria-pressed="true"]')?.dataset.c ?? "mute";
   const from = st?.section?.start ?? 0;
+  const num = (id: string) => +(root.querySelector<HTMLInputElement>("#" + id)?.value ?? 0);
   const seg = "h-8 flex-1 rounded-[10px] text-[12px] font-bold text-muted aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-[0_2px_8px_rgba(0,0,0,.25)]";
-  const row = "flex min-h-10 w-full items-center justify-between gap-3 rounded-[12px] bg-foreground/5 px-3 text-left text-[13px] font-bold hover:bg-foreground/8";
+  const Row = ({ icon, name, sub, on, danger }: { icon: string; name: string; sub?: string; on: () => void; danger?: boolean }) => (
+    <button type="button" onClick={on} className={`flex w-full items-center gap-2.5 rounded-[12px] bg-foreground/5 px-2.5 py-[9px] text-left text-[13px] hover:bg-foreground/8 ${danger ? "text-danger" : ""}`}>
+      <i className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-accent/15 text-accent not-italic"><Line d={icon} size={16} /></i>
+      <b className="min-w-0 flex-1">{name}{sub ? <small className="block text-[11px] font-semibold text-muted">{sub}</small> : null}</b>
+    </button>
+  );
+  const toggle = (k: string) => setOpenRow((o) => (o === k ? "" : k));
   return (
     <>
       <h4 className="m-0 truncate font-display text-[15px] font-extrabold">{st?.songName || "Your song"}</h4>
-      <StudioRange key={"v" + muted} root={root} id="mvol" name="Volume" show={pct} />
-      <StudioRange root={root} id="mfin" name="Fade in" show={secs} />
-      <StudioRange root={root} id="mfout" name="Fade out" show={secs} />
-      <button type="button" role="switch" aria-checked={cs === "voices"} onClick={() => { press(root, `#csnd [data-c="${cs === "voices" ? "mute" : "voices"}"]`); tick((x) => x + 1); }} className={row}>
-        <span className="grid text-left">Lower under voices<small className="text-[11.5px] font-semibold text-muted">Keeps the voices in your clips, the song goes down under them</small></span>
-        <span className={`relative h-[22px] w-[38px] flex-none rounded-full transition-colors ${cs === "voices" ? "bg-gold" : "bg-foreground/15"}`}><i className={`absolute top-[3px] size-4 rounded-full bg-white transition-all ${cs === "voices" ? "left-[19px]" : "left-[3px]"}`} /></span>
-      </button>
-      {root.querySelector("#clipsnd:not([hidden])") && (
-        <div className="grid gap-1.5">
-          <b className="text-[13px]">Clips&apos; own sound</b>
-          <div role="group" className="flex gap-1 rounded-[12px] bg-foreground/6 p-1">
+      <div className="grid gap-1.5">
+        <Row icon="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6" name="Volume" sub={pct(num("mvol"))} on={() => toggle("vol")} />
+        {openRow === "vol" && <StudioRange key={"v" + muted} root={root} id="mvol" name="Volume" show={pct} />}
+        <Row icon="M3 18L9 6h6l6 12" name="Fade" sub={`In ${secs(num("mfin"))} · out ${secs(num("mfout"))}`} on={() => toggle("fade")} />
+        {openRow === "fade" && <><StudioRange root={root} id="mfin" name="Fade in" show={secs} /><StudioRange root={root} id="mfout" name="Fade out" show={secs} /></>}
+        <Row icon="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2" name="Beats" sub="Shown on the track" on={() => {}} />
+        <Row icon="M9 18V6l11-2v12M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" name="Song part" sub={`From ${Math.floor(from / 60)}:${String(Math.floor(from % 60)).padStart(2, "0")}`} on={() => press(root, '[data-open-step="s1"]')} />
+        <Row icon="M4 6l6 6-6 6M12 18h8" name="Lower under voices" sub={cs === "voices" ? "On" : "Off"} on={() => { press(root, `#csnd [data-c="${cs === "voices" ? "mute" : "voices"}"]`); tick((x) => x + 1); }} />
+        {root.querySelector("#clipsnd:not([hidden])") && (
+          <div role="group" aria-label="Clips' own sound" className="flex gap-1 rounded-[12px] bg-foreground/6 p-1">
             {([["mute", "Off"], ["voices", "Voices"], ["all", "All"]] as const).map(([k, n]) => (
               <button key={k} type="button" aria-pressed={cs === k} onClick={() => { press(root, `#csnd [data-c="${k}"]`); tick((x) => x + 1); }} className={seg}>{n}</button>
             ))}
           </div>
-        </div>
-      )}
-      <button type="button" className={row} onClick={() => press(root, '[data-open-step="s1"]')}>Song part<span className="text-[12px] text-muted">From {Math.floor(from / 60)}:{String(Math.floor(from % 60)).padStart(2, "0")} ›</span></button>
-      <button type="button" className={row} onClick={() => press(root, '[data-open-step="s1"]')}>Change song<span className="text-muted">›</span></button>
-      <button type="button" className={`${row} ${muted ? "" : "text-danger"}`} onClick={() => {
-        if (!mv) return;
-        if (+mv.value > 0) { mv.dataset.was = mv.value; mv.value = "0"; } else mv.value = mv.dataset.was && +mv.dataset.was > 0 ? mv.dataset.was : "1";
-        mv.dispatchEvent(new Event("input", { bubbles: true })); mv.dispatchEvent(new Event("change", { bubbles: true })); tick((x) => x + 1);
-      }}>{muted ? "Put the music back" : "Remove music"}</button>
-      {/* (board Desk-10: the fades are shown on the track too) */}
-      <p className="m-0 text-[12px] text-muted">In {secs(+(root.querySelector<HTMLInputElement>("#mfin")?.value ?? 0))} · out {secs(+(root.querySelector<HTMLInputElement>("#mfout")?.value ?? 0))} · shown on the track, with the beats.</p>
+        )}
+        <Row icon="M4 8h13l-3-3M20 16H7l3 3" name="Change song" on={() => press(root, '[data-open-step="s1"]')} />
+        <Row icon="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" name={muted ? "Put the music back" : "Remove music"} danger={!muted} on={() => {
+          if (!mv) return;
+          if (+mv.value > 0) { mv.dataset.was = mv.value; mv.value = "0"; } else mv.value = mv.dataset.was && +mv.dataset.was > 0 ? mv.dataset.was : "1";
+          mv.dispatchEvent(new Event("input", { bubbles: true })); mv.dispatchEvent(new Event("change", { bubbles: true })); tick((x) => x + 1);
+        }} />
+      </div>
     </>
   );
 }
 
-/** a photo or video on top, clicked (board 31): drag it on the picture; its settings here (the studio's own) */
+/** a photo or video on top, clicked (board Desk-11): Size, Opacity, Animation and Mask as chips, the open one's control
+ * under them, then Replace and Delete. Drag it on the picture to move it. "All settings" shows the studio's full list. */
+type LyApi = { lyNow?: () => { s: number; op: number; fin: number; fout: number; mask: string } | null; lyPut?: (k: string, v: number) => void; lyReplace?: (f: File) => Promise<void> };
 function PhotoPanel({ root }: { root: HTMLElement }) {
+  const [tab, setTab] = useState("size"), [, tick] = useState(0), [more, setMore] = useState(false);
+  const st = studioOf(root) as LyApi | undefined, L = st?.lyNow?.();
+  const file = useRef<HTMLInputElement>(null);
+  if (!L) return <h4 className="m-0 font-display text-[15px] font-extrabold">Photo</h4>;
+  const put = (k: string, v: number) => { st?.lyPut?.(k, v); tick((n) => n + 1); };
+  const chip = "h-8 rounded-[10px] border border-foreground/10 bg-foreground/5 px-[11px] text-[12.5px] font-bold hover:border-accent/60 aria-pressed:border-transparent aria-pressed:bg-gold aria-pressed:text-[#1a1405]";
+  const Slider = ({ name, v, min, max, step, fmt, marks, k }: { name: string; v: number; min: number; max: number; step: number; fmt: (x: number) => string; marks: string[]; k: string }) => (
+    <label className="grid gap-1.5 rounded-[14px] bg-foreground/5 px-3 py-2.5">
+      <span className="flex justify-between text-[13px] font-bold">{name}<span className="text-[12px] font-semibold text-muted">{fmt(v)}</span></span>
+      <input type="range" min={min} max={max} step={step} defaultValue={v} onChange={(e) => put(k, +e.target.value)} className="w-full accent-[var(--accent)]" />
+      <span className="flex justify-between text-[10.5px] font-bold text-muted">{marks.map((m) => <span key={m}>{m}</span>)}</span>
+    </label>
+  );
+  const masks = [...root.querySelectorAll<HTMLButtonElement>("#lyedit [data-m]")];
   return (
     <>
       <h4 className="m-0 font-display text-[15px] font-extrabold">Photo</h4>
+      <div className="flex flex-none flex-wrap gap-1.5">
+        {([["size", "Size"], ["op", "Opacity"], ["anim", "Animation"], ["mask", "Mask"]] as const).map(([k, n]) => (
+          <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={chip}>{n}</button>
+        ))}
+      </div>
+      {tab === "size" && <Slider key="s" k="s" name="Size" v={L.s} min={0.1} max={2} step={0.01} fmt={pct} marks={["10%", "100%", "200%"]} />}
+      {tab === "op" && <Slider key="op" k="op" name="Opacity" v={L.op} min={0} max={1} step={0.05} fmt={(x) => String(Math.round(x * 100))} marks={["0", "50", "100"]} />}
+      {tab === "anim" && <><Slider key="fin" k="fin" name="Fade in" v={L.fin} min={0} max={2} step={0.1} fmt={secs} marks={["0", "1 s", "2 s"]} /><Slider key="fout" k="fout" name="Fade out" v={L.fout} min={0} max={2} step={0.1} fmt={secs} marks={["0", "1 s", "2 s"]} /></>}
+      {tab === "mask" && (
+        <div className="flex flex-wrap gap-1.5">
+          {masks.map((m) => <button key={m.dataset.m} type="button" aria-pressed={L.mask === m.dataset.m} onClick={() => { m.click(); tick((n) => n + 1); }} className={chip}>{m.textContent?.trim()}</button>)}
+        </div>
+      )}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => file.current?.click()} className="h-10 flex-1 rounded-[12px] bg-foreground/8 text-[13px] font-bold hover:bg-foreground/12">Replace</button>
+        <button type="button" onClick={() => press(root, "#lyedit [data-lydel]")} className="h-10 flex-1 rounded-[12px] bg-danger/12 text-[13px] font-bold text-danger hover:bg-danger/20">Delete</button>
+      </div>
+      <input ref={file} type="file" accept="image/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void st?.lyReplace?.(f).then(() => tick((n) => n + 1)); }} />
       <p className="m-0 text-[12px] text-muted">Drag it on the picture to move it. Drag its corner to resize.</p>
-      <ToolPanel root={root} sel="#lyedit" />
+      <button type="button" onClick={() => setMore((x) => !x)} className="self-start text-[12.5px] font-bold text-muted hover:text-foreground">{more ? "Fewer settings ‹" : "All settings ›"}</button>
+      {more && <ToolPanel root={root} sel="#lyedit" />}
     </>
   );
 }
@@ -391,14 +430,14 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
   const shot = s.picked ? s.shotTitle : "", last = useRef("");
   useEffect(() => { if (shot && shot !== last.current) { if (last.current) { setAct(""); setAll(false); } last.current = shot; } }, [shot]);
   // a shot clicked with nothing open: its Speed opens by itself (board 8, "Speed first")
-  const firstOpen = useRef(""), spOpen = useRef(false);
-  spOpen.current = !!speed.sp;
+  // (the pick blinks off for a moment after a click: the timers are not cancelled by it, they check the shot is still the one)
+  const firstOpen = useRef(""), spOpen = useRef(false), shotNow = useRef(""), openRef = useRef<(k: string) => void>(() => {});
+  spOpen.current = !!speed.sp; shotNow.current = shot;
   useEffect(() => {
     if (!shot || firstOpen.current === shot) return;
     firstOpen.current = shot;
-    const t = setTimeout(() => { if (!s.sheet && !speed.sp) open("sp"); }, 250);
-    const t2 = setTimeout(() => { if (!spOpen.current && firstOpen.current === shot) press(root, '#shottoolgrid [data-st="sp"]'); }, 1100);
-    return () => { clearTimeout(t); clearTimeout(t2); };
+    setTimeout(() => { if (shotNow.current === shot && !spOpen.current && !root.querySelector("#shotsheet:not([hidden]), #ctpop:not([hidden])")) openRef.current("sp"); }, 300);
+    setTimeout(() => { if (shotNow.current === shot && !spOpen.current && firstOpen.current === shot && !root.querySelector("#shotsheet:not([hidden]), #ctpop:not([hidden])")) press(root, '#shottoolgrid [data-st="sp"]'); }, 1200);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once a shot
   }, [shot]);
   const byAct = new Map(s.shotTools.map((t) => [t.act, t]));
@@ -428,6 +467,7 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
     };
     setTimeout(check, 80);
   };
+  openRef.current = open;
   return (
     <aside aria-label="The shot's settings" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-l border-foreground/8 p-4">
       {pick === "song" ? <SongPanel root={root} /> : pick === "photo" ? <PhotoPanel root={root} /> : !s.picked ? (
