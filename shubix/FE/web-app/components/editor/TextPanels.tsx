@@ -108,7 +108,7 @@ export function TextPanel({ root }: { root: HTMLElement }) {
 }
 
 /** Captions (board 33): on / off, the style, the language */
-const CAP_STYLES: [string, string, string][] = [["pop", "WOW", "Word pop"], ["clean", "Aa", "Clean"], ["box", "Aa", "Box"], ["karaoke", "la la", "Karaoke"]];
+const CAP_STYLES: [string, string, string][] = [["pop", "WOW", "Word pop"], ["clean", "Aa", "Clean"], ["box", "Aa", "Box"], ["karaoke", "la la", "Karaoke"], ["bold", "GO", "Bold"]];
 export function CaptionsPanel({ root }: { root: HTMLElement }) {
   useWatch(root, '.panel[data-panel="captions"]');
   useWatch(root, "#tstyle");
@@ -117,16 +117,17 @@ export function CaptionsPanel({ root }: { root: HTMLElement }) {
   const can = !!caps && !wrap?.hidden && !caps.disabled;
   return (
     <div className="grid gap-3">
+      <p className="m-0 text-[12.5px] text-muted">Show the spoken words on screen, word by word.</p>
       <button type="button" role="switch" aria-checked={!!caps?.checked} disabled={!can} onClick={() => caps?.click()}
         className="flex items-center gap-3 rounded-[14px] border border-foreground/10 bg-foreground/5 p-3 text-left disabled:opacity-50">
         <span className="grid flex-1 gap-0.5"><b className="text-[14px]">Auto captions</b><small className="text-[12px] text-muted">{can ? "From the voice in your clips" : wrap?.title || "No words found in this song or video"}</small></span>
         <span aria-hidden="true" className={`relative h-6 w-11 flex-none rounded-full transition ${caps?.checked ? "bg-accent" : "bg-foreground/20"}`}><i className={`absolute top-0.5 size-5 rounded-full bg-white transition-all ${caps?.checked ? "left-[22px]" : "left-0.5"}`} /></span>
       </button>
-      <div className="grid grid-cols-4 gap-2">{CAP_STYLES.map(([k, a, n]) => (
+      <div className="grid grid-cols-5 gap-1.5">{CAP_STYLES.map(([k, a, n]) => (
         <button key={k} type="button" aria-pressed={tstyle === k} onClick={() => press(root, `#tstyle [data-t="${k}"]`)} className={TILE}>
           <span className="text-[15px] font-black">{a}</span><span>{n}</span>
         </button>))}</div>
-      {lang && caps?.checked && (
+      {lang && (
         <label className="flex items-center gap-3 rounded-[14px] border border-foreground/10 bg-foreground/5 px-3 py-2 text-[13.5px] font-bold">Language
           <select value={lang.value} onChange={(e) => fire(lang, e.target.value)} className="ml-auto bg-transparent text-right text-[13px] font-bold text-accent outline-none">
             {opts(lang).map((o) => <option key={o.v} value={o.v}>{o.v ? o.n : "Same as spoken"}</option>)}

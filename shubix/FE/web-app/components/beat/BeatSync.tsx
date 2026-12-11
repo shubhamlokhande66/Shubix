@@ -234,10 +234,11 @@ function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: St
   const nudgeOff = s.partLen <= 0 || s.partLen >= s.whole;
   return (
     <Screen title="Beat Reel" heading="Your song" onBack={() => press(root, "#fback")} step={0} credits={s.ai.balance}
-      side={<><p className={X.EYEBROW}>{ready ? "Reel length" : "Next"}</p><p className={X.MUTED}>{ready ? (s.auto ? "✦ Auto is on: the song plays as long as your clips." : "Auto is off: pick how long the Reel is.") : "Add a song first. Shubix finds its beats and picks the best part."}</p><span className={X.GROW} /><div className={X.SIDEBTN}>{next}</div></>}
+      side={<><p className={X.EYEBROW}>{ready ? "Reel length" : "Next"}</p><p className={X.MUTED}>{ready ? (s.auto ? "✦ Auto is on: the song plays as long as your clips." : "Auto is off: pick how long the Reel is.") : "Add a song first. Shubix finds its beats and picks the best part."}</p>
+        {ready && !chat && <div className="mt-3"><AiStrip title="Chat with Shubix AI" sub="Ask for another part of the song, or a feel for the Reel" chat={() => setChat("song")} /></div>}<span className={X.GROW} /><div className={X.SIDEBTN}>{next}</div></>}
       foot={next} chat={chat && <Chat root={root} s={s} place="song" close={() => setChat(null)} act={next} />}>
       <h2 className={X.H}>Your song</h2>
-      {ready && !chat && <button type="button" className={X.AIFAB} onClick={() => setChat("song")}>✦ Chat with Shubix AI</button>}
+      {ready && !chat && <button type="button" className={X.AIFAB + " lg:hidden!"} onClick={() => setChat("song")}>✦ Chat with Shubix AI</button>}
       {!ready ? (
         <>
           <button type="button" className={X.ADD(s.song === "reading")} onClick={() => press(root, "#mpick")} aria-busy={s.song === "reading"}>

@@ -2745,6 +2745,11 @@ async function upsell(){
   // so a Free account always gets its choice
   if(!aiInfo) await aiCheck();
   const id = reelIdNow(), free = !IN_APP && (aiLocked || (aiOn && planNow === 'free'));
+  // the Beat Sync screens ask "How to make it" before Make (components/beat): the Free edit chosen there is made now, on
+  // any plan (it went to aiGate, which says no for it, read as ✕: Make did nothing until Shubix AI was tried, 2026-12-11)
+  if(root.dataset.how === 'free'){ aiReel = 'no:' + id; gateNo = id; upsold = id; aiNeed(false); aiStat('Free edit · no credits used'); return 'basic'; }
+  // Shubix AI chosen there, with the credits for it: it starts, no second question (too few: the popup below says so)
+  if(root.dataset.how === 'ai' && free && !aiLocked && aiOn){ const c = aiCostOf('reel'), b = aiBal(); if(!c || (b !== null && b >= c)){ aiReel = id; upsold = id; gateNo = ''; aiNeed(false); aiRun(); return 'skip'; } }
   // a plan (Editor, Pro): Make Reel makes it with Shubix AI straight away, no question (too few credits: the top-up, aiGate)
   if(!free){
     if(aiLocked || !aiOn) return 'skip';
@@ -6128,6 +6133,9 @@ function drawWord(g, L, fs, style, state, a, sc){   // state: 0 not yet, 1 curre
     const pw = L.w + fs*0.36, ph = fs*1.18, r = fs*0.18;
     g.fillStyle = state === 1 ? ACCENT : (CAPBOX || 'rgba(0,0,0,0.62)'); g.beginPath(); g.roundRect ? g.roundRect(-pw/2, -ph/2, pw, ph, r) : g.rect(-pw/2, -ph/2, pw, ph); g.fill();
     g.fillStyle = state === 1 ? '#111' : '#fff'; g.fillText(txt, 0, fs*0.03);
+  } else if(style === 'bold'){   // Bold (board 32): a heavy black outline, the word being said in the accent colour
+    g.lineWidth = fs*0.24; g.strokeStyle = '#000'; g.strokeText(txt, 0, 0);
+    g.fillStyle = state === 1 ? ACCENT : '#fff'; g.fillText(txt, 0, 0);
   } else if(style === 'clean'){
     g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = fs*0.25; g.fillStyle = state === 0 ? 'rgba(255,255,255,0.55)' : '#fff'; g.fillText(txt, 0, 0);
   } else {

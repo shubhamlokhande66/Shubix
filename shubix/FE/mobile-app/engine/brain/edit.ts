@@ -1078,6 +1078,9 @@ function drawWord(g, L, fs, style, state, a, sc){   // state: 0 not yet, 1 curre
     const pw = L.w + fs*0.36, ph = fs*1.18, r = fs*0.18;
     g.fillStyle = state === 1 ? ES.ACCENT : 'rgba(0,0,0,0.62)'; g.beginPath(); g.roundRect ? g.roundRect(-pw/2, -ph/2, pw, ph, r) : g.rect(-pw/2, -ph/2, pw, ph); g.fill();
     g.fillStyle = state === 1 ? '#111' : '#fff'; g.fillText(txt, 0, fs*0.03);
+  } else if(style === 'bold'){   // Bold (board 32): a heavy black outline, the word being said in the accent colour
+    g.lineWidth = fs*0.24; g.strokeStyle = '#000'; g.strokeText(txt, 0, 0);
+    g.fillStyle = state === 1 ? ES.ACCENT : '#fff'; g.fillText(txt, 0, 0);
   } else if(style === 'clean'){
     g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = fs*0.25; g.fillStyle = state === 0 ? 'rgba(255,255,255,0.55)' : '#fff'; g.fillText(txt, 0, 0);
   } else {

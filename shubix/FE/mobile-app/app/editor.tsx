@@ -883,7 +883,7 @@ export default function EditorScreen() {
       case "captions": return <View className="gap-3">
         {/* board 33: Auto captions, the caption styles, the language */}
         <SwitchRow title="Auto captions" sub="From the voice in your clips" on={captionSettings.enabled} onToggle={() => void setStudioCaptions(!captionSettings.enabled)} />
-        <Tiles items={[["pop", "Word pop", "WOW"], ["clean", "Clean", "Aa"], ["box", "Box", "Aa"], ["karaoke", "Karaoke", "la la"]].map(([k, n, t]) => ({ k, label: n, top: t }))} on={captionSettings.style} onPick={(style) => {
+        <Tiles items={[["pop", "Word pop", "WOW"], ["clean", "Clean", "Aa"], ["box", "Box", "Aa"], ["karaoke", "Karaoke", "la la"], ["bold", "Bold", "GO"]].map(([k, n, t]) => ({ k, label: n, top: t }))} on={captionSettings.style} onPick={(style) => {
           setCaptionSettings((old) => ({ ...old, style })); void engine.tool("captionStyle", { style }).catch((e) => tell(errorMessage(e), "danger"));
         }} />
         <Label>Spoken language</Label>

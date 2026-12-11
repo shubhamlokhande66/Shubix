@@ -539,7 +539,7 @@ export const STUDIO_HTML = `
             <label class="label" for="hook">Opening text</label>
             <input id="hook" type="text" maxlength="40" placeholder="A short line, e.g. Wait for it">
             <span class="label">Text style</span>
-            <div class="${Segmented.normal}" id="tstyle"><button data-t="pop" aria-pressed="true">Pop</button><button data-t="karaoke" aria-pressed="false">Karaoke</button><button data-t="box" aria-pressed="false">Box</button><button data-t="clean" aria-pressed="false">Clean</button></div>
+            <div class="${Segmented.normal}" id="tstyle"><button data-t="pop" aria-pressed="true">Pop</button><button data-t="karaoke" aria-pressed="false">Karaoke</button><button data-t="box" aria-pressed="false">Box</button><button data-t="clean" aria-pressed="false">Clean</button><button data-t="bold" aria-pressed="false">Bold</button></div>
             <span class="label">Text &amp; stickers</span>
             <div class="row ovadd">
               <button class="${Button.secondary}" id="ovtext" type="button">+ Text</button><button class="${Button.secondary}" id="ovsticker" type="button">+ Sticker</button>
