@@ -417,6 +417,9 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // phones, as VN: the playhead stands in the middle of the tracks and the Reel slides under it (a swipe scrubs); at the
   // start the Reel sits right beside the tracks' icons, with no empty stretch, and the playhead walks to the middle
   const vn = () => !wide();
+  // the chosen shot's two handles (VN): phones, and computers in the new editor (a computer had only the cuts, so a shot's
+  // start could not be trimmed, 2026-12-11)
+  const handles = () => vn() || root.classList.contains("edx");
   let lineDrag = false;   // a phone: the line held by a finger leaves the middle and follows it; let go, it is back in the middle
   const centre = () => { if (!vn() || lineDrag) return; const st = S(); if (st) t0 = Math.max(0, st.now - span() / 2); };
   const fix = () => {
@@ -643,14 +646,14 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       for (const q of e.acc || []) diamond(X(a + q.at), y + 9 * dpr, r, "#f2bb1d");
       for (const q of e.uk || []) diamond(X(a + q.t), ky, r, "#6FA8FF");
       // the handle on the right edge (the last shot ends with the song)
-      if (vn() && k === sel) {
+      if (handles() && k === sel) {
         // the chosen shot: outlined (gold in the new editor), a handle at each end; an end off the screen keeps its handle
         // at the screen's edge, so both can always be held (see edgeX)
         const col = ex ? EXC.gold : "#fff";
         g.lineWidth = 3 * dpr; g.strokeStyle = col; rr(x0, y - dpr, x1 - x0, h + 2 * dpr, 5 * dpr); g.stroke();
         const hw = 10 * dpr; lanes.dataset.selx = Math.round(x0 / dpr) + "," + Math.round(x1 / dpr);
         const hx0 = Math.max(x0, lab + hw - 2 * dpr), hx1 = Math.min(x1, W - hw + 2 * dpr);
-        if (k > 0 && hx0 < x1) { g.fillStyle = col; rr(hx0 - hw + 2 * dpr, y - dpr, hw, h + 2 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#555"; g.fillRect(hx0 - hw / 2 - dpr, y + h * 0.35, 2 * dpr, h * 0.3); }
+        if (hx0 < x1) { g.fillStyle = col; rr(hx0 - hw + 2 * dpr, y - dpr, hw, h + 2 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#555"; g.fillRect(hx0 - hw / 2 - dpr, y + h * 0.35, 2 * dpr, h * 0.3); }
         if (k < st.edit.length - 1 && hx1 > x0) { g.fillStyle = col; rr(hx1 - 2 * dpr, y - dpr, hw, h + 2 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#555"; g.fillRect(hx1 + hw / 2 - 3 * dpr, y + h * 0.35, 2 * dpr, h * 0.3); }
       } else if (k < st.edit.length - 1 && (k === cur || (trim && k === trim.i))) { g.fillStyle = "#fff"; rr(x1 - 5 * dpr, y + h * 0.52, 4 * dpr, h * 0.4, 2 * dpr); g.fill(); }
     }));
@@ -800,11 +803,11 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // where a handle is drawn (an end off the screen: at the screen's edge)
   const edgeX = (t: number) => { const r = lanes.getBoundingClientRect(); return Math.max(r.left + labW() + 8, Math.min(r.right - 8, xOf(t))); };
   const leftEdgeAt = (x: number, y: number) => {
-    const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn() || sel < 1 || !st.edit[sel]) return false;
+    const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !handles() || sel < 0 || !st.edit[sel]) return false;
     const hx = edgeX(st.edit[sel].start); return yy >= VTOP - 4 && yy <= VTOP + vidH() + 4 && x <= hx + 6 && x >= hx - 18;
   };
   const rightEdgeAt = (x: number, y: number) => {
-    const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn() || sel < 0 || sel >= st.edit.length - 1) return false;
+    const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !handles() || sel < 0 || sel >= st.edit.length - 1) return false;
     const hx = edgeX(st.edit[sel].end); return yy >= VTOP - 4 && yy <= VTOP + vidH() + 4 && x >= hx - 6 && x <= hx + 18;
   };
   const coverAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn() || !root.classList.contains("edx")) return false;

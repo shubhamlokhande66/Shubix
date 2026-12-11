@@ -5286,7 +5286,7 @@ function shotTrimIn(i, to){
   for(let k = i + 1; k < L.length; k++){ L[k].start -= d; L[k].end -= d; }
   const out = L.filter(y => y.start < D - MIN_SHOT); out[out.length - 1].end = D;
   if(!restoreEdit(out)) return false;
-  changed(i, true); if(edit.length - 1 !== i) changed(edit.length - 1, true);
+  changed(i, false); if(edit.length - 1 !== i) changed(edit.length - 1, true);   // (the trimmed shot keeps the start chosen: a refit picked another moment)
   pos = edit[i].start + 0.05; showShot(i);
   notify('Shot ' + (i + 1) + (d > 0 ? ': its first ' + d.toFixed(1) + ' s cut' : ': ' + (-d).toFixed(1) + ' s more of its start') + ' · the shots after it moved.');
   return true;
