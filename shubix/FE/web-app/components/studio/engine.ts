@@ -8212,13 +8212,13 @@ document.addEventListener('visibilitychange', ()=>{ if((exportBusy || reading > 
 document.addEventListener('visibilitychange', ()=>{ if(isHidden() && playing && !recording) stopAll(); }, SIG);
 // back after a long time away (the phone locked, another tab: 20-30 min): the browser took the clips' video decoders back,
 // and Play showed one clip again and again while the song went on (owner, 2026-12-12; a page refresh fixed it). After a
-// minute or more hidden, every clip's player is let go and loads fresh when it is needed (playersAround), and the picture
+// 30 s or more hidden, every clip's player is let go and loads fresh when it is needed (playersAround), and the picture
 // where the playhead stands is made again.
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', ()=>{
   if(isHidden()){ hiddenAt = Date.now(); return; }
   const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
-  if(away < 60000 || exporting || recording || playing || !edit.length) return;
+  if(away < 30000 || exporting || recording || playing || !edit.length) return;   // (30 s: a phone may take the decoders back that soon)
   for(const s of sources) for(const v of s.els || []) if(v.tagName === 'VIDEO' && v.getAttribute('src')){
     try{ v.pause(); v.removeAttribute('src'); v.load(); }catch(e){}
     v.__seekLag = 0; v.__movedAt = 0; v.__kickAt = 0; }
