@@ -2,7 +2,7 @@
  * Every page and editor surface follows it, including the timeline. Kept on this device (localStorage). */
 export type ThemePref = "light" | "dark" | "system";
 export const THEME_KEY = "shubix-theme";
-export const DEFAULT_PREF: ThemePref = "light";
+export const DEFAULT_PREF: ThemePref = "dark";   // (dark by default: owner 2026-12-12; a chosen look is kept)
 /** the browser / installed app bar colour for each look */
 export const BAR_COLOR = { light: "#f7f3ec", dark: "#0a0908" } as const;
 
