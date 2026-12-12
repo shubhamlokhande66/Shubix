@@ -216,6 +216,9 @@ function smoothPic(e, pic, ts, want, step){
 function smoothLive(e, local){ const v = e.el; if(!v || v.readyState < 2 || !v.requestVideoFrameCallback) return v;
   if(!v.__rvf){ v.__rvf = 1; const cb = (now, m) => { if(v.__mt !== undefined && m.mediaTime > v.__mt && m.mediaTime - v.__mt < 0.2) v.__dt = m.mediaTime - v.__mt; v.__mt = m.mediaTime; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
   if(v.__mt === undefined) return v;
+  // its frame times behind the video (Chrome tells them rarely for a video not on the page): the video as it is, never a
+  // picture standing still while the song plays (2026-12-12)
+  if(Math.abs(v.currentTime - v.__mt) > 0.15) return v;
   return smoothPic(e, v, v.__mt, srcPos(e, local), v.__dt || 1/30); }
 const fmt = t => { t = Math.max(0,t); const m = Math.floor(t/60), s = t - m*60; return m + ':' + (s<10?'0':'') + s.toFixed(2); };
 let ctx = null, buf = null, mono = null;
@@ -7138,8 +7141,13 @@ const GL = (()=>{
     // (60-120 a second against 24-30), and each copy is a full picture (Safari's is slow; an Android phone's costs too)
     const shown = [], frameNo = v => { if(!v.requestVideoFrameCallback) return null;
       if(v.__frames === undefined){ v.__frames = 0; const cb = () => { v.__frames++; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); } return v.__frames; };
-    const sameFrame = (k, v) => { if(!playing || recording || exporting) { shown[k] = null; return false; } const n = frameNo(v), was = shown[k];
-      if(n === null || !n) { shown[k] = null; return false; } shown[k] = { v, n }; return !!was && was.v === v && was.n === n; };
+    // (the count alone is not enough: Chrome tells the frames of a video that is not on the page about once a second, less
+    // after the tab was hidden, so the picture stood still while the song played on, 2026-12-12; a frame whose time moved
+    // on by about a frame is a new one too)
+    const sameFrame = (k, v) => { if(!playing || recording || exporting) { shown[k] = null; return false; } const n = frameNo(v), was = shown[k], t = v.currentTime;
+      if(n === null || !n) { shown[k] = null; return false; }
+      if(was && was.v === v && was.n === n && Math.abs(t - was.t) < 0.025) return true;
+      shown[k] = { v, n, t }; return false; };
     const upload = (k, src) => { if(!src) return; if(src.readyState!==undefined && src.readyState<2) return; if(src.readyState!==undefined){ if(sameFrame(k, src)) return; src = fitIOS(k, src); } else shown[k] = null; gl.activeTexture(gl.TEXTURE0+k); gl.bindTexture(gl.TEXTURE_2D,tex[k]);
       try{ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src); }catch(e){} };
     const set = (name, v) => { const l=U[name]; if(!l) return; if(typeof v==='number') gl.uniform1f(l,v); else if(v.length===2) gl.uniform2fv(l,v); else if(v.length===3) gl.uniform3fv(l,v); else gl.uniform4fv(l,v); };

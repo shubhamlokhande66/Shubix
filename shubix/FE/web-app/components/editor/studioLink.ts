@@ -95,7 +95,9 @@ export function Live({ root, sel, add = "", className }: { root: HTMLElement; se
     window.dispatchEvent(new Event("resize"));   // the timeline and the picture redraw for their new size
     return () => {
       el.classList.remove(...extra);
-      if (home?.isConnected) home.insertBefore(el, after && after.parentNode === home ? after : null);
+      // put back only while it is still here: another screen may have taken it since (Leave: the Beat Sync clips screen
+      // took the clips, then the editor closing put them back under the old flow, 2026-12-12)
+      if (box.contains(el) && home?.isConnected) home.insertBefore(el, after && after.parentNode === home ? after : null);
       window.dispatchEvent(new Event("resize"));
     };
   }, [root, sel, add]);

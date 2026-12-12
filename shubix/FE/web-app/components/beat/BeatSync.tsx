@@ -32,7 +32,7 @@ function Live({ root, id, className }: { root: HTMLElement; id: string; classNam
     const home = el.parentNode, after = el.nextSibling;
     box.appendChild(el);
     window.dispatchEvent(new Event("resize"));   // the waveform redraws for its new width
-    return () => { if (home?.isConnected) home.insertBefore(el, after && after.parentNode === home ? after : null); };
+    return () => { if (box.contains(el) && home?.isConnected) home.insertBefore(el, after && after.parentNode === home ? after : null); };   // (only while still here: see studioLink's Live)
   }, [root, id]);
   return <div ref={slot} className={className} />;
 }
