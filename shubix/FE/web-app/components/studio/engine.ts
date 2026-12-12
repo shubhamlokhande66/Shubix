@@ -625,7 +625,7 @@ async function loadMusic(file, cached = null){
   }
   { const cut = noInstaCard(whole, m); if(cut){ whole = cut.buf; m = cut.mono;
     if(cached && cached.r && (cached.r.beats || []).some(b => b > cut.end)) cached = null; } }   // beats kept from before the card was cut off: found again
-  song = { buf: whole, mono: m, r: null, name, file, key: name + '|' + whole.duration.toFixed(2) };
+  song = { buf: whole, mono: m, r: null, name, file, key: name + '|' + whole.duration.toFixed(2), partR: (cached && cached.parts) || {} };
   buf = whole; mono = m; secStart = 0; capWords = null; capLines = null; capAll = null;
   drawMusic();
   let r = cached && cached.r && cached.r.downbeats ? cached.r : null;   // kept before bars were found: read again
@@ -844,7 +844,15 @@ async function useSection(token = musicToken){
     const m = song.mono.slice(a, a+n);
     const given = (song.r.beats || []).filter(t => t >= st - 0.01 && t < st + L - 0.02).map(t => Math.max(0, t - st));
     const opts = given.length >= 4 ? { forceBeats: given, forceSource: song.source, forceDownbeats: (song.r.downbeats || []).filter(t => t >= st - 0.01 && t < st + L - 0.02).map(t => Math.max(0, t - st)) } : {};
-    try{ r = await analyseInWorker(m, sr, opts); }catch(err){ r = songAnalysis(m, sr, opts); }
+    // the part's reading is kept with the song on this phone (its start, length and the whole song's beats are the key):
+    // opening a saved Reel read it again each time, 6 s and more (2026-12-12)
+    const pk = st.toFixed(3) + '|' + n + '|' + (song.r.beats || []).length + ':' + (+song.r.period || 0).toFixed(4) + '|' + songAnaVer();
+    const kept = song.partR && song.partR[pk];
+    if(kept){ try{ r = structuredClone(kept); }catch(e){ r = null; } }
+    if(!r){
+      try{ r = await analyseInWorker(m, sr, opts); }catch(err){ r = songAnalysis(m, sr, opts); }
+      if(run === secBusy && token === musicToken){ try{ song.partR = { ...(song.partR || {}), [pk]: structuredClone(r) }; void keepSongParts(song); }catch(e){} }
+    }
     if(run !== secBusy || token !== musicToken) return;
     // drops and breaks are judged on the whole song (a drop needs what came before it, which the part may not have; a
     // part's own edges look like breaks): each cut of the part takes the kind of the whole song's cut at the same
@@ -9912,7 +9920,7 @@ async function openProject(id){
     aiRestoreSaved(st.ai, savedMade && !!(st.edit && st.edit.length));
     const clips = []; for(const c of st.clips || []){ const f = await getF(c.fp, c.name); if(f) clips.push(f); }
     const sf = st.song ? await getF(st.song.fp, st.song.name) : null;
-    if(sf){ let cs = null; try{ cs = await idb('songs', 'readonly', s => s.get(st.song.fp)); }catch(e){} await loadMusic(sf, cs && cs.r ? { r: cs.r, aiDone: cs.aiDone } : null); }
+    if(sf){ let cs = null; try{ cs = await idb('songs', 'readonly', s => s.get(st.song.fp)); }catch(e){} await loadMusic(sf, cs && cs.r ? { r: cs.r, aiDone: cs.aiDone, parts: cs.v === songAnaVer() ? cs.parts : null } : null); }
     if(clips.length){ addVideos(clips, true); await addQueue; }
     if(st.kind !== 'talk' && st.edit && st.edit.length && clips.length === (st.clips || []).length && restoreEdit(st.edit)){ keepSaved = true;
       // the editor opens on it, as after making a Reel (the step, Play / Change Reel / Export)
@@ -9964,11 +9972,19 @@ const songAnaVer = () => { if(!anaVer){ const t = songAnalysis.toString(); let h
 async function rememberSong(file, r, aiDone){
   if(typeof indexedDB === 'undefined' || !file) return;
   try{ await putFile(file); const fp = fileFp(file);
-    await idb('songs', 'readwrite', s => s.put({ fp, name: file.name, type: file.type, dur: song ? song.buf.duration : 0, usedAt: Date.now(), r, aiDone: !!aiDone, v: songAnaVer() }));
+    await idb('songs', 'readwrite', s => s.put({ fp, name: file.name, type: file.type, dur: song ? song.buf.duration : 0, usedAt: Date.now(), r, aiDone: !!aiDone, v: songAnaVer(),
+      parts: song && song.file === file ? song.partR || {} : {} }));
     const all = (await idb('songs', 'readonly', s => s.getAll()) || []).sort((a, b) => b.usedAt - a.usedAt);
     for(const old of all.slice(RECENT_MAX)) await forgetSong(old.fp, true);
     listRecent();
   }catch(e){ console.info('recent song not kept:', e && e.message); }
+}
+// the song's parts read so far (useSection), kept on its record: the last 4
+async function keepSongParts(sg){
+  if(typeof indexedDB === 'undefined' || !sg || !sg.file) return;
+  try{ const fp = fileFp(sg.file), rec = await idb('songs', 'readonly', s => s.get(fp)); if(!rec) return;
+    const keys = Object.keys(sg.partR || {}).slice(-4), parts = {}; for(const k of keys) parts[k] = sg.partR[k];
+    sg.partR = parts; await idb('songs', 'readwrite', s => s.put({ ...rec, parts })); }catch(e){ console.info('song part not kept:', e && e.message); }
 }
 async function forgetSong(fp, quiet){
   await idb('songs', 'readwrite', s => s.delete(fp));
