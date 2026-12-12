@@ -79,7 +79,7 @@ describe("browser editor preview proxies", () => {
     expect(isHeavySource({ ...base, fps: 240 })).toBe(true);                                      // slo-mo
     expect(isHeavySource({ ...base, vfr: true })).toBe(true);                                     // screen recording
     expect(isHeavySource({ ...base, fps: 29.97 })).toBe(false);
-    // a long heavy clip: the copy's bitrate shrinks so it stays under 400 MB
+    // a long heavy clip: the copy's bitrate shrinks so it stays under 1.2 GB (never under 3 Mbps)
     const long = editCopyPlan({ size: 3000 * MB, width: 3840, height: 2160, duration: 900 });
     expect(long).toMatchObject({ width: 1920, height: 1080, fps: 30 });
     // filmed at 60 (an iPhone's 4K 60, an Android's 60): the copy keeps 60, or every slowed shot shows each picture twice
@@ -88,8 +88,13 @@ describe("browser editor preview proxies", () => {
     expect(editCopyPlan({ size: 100 * MB, width: 3840, height: 2160, duration: 20, fps: 240 })!.fps).toBe(60);   // slo-mo: 60 at most
     expect(editCopyPlan({ size: 100 * MB, width: 3840, height: 2160, duration: 20, fps: 30, hdr: true } as never)!.fps).toBe(30);
     expect(editCopyPlan({ size: 100 * MB, width: 3840, height: 2160, duration: 20 })!.fps).toBe(30);   // not known: 30
-    expect((long!.bitrate * 900) / 8).toBeLessThanOrEqual(400 * MB);
-    expect(editCopyPlan({ size: 3000 * MB, width: 3840, height: 2160, duration: 3600 })).toBeNull();
+    expect((long!.bitrate * 900) / 8).toBeLessThanOrEqual(1200 * MB);
+    // any length and size gets a copy (an hour, 200 GB: 2026-12-07), its bitrate lowered for the length
+    expect(editCopyPlan({ size: 200_000 * MB, width: 3840, height: 2160, duration: 3600 * 5 })).toMatchObject({ width: 1920, height: 1080, bitrate: 3_000_000 });
+    // 10 GB in an hour of 4K is ~23 Mbps: heavy, so its 1080p edit copy (preview, reading and export all read it)
+    expect(previewProxyPlan({ size: 10_000 * MB, width: 3840, height: 2160, duration: 3600, fps: 30 })).toMatchObject({ width: 1920, height: 1080, forExport: true });
+    // a lighter hour of 4K (~11 Mbps) gets the 960p light copy for the preview
+    expect(previewProxyPlan({ size: 5_000 * MB, width: 3840, height: 2160, duration: 3600, fps: 30 })).toMatchObject({ width: 960, height: 540 });
     // odd sizes stay even
     expect(editCopyPlan({ size: 9 * MB, width: 1081, height: 1919, duration: 3 })).toMatchObject({ width: 1082, height: 1920 });
   });

@@ -97,6 +97,7 @@ describe("a busy button", () => {
   it("has its spinner from one place only (two rules drew two)", async () => {
     const { readFileSync } = await import("node:fs");
     expect(readFileSync("tailwind.config.ts", "utf8")).not.toContain("aria-busy");
-    expect(readFileSync("app/globals.css", "utf8").match(/busyspin \.8s/g)).toHaveLength(1);
+    // (the small Shubix logo beating, since the one loader for the whole website; it was a turning ring before)
+    expect(readFileSync("app/globals.css", "utf8").match(/\[aria-busy="true"\]:not\(\[data-loading\], \.fgen, \.fnext, :has\(\.animate-spin, \.sxl\)\)::before \{/g)).toHaveLength(1);
   });
 });

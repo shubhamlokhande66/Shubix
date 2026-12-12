@@ -3,7 +3,8 @@ import { Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useStudioText } from "@mobile/hooks";
-import { Button, Glyph, Icon, IconButton, ThemeLayer } from "@mobile/ui-mobile";
+import { Glyph, Icon, ThemeLayer } from "@mobile/ui-mobile";
+import type { IconName } from "@mobile/ui-core";
 import { DOCK_CATEGORIES_DEF, PANEL_NOTE, SHOT_TOOLS_DEF } from "@mobile/core/lib/editor-tools";
 import { clipDuration, type ProjectClip, type ReelProject } from "@mobile/validations";
 import { buildSpeedRampSegments, type SpeedRampSegment } from "@mobile/video-engine";
@@ -17,18 +18,45 @@ import { useThumb } from "../../lib/thumbs";
 const CLIP_COL = ["#6b5540", "#46596a", "#5a4766", "#476452", "#6e4a44", "#5f5a3c", "#3f5d63", "#6a5a2e"];
 export const mmss = (t: number, tenth = true) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 9.95 ? "0" : ""}${s.toFixed(tenth ? 1 : 0)}`; };
 
-/** The studio's top bar: its sign, the Reel's name, and Export. */
+/** A square button with an icon only (its name for TalkBack and on a long press), as the website's editor. */
+export function Sq({ icon, label, onPress, disabled, gold, size = 36 }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; gold?: boolean; size?: number }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} hitSlop={4}
+      className={`items-center justify-center rounded-[11px] active:opacity-70 ${gold ? "bg-accent" : "bg-surface-2"} ${disabled ? "opacity-35" : ""}`} style={{ width: size, height: size }}>
+      <Icon name={icon} size={Math.round(size * 0.45)} color={gold ? "onAccent" : "foreground"} />
+    </Pressable>
+  );
+}
+
+/** The editor's top bar (the website's phone editor, boards BS-Phone): ✕ (asks before leaving), the Reel's name, Export
+ * as a gold icon. */
+/** the editor's top bar (as the website's): ✕, the Reel's name, Export (the shape is chosen in Export's Format) */
 export function StudioBar({ title, onBack, onExport }: { title: string; onBack: () => void; onExport: () => void }) {
   const words = useStudioText();
   return (
-    <View className="mx-4 mb-3 mt-2 min-h-[58px] flex-row items-center gap-3 rounded-[18px] border border-border bg-surface px-3">
-      <IconButton icon="back" label={words("Back")} size={36} look="plain" onPress={onBack} />
-      <View className="h-[34px] w-[34px] items-center justify-center rounded-[11px] border border-accent/30 bg-accent/10"><Glyph name="Shots" size={18} color="accent" /></View>
-      <View className="min-w-0 flex-1 gap-[3px]">
-        <Text numberOfLines={1} className="text-[13px] text-foreground">{title}</Text>
-      </View>
-      <View><Button title={words("Export")} iconAfter="arrow" onPress={onExport} /></View>
+    <View className="h-[52px] flex-row items-center gap-2 px-3">
+      <Sq icon="close" label={words("Close the editor")} onPress={onBack} />
+      <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-bold text-foreground">{title}</Text>
+      <Pressable onPress={onExport} accessibilityRole="button" accessibilityLabel={words("Export")} className="h-9 justify-center rounded-[11px] bg-accent px-3.5 active:opacity-80"><Text className="text-[13.5px] font-extrabold text-on-accent">{words("Export")}</Text></Pressable>
     </View>
+  );
+}
+
+/** Leave the editor? (board 37): the Reel stays as a draft. */
+export function LeaveAsk({ open, onStay, onLeave }: { open: boolean; onStay: () => void; onLeave: () => void }) {
+  const words = useStudioText(), insets = useSafeAreaInsets();
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onStay} statusBarTranslucent>
+      <ThemeLayer className="flex-1 justify-end bg-black/50">
+        <Pressable className="flex-1" onPress={onStay} accessibilityLabel={words("Keep editing")} />
+        <View accessibilityViewIsModal className="gap-3 rounded-t-[22px] bg-background p-5" style={{ paddingBottom: 22 + insets.bottom }}>
+          <Text className="text-[17px] font-extrabold text-foreground">{words("Leave the editor?")}</Text>
+          <Text className="text-[13px] text-muted">{words("Your Reel is saved as a draft. Open it any time from My Reels.")}</Text>
+          <Pressable onPress={onStay} accessibilityRole="button" className="h-11 items-center justify-center rounded-[12px] bg-accent"><Text className="text-[14px] font-extrabold text-on-accent">{words("Keep editing")}</Text></Pressable>
+          <Pressable onPress={onLeave} accessibilityRole="button" className="h-11 items-center justify-center rounded-[12px] border border-border"><Text className="text-[14px] font-bold text-foreground">{words("Leave")}</Text></Pressable>
+        </View>
+      </ThemeLayer>
+    </Modal>
   );
 }
 
@@ -39,41 +67,46 @@ function rampTimelineAt(segments: SpeedRampSegment[], sourceTime: number) {
   return segment ? Math.min(segment.outputEnd, segment.outputStart + Math.max(0, t - segment.sourceStart) / segment.speed) : t;
 }
 
-/** The preview box: the editor's one player inside it, the big play button over it while paused, which shot it is (01 / 08). */
-export function Preview({ n, of, playing, aspect, error, onToggle, children }: { n: number; of: number; playing: boolean; aspect: number; error?: string | null; onToggle: () => void; children: ReactNode }) {
+/** The preview box: the editor's one player, as big as the space above the play row allows (`box`: that space), the
+ * play sign over it while paused, which shot it is (01 / 08). */
+export function Preview({ playing, aspect, error, box, look, onChat, onToggle, children }: { playing: boolean; aspect: number; error?: string | null; box?: { w: number; h: number }; look?: string; onChat?: () => void; onToggle: () => void; children: ReactNode }) {
   const words = useStudioText(), screen = useWindowDimensions();
-  // the Reel is what the person came to check: as wide as the screen, as tall as most of it
-  const width = Math.min(screen.width - 32, screen.height * 0.68 * aspect);
+  const w = box ? Math.max(60, Math.min(box.w - 24, (box.h - 16) * aspect)) : Math.min(screen.width - 32, screen.height * 0.5 * aspect);
   return (
-    <View className="gap-2 px-4">
-      <View className="flex-row items-center gap-1.5"><View className="h-1.5 w-1.5 rounded-full bg-danger" /><Text className="text-[10px] font-bold tracking-[1.2px] text-muted">{words("PREVIEW")}</Text></View>
-      <Pressable onPress={onToggle} accessibilityLabel={words(playing ? "Pause" : "Play preview")} className="self-center overflow-hidden rounded-[18px] border border-border bg-black" style={{ width, aspectRatio: aspect }}>
-        {children}
-        {error ? <View pointerEvents="none" className="absolute inset-0 items-center justify-center bg-black/70 px-4"><Text className="text-center text-[12px] font-semibold text-white">{error}</Text></View>
-          : !playing && <View pointerEvents="none" className="absolute inset-0 items-center justify-center"><View className="h-[62px] w-[62px] items-center justify-center rounded-full border-2 border-white/75 bg-black/35"><Icon name="play" size={26} color="#fff" /></View></View>}
-        <View pointerEvents="none" className="absolute bottom-2.5 right-2.5 rounded-full bg-black/55 px-2 py-0.5"><Text className="text-[10px] font-semibold text-white">{String(n + 1).padStart(2, "0")} / {String(of).padStart(2, "0")}</Text></View>
-      </Pressable>
-    </View>
+    <Pressable onPress={onToggle} accessibilityLabel={words(playing ? "Pause" : "Play preview")} className="self-center overflow-hidden rounded-[12px] bg-black" style={{ width: w, aspectRatio: aspect }}>
+      {children}
+      {error ? <View pointerEvents="none" className="absolute inset-0 items-center justify-center bg-black/70 px-4"><Text className="text-center text-[12px] font-semibold text-white">{error}</Text></View>
+        : !playing && <View pointerEvents="none" className="absolute inset-0 items-center justify-center"><View className="h-[54px] w-[54px] items-center justify-center rounded-full bg-black/40"><Icon name="play" size={24} color="#ffffff" /></View></View>}
+      {look ? <View pointerEvents="none" className="absolute left-2 top-2 rounded-[6px] bg-black/55 px-[7px] py-[3px]"><Text className="text-[10px] font-extrabold text-white">{look}</Text></View> : null}
+      {onChat && <Pressable onPress={onChat} accessibilityRole="button" className="absolute bottom-2 right-2 h-7 justify-center rounded-[10px] bg-accent px-2.5 active:opacity-80"><Text className="text-[11.5px] font-extrabold text-on-accent">✦ {words("Chat with Shubix")}</Text></Pressable>}
+    </Pressable>
   );
 }
 
-/** The transport: the time, the shot before, play, the shot after, the sound, and the progress line. */
-export function Transport({ now, total, playing, sound, onPrev, onToggle, onNext, onSound }: { now: number; total: number; playing: boolean; sound: boolean; onPrev: () => void; onToggle: () => void; onNext: () => void; onSound: () => void }) {
+/** The play row (the website's phone editor): the time, the shot before, play, the shot after; undo, redo and the sound
+ * as icons. */
+export function Transport({ now, total, playing, sound, canUndo, canRedo, onPrev, onToggle, onNext, onSound, onUndo, onRedo, onCover }: { onCover?: () => void; now: number; total: number; playing: boolean; sound: boolean; canUndo: boolean; canRedo: boolean; onPrev: () => void; onToggle: () => void; onNext: () => void; onSound: () => void; onUndo: () => void; onRedo: () => void }) {
   const words = useStudioText();
   return (
-    <View className="mt-2 gap-2 px-4">
-      <View className="flex-row items-center gap-1.5">
-        <Text className="text-[12px] font-semibold text-foreground">{mmss(now)}</Text><Text className="text-[12px] text-muted">/ {mmss(total)}</Text>
-        <View className="flex-1" />
-        <IconButton icon="prev" label={words("Previous shot")} size={40} onPress={onPrev} />
-        <IconButton icon={playing ? "pause" : "play"} label={words(playing ? "Pause" : "Play preview")} size={44} look="main" onPress={onToggle} className="overflow-hidden" />
-        <IconButton icon="next" label={words("Next shot")} size={40} onPress={onNext} />
-        <View className="flex-1" />
-        <Pressable onPress={onSound} accessibilityRole="switch" accessibilityState={{ checked: sound }} className="flex-row items-center gap-1 rounded-full border border-border px-2 py-1">
-          <Glyph name="Music" size={13} color={sound ? "accent" : "muted"} /><Text className={`text-[9px] font-bold tracking-[0.8px] ${sound ? "text-accent" : "text-muted"}`}>{words(sound ? "SOUND ON" : "SOUND OFF")}</Text>
-        </Pressable>
-      </View>
-      <View className="h-1 overflow-hidden rounded-full bg-surface-2"><View className="h-full rounded-full bg-accent" style={{ width: `${total ? Math.min(100, (now / total) * 100) : 0}%` }} /></View>
+    <View className="h-11 flex-row items-center gap-1 px-3">
+      <Text className="text-[12px] font-semibold text-foreground">{mmss(now)}</Text><Text className="text-[12px] text-muted"> / {mmss(total)}</Text>
+      {/* as VN and the website: the Reel's cover, the picture where the playhead is, saved to the phone */}
+      {onCover ? <Pressable onPress={onCover} accessibilityRole="button" accessibilityLabel={words("Save the picture here as the cover")} className="ml-1.5 h-[30px] flex-row items-center gap-1 rounded-[9px] border border-border px-2 active:opacity-70">
+        <Glyph name="Border" size={13} /><Text className="text-[11.5px] font-bold text-foreground">{words("Cover")}</Text>
+      </Pressable> : null}
+      <View className="flex-1" />
+      <Sq icon="prev" label={words("Previous shot")} size={32} onPress={onPrev} />
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={words(playing ? "Pause" : "Play preview")} className="h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-accent active:opacity-80">
+        <Icon name={playing ? "pause" : "play"} size={15} color="onAccent" />
+      </Pressable>
+      <Sq icon="next" label={words("Next shot")} size={32} onPress={onNext} />
+      <View className="flex-1" />
+      <Sq icon="undo" label={words("Undo")} size={32} disabled={!canUndo} onPress={onUndo} />
+      <Sq icon="redo" label={words("Redo")} size={32} disabled={!canRedo} onPress={onRedo} />
+      <Pressable onPress={onSound} accessibilityRole="switch" accessibilityLabel={words(sound ? "Sound on" : "Sound off")} accessibilityState={{ checked: sound }} hitSlop={4}
+        className={`h-8 w-8 items-center justify-center rounded-[11px] ${sound ? "bg-surface-2" : "bg-surface-2 opacity-60"}`}>
+        <Glyph name="Music" size={15} color={sound ? "accent" : "muted"} />
+      </Pressable>
     </View>
   );
 }
@@ -131,7 +164,7 @@ function TimelineClip({ clip, index, selected, width, px, onSelect, onTrim, onMo
 /** The timeline (the website's phone timeline, as VN): its head (the time, clips and layers, zoom − / + and Fit), the
  * tracks' heads, and the tracks sliding under the playhead in the middle: playing moves them, a swipe scrubs (`onSeek`),
  * two fingers or − / + zoom. A tap on a clip selects it. */
-export function Timeline({ clips, selected, overlays, studioLayers = [], song, now, playing, onSelect, onSeek, onTrim, onMove, onAddClip, onText, onVoice, onMusic, onLayer }: { clips: ProjectClip[]; selected: number; overlays: { id: string; text: string; start: number; end: number }[]; studioLayers?: { index: number; t0: number; t1: number }[]; song?: string; now: number; playing: boolean; onSelect: (i: number) => void; onSeek: (t: number) => void; onTrim: (i: number, edge: "start" | "end", deltaSeconds: number) => void; onMove: (i: number, deltaSeconds: number) => void; onAddClip: () => void; onText: () => void; onVoice: () => void; onMusic: () => void; onLayer?: (index: number) => void }) {
+export function Timeline({ clips, selected, overlays, studioLayers = [], song, now, playing, onSelect, onSeek, onTrim, onMove, onAddClip, onText, onVoice, onMusic, onSong, onLayer }: { onSong?: () => void; clips: ProjectClip[]; selected: number; overlays: { id: string; text: string; start: number; end: number }[]; studioLayers?: { index: number; t0: number; t1: number }[]; song?: string; now: number; playing: boolean; onSelect: (i: number) => void; onSeek: (t: number) => void; onTrim: (i: number, edge: "start" | "end", deltaSeconds: number) => void; onMove: (i: number, deltaSeconds: number) => void; onAddClip: () => void; onText: () => void; onVoice: () => void; onMusic: () => void; onLayer?: (index: number) => void }) {
   const words = useStudioText(), total = clips.reduce((t, c) => t + clipDuration(c), 0), laneDefs = [...LANES, ...(studioLayers.length ? [["Layers", "Layers", 36] as [string, string, number]] : [])];
   const [px, setPx] = useState(34), [view, setView] = useState(240), [snapEnabled, setSnapEnabled] = useState(true), scroller = useRef<ComponentRef<typeof ScrollView>>(null), dragging = useRef(false), pinchFrom = useRef(34);
   const clamp = (to: number) => Math.max(8, Math.min(160, to)), frame = useRef(0), want = useRef(34);
@@ -182,15 +215,15 @@ export function Timeline({ clips, selected, overlays, studioLayers = [], song, n
                 ))}</View>
                 <View className="h-9" style={{ width: total * px }}>{overlays.length ? overlays.map((o) => (
                   <Pressable key={o.id} onPress={onText} className="absolute h-8 justify-center overflow-hidden rounded-md border border-[#665276] bg-[#5a4766]/50 px-1.5" style={{ left: o.start * px, width: Math.max(24, (o.end - o.start) * px) }}><Text numberOfLines={1} className="text-[10px] text-foreground">{o.text}</Text></Pressable>
-                )) : <Pressable onPress={onText} className="h-8 w-[110px] justify-center rounded-md border border-dashed border-border px-2"><Text className="text-[10px] text-muted">+ {words("Add text")}</Text></Pressable>}</View>
-                <View className="h-9"><Pressable onPress={onVoice} className="h-8 w-[110px] justify-center rounded-md border border-dashed border-border px-2"><Text className="text-[10px] text-muted">+ {words("Voiceover")}</Text></Pressable></View>
+                )) : <Pressable onPress={onText} accessibilityRole="button" className="h-8 justify-center rounded-md bg-surface-2 px-2.5" style={{ width: Math.max(view / 2, total * px) }}><Text numberOfLines={1} className="text-[11px] font-semibold text-muted">{words("Tap to add text")}</Text></Pressable>}</View>
+                <View className="h-9"><Pressable onPress={onVoice} accessibilityRole="button" className="h-8 justify-center rounded-md bg-surface-2 px-2.5" style={{ width: Math.max(view / 2, total * px) }}><Text numberOfLines={1} className="text-[11px] font-semibold text-muted">{words("Tap to add your voice")}</Text></Pressable></View>
                 {studioLayers.length > 0 && <View className="h-9" style={{ width: total * px }}>{studioLayers.map((layer) => (
                   <Pressable key={layer.index} onPress={() => onLayer?.(layer.index)} className="absolute h-8 justify-center overflow-hidden rounded-md border border-[#8a6b36] bg-[#8a6b36]/40 px-1.5" style={{ left: Math.max(0, layer.t0) * px, width: Math.max(24, (Math.max(layer.t0 + 0.25, layer.t1) - layer.t0) * px) }}>
                     <Text numberOfLines={1} className="text-[10px] text-foreground">{words("Overlay")} {layer.index + 1}</Text>
                   </Pressable>
                 ))}</View>}
-                <View className="h-9"><Pressable onPress={onMusic} className="h-8 flex-row items-center gap-1 overflow-hidden rounded-md border border-[#476452] bg-[#476452]/40 px-2" style={{ width: Math.max(110, total * px) }}>
-                  {song ? <><Glyph name="Music" size={12} color="#9fc2a6" /><Text numberOfLines={1} className="text-[10px] text-foreground">{song}</Text></> : <Text className="text-[10px] text-muted">+ {words("Add music")}</Text>}
+                <View className="h-9"><Pressable onPress={song && onSong ? onSong : onMusic} className={`h-8 flex-row items-center gap-1 overflow-hidden rounded-md px-2 ${song ? "border border-[#476452] bg-[#476452]/40" : "bg-surface-2"}`} style={{ width: Math.max(song ? 110 : view / 2, total * px) }}>
+                  {song ? <><Glyph name="Music" size={12} color="#9fc2a6" /><Text numberOfLines={1} className="text-[10px] text-foreground">{song}</Text></> : <Text numberOfLines={1} className="text-[11px] font-semibold text-muted">{words("Tap to add music")}</Text>}
                 </Pressable></View>
               </View>
             </ScrollView>
@@ -203,59 +236,109 @@ export function Timeline({ clips, selected, overlays, studioLayers = [], song, n
 }
 
 /** A row of tool tiles (the clip's tools, or the tools' row): the sign over the name; a plan's tool its plan's tag. */
-export function ToolRow({ items, on, onPress }: { items: { key: string; name: string; tag?: string; danger?: boolean }[]; on?: string; onPress: (key: string) => void }) {
+export function ToolRow({ items, on, onPress, onBack }: { items: { key: string; name: string; glyph?: string; icon?: IconName; accent?: boolean; tag?: string; danger?: boolean; gap?: boolean }[]; on?: string; onPress: (key: string) => void; onBack?: () => void }) {
   const words = useStudioText();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-4 py-1">
-      {items.map((t) => (
-        <Pressable key={t.key} onPress={() => onPress(t.key)} accessibilityRole="button" accessibilityState={{ selected: on === t.key }} className={`min-h-[60px] min-w-[62px] items-center justify-center gap-1 rounded-[14px] border px-2.5 ${on === t.key ? "border-accent bg-accent/10" : "border-border bg-surface"}`}>
-          <Glyph name={t.name} size={18} color={t.danger ? "danger" : on === t.key ? "accent" : "foreground"} />
-          <Text className={`text-[11px] font-semibold ${t.danger ? "text-danger" : "text-foreground"}`}>{words(t.name)}</Text>
-          {t.tag ? <View className="absolute -right-1 -top-1.5 rounded-full bg-accent px-1.5"><Text className="text-[8px] font-extrabold text-on-accent">{t.tag}</Text></View> : null}
-        </Pressable>
-      ))}
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-center gap-0.5 px-1 py-1">
+      {onBack && <View className="mr-0.5"><Sq icon="back" label={words("Back to the tools")} size={40} onPress={onBack} /></View>}
+      {items.map((t) => {
+        const lit = on === t.key;
+        return (
+          <View key={t.key} className="flex-row items-center">{t.gap ? <View className="mx-1 h-9 w-px bg-border" /> : null}
+          <Pressable onPress={() => onPress(t.key)} accessibilityRole="button" accessibilityState={{ selected: lit }} className="min-h-[60px] w-[64px] items-center justify-center gap-1 rounded-[12px] px-1 active:bg-surface-2">
+            {t.icon ? <Icon name={t.icon} size={24} color={lit || t.accent ? "accent" : "foreground"} /> : <Glyph name={t.glyph ?? t.name} size={24} color={lit || t.accent ? "accent" : "foreground"} />}
+            <Text numberOfLines={1} className={`text-[11px] font-semibold ${lit || t.accent ? "text-accent" : "text-muted"}`}>{words(t.name)}</Text>
+            {t.tag ? <View className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px]"><Text className="text-[7px] font-extrabold text-on-accent">{t.tag}</Text></View> : null}
+          </Pressable></View>
+        );
+      })}
     </ScrollView>
   );
 }
-export const SHOT_TOOLS = SHOT_TOOLS_DEF.map(([name, act]) => ({ key: act, name, danger: name === "Delete" }));
-export const DOCK = DOCK_CATEGORIES_DEF.map(([key, name]) => ({ key, name }));
-
-/** A tool's sheet from the bottom (the website's sheets): its sign in a square, EDITOR TOOL over its name, what it is
- * for, its content, then Done. */
-export function ToolSheet({ tool, onClose, children }: { tool: { key: string; name: string } | null; onClose: () => void; children: ReactNode }) {
+/** a shot's bar on the phone (the website's PHONE_SHOT): these, then More with the rest */
+export const PHONE_SHOT: { key: string; name: string; glyph?: string; icon?: IconName; danger?: boolean; gap?: boolean }[] = [
+  { key: "trim", name: "Trim" }, { key: "fx", name: "Effect" }, { key: "split", name: "Split" }, { key: "delete", name: "Delete" },
+  { key: "sp", name: "Speed", gap: true }, { key: "vol", name: "Volume" }, { key: "tr", name: "Transition" },
+  { key: "other", name: "Moment", glyph: "Other moment" }, { key: "dup", name: "Copy", glyph: "Duplicate" }, { key: "freeze", name: "Freeze" }, { key: "crop", name: "Crop" },
+  { key: "adjust", name: "Adjust" }, { key: "rev", name: "Reverse" }, { key: "more", name: "More", icon: "more" },
+];
+/** More for this shot: the shot's other tools in a grid */
+export function MoreTools({ open, title, items, onPick, onClose }: { open: boolean; title: string; items: { key: string; name: string }[]; onPick: (key: string, name: string) => void; onClose: () => void }) {
   const words = useStudioText(), insets = useSafeAreaInsets();
   return (
-    <Modal visible={!!tool} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <ThemeLayer className="justify-end bg-black/50">
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <ThemeLayer className="flex-1 justify-end bg-black/40">
         <Pressable className="flex-1" onPress={onClose} accessibilityLabel={words("Close")} />
-        <View className="max-h-[72%] gap-3 rounded-t-[24px] border border-border bg-surface px-4 pt-3" style={{ paddingBottom: 14 + insets.bottom }}>
-          <View className="h-1 w-10 self-center rounded-full bg-border" />
-          {tool && (
-            <View className="flex-row items-center gap-3">
-              <View className="h-10 w-10 items-center justify-center rounded-xl bg-accent/10"><Glyph name={tool.name} size={18} color="accent" /></View>
-              <View className="flex-1"><Text className="text-[9px] font-bold tracking-[1.2px] text-muted">{words("EDITOR TOOL")}</Text><Text className="text-[16px] font-semibold text-foreground">{words(tool.name)}</Text></View>
-              <IconButton icon="close" label={words("Close")} size={36} onPress={onClose} />
-            </View>
-          )}
-          {tool && PANEL_NOTE[tool.key] ? <Text className="text-[12.5px] leading-[18px] text-muted">{words(PANEL_NOTE[tool.key])}</Text> : null}
-          <ScrollView contentContainerClassName="gap-3 pb-1" keyboardShouldPersistTaps="handled">{children}</ScrollView>
-          <Button full size="lg" icon="check" title={words("Done")} onPress={onClose} />
+        <View className="max-h-[60%] rounded-t-[20px] bg-background p-4" style={{ paddingBottom: 24 + insets.bottom }}>
+          <View className="mb-3 h-1 w-10 self-center rounded-full bg-border" />
+          <Text className="mb-3 text-[15px] font-extrabold text-foreground">{words("More for {shot}", { shot: title })}</Text>
+          <ScrollView contentContainerClassName="flex-row flex-wrap gap-2">
+            {items.map((t) => (
+              <Pressable key={t.key} onPress={() => onPick(t.key, t.name)} accessibilityRole="button" className="min-h-[64px] items-center justify-center gap-1 rounded-[12px] bg-surface-2 p-2" style={{ width: "23%" }}>
+                <Glyph name={t.name} size={18} /><Text numberOfLines={2} className="text-center text-[11px] font-bold leading-[13px] text-foreground">{words(t.name)}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
         </View>
       </ThemeLayer>
     </Modal>
   );
 }
+/** the selected shot tapped again (board BS-Phone 5, as the website's): a small menu over the timeline */
+export const SHOT_MENU: { key: string; name: string; danger?: boolean }[] = [{ key: "kf", name: "Keyframe" }, { key: "curve", name: "Curve" }, { key: "dup", name: "Duplicate" }, { key: "split", name: "Split" }, { key: "delete", name: "Delete" }];
+/** the selected shot tapped again (board BS-Phone 21, as the website's): a dark row of icons over the timeline */
+export function ShotMenu({ open, onPick, onClose }: { open: boolean; onPick: (key: string, name: string) => void; onClose: () => void }) {
+  const words = useStudioText();
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable className="flex-1 justify-end" onPress={onClose} accessibilityLabel={words("Close")}>
+        <View className="mb-[40%] flex-row gap-0.5 self-center rounded-[18px] bg-accent p-1" style={{ width: 320, elevation: 12 }}>
+          {SHOT_MENU.map((t) => (
+            <Pressable key={t.key} accessibilityRole="menuitem" onPress={() => onPick(t.key, t.name)} className="h-[58px] flex-1 items-center justify-center gap-1 rounded-[12px] active:bg-black/10">
+              <Glyph name={t.key === "kf" ? "Motion" : t.key === "curve" ? "Speed curve" : t.name} size={20} color="#1a1405" /><Text className="text-[11px] font-bold text-[#1a1405]">{words(t.name)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Pressable>
+    </Modal>
+  );
+}
+export const SHOT_TOOLS = SHOT_TOOLS_DEF.map(([name, act]) => ({ key: act, name, danger: name === "Delete" }));
+export const DOCK = DOCK_CATEGORIES_DEF.map(([key, name]) => ({ key, name }));
+
+/** A tool, opened under the play row (the picture and play stay in view): a choice in it shows at once on the
+ * picture; ✕ puts the Reel back as it was when the tool opened, ✓ keeps it; nothing else closes it. */
+export function ToolSheet({ tool, onCancel, onKeep, children }: { tool: { key: string; name: string } | null; onCancel: () => void; onKeep: () => void; children: ReactNode }) {
+  const words = useStudioText();
+  if (!tool) return null;
+  return (
+    // as VN: the tool's content, then ✕ (left) · its name · ✓ (right) at the very bottom
+    <View className="flex-1 border-t border-border">
+      <ScrollView className="flex-1" contentContainerClassName="gap-3 px-3 pt-3 pb-3" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {PANEL_NOTE[tool.key] ? <Text className="text-[12px] leading-[17px] text-muted">{words(PANEL_NOTE[tool.key])}</Text> : null}
+        {children}
+      </ScrollView>
+      <View className="h-[52px] flex-row items-center border-t border-border px-1.5">
+        <Pressable onPress={onCancel} accessibilityRole="button" accessibilityLabel={words("Cancel: put it back")} className="h-11 w-11 items-center justify-center rounded-[12px] active:bg-surface-2"><Icon name="close" size={22} color="foreground" /></Pressable>
+        <Text numberOfLines={1} className="min-w-0 flex-1 text-center text-[13px] font-bold text-muted">{words(tool.name)}</Text>
+        <Pressable onPress={onKeep} accessibilityRole="button" accessibilityLabel={words("Done: keep it")} className="h-11 w-11 items-center justify-center rounded-[12px] active:bg-surface-2"><Icon name="check" size={24} color="accent" /></Pressable>
+      </View>
+    </View>
+  );
+}
 
 /** A sheet's choices as chips (the one in use in gold). */
 export function Choices({ items, on, onPick, disabledItems = [] }: { items: string[]; on?: string; onPick: (v: string) => void; disabledItems?: readonly string[] }) {
-  const words = useStudioText();
+  const words = useStudioText(), [tapped, setTapped] = useState<string | undefined>(undefined);
   const disabled = new Set(disabledItems);
+  // the one in use in gold: as the tool says, else the one last tapped (a tool that keeps no choice of its own)
+  if (on === undefined) on = tapped;
   return (
     <View className="flex-row flex-wrap gap-2">
       {items.map((x) => {
         const unavailable = disabled.has(x);
         return (
-          <Pressable key={x} disabled={unavailable} onPress={() => onPick(x)} accessibilityRole="button" accessibilityState={{ selected: on === x, disabled: unavailable }} className={`min-h-10 justify-center rounded-xl border px-3.5 ${unavailable ? "border-border/50 bg-surface opacity-40" : on === x ? "border-accent bg-accent/10" : "border-border bg-surface-2"}`}>
+          <Pressable key={x} disabled={unavailable} onPress={() => { setTapped(x); onPick(x); }} accessibilityRole="button" accessibilityState={{ selected: on === x, disabled: unavailable }} className={`min-h-10 justify-center rounded-xl border px-3.5 ${unavailable ? "border-border/50 bg-surface opacity-40" : on === x ? "border-accent bg-accent/10" : "border-border bg-surface-2"}`}>
             <Text className={`text-[12.5px] font-semibold ${unavailable ? "text-muted" : on === x ? "text-accent" : "text-foreground"}`}>{words(x)}{unavailable ? " · Soon" : ""}</Text>
           </Pressable>
         );
@@ -263,3 +346,48 @@ export function Choices({ items, on, onPick, disabledItems = [] }: { items: stri
     </View>
   );
 }
+
+/** the boards' tabs over a tool (Style · Font · Colour · Animation; Popular · Glitch …): the one open in gold */
+export function Tabs({ items, on, onPick }: { items: [string, string][]; on: string; onPick: (k: string) => void }) {
+  const words = useStudioText();
+  return (
+    <View className="flex-row gap-1">
+      {items.map(([k, n]) => (
+        <Pressable key={k} onPress={() => onPick(k)} accessibilityRole="tab" accessibilityState={{ selected: on === k }}
+          className={`h-8 flex-1 items-center justify-center rounded-[10px] ${on === k ? "border border-accent/60 bg-accent/15" : ""}`}>
+          <Text className={`text-[12.5px] font-bold ${on === k ? "text-accent" : "text-muted"}`}>{words(n)}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+/** square tiles (boards 23, 25, 29, 33): a picture or a big sign on top, its name under it; the chosen one gold */
+export type Tile = { k: string; label: string; top?: string; topStyle?: object; img?: string | null; none?: boolean };
+export function Tiles({ items, on, onPick, cols = 4 }: { items: Tile[]; on?: string; onPick: (k: string) => void; cols?: number }) {
+  const words = useStudioText(), w = `${Math.floor(100 / cols) - 2}%` as const;
+  return (
+    <View className="flex-row flex-wrap gap-2">
+      {items.map((t) => (
+        <Pressable key={t.k} onPress={() => onPick(t.k)} accessibilityRole="button" accessibilityState={{ selected: on === t.k }} style={{ width: w }} className="items-center gap-1">
+          <View className={`aspect-square w-full items-center justify-center overflow-hidden rounded-[12px] border-2 bg-surface-2 ${on === t.k ? "border-accent" : "border-transparent"}`}>
+            {t.img && !t.none ? <Image source={{ uri: t.img }} resizeMode="cover" className="absolute inset-0 h-full w-full" /> : null}
+            {t.none ? <Text className="text-[20px] text-muted">⊘</Text> : t.top ? <Text style={t.topStyle} className="text-[18px] font-black text-foreground">{t.top}</Text> : null}
+          </View>
+          <Text numberOfLines={2} className={`text-center text-[11px] font-bold leading-tight ${on === t.k ? "text-accent" : "text-muted"}`}>{words(t.label)}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+/** a row with a switch (Auto captions …): its name, a line under it, on / off */
+export function SwitchRow({ title, sub, on, onToggle }: { title: string; sub?: string; on: boolean; onToggle: () => void }) {
+  const words = useStudioText();
+  return (
+    <Pressable onPress={onToggle} accessibilityRole="switch" accessibilityState={{ checked: on }} className="flex-row items-center gap-3 rounded-[14px] border border-border bg-surface-2 p-3">
+      <View className="flex-1 gap-0.5"><Text className="text-[14px] font-bold text-foreground">{words(title)}</Text>{sub ? <Text className="text-[12px] text-muted">{words(sub)}</Text> : null}</View>
+      <View className={`h-6 w-11 justify-center rounded-full px-0.5 ${on ? "bg-accent" : "bg-border"}`}><View className={`h-5 w-5 rounded-full bg-white ${on ? "self-end" : "self-start"}`} /></View>
+    </Pressable>
+  );
+}
+/** the shot's own picture (for its Transition / Effect tiles) */
+export function useShotPicture(clip: ProjectClip | undefined) { return useThumb(clip?.preview ?? clip?.uri, clip?.kind === "image" ? "image" : "video"); }

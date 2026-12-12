@@ -74,7 +74,7 @@ export function HelpChat({ raised = true, authPlacement = false }: { raised?: bo
               <b className="block text-[14.5px] leading-tight">{text("help.title")}</b>
               <span className="text-[11.5px] text-white/70">{text("help.sub")}</span>
             </div>
-            {msgs.length > 0 && <button type="button" onClick={() => { setMsgs([]); keep([]); setError(null); }} className="rounded-full px-2 py-1 text-[11.5px] text-white/75 hover:bg-white/10 hover:text-white">{text("help.clear")}</button>}
+            {msgs.length > 0 && <button type="button" onClick={() => { setMsgs([]); keep([]); setError(null); }} className="rounded-[8px] px-2 py-1 text-[11.5px] text-white/75 hover:bg-white/10 hover:text-white">{text("help.clear")}</button>}
             <button type="button" onClick={() => setOpen(false)} aria-label={text("help.close")} className="grid size-8 place-items-center rounded-full hover:bg-white/10"><Icon name="close" size={18} /></button>
           </header>
 
@@ -131,5 +131,5 @@ const Bubble = ({ role, children }: { role: "user" | "assistant"; children: Reac
   </div>
 );
 const Chip = ({ children, onClick }: { children: React.ReactNode; onClick: () => void }) => (
-  <button type="button" onClick={onClick} className="rounded-full border border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] bg-surface px-3 py-1.5 text-left text-[12.5px] text-foreground transition-colors hover:bg-accent/10">{children}</button>
+  <button type="button" onClick={onClick} className="rounded-[10px] border border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] bg-surface px-3 py-1.5 text-left text-[12.5px] text-foreground transition-colors hover:bg-accent/10">{children}</button>
 );

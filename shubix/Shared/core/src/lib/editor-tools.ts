@@ -17,10 +17,10 @@ export const DOCK_CATEGORIES_DEF: [string, string, boolean][] = [
   ["music", "Music", false],
   ["text", "Text", false],
   ["captions", "Captions", false],
-  ["bg", "Background", true],
-  ["layers", "Layers", true],
-  ["voice", "Voice", true],
-  ["motion", "Motion", true]
+  ["bg", "Background", false],
+  ["layers", "Layers", false],
+  ["voice", "Voice", false],
+  ["motion", "Motion", false]
 ];
 
 // what each tool's popup is for (the line under its name)

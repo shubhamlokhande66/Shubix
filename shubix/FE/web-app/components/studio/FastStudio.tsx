@@ -1,7 +1,7 @@
 "use client";
 import { reportError } from "@/lib/useErrorReport";
 
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { STUDIO_HTML } from "@/components/studio/markup";
 import { initViews } from "@/components/studio/views";
 import { initSteps } from "@/components/studio/steps";
@@ -14,6 +14,14 @@ import { useLang } from "@/lib/useLang";
 import { startTextSwap } from "@/components/studio/textSwap";
 import { ErrorBanner } from "@/components/molecules";
 import "./studio.css";
+
+// the new Beat Sync screens (the 2026-12-09 design), loaded only when they are switched on (components/beat)
+// (asked for as soon as this file runs on a Beat or Photo page, not after the first paint: the old screens never flash)
+let beatChunk: Promise<typeof import("@/components/beat/BeatSync")> | null = null;
+const loadBeat = () => (beatChunk ??= import("@/components/beat/BeatSync"));
+if (typeof location !== "undefined" && /^\/create\/(music|photo)\b/.test(location.pathname)) void loadBeat().catch(() => {});
+const BeatSync = lazy(() => loadBeat().then((m) => ({ default: m.BeatSync })));
+const NewEditor = lazy(() => import("@/components/editor/NewEditor").then((m) => ({ default: m.NewEditor })));
 
 /**
  * Fast Studio: song + clips -> a finished, beat-synced Reel made entirely on this device (analysis, edit, GPU preview and a
@@ -45,6 +53,25 @@ function loadScript(src: string): Promise<void> {
 export function FastStudio({ kind, engine = false, opening = false }: { kind?: "music" | "talking" | "photo" | "copy"; engine?: boolean; opening?: boolean } = {}) {
   const root = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [beatRoot, setBeatRoot] = useState<HTMLDivElement | null>(null);
+  const beatPage = (kind === "music" || kind === "photo") && !engine;   // (Photos is the same flow: its tab makes a Photo Reel)
+  // the old Create flow is hidden from the first paint (class bnew-wait) until the new screens are drawn over it;
+  // shown again only if the new ones could not load (the old switch ?beat=old is gone)
+  useEffect(() => {
+    if (!beatPage) return;
+    const el = root.current;
+    if (!el) return;
+    try { localStorage.removeItem("shubix-beat"); } catch { /* private mode */ }   // (the old switch's leftover)
+    loadBeat().then(() => setBeatRoot(el), () => el.classList.remove("bnew-wait"));
+  }, [beatPage]);
+  // the new editor (components/editor/NewEditor.tsx, the Beat Sync boards): on every studio page but the phone app's hidden engine
+  const [edRoot, setEdRoot] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (engine || !el) return;
+    el.classList.add("edx"); setEdRoot(el);
+    return () => el.classList.remove("edx");
+  }, [engine]);
   const { admin, required } = useAdmin();
   const text = useText();
   // the administrator's wording for the studio (Admin → CMS → Studio …): swapped where it shows
@@ -146,7 +173,9 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
   return (
     <>
       {failed && <ErrorBanner title={text("studio.failed")} message={failed} onRetry={() => location.reload()} />}
-      <div ref={root} className={(kind ? "brs fopen" : "brs") + (opening ? " opening" : "")} data-fstep={kind ? "intro" : undefined} data-fkind={kind} dangerouslySetInnerHTML={{ __html: STUDIO_HTML }} />
+      {beatRoot && <Suspense fallback={null}><BeatSync root={beatRoot} /></Suspense>}
+      {edRoot && <Suspense fallback={null}><NewEditor root={edRoot} /></Suspense>}
+      <div ref={root} className={(kind ? "brs fopen" : "brs") + (opening ? " opening" : "") + (beatPage ? " bnew-wait" : "")} data-fstep={kind ? "intro" : undefined} data-fkind={kind} dangerouslySetInnerHTML={{ __html: STUDIO_HTML }} />
     </>
   );
 }

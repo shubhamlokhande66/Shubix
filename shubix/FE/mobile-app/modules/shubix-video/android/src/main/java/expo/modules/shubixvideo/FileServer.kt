@@ -20,7 +20,7 @@ import kotlin.concurrent.thread
 /** The engine's home (lib/nativeEngine.ts): a tiny web server on the phone itself (127.0.0.1 only).
  *   /api/...                        passed on to the API with the person's sign-in, so the app calls one address
  * Everything else needs the key; only files inside the app's own folders are read or written.
- *   GET  /sound?k=KEY&p=PATH        a file's sound, decoded (SoundReader.kt)
+ *   GET  /sound?k=KEY&p=PATH        a file's sound, decoded (SoundReader.kt); &mono=1: one channel, a long one at a lower rate
  *   POST /copy?k=KEY&p=PATH&w=W&h=H&fps=F&b=BITRATE  a heavy clip's edit copy; answers its path (EditCopy.kt)
  *   POST /photo?k=KEY&p=PATH       a photo as a short moving clip, kept beside it; answers its path (PhotoClip.kt)
  *   PUT  /out?k=KEY&name=NAME       the body is kept as <cache>/engine-out/NAME; answers its path
@@ -209,7 +209,7 @@ class FileServer(private val context: Context, private val roots: List<File>, pr
         if (!f.isFile || !inside(f)) return@use reply(out, 404, "Not Found", emptyMap(), null)
         if (!decoders.tryAcquire(30, TimeUnit.SECONDS)) return@use reply(out, 503, "Busy", emptyMap(), null)
         var began = false
-        try { readSound(f, out) { began = true; write(out, 200, "OK", mapOf("Content-Type" to "application/octet-stream")) } }
+        try { readSound(f, out, url.getQueryParameter("mono") == "1") { began = true; write(out, 200, "OK", mapOf("Content-Type" to "application/octet-stream")) } }
         catch (e: Exception) { if (!began) reply(out, 422, "Unreadable", emptyMap(), null) }
         finally { decoders.release() }
       }

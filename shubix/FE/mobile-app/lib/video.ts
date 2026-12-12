@@ -1,6 +1,7 @@
 import { File as FsFile, Paths } from "expo-file-system";
 import { clipDuration, type ProjectClip, type ReelProject } from "@mobile/validations";
 import { ShubixVideo } from "../modules/shubix-video";
+import { freeBytes, shortOfRoom, videoBytes } from "./space";
 import { ADJ_FRAG, BEAUTY_FRAG, GRADE_FRAG, KEY_FRAG, MAIN_FRAG, PASS_VERT, PIC_FRAG, PIC_FX, TR_DUR } from "@mobile/core/lib/shaders";
 import { STICKERS } from "@mobile/core/lib/stickers";
 import {
@@ -69,6 +70,10 @@ export async function exportReel(p: ReelProject, onProgress: (done: number) => v
   if (unsupported && !mix && (unsupported.volume ?? 1) > 1) {
     throw new Error("Android export currently supports source-audio gain up to 100%. Lower this clip volume before exporting.");
   }
+  // room for the finished Reel (and its smooth slow-mo parts) first: Media3 stops near the end of a file that does not fit
+  { const secs = p.clips.reduce((t, c) => t + Math.max(0, clipDuration(c)), 0), rate = (studio?.plan.bitrate || 12_000_000) * 1.1;
+    const short = shortOfRoom(videoBytes(secs, rate), freeBytes(() => ShubixVideo?.freeSpace?.()), "this Reel");
+    if (short) throw new Error(short); }
   const [baseW, baseH] = SIZE[p.settings?.aspect ?? "9:16"] ?? SIZE["9:16"], scale = studio?.plan.scale ?? 1;
   const width = Math.round(baseW * scale / 2) * 2, height = Math.round(baseH * scale / 2) * 2;
   const root = Paths.document.uri.replace(/^file:\/\//, "").replace(/\/$/, "");

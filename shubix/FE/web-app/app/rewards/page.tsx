@@ -53,7 +53,7 @@ function Invite({ m }: { m: MyMarketing }) {
           <p className="m-0 mt-1 text-[13px] text-muted">{r.on ? text("rewards.inviteLine2", { you: r.inviterCredits, friend: r.inviteeCredits, friendWhen: step(r.inviteeOn), youWhen: step(r.inviterOn) }) : text("rewards.inviteOff")}</p>
           {/* what the credits are for, said plainly: on Free they pay for Shubix AI (or wait for an upgrade) */}
           {r.on && !m.ai.planAi && (
-            <p className="m-0 mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-1 text-[12px] font-semibold text-accent">
+            <p className="m-0 mt-2 inline-flex items-center gap-1.5 rounded-[8px] bg-accent/10 px-2.5 py-1 text-[12px] font-semibold text-accent">
               <Icon name="sparkle" size={13} />{m.ai.freeWithCredits ? text("rewards.creditsFreeAi", { n: m.ai.reelCost }) : text("rewards.creditsKept")}
             </p>
           )}

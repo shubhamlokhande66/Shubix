@@ -414,8 +414,9 @@ function shotOp(op, arg){
     // split: where the playhead is (on a beat when one is close); duplicate: in the middle, and the moment plays twice
     let t = op === 'dup' ? (e.start + e.end) / 2 : ES.pos;
     const nb = ES.beats.filter(b => b > e.start + EH.MIN_SHOT && b < e.end - EH.MIN_SHOT).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
-    if(nb != null && Math.abs(nb - t) < (op === 'dup' ? (e.end - e.start) / 4 : 0.15)) t = nb;
-    if(t - e.start < EH.MIN_SHOT || e.end - t < EH.MIN_SHOT){ EH.notify(op === 'dup' ? 'This shot is too short to play twice.' : 'Move the playhead inside the shot to split it there.'); return false; }
+    if(nb != null && op === 'dup' && Math.abs(nb - t) < (e.end - e.start) / 4) t = nb;   // a split: exactly at the playhead, as VN
+    const minP = op === 'split' ? 0.1 : EH.MIN_SHOT;   // a split anywhere but the very edge (cut a shot as many times as wanted)
+    if(t - e.start < minP || e.end - t < minP){ EH.notify(op === 'dup' ? 'This shot is too short to play twice.' : 'Move the playhead inside the shot to split it there.'); return false; }
     const at = t - e.start, uk = x.uk || [];
     const ua = uk.filter(k => k.t < at), ub = op === 'dup' ? ua.map(k => ({ ...k })) : uk.filter(k => k.t >= at).map(k => ({ ...k, t: k.t - at }));
     const a = { ...x, end: t, uk: ua.length ? ua : undefined };
@@ -1093,7 +1094,7 @@ async function ensureMix(){
   const shots = EH.clipVoiced() ? ES.edit.filter(e => EH.csVoiced(e)) : [];
   for(const e of shots) await EH.clipPcm(e.src);
   for(const c of ES.ttsClips) if(!c.pcm) try{ await ttsMake(c, false); }catch(e){}
-  for(const L of ES.layers){ const M = ES.lmedia[L.m]; if(L.vol > 0 && M && M.kind === 'video' && M.pcm === undefined){ try{ const b = await EH.decodeAnyAudio(M.file || M), x = new Float32Array(b.length); for(let c=0;c<b.numberOfChannels;c++){ const d = b.getChannelData(c); for(let i=0;i<x.length;i++) x[i] += d[i]/b.numberOfChannels; } M.pcm = { x, sr: b.sampleRate }; }catch(e){ M.pcm = null; } } }
+  for(const L of ES.layers){ const M = ES.lmedia[L.m]; if(L.vol > 0 && M && M.kind === 'video' && M.pcm === undefined){ try{ M.pcm = await EH.clipMono(M.file || M); }catch(e){ M.pcm = null; } } }
   const key = JSON.stringify([ES.au, ES.vo && ES.vo.key, ES.ttsClips.map(c => [c.id, c.at, !!c.pcm]), ES.layers.map(L => [L.id, L.t0, L.t1, L.in, L.vol]), ES.denoiseOn, ES.baseBuf.length, shots.map(e => [e.start, e.end, e.src, e.in, e.scaleR, EH.speedKey(e.sp), e.cs.vol, e.cs.fin, e.cs.fout, !!e.cs.enh, e.cs.kx ? JSON.stringify(e.cs.kx.filter(k => 'vol' in k)) : 0])]);
   const key2 = key + JSON.stringify([EH.sfxEvents(), ES.au.sfx, ES.au.sfxv, ES.edit.map(e => e.cs ? [e.cs.mus, e.cs.pitch] : 0)]);
   if(key2 !== ES.clipMixKey){ ES.clipMixKey = key2; applyVo(); }
@@ -1105,7 +1106,8 @@ function applyVo(){   // (the name stays: everything that changes the sound call
   const lyVoiced = ES.layers.filter(L => L.vol > 0 && ES.lmedia[L.m] && ES.lmedia[L.m].pcm);
   const speech = ES.ttsClips.filter(c => c.pcm);
   const fxEv = EH.sfxEvents(), musShots = ES.edit.some(e => e.cs && e.cs.mus !== undefined && e.cs.mus !== 1);
-  const plain = !ES.vo && !shots.length && !speech.length && !lyVoiced.length && ES.au.mvol === 1 && !ES.au.mfin && !EH.musicOut() && !fxEv.length && !musShots;
+  const offs = (ES.au.moff || []).filter(r => r[1] > r[0]);   // the song's parts taken out (silent), as the website
+  const plain = !ES.vo && !shots.length && !speech.length && !lyVoiced.length && ES.au.mvol === 1 && !ES.au.mfin && !EH.musicOut() && !fxEv.length && !musShots && !offs.length;
   if(plain){ ES.buf = ES.baseBuf; ES.normGain = ES.baseNorm; return; }
   const B = ES.baseBuf, sr = B.sampleRate, N = B.length, v = EH.voPcm() || new Float32Array(0), vr = ES.vo ? ES.vo.sr : sr;
   // voice loudness: its speaking parts at about -14 dBFS
@@ -1139,8 +1141,8 @@ function applyVo(){   // (the name stays: everything that changes the sound call
   const fxa = new Float32Array(N);
   for(const ev of fxEv){ const y = EH.sfxSynth(ev.kind, sr), a = Math.round((ev.kind === 'riser' ? ev.at - y.length/sr : ev.at)*sr); for(let i=0;i<y.length;i++){ const j = a + i; if(j >= 0 && j < N) fxa[j] += y[i]*ES.au.sfxv; } }
   let mg = null;
-  if(musShots){ mg = new Float32Array(N); const k = Math.exp(-1/(0.12*sr)); let g = 1;
-    for(let i=0;i<N;i++){ const e = ES.edit[EH.segAt(i/sr)], tg = e && e.cs && e.cs.mus !== undefined ? e.cs.mus : 1; g = tg + (g - tg)*k; mg[i] = g; } }
+  if(musShots || offs.length){ mg = new Float32Array(N); const k = Math.exp(-1/((offs.length ? 0.02 : 0.12)*sr)); let g = 1;   // a part taken out: a quick 20 ms fade
+    let tg = 1; for(let i=0;i<N;i++){ if(!(i & 255)){ const t = i/sr, e = ES.edit[EH.segAt(t)]; tg = offs.some(r => t >= r[0] && t < r[1]) ? 0 : e && e.cs && e.cs.mus !== undefined ? e.cs.mus : 1; } g = tg + (g - tg)*k; mg[i] = g; } }
   let env = 1, lv = 0;
   for(let c=0;c<2;c++){ const src = B.getChannelData(Math.min(c, B.numberOfChannels-1)), d = mix.getChannelData(c); env = 1; lv = 0;
     for(let i=0;i<N;i++){
@@ -1188,7 +1190,8 @@ function autoTools(){
     else if(st && st.b > 0.82) EH.csAutoSet(e, { bri: -0.12 });
     // the clips' own sound, as chosen (a shot's own volume set by hand always stays)
     if(ES.au.clip === 'all') EH.csAutoSet(e, { vol: 0.7 });
-    else if(ES.au.clip === 'voices' && EH.speechShare(s, e.in, e.in + need) > 0.4) EH.csAutoSet(e, { vol: 0.9 });
+    // (and the song lowered under the voices: board 28's "Lower under voices")
+    else if(ES.au.clip === 'voices' && EH.speechShare(s, e.in, e.in + need) > 0.4) EH.csAutoSet(e, { vol: 0.9, mus: 0.35 });
   });
   // the AI director's own look for a shot (mirror, black and white, a framed photo, a fade...), like a person's clip tools
   // fitted to the shot's picture first (lookFit.ts): a mask round the subject, a key only on a green screen, gentle curves

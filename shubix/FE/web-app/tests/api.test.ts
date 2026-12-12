@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, assetUrl, errorMessage } from "@/lib/api";
 
 afterEach(() => vi.unstubAllGlobals());
+// after the 3 tries the app asks Retry / Close (askRetry): here the person presses Close, so the error comes back
+vi.mock("@/components/molecules/ConfirmDialog", () => ({ confirmAction: async () => false }));
 
 function mockFetch(status: number, body: unknown) {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(body === undefined ? null : JSON.stringify(body), { status })));

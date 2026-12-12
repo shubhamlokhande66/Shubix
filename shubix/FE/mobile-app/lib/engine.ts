@@ -61,6 +61,7 @@ const native = files ? createNativeEngine({
   clipDone: (name, ok, best) => clipRead?.(name, ok, best),
   readBytes: async (path, at, length) => { const h = new File(`file://${path}`).open(); try { h.offset = at; return h.readBytes(length); } finally { h.close(); } },
   tell: (text) => tell(text, "danger"),
+  freeSpace: () => ShubixVideo?.freeSpace?.() ?? -1,
   task: (state, id, title, detail, kind, p) => onTask({ event: "task", id, state, p: p ?? null, title, detail, kind: kind as TaskKind | undefined }),
 }) : null;
 
@@ -98,7 +99,8 @@ const pathOf = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\//, "")
 
 export const engine = {
   /** the song: the website analyses it (beats, drops, breaks) and checks its beats */
-  song: (uri: string, name: string) => call<SongAnalysis>("song", { path: pathOf(uri), name }),
+  /** keepCuts: a new song in the editor, "Keep my cuts" (boards Phone-7 / Desk-11): the shots keep their lengths */
+  song: (uri: string, name: string, keepCuts = false) => call<SongAnalysis>("song", { path: pathOf(uri), name, keepCuts }),
   /** Copy a Reel: the Reel to match is read (its cuts, transitions, moves and look: video-engine refReader.ts, as the website) */
   /** Copy a Reel's "Copy its texts": on, its texts with their words; off, none of them */
   refWords: (on: boolean) => call("refWords", { on }).catch(() => undefined),
@@ -156,6 +158,15 @@ export const engine = {
     }
     return (await call<{ ok: boolean }>("edit", { shots: list, overlays: p.overlays })).ok;
   },
+  /** a tool opened in the editor: the studio keeps the Reel as it is now (its ✕ brings it back); false: an older website */
+  keepPoint: async () => { if (!held) return false; try { return (await call<{ ok: boolean }>("keepPoint")).ok; } catch { return false; } },
+  /** the tool's ✕: the studio's Reel back as it was when the tool opened (shots with their own looks, texts, layers) */
+  backToPoint: async () => {
+    if (!held) return { ok: false as const };
+    const result = await call<{ ok: boolean; state?: { edit?: EngineShot[]; overlays?: ReelProject["overlays"] } }>("backToPoint").catch(() => ({ ok: false, state: undefined }));
+    if (!result.ok || !Array.isArray(result.state?.edit)) return { ok: false as const };
+    return { ok: true as const, clips: shotsOf(result.state.edit, sources), overlays: textsOf(result.state.overlays) };
+  },
   /** Studio history (including advanced tools) mapped back into the phone's clip model. */
   undo: async () => {
     if (!held) return { ok: false as const };
@@ -208,7 +219,8 @@ export const engine = {
   /** The popup's Cancel: the studio stops what is running; what is done stays done */
   cancel: () => call<{ ok: boolean }>("cancel"),
   /** Next after the clips: Shubix AI's question, then its work; false when the person closed the question or cancelled */
-  ai: () => call<{ went: boolean }>("ai").then((r) => r.went),
+  /** Shubix AI edits the Reel; `free`: the Free edit chosen before Make (board BS-Phone 2): the phone's own cut on the beat, no credits */
+  ai: (free = false) => call<{ went: boolean }>("ai", { free }).then((r) => r.went),
   /** Make new Reel: charged as a new Reel; Keep old Reel: the studio holds that Reel again */
   newReel: () => call<{ ok: boolean }>("newReel"),
   keptOldReel: () => call<{ ok: boolean }>("keptOldReel"),

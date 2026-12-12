@@ -39,7 +39,7 @@ export function PlanCard({ plan, yearly, action, selected, onSelect, offer }: { 
           <Icon name="check" size={13} stroke={3} />
         </span>
       )}
-      {pop && <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3.5 py-1 text-[11.5px] font-extrabold uppercase tracking-wider text-on-accent [background:var(--gold-gradient)]">{text("pricing.popular")}</span>}
+      {pop && <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[10px] px-3.5 py-1 text-[11.5px] font-extrabold uppercase tracking-wider text-on-accent [background:var(--gold-gradient)]">{text("pricing.popular")}</span>}
 
       <header className="flex items-center gap-3 pr-7">
         <IconTile icon={look.icon} tone={look.tone} size={44} />
@@ -52,7 +52,7 @@ export function PlanCard({ plan, yearly, action, selected, onSelect, offer }: { 
       <div className="flex flex-col gap-1">
         {/* a sale running (Admin → Marketing → Offers): the price after it, the old one struck through */}
         {offer && !free ? (
-            <span className="mb-1 inline-flex w-fit items-center gap-1 rounded-full bg-gold px-2.5 py-0.5 text-[11px] font-bold text-on-accent">{text("pricing.offerTag", { percent: offer })}</span>
+            <span className="mb-1 inline-flex w-fit items-center gap-1 rounded-[8px] bg-gold px-2.5 py-0.5 text-[11px] font-bold text-on-accent">{text("pricing.offerTag", { percent: offer })}</span>
         ) : null}
         <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="font-[family-name:var(--font-display)] text-[42px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{rupees(offer && !free ? Math.round((price * (100 - offer)) / 100) : price)}</span>

@@ -12,7 +12,7 @@ import type { AiConfig, AiConfigInput, AiProviderId, AiTestResult, AiUsagePeriod
 export function AiModeBadge({ local, provider, className = "" }: { local: boolean; provider?: string | null; className?: string }) {
   return (
     <span title={local ? "Local AI: no media leaves this computer." : "Cloud AI: only compact analysis data and a few small keyframes are sent, never whole videos."}
-      className={cn("inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold tracking-wide", local ? "border-success/40 bg-success/10 text-success" : "border-accent/50 bg-accent/10 text-accent", className)}>
+      className={cn("inline-flex h-6 items-center gap-1 rounded-[8px] border px-2.5 text-[11px] font-bold tracking-wide", local ? "border-success/40 bg-success/10 text-success" : "border-accent/50 bg-accent/10 text-accent", className)}>
       {local ? "LOCAL AI" : "CLOUD AI"}
       {provider ? <span className="font-normal text-muted">· {provider}</span> : null}
     </span>

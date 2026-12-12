@@ -10,6 +10,17 @@ import { DOCK_CATEGORIES_DEF, PANEL_NOTE, SHOT_TOOLS_DEF } from "@shubix/core/li
 import { TEXT_TEMPLATES } from "@shubix/core/lib/text-templates";
 export { DOCK_CATEGORIES_DEF, SHOT_TOOLS_DEF };
 import { Button, Chip, Segmented, Tile } from "./ui";
+import * as BX from "../beat/bx";
+
+/* Exporting and Reel Exported (phones, board BS-Phone 9): the Beat Sync screens' look */
+const GLOW_BG = `<div class="${BX.AURORA}" aria-hidden="true">${BX.GLOWS.map((g) => `<i class="${g}"></i>`).join("")}</div>`;
+const DONE_H = "m-0! font-extrabold! text-[23px]! leading-tight! tracking-normal! font-[family-name:var(--font-display)]!";
+// the caption (the studio's own #postcap, moved in after an export): a card, its words, Copy caption as a link
+const CAP_CARD = "grid gap-1.5 rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-card)] p-3 not-has-[.postcap]:hidden " +
+  "[&_.postcap]:grid! [&_.postcap]:gap-1.5! [&_.postcap]:border-0! [&_.postcap]:bg-transparent! [&_.postcap]:p-0! [&_.postcap]:shadow-none! " +
+  "[&_label]:block! [&_label]:text-[13px]! [&_label]:font-bold! [&_label]:text-[var(--bx-muted)]! " +
+  "[&_textarea]:w-full! [&_textarea]:resize-none! [&_textarea]:border-0! [&_textarea]:bg-transparent! [&_textarea]:p-0! [&_textarea]:text-[13px]! [&_textarea]:leading-normal! [&_textarea]:text-[var(--bx-muted)]! [&_textarea]:outline-none! " +
+  "[&_.row]:flex! [&_.row]:items-center! [&_.row]:gap-2! [&_#postcopy]:h-auto! [&_#postcopy]:min-h-0! [&_#postcopy]:border-0! [&_#postcopy]:bg-transparent! [&_#postcopy]:bg-none! [&_#postcopy]:p-0! [&_#postcopy]:text-[13px]! [&_#postcopy]:font-extrabold! [&_#postcopy]:text-[var(--bx-fg)]! [&_#postcopy]:shadow-none! [&_#postcapst]:text-[11.5px]! [&_#postcapst]:text-[var(--bx-dim)]!";
 /** shapes: drawn in the text's colour, so they take every text tool (keyframes, entrances, exits, loops) */
 export const SHAPES = ["■", "●", "▲", "★", "♥", "◆", "➜", "━", "○", "□"];
 
@@ -225,7 +236,7 @@ export const STUDIO_HTML = `
       <button class="${Button.ghost} max-lg:hidden!" id="skipmusic" type="button" hidden>Continue without music</button>
     </div>
     <div class="recent" id="recent" hidden><span class="label">Recent songs</span><div class="rlist" id="rlist"></div></div>
-    <div class="flex items-center justify-center gap-2.5 py-4 text-[13px] font-semibold text-muted" id="rwait" role="status" hidden><span class="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span>Loading your recent songs…</div>
+    <div class="flex items-center justify-center gap-2.5 py-4 text-[13px] font-semibold text-muted" id="rwait" role="status" hidden><span class="sxl sxl-sm" style="--sxl:20px" aria-hidden="true"><span class="sxl-hold"><img class="sxl-p" src="/brand/loader-s-64.webp" alt="" width="32" height="32"><i class="sxl-shine"></i></span></span>Loading your recent songs…</div>
     <button type="button" class="${phoneBottomButton} fnext hidden max-lg:in-[.fopen]:inline-flex" data-fnext="1" id="fchnext" disabled><span id="fchnt">Next</span> ${IC.arrow}</button>
     </div>
     <div class="fadjust">
@@ -276,10 +287,10 @@ export const STUDIO_HTML = `
     <div class="grid min-w-0 gap-3.5">
     <button type="button" class="${Button.secondary} lg:hidden" id="fadjust" hidden>Adjust music</button>
     <!-- phones: the Reel's length, asked here with the clips (the same controls as Adjust music, moved in: flow.ts) -->
-    <div class="flenbox lg:hidden" id="flenbox" hidden><div class="flex items-center gap-2 text-[14px] font-semibold text-foreground" id="flenwait" role="status"><span class="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span>Reading your song…</div><div class="grid gap-3" id="flenslot"></div><p class="m-0 hidden text-[12.5px] text-muted in-[.flenbox:has(#flenslot_#fitclips:checked)]:block">Untick it to choose 15 s, 30 s, 1 min or your own length.</p></div>
+    <div class="flenbox lg:hidden" id="flenbox" hidden><div class="flex items-center gap-2 text-[14px] font-semibold text-foreground" id="flenwait" role="status"><span class="sxl sxl-sm" style="--sxl:20px" aria-hidden="true"><span class="sxl-hold"><img class="sxl-p" src="/brand/loader-s-64.webp" alt="" width="32" height="32"><i class="sxl-shine"></i></span></span>Reading your song…</div><div class="grid gap-3" id="flenslot"></div><p class="m-0 hidden text-[12.5px] text-muted in-[.flenbox:has(#flenslot_#fitclips:checked)]:block">Untick it to choose 15 s, 30 s, 1 min or your own length.</p></div>
     <div class="ftabs" id="ftabs" role="group" aria-label="Videos, photos or both"><button type="button" data-ft="videos" aria-pressed="true">Videos</button><button type="button" data-ft="photos" aria-pressed="false">Photos</button><button type="button" data-ft="mix" aria-pressed="false">Mix</button></div>
     <!-- photos being made into moving shots (steps.ts): said here, it takes a second or two for each -->
-    <div class="flex items-center gap-2.5 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5 text-[13px] font-semibold text-foreground" id="photowait" role="status" hidden><span class="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span><span id="photowaitt"></span></div>
+    <div class="flex items-center gap-2.5 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5 text-[13px] font-semibold text-foreground" id="photowait" role="status" hidden><span class="sxl sxl-sm" style="--sxl:20px" aria-hidden="true"><span class="sxl-hold"><img class="sxl-p" src="/brand/loader-s-64.webp" alt="" width="32" height="32"><i class="sxl-shine"></i></span></span><span id="photowaitt"></span></div>
     <p class="hint clipwant" id="clipwant" role="status" hidden></p>
     <div class="cwbar" id="cwbar" hidden><i id="cwfill"></i></div>
     <details class="clipboxes" id="clipboxes" hidden><summary>See how long each clip should be</summary><div class="cboxes" id="cboxes" role="list" aria-label="The clips this song asks for, and how long each should be"></div><small class="hint">A longer clip is fine: Shubix keeps its best part and leaves the rest out.</small></details>
@@ -322,9 +333,9 @@ export const STUDIO_HTML = `
     <div class="row fmtrow">
       <span class="label">Format</span>
       <div class="${Segmented.small}" id="aspect">
-        <button data-a="9:16" aria-pressed="true">9:16 Reel</button>
+        <button data-a="9:16" aria-pressed="false">9:16 Reel</button>
         <button data-a="4:5" aria-pressed="false">4:5</button>
-        <button data-a="1:1" aria-pressed="false">1:1</button>
+        <button data-a="1:1" aria-pressed="true">1:1</button>
         <button data-a="16:9" aria-pressed="false">16:9</button>
         <button data-a="3:4" aria-pressed="false">3:4</button>
         <button data-a="4:3" aria-pressed="false">4:3</button>
@@ -334,7 +345,7 @@ export const STUDIO_HTML = `
     </div>
     <span class="fslot" id="fsndslot"></span>
     <p class="m-0 text-center text-[12.5px] font-semibold text-muted lg:hidden" id="fcredit2" hidden></p>
-    <button type="button" class="${phoneBottomButton} fnext hidden max-lg:in-[.fopen]:inline-flex" data-fnext="1" id="fclipsnext" disabled><span class="fspin hidden size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span><span id="fclipsnt">Next</span> ${IC.arrow}</button>
+    <button type="button" class="${phoneBottomButton} fnext hidden max-lg:in-[.fopen]:inline-flex" data-fnext="1" id="fclipsnext" disabled><span class="fspin hidden sxl sxl-sm" style="--sxl:20px" aria-hidden="true"><span class="sxl-hold"><img class="sxl-p" src="/brand/loader-s-64.webp" alt="" width="32" height="32"><i class="sxl-shine"></i></span></span><span id="fclipsnt">Next</span> ${IC.arrow}</button>
     </div>
   </section>
 
@@ -351,7 +362,7 @@ export const STUDIO_HTML = `
     <div class="fprevh"><b>Your Reel</b><span class="fslot" id="faspslot"></span></div>
     <div class="fprevbox" id="fprevbox"><span class="fplay">${IC.play}</span><small id="fprevnote">Your Reel appears here</small></div>
     <p class="m-0 text-center text-[12.5px] font-semibold text-muted" id="fcredit" hidden></p>
-    <button type="button" class="${Button.primaryLarge} fgen" id="fgen" disabled><span class="fspin hidden size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span>${IC.spark}<span id="fgent">Generate Reel</span>${IC.arrow}</button>
+    <button type="button" class="${Button.primaryLarge} fgen" id="fgen" disabled><span class="fspin hidden sxl sxl-sm" style="--sxl:20px" aria-hidden="true"><span class="sxl-hold"><img class="sxl-p" src="/brand/loader-s-64.webp" alt="" width="32" height="32"><i class="sxl-shine"></i></span></span>${IC.spark}<span id="fgent">Generate Reel</span>${IC.arrow}</button>
     <ul class="fperks">
       <li><span class="fperkic">${IC.spark}</span><span><b>Shubix edits it for you</b><small>Finds the best moments and cuts them on the beat</small></span></li>
       <li><span class="fperkic">${IC.lock}</span><span><b>Private by design</b><small>Made on this device. Your videos are never uploaded.</small></span></li>
@@ -525,10 +536,10 @@ export const STUDIO_HTML = `
           </section>
 
           <section class="panel" data-panel="text">${panelHead("text")}
-            <label class="label" for="hook">Hook text (3-5 words, first 2 seconds)</label>
-            <input id="hook" type="text" maxlength="40" placeholder="e.g. WAIT FOR THE DROP">
+            <label class="label" for="hook">Opening text</label>
+            <input id="hook" type="text" maxlength="40" placeholder="A short line, e.g. Wait for it">
             <span class="label">Text style</span>
-            <div class="${Segmented.normal}" id="tstyle"><button data-t="pop" aria-pressed="true">Pop</button><button data-t="karaoke" aria-pressed="false">Karaoke</button><button data-t="box" aria-pressed="false">Box</button><button data-t="clean" aria-pressed="false">Clean</button></div>
+            <div class="${Segmented.normal}" id="tstyle"><button data-t="pop" aria-pressed="true">Pop</button><button data-t="karaoke" aria-pressed="false">Karaoke</button><button data-t="box" aria-pressed="false">Box</button><button data-t="clean" aria-pressed="false">Clean</button><button data-t="bold" aria-pressed="false">Bold</button></div>
             <span class="label">Text &amp; stickers</span>
             <div class="row ovadd">
               <button class="${Button.secondary}" id="ovtext" type="button">+ Text</button><button class="${Button.secondary}" id="ovsticker" type="button">+ Sticker</button>
@@ -538,19 +549,19 @@ export const STUDIO_HTML = `
             <div class="row" id="ovshapes" role="group" aria-label="Shapes"><span class="fname">Shapes:</span>${SHAPES.map((s) => `<button type="button" class="${Button.small}" data-shape="${s}">${s}</button>`).join("")}</div>
             <div class="emojis" id="emojis" hidden></div>
             <div class="ovlist" id="ovlist"></div>
-            <p class="hint" id="ovhint" hidden>Drag a text or sticker on the preview to move it; pinch it with two fingers, or drag its yellow corner, to make it bigger or smaller. Pause the preview where it should start or end.</p>
+            <p class="hint" id="ovhint" hidden>Drag a text on the picture to move it. Drag its corner to resize.</p>
           </section>
 
           <section class="panel" data-panel="captions">${panelHead("captions")}
-            <label class="tog" id="capwrap" hidden><input type="checkbox" id="caps"> Captions: the words, word by word</label>
-            <p class="hint capnone">Captions appear here once a song with words or a talking video is in.</p>
+            <label class="tog" id="capwrap" hidden><input type="checkbox" id="caps"> Show captions</label>
+            <p class="hint capnone">Captions show here when your song or video has words.</p>
             <div class="row" id="caprow" hidden><select id="caplang" aria-label="Language of the song"><option value="">Language: detect</option><option value="hi">Hindi</option><option value="mr">Marathi</option><option value="en">English</option><option value="gu">Gujarati</option><option value="pa">Punjabi</option><option value="bn">Bengali</option><option value="ta">Tamil</option><option value="te">Telugu</option></select><select id="captr" aria-label="Also show the captions in"><option value="">Translation: off</option><option value="mr">+ मराठी (Marathi)</option><option value="hi">+ हिंदी (Hindi)</option><option value="en">+ English</option><option value="hinglish">+ Hinglish</option><option value="gu">+ ગુજરાતી</option><option value="bn">+ বাংলা</option><option value="ta">+ தமிழ்</option><option value="te">+ తెలుగు</option><option value="pa">+ ਪੰਜਾਬੀ</option></select><label class="tog" id="trwrap" hidden><input type="checkbox" id="tronly"> Only the translation</label><span class="fname" id="capstat"></span><label class="tog" id="kwwrap"><input type="checkbox" id="kwon" checked> Key words + zoom (talking, voiceover)</label><label class="tog talkonly" id="capaiwrap" title="Each line its own place, style, key words, shapes and colours (a small Shubix AI charge per video)"><input type="checkbox" id="capai" checked> Shubix AI designs the captions <span class="fname" id="capainote"></span></label></div>
             <div class="row talkonly" id="brollrow" hidden><button type="button" class="${Button.secondary}" id="brollauto">${IC.plus}Add pictures for what you say</button><span class="hint" id="brollnote">Shubix AI picks the moments and makes a picture for each (B-roll over you for 3 s). Credits per picture.</span></div>
             <div class="row talkonly" id="dubrow" hidden><select id="dublang" aria-label="AI dub: the talk in another language"><option value="">AI dub: off (your own voice)</option><option value="hi">AI dub: Hindi</option><option value="mr">AI dub: Marathi</option><option value="en">AI dub: English</option><option value="hinglish">AI dub: Hinglish</option><option value="gu">AI dub: Gujarati</option><option value="bn">AI dub: Bengali</option><option value="ta">AI dub: Tamil</option><option value="te">AI dub: Telugu</option><option value="pa">AI dub: Punjabi</option></select><select id="dubvoice" aria-label="Voice of the dub (AI voice)"></select></div>
           </section>
 
           <section class="panel" data-panel="look">${panelHead("look")}
-            <label class="tog aitog"><input type="checkbox" id="aitouch" checked> Shubix touch-ups: fit wide clips, fix dark shots, keep voices, one reversed drop, fade out at the end</label>
+            <label class="tog aitog"><input type="checkbox" id="aitouch" checked> Auto touch-ups</label>
             <div class="${Segmented.normal}" id="look"><button data-l="natural" aria-pressed="false">Natural</button><button data-l="vivid" aria-pressed="true">Vivid</button><button data-l="cine" aria-pressed="false">Cinematic</button><button data-l="mono" aria-pressed="false">B&amp;W</button><button data-l="copy" aria-pressed="false" hidden>Copied</button></div>
             <div class="row" id="finrow" role="group" aria-label="Finish"><label class="tog"><input type="checkbox" id="fxbars"> Cinematic bars</label><label class="tog"><input type="checkbox" id="fxtint"> Colour flash on the beat</label><label class="tog"><input type="checkbox" id="fxbw"> Black and white until the drop</label></div>
           </section>
@@ -580,12 +591,7 @@ export const STUDIO_HTML = `
             <div class="lyedit" id="lyedit" hidden>
               <span class="label">Layout</span>
               <div class="chips"><button type="button" class="${Chip}" data-lay="tl"><i class="lyic lay-tl" aria-hidden="true"></i><span>Top left</span></button><button type="button" class="${Chip}" data-lay="tr"><i class="lyic lay-tr" aria-hidden="true"></i><span>Top right</span></button><button type="button" class="${Chip}" data-lay="bl"><i class="lyic lay-bl" aria-hidden="true"></i><span>Bottom left</span></button><button type="button" class="${Chip}" data-lay="br"><i class="lyic lay-br" aria-hidden="true"></i><span>Bottom right</span></button><button type="button" class="${Chip}" data-lay="top"><i class="lyic lay-top" aria-hidden="true"></i><span>Top</span></button><button type="button" class="${Chip}" data-lay="bottom"><i class="lyic lay-bottom" aria-hidden="true"></i><span>Bottom</span></button><button type="button" class="${Chip}" data-lay="left"><i class="lyic lay-left" aria-hidden="true"></i><span>Left</span></button><button type="button" class="${Chip}" data-lay="right"><i class="lyic lay-right" aria-hidden="true"></i><span>Right</span></button><button type="button" class="${Chip}" data-lay="full"><i class="lyic lay-full" aria-hidden="true"></i><span>Full</span></button></div>
-              <span class="label">When · <span id="lytime"></span></span>
-              <div class="chips"><button type="button" class="${Chip}" data-lyt="start">Start at the playhead</button><button type="button" class="${Chip}" data-lyt="end">End at the playhead</button><button type="button" class="${Chip}" data-lyt="all">Whole Reel</button></div>
-              <span class="label">Place</span>
-              <label class="cslide"><span>Across</span><input type="range" data-ly="x" min="0" max="1" step="0.01"><output></output></label>
-              <label class="cslide"><span>Down</span><input type="range" data-ly="y" min="0" max="1" step="0.01"><output></output></label>
-              <label class="cslide"><span>Size</span><input type="range" data-ly="s" min="0.1" max="1.2" step="0.01"><output></output></label>
+              <p class="hint">Drag it on the picture to move it. Drag its corner to resize.</p>
               <label class="cslide"><span>Rotate</span><input type="range" data-ly="r" min="-180" max="180" step="1"><output></output></label>
               <label class="cslide"><span>Opacity</span><input type="range" data-ly="op" min="0" max="1" step="0.05"><output></output></label>
               <label class="cslide"><span>Corners</span><input type="range" data-ly="rad" min="0" max="1" step="0.05"><output></output></label>
@@ -660,67 +666,68 @@ export const STUDIO_HTML = `
   <button class="${Button.primaryLarge}" id="export" disabled>${IC.save}<span>Export</span></button>
 </div>
 <!-- a saved Reel opening (/create/edit?p=): engine.ts openProject; flow.ts shows it from the first paint -->
-<div class="openload" id="openload" role="status" aria-live="polite"><span class="openspin" aria-hidden="true"></span><b id="openh">Opening your Reel…</b><small id="openstep">Getting the song and the clips</small><a class="${Button.secondary}" href="/reels" id="openback">Back to My Reels</a></div>
+<div class="openload" id="openload" role="status" aria-live="polite"><span class="openspin sxl" style="--sxl:84px" aria-hidden="true"><i class="sxl-glow"></i><span class="sxl-hold"><img class="sxl-p sxl-l" src="/brand/loader-s.webp" alt="" width="84" height="84" decoding="async"><img class="sxl-p sxl-r" src="/brand/loader-s.webp" alt="" width="84" height="84" decoding="async"><img class="sxl-p sxl-t" src="/brand/loader-s.webp" alt="" width="84" height="84" decoding="async"><img class="sxl-p sxl-y" src="/brand/loader-s.webp" alt="" width="84" height="84" decoding="async"><img class="sxl-p sxl-s" src="/brand/loader-s.webp" alt="" width="84" height="84" decoding="async"><i class="sxl-shine"></i></span><i class="sxl-burst"></i></span><b id="openh">Opening your Reel…</b><small id="openstep">Getting the song and the clips</small><a class="${Button.secondary}" href="/reels" id="openback">Back to My Reels</a></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <!-- the shot sheet: a shot tapped on the timeline (views.ts): over the clip on a computer, from the bottom on a phone -->
 <!-- credits: asked before Shubix AI uses them (an AI Reel, a chat change); Free: the plans -->
-<div class="cconf bg-black/70! backdrop-blur-md" id="cconf" hidden><div class="cconfb relative! w-full! max-w-[560px]! max-h-[calc(100dvh-32px)]! gap-4! overflow-y-auto! rounded-[32px]! border! border-accent/30! bg-surface! p-6! sm:p-9! shadow-[0_32px_90px_-24px_rgba(0,0,0,.75),0_0_70px_-28px_var(--accent)]!" role="dialog" aria-modal="true" aria-labelledby="cconft">
+<div class="cconf bg-black/70! backdrop-blur-md max-lg:items-end! max-lg:justify-items-stretch! max-lg:p-0!" id="cconf" hidden><div class="cconfb max-lg:max-w-none! max-lg:rounded-b-none! max-lg:rounded-t-[28px]! max-lg:pb-[max(24px,env(safe-area-inset-bottom))]! max-lg:animate-[bxrise_.3s_both] relative! w-full! max-w-[560px]! max-h-[calc(100dvh-32px)]! gap-4! overflow-y-auto! rounded-[32px]! border! border-accent/30! bg-surface! p-6! sm:p-9! shadow-[0_32px_90px_-24px_rgba(0,0,0,.75),0_0_70px_-28px_var(--accent)]!" role="dialog" aria-modal="true" aria-labelledby="cconft">
+  <span class="lg:hidden mx-auto -mt-2 h-1 w-10 rounded-full bg-foreground/20" aria-hidden="true"></span>
   <button type="button" class="${Button.close} absolute top-2.5 right-2.5" id="cconfx" aria-label="Close" title="Close">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
   <span class="cconfi" aria-hidden="true">${IC.spark}</span>
   <b id="cconft"></b><p id="cconfp"></p><ul class="cconfl" id="cconfl" hidden></ul><p class="cconfbal" id="cconfbal"></p>
-  <div class="cconfa w-full flex-row! flex-nowrap! items-stretch! [&>button]:h-auto! [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:whitespace-normal! [&>button]:px-2.5! [&>button]:py-2! [&>button]:text-center [&>button]:leading-tight"><button type="button" class="${Button.secondary}" id="cconfno"></button><button type="button" class="${Button.primary}" id="cconfok"></button><button type="button" class="${Button.danger}" id="cconfex" hidden></button></div>
+  <div class="cconfa w-full flex-row! max-lg:flex-col-reverse! flex-nowrap! items-stretch! [&>button]:h-auto! [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:whitespace-normal! [&>button]:px-2.5! [&>button]:py-2! [&>button]:text-center [&>button]:leading-tight"><button type="button" class="${Button.secondary}" id="cconfno"></button><button type="button" class="${Button.primary}" id="cconfok"></button><button type="button" class="${Button.danger}" id="cconfex" hidden></button></div>
 </div></div>
-<div class="cconf bg-black/70! backdrop-blur-md" id="songsites" hidden><div class="cconfb relative! w-full! max-w-[480px]! max-h-[calc(100dvh-32px)]! gap-3! overflow-y-auto! rounded-[28px]! border! border-accent/30! bg-surface! p-6! text-left! justify-items-stretch!" role="dialog" aria-modal="true" aria-labelledby="songsitesh">
+<div class="cconf bg-black/70! backdrop-blur-md max-lg:items-end! max-lg:justify-items-stretch! max-lg:p-0!" id="songsites" hidden><div class="cconfb max-lg:max-w-none! max-lg:rounded-b-none! max-lg:rounded-t-[28px]! max-lg:pb-[max(24px,env(safe-area-inset-bottom))]! max-lg:animate-[bxrise_.3s_both] relative! w-full! max-w-[480px]! max-h-[calc(100dvh-32px)]! gap-3! overflow-y-auto! rounded-[28px]! border! border-accent/30! bg-surface! p-6! text-left! justify-items-stretch!" role="dialog" aria-modal="true" aria-labelledby="songsitesh">
+  <span class="lg:hidden mx-auto -mt-2 h-1 w-10 rounded-full bg-foreground/20" aria-hidden="true"></span>
   <button type="button" class="${Button.close} absolute top-2.5 right-2.5" id="songsitesx" aria-label="Close" title="Close">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
   <b id="songsitesh" class="pr-10">Get songs</b>
   <div class="grid gap-2" id="songsitelist" aria-live="polite"><span class="text-[13px] text-muted">Loading…</span></div>
   <p class="text-[12.5px]!">The page opens in a new tab. Download the song to your device, come back to Shubix and tap Add your song.</p>
 </div></div>
 <div class="clipbar" id="clipbar" hidden role="toolbar" aria-label="Selected clip"></div>
-<section class="ctpop" id="ctpop" hidden role="dialog" aria-labelledby="ctpoph">
-  <div class="ctpoph sheetHeader"><span class="sheetHeading"><span class="sheetIcon" id="ctpopic"></span><span><small id="ctpopsub">SHOT 01</small><b id="ctpoph"></b></span></span><span class="ctpopbtns"><button type="button" class="${Button.iconBordered} size-[34px]" id="ctpopx" aria-label="Cancel" title="Cancel">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></span></div>
-  <p class="sheetDescription">Adjust this shot. Your changes show in the preview right away.</p>
-  <div class="ctpopb" id="ctpopb"></div>
-  <footer class="sheetFooter"><span><i aria-hidden="true"></i><span id="ctpopfoot">Preview selection</span></span><button type="button" class="${Button.primary}" id="ctpopok" title="Apply">Done ${IC.check}</button></footer>
+<section id="ctpop" hidden aria-hidden="true"><button type="button" id="ctpopx" hidden></button><button type="button" id="ctpopok" hidden></button></section>
+<section id="shotsheet" hidden aria-hidden="true"><button type="button" id="ssx" hidden></button><button type="button" id="ssok" hidden></button></section>
+<section class="fexp fixed inset-0 z-[96] flex flex-col overflow-y-auto bg-[var(--bx-bg)] text-[var(--bx-fg)] ${BX.TOKENS}" id="fexp" hidden aria-live="polite" aria-labelledby="fexph">
+  ${GLOW_BG}
+  <header class="${BX.TOP}"><span class="w-2" aria-hidden="true"></span><h2 id="fexph" class="${BX.TITLE} m-0! tracking-normal!">Exporting</h2></header>
+  <div class="flex flex-1 flex-col gap-3.5 px-4 pb-4">
+    <div class="${BX.MK_RING} mx-auto mt-5 size-[200px]!" id="fexpring" style="--p:0"><div class="${BX.MK_IN} size-[176px]!"><i class="${BX.MK_SCENE}"></i><i class="${BX.MK_SCAN}"></i><b class="${BX.MK_PCT} text-[40px]!" id="fexppct">0%</b></div></div>
+    <div class="grid gap-1 text-center"><h2 class="${DONE_H}">Shubix is exporting your Reel</h2><p class="${BX.MUTED} lg:hidden">This may take a few moments. Please keep this screen open.</p><p class="${BX.MUTED} max-lg:hidden">This may take a few moments. Please keep this tab open.</p></div>
+    <p class="${BX.BADGE} mx-auto my-0 empty:hidden" id="fexpinfo"></p>
+    <div class="flex items-center gap-3 rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-card)] px-3 py-2.5"><span class="${BX.BEATS} h-5 w-9" aria-hidden="true">${[1, 2, 3, 4, 5].map((n) => `<i class="${BX.BEAT(n)}"></i>`).join("")}</span><p class="${BX.MUTED} flex-1 text-[12.5px]!">Written straight to your phone, any length: nothing is lost if it takes a while.</p></div>
+    <ul class="faiList fanList" id="fexplist" hidden><li data-at="0.02">${IC.scan}<span>Preparing clips</span></li><li data-at="0.3">${IC.spark}<span>Applying effects</span></li><li data-at="0.85">${IC.image}<span>Rendering video</span></li><li data-at="1">${IC.music}<span>Finalizing audio</span></li></ul>
+  </div>
+  <footer class="${BX.FOOT} lg:grid!"><button type="button" class="${BX.BTN("ghost", "lg")}" id="fexpcancel">Cancel export</button></footer>
 </section>
-<section class="shotsheet" id="shotsheet" hidden role="dialog" aria-label="Shot">
-  <div class="ss-head"><span class="ss-grip" aria-hidden="true"></span><button type="button" class="${Button.close} absolute top-3 right-3" id="ssx" aria-label="Cancel" title="Cancel">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
-  <div class="ss-body shotcard" id="ssbody"></div>
-  <footer class="sheetFooter"><span><i aria-hidden="true"></i><span id="ssfoot">Preview selection</span></span><button type="button" class="${Button.primary}" id="ssok" title="Apply">Done ${IC.check}</button></footer>
-  <span class="ss-rs" aria-hidden="true" title="Drag to resize"></span>
-</section>
-<section class="fexp" id="fexp" hidden aria-live="polite" aria-labelledby="fexph">
-  <h2 id="fexph">Exporting</h2>
-  <div class="aoring"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="fexpring" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg><b id="fexppct">0%</b></div>
-  <p class="fanst"><b>Making your Reel…</b><small>This may take a few moments. Please keep this screen open.</small></p>
-  <ul class="faiList fanList" id="fexplist"><li data-at="0.02">${IC.scan}<span>Preparing clips</span></li><li data-at="0.3">${IC.spark}<span>Applying effects</span></li><li data-at="0.85">${IC.image}<span>Rendering video</span></li><li data-at="1">${IC.music}<span>Finalizing audio</span></li></ul>
-  <button type="button" class="${Button.secondary} mx-auto mt-2" id="fexpcancel">Cancel export</button>
-</section>
-<section class="fdone" id="fdone" hidden aria-labelledby="fdoneh">
-  <div class="fdhead"><button type="button" class="${Button.iconBordered} size-11 max-lg:size-10" data-fd="close" aria-label="Back to your Reel">${IC.back}</button></div>
-  <span class="fconf" aria-hidden="true">🎉</span>
-  <h2 id="fdoneh">Reel Exported!</h2>
-  <div class="fdvid"><video id="fdvideo" playsinline controls preload="metadata"></video></div>
-  <p class="fdsaved"><b>Saved to your phone</b><small id="fdsize"></small></p>
-  <button type="button" class="${Button.primaryLarge}" data-fd="share">${IC.upload}Share</button>
-  <button type="button" class="${Button.large}" data-fd="download">${IC.save}Download</button>
-  <div class="fdcap" id="fdcap"><b>Caption for your Post</b></div>
+<section class="fdone fixed inset-0 z-[96] flex flex-col overflow-y-auto bg-[var(--bx-bg)] text-[var(--bx-fg)] ${BX.TOKENS}" id="fdone" hidden aria-labelledby="fdoneh">
+  ${GLOW_BG}
+  <header class="${BX.TOP}"><button type="button" class="${BX.BACK}" data-fd="close" aria-label="Back to your Reel">${IC.back}</button><h2 id="fdoneh" class="${BX.TITLE} m-0! tracking-normal!">Reel Exported!</h2></header>
+  <p class="fdsaved pointer-events-none absolute inset-x-3 top-[60px] z-10 m-0 flex items-center gap-2 rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-sheet)] px-3 py-2.5 text-[13px] font-bold shadow-[0_10px_30px_-10px_rgba(0,0,0,.5)] animate-[bxtoast_3.6s_ease_forwards]" role="status"><span class="grid size-5 flex-none place-items-center rounded-full bg-[var(--bx-teal)] text-[11px] text-white" aria-hidden="true">✓</span><span class="flex-1">Saved to your phone</span><small class="font-semibold text-[var(--bx-dim)] empty:hidden" id="fdsize"></small></p>
+  <div class="flex flex-1 flex-col gap-3 px-4 pb-6" id="fdbody">
+    <div class="mx-auto mt-1 w-[min(196px,calc(46svh*9/16))] rounded-[22px] bg-[conic-gradient(#8b6cff,#ff4f9a,#ebc66e,#2fd6f0,#8b6cff)] p-[1.5px]"><div class="fdvid rounded-[20.5px] bg-[var(--bx-bg)] p-[3.5px]"><video id="fdvideo" class="block aspect-[9/16] w-full rounded-[17px] bg-black object-cover" playsinline controls preload="metadata"></video></div></div>
+    <h2 class="${DONE_H} text-center">Your Reel is ready</h2>
+    <div class="grid grid-cols-3 gap-2"><button type="button" class="${BX.BTN("gold")} w-full px-2!" data-fd="share">Share</button><button type="button" class="${BX.BTN("ghost")} w-full px-2!" data-fd="share" title="Share to Instagram">Instagram</button><button type="button" class="${BX.BTN("ghost")} w-full px-2!" data-fd="download">Download</button></div>
+    <div class="fdcap ${CAP_CARD}" id="fdcap"></div>
+    <div class="grid grid-cols-2 gap-2"><button type="button" class="${BX.BTN("ghost")} h-[42px]! w-full px-2! text-[13px]!" data-fd="again">Make another Reel</button><button type="button" class="${BX.BTN("ghost")} h-[42px]! w-full px-2! text-[13px]!" data-fd="close">Back to your Reel</button></div>
+  </div>
 </section>
 <div class="xsheet max-lg:overflow-y-auto max-lg:overscroll-contain" id="xsheet" hidden>
   <div class="xsh" role="dialog" aria-modal="true" aria-labelledby="xsht">
     <div class="xprev relative overflow-hidden bg-black max-lg:[&[src]]:mx-auto! max-lg:[&[src]]:block! max-lg:[&[src]]:h-[266px] max-lg:[&[src]]:w-[150px] max-lg:[&[src]]:rounded-2xl" id="xprev"><canvas id="xprevc" class="block size-full object-contain"></canvas><button type="button" id="xprevplay" class="absolute inset-0 m-auto grid size-14 place-items-center rounded-full border-2 border-white/80 bg-black/45 text-white [&>svg]:size-6" aria-label="Play the Reel">${IC.play}</button></div>
     <div class="xsh-h max-lg:-order-1"><h2 id="xsht">Export Your Reel</h2><button type="button" class="${Button.iconBordered} size-[34px]" id="xshclose" aria-label="Close">✕</button></div>
     <p class="xsh-l">Quality</p>
-    <div class="${Segmented.wide} grid! grid-flow-col auto-cols-fr gap-2.5 border-0! bg-transparent! p-0! overflow-visible [&>button]:grid! [&>button]:place-items-center [&>button]:content-center [&>button]:gap-0.5 [&>button]:min-h-[76px] [&>button]:rounded-[14px]! [&>button]:border! [&>button]:border-border [&>button]:bg-surface-2 [&>button]:text-[15px] [&>button]:font-semibold [&>button]:text-foreground [&>button[aria-pressed=true]]:border-accent! [&>button[aria-pressed=true]]:bg-[color-mix(in_srgb,var(--accent)_14%,var(--surface-2))] [&>button]:after:text-[11.5px] [&>button]:after:font-medium [&>button]:after:text-muted [&>button]:after:block [&>button:disabled]:opacity-40" id="xres" role="group" aria-label="Quality"><button type="button" data-r="720">720p</button><button type="button" data-r="1080" aria-pressed="true">1080p</button><button type="button" data-r="4k">4K</button></div>
+    <div class="${Segmented.wide} grid! grid-flow-col auto-cols-fr gap-2.5 border-0! bg-transparent! p-0! overflow-visible [&>button]:grid! [&>button]:place-items-center [&>button]:content-center [&>button]:gap-0.5 [&>button]:min-h-[76px] [&>button]:rounded-[14px]! [&>button]:border! [&>button]:border-border [&>button]:bg-surface-2 [&>button]:text-[15px] [&>button]:font-semibold [&>button]:text-foreground [&>button[aria-pressed=true]]:border-accent! [&>button[aria-pressed=true]]:bg-[color-mix(in_srgb,var(--accent)_14%,var(--surface-2))] [&>button]:after:text-[11.5px] [&>button]:after:font-medium [&>button]:after:text-muted [&>button]:after:block [&>button:disabled]:opacity-40 [&>button]:after:content-none! [&>button]:before:content-none! [&>button.crowned]:after:content-['Pro']! [&>button.crowned]:after:font-extrabold [&>button.crowned]:after:text-accent!" id="xres" role="group" aria-label="Quality"><button type="button" data-r="720">720p</button><button type="button" data-r="1080" aria-pressed="true">1080p</button><button type="button" data-r="4k">4K</button></div>
     <p class="xsh-l">Frame rate</p>
-    <div class="${Segmented.wide} grid! grid-flow-col auto-cols-fr gap-2.5 border-0! bg-transparent! p-0! overflow-visible [&>button]:grid! [&>button]:place-items-center [&>button]:content-center [&>button]:gap-0.5 [&>button]:min-h-[76px] [&>button]:rounded-[14px]! [&>button]:border! [&>button]:border-border [&>button]:bg-surface-2 [&>button]:text-[15px] [&>button]:font-semibold [&>button]:text-foreground [&>button[aria-pressed=true]]:border-accent! [&>button[aria-pressed=true]]:bg-[color-mix(in_srgb,var(--accent)_14%,var(--surface-2))] [&>button]:after:text-[11.5px] [&>button]:after:font-medium [&>button]:after:text-muted [&>button]:after:block [&>button:disabled]:opacity-40" id="xfps" role="group" aria-label="Frame rate"><button type="button" data-f="25">25 fps</button><button type="button" data-f="30" aria-pressed="true">30 fps</button><button type="button" data-f="60">60 fps</button></div>
-    <p class="xsh-size" id="xsize"></p>
+    <div class="${Segmented.wide} grid! grid-flow-col auto-cols-fr gap-2.5 border-0! bg-transparent! p-0! overflow-visible [&>button]:grid! [&>button]:place-items-center [&>button]:content-center [&>button]:gap-0.5 [&>button]:min-h-[76px] [&>button]:rounded-[14px]! [&>button]:border! [&>button]:border-border [&>button]:bg-surface-2 [&>button]:text-[15px] [&>button]:font-semibold [&>button]:text-foreground [&>button[aria-pressed=true]]:border-accent! [&>button[aria-pressed=true]]:bg-[color-mix(in_srgb,var(--accent)_14%,var(--surface-2))] [&>button]:after:text-[11.5px] [&>button]:after:font-medium [&>button]:after:text-muted [&>button]:after:block [&>button:disabled]:opacity-40 [&>button]:after:content-none! [&>button]:before:content-none! [&>button.crowned]:after:content-['Pro']! [&>button.crowned]:after:font-extrabold [&>button.crowned]:after:text-accent!" id="xfps" role="group" aria-label="Frame rate"><button type="button" data-f="25">25 fps</button><button type="button" data-f="30" aria-pressed="true">30 fps</button><button type="button" data-f="60">60 fps</button></div>
+    <p class="xsh-size hidden!" id="xsize"></p>
     <p class="xsh-size">File name: <b id="xfname"></b></p>
     <label class="xtog"><span class="xti">${I('<path d="M4 7h16M4 12h10M4 17h7"/><path d="M15 15l5 5M20 15l-5 5"/>')}</span><span class="xtt">Remove Watermark <a class="xpro" id="xwmpro" href="/pricing" title="Paid plans can remove the watermark">Pro</a></span><input type="checkbox" id="xwm" role="switch"><i aria-hidden="true"></i></label>
     <label class="xtog" id="xmyrow" hidden><span class="xti">${I('<rect x="3" y="4" width="18" height="16" rx="4"/><path d="M10 9.2v5.6l4.6-2.8z" fill="currentColor"/>')}</span><span class="xtt">Save to My Reels</span><input type="checkbox" id="xmy" role="switch" checked><i aria-hidden="true"></i></label>
     <label class="xtog" title="For adding the same song as Instagram's own sound (trending audio)"><span class="xti">${IC.music}</span><span class="xtt">Without the song <small>Add it in Instagram as its own sound</small></span><input type="checkbox" id="nosong" role="switch"><i aria-hidden="true"></i></label>
-    <button type="button" class="${Button.primaryLarge} max-lg:sticky max-lg:bottom-3 max-lg:z-10 max-lg:shadow-[0_10px_30px_-8px_rgba(0,0,0,.55)]" id="xgo">${IC.save}<span>Export to phone</span></button>
-    <button type="button" class="${Button.large}" id="xgocloud" hidden><span>Export &amp; save to My Reels</span></button>
+    <div class="grid gap-2 lg:grid-cols-2">
+    <button type="button" class="${Button.large} max-lg:hidden" id="xgodl"><span>Download</span></button>
+    <button type="button" class="${Button.primaryLarge} max-lg:sticky max-lg:bottom-3 max-lg:z-10 max-lg:shadow-[0_10px_30px_-8px_rgba(0,0,0,.55)] " id="xgo">${IC.save}<span class="lg:hidden">Export to phone</span><span class="max-lg:hidden" id="xgolbl">Export &amp; save to My Reels</span></button>
+    </div>
     <p class="xsh-note" id="xcloudnote" hidden></p>
   </div>
 </div>

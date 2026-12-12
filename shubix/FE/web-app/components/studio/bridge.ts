@@ -31,6 +31,8 @@ export function initBridge(root: HTMLElement): () => void {
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>("#" + id);
   const studio = () => (root as unknown as { __studio?: Studio }).__studio;
   let files = "", key = "", reading = false;
+  // the phone editor's ✕: the Reel as it was when a tool opened (its shots with their own looks, texts, layers, song parts)
+  let point: unknown = null;
 
   // the phone's sign-in on the API's requests (the page has no sign-in cookie)
   const send = window.fetch.bind(window);
@@ -117,6 +119,12 @@ export function initBridge(root: HTMLElement): () => void {
       if (!st || !button || button.hasAttribute("disabled")) return { ok: false, state: st?.state() ?? null };
       button.click();
       return { ok: true, state: st.state() };
+    },
+    async keepPoint() { const st = studio() as unknown as { snap?: () => unknown } | undefined; point = st?.snap?.() ?? null; return { ok: !!point }; },
+    async backToPoint() {
+      const st = studio() as unknown as ({ unsnap?: (x: unknown) => boolean } & Studio) | undefined, was = point; point = null;
+      const ok = !!(st && was && st.unsnap?.(was));
+      return { ok, state: st?.state() ?? null };
     },
     async redo() {
       const st = studio(), button = $("redo");

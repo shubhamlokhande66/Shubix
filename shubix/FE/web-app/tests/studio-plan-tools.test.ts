@@ -27,32 +27,18 @@ describe("the tool bar's plan tags", () => {
   });
   afterEach(() => { stop(); root.remove(); });
 
-  it("a free plan sees PRO on the Pro tools, and nothing on the others", () => {
+  // the editor is open and free (the owner, 2026-12-10): plans limit the export only, no tool is locked or tagged
+  it("no plan locks a tool", () => {
+    for (const p of ["free", "creator", "pro"]) {
+      plan(p);
+      for (const k of ["motion", "voice", "layers", "bg", "text"]) expect(tool(k).dataset.locked).toBe("false");
+    }
+  });
+  it("View as Free does not lock a tool either", () => {
     plan("free");
-    expect(tool("motion").dataset.locked).toBe("true");
-    expect(tool("motion").querySelector(".protag")!.textContent).toBe("PRO");
-    expect(tool("text").dataset.locked).toBe("false");
-    expect(tool("text").querySelector(".protag")).toBeNull();
-  });
-  it("the tag names the plan the administrator set", () => {
-    plan("free", false, { ...needMap(DEFAULT_LOCKS), "studio:voice": "creator" });
-    expect(tool("voice").querySelector(".protag")!.textContent).toBe("EDITOR"); // the creator plan is called Editor
-    plan("creator", false, { ...needMap(DEFAULT_LOCKS), "studio:voice": "creator" });
-    expect(tool("voice").dataset.locked).toBe("false");
-    expect(tool("motion").dataset.locked).toBe("true");
-  });
-  it("Pro and billing off open the tools", () => {
-    plan("pro");
-    expect(tool("bg").dataset.locked).toBe("false");
-    plan("free", true);
-    expect(tool("bg").dataset.locked).toBe("false");
-  });
-  it("the administrator has everything, and View as Free shows the free plan's tags", () => {
-    plan("free");
-    root.classList.add("admin", "planadmin"); // a real administrator (an admin key or email set up)
-    root.querySelector<HTMLButtonElement>("#tbasfree")!.click(); // turns View as Free on
-    expect(tool("layers").dataset.locked).toBe("true");
-    root.querySelector<HTMLButtonElement>("#tbasfree")!.click(); // and off
+    root.classList.add("admin", "planadmin");
+    root.querySelector<HTMLButtonElement>("#tbasfree")!.click();
     expect(tool("layers").dataset.locked).toBe("false");
+    root.querySelector<HTMLButtonElement>("#tbasfree")!.click();
   });
 });

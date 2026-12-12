@@ -23,7 +23,7 @@ const LABEL = ["", "Bad", "Not great", "Okay", "Good", "Loved it"];
 
 export function Stars({ value, size = 18 }: { value: number; size?: number }) {
   return (
-    <span className="inline-flex gap-0.5 text-gold" aria-label={`${value} of 5 stars`}>
+    <span className="inline-flex gap-0.5 text-accent" aria-label={`${value} of 5 stars`}>
       {[1, 2, 3, 4, 5].map((n) => <Star key={n} on={n <= value} size={size} />)}
     </span>
   );
@@ -123,7 +123,7 @@ export function ReviewPrompt() {
               </button>
             </div>
             <div className="flex flex-col items-center gap-1 py-1" role="radiogroup" aria-label="Your rating">
-              <div className="flex gap-1 text-gold">
+              <div className="flex gap-1 text-accent">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => { setRating(n); setError(""); }}
                     className={cn("grid h-11 w-11 place-items-center rounded-full transition-transform hover:scale-110", n <= rating ? "" : "text-muted")}>
@@ -139,7 +139,7 @@ export function ReviewPrompt() {
               <span className="font-normal text-muted">We may show it on our Home page with your first name.</span>
             </label>
             <label className="flex flex-col gap-1 text-[12.5px] font-bold">
-              What should we improve?
+              What should we make better?
               <TextArea value={improvement} onChange={(e) => setImprovement(e.target.value)} maxLength={1000} rows={3} placeholder="Anything that was slow, missing or confusing" />
               <span className="font-normal text-muted">Only our team reads this.</span>
             </label>

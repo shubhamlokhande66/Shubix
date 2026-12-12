@@ -249,11 +249,12 @@ export function initFlow(root: HTMLElement): () => void {
     if (sectionsOn && !desk && revealed) for (const id of ["s1", "s2"]) { setClass($(id), "folded", true); setAttr($(id).querySelector(".sh")!, "aria-expanded", "false"); }
     sectionsOn = desk;
     if (desk && openSec === null) { openSec = songDone ? "s2" : "s1"; songWas = songDone; }
-    if (desk && songDone && !songWas && !songTimer) songTimer = setTimeout(() => { songTimer = undefined; if (songDoneNow() && !songWas) { songWas = true; toClips(); } }, 700);   // (the beat check may start right after the song; a timer already waiting is not started again: apply() runs many times a second while clips are read, and each one put it off, so Music never folded: QA 2026-11-18)
+    // (the new Beat Sync screens, components/beat, class "bnew": they go on only on their own Next, or to the clips of a Reel opened again)
+    if (desk && songDone && !songWas && !songTimer && (!has("bnew") || step === "clips")) songTimer = setTimeout(() => { songTimer = undefined; if (songDoneNow() && !songWas) { songWas = true; toClips(); } }, 700);   // (the beat check may start right after the song; a timer already waiting is not started again: apply() runs many times a second while clips are read, and each one put it off, so Music never folded: QA 2026-11-18)
     if (!songDone) { clearTimeout(songTimer); songTimer = undefined; if (desk && songWas) openSec = "s1"; songWas = false; }
     // the clips done: they minimise too and the page goes on to Shubix Edit
     const clipsDone = clipsDoneNow();
-    if (desk && clipsDone && !clipsWas && !clipsTimer) { clipsTimer = setTimeout(() => { clipsTimer = undefined; if (clipsDoneNow() && !clipsWas) { clipsWas = true; if (songDoneNow()) openSection("fai"); else apply(); } }, 700); }
+    if (desk && clipsDone && !clipsWas && !clipsTimer && !has("bnew")) { clipsTimer = setTimeout(() => { clipsTimer = undefined; if (clipsDoneNow() && !clipsWas) { clipsWas = true; if (songDoneNow()) openSection("fai"); else apply(); } }, 700); }
     if (!clipsDone) { clearTimeout(clipsTimer); clipsTimer = undefined; if (desk && clipsWas) openSec = songDone ? "s2" : "s1"; clipsWas = false; }
     for (const id of ["s1", "s2"] as const) {
       const s = $(id), head = s.querySelector<HTMLElement>(".sh")!, num = head.firstElementChild as HTMLElement, fold = desk && openSec !== id, tick = desk && done(id) && (id !== "s1" || songDone);
@@ -301,7 +302,7 @@ export function initFlow(root: HTMLElement): () => void {
         a.className = "grid gap-0.5 rounded-2xl border border-line bg-surface-2 px-4 py-3 no-underline transition-[background-color,border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-accent hover:bg-accent/10 hover:shadow-[0_8px_24px_-12px_var(--accent)] focus-visible:border-accent focus-visible:bg-accent/10 focus-visible:outline-none";
         a.href = x.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.dataset.site = x.id;
         head.className = "flex items-center gap-2 font-semibold text-ink"; name.textContent = x.name;
-        tag.className = "rounded-full px-2 py-0.5 text-[11px] " + (x.free ? "bg-accent/15 text-accent" : "bg-line text-muted");
+        tag.className = "rounded-[8px] px-2 py-0.5 text-[11px] " + (x.free ? "bg-accent/15 text-accent" : "bg-line text-muted");
         tag.textContent = x.free ? "Free to use" : "Trending";
         note.className = "text-[12.5px] leading-snug text-muted"; note.textContent = x.note;
         head.append(name, tag); a.append(head); if (x.note) a.append(note);
@@ -411,6 +412,8 @@ export function initFlow(root: HTMLElement): () => void {
     setText($("fptitle"), { intro: "", choose: copy && !own ? "Music" : "Add your song", adjust: "Adjust Music", clips: has("photomode") ? "Add Your Photos" : "Add Your Clips", analyse: "" }[step]);
     place(true);
     sections(on);
+    // the new Beat Sync screens read the open section (components/beat/studioSnapshot.ts)
+    if (openSec && root.dataset.fsec !== openSec) root.dataset.fsec = openSec;
     // the header's steps: Music · Clips · AI Edit · Preview & Export
     const cur = !songDoneNow() ? 1 : !clipsDoneNow() ? 2 : 3;
     const mob = { intro: 1, choose: 1, adjust: 1, clips: 2, analyse: 3 }[step];
@@ -678,7 +681,7 @@ export function initFlow(root: HTMLElement): () => void {
   const exporting = (p: number) => {
     const pc = Math.round(Math.max(0, Math.min(1, p)) * 100);
     setText($("fexppct"), pc + "%");
-    $("fexpring").style.strokeDashoffset = String(326.7 * (1 - pc / 100));
+    $("fexpring").style.setProperty("--p", String(pc));
     root.querySelectorAll<HTMLElement>("#fexplist li").forEach((li) => { const at = +li.dataset.at!; setClass(li, "ok", p >= at); setClass(li, "now", p < at && p >= at - 0.35); });
   };
   const showDone = (title?: string) => {
@@ -694,6 +697,9 @@ export function initFlow(root: HTMLElement): () => void {
       $("fdone").hidden = true;
       $<HTMLVideoElement>("fdvideo").pause();
       if ($("postcap").parentElement === $("fdcap")) capHome.box.insertBefore($("postcap"), capHome.next);
+    } else if (what === "again") {
+      // Make another Reel: the editor's own Leave (it asks first; this Reel stays a draft in My Reels)
+      done10("close"); window.dispatchEvent(new Event("edx-leave"));
     } else if (what === "download" || !share.onclick) dl.click(); // no share sheet here (a computer): the file is saved
     else share.click(); // the phone's share sheet: Instagram, WhatsApp, "Save Video" to Photos
   };
@@ -724,12 +730,15 @@ export function initFlow(root: HTMLElement): () => void {
   root.addEventListener("studio-task", (e) => {
     const d = (e as CustomEvent<TaskEvent>).detail;
     if (d.id === "export" && d.state === "start") $("featbox").hidden = true;
-    if (d.id === "export" && d.state === "done") { featReset(); if (phone()) $("fdone").append($("featbox")); }
+    if (d.id === "export" && d.state === "done") { featReset(); if (phone()) $("fdbody").append($("featbox")); }
   }, sig);
   root.addEventListener("studio-task", (e) => {
     const d = (e as CustomEvent<TaskEvent>).detail;
     if (d.id !== "export" || !phone()) return;
-    if (d.state === "start") { $("fdone").hidden = true; exporting(0); $("fexp").hidden = false; setText($("fexpcancel"), "Cancel export"); }
+    if (d.state === "start") { $("fdone").hidden = true; exporting(0); $("fexp").hidden = false; setText($("fexpcancel"), "Cancel export");
+      // as the board: what is being made (quality · frame rate · length)
+      const q = root.querySelector<HTMLElement>('#xres [aria-pressed="true"]')?.dataset.r, f = root.querySelector<HTMLElement>('#xfps [aria-pressed="true"]')?.dataset.f, dur = (root as unknown as { __studio?: { dur?: number } }).__studio?.dur ?? 0;
+      setText($("fexpinfo"), q && f ? `${q === "4k" ? "4K" : q + "p"} · ${f} fps · ${Math.floor(dur / 60)}:${String(Math.round(dur % 60)).padStart(2, "0")}` : ""); }
     else if (d.state === "progress") exporting(d.p ?? 0);
     else { $("fexp").hidden = true; if (d.state === "done") showDone(d.title); }
   }, sig);

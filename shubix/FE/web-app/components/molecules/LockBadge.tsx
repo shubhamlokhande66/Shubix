@@ -22,7 +22,7 @@ export function LockBadge({ card = false }: { card?: boolean }) {
       </span>
     );
   return (
-    <span title={text("plan.lockHint")} className={cn("inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[10px] font-extrabold uppercase leading-none tracking-[0.08em]", GOLD)} style={{ ...FILL, color: INK }}>
+    <span title={text("plan.lockHint")} className={cn("inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] px-2.5 text-[10px] font-extrabold uppercase leading-none tracking-[0.08em]", GOLD)} style={{ ...FILL, color: INK }}>
       <Icon name="crown" size={12} stroke={2.4} color={INK} />
       {lockTag}
     </span>

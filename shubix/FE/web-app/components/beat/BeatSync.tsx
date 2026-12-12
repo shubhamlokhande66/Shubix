@@ -1,0 +1,467 @@
+"use client";
+/** Beat Sync, the new design (the Beat Sync canvas, approved 2026-12-09): Start, Your song and Your clips, one set of
+ * components for phones and computers (the layout changes at 1024 px, nothing else). It draws over the studio's own
+ * Create flow (components/studio/flow.ts), which keeps doing the work: sign-in, the browser's Back, the song and clip
+ * reading, Make. Every button here presses the studio's own control, and the studio's live parts (the clip cards with
+ * their drag and remove, the song's waveform, the recent songs) are moved into this page as they are, so nothing is
+ * done twice and nothing is slower. Words: Shared/core/src/lib/beat-sync.ts (the Android app draws the same).
+ * They are the only Beat Sync screens: the old switch (?beat=old) is deleted. */
+import { toast } from "@/lib/toast";
+import { confirmAction } from "@/components/molecules/ConfirmDialog";
+import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { BEAT_MESSAGES, BEAT_STEPS, CHAT_SUGGESTIONS, MAKING_STEPS, MAKING_TIPS, STEP_NAMES, chatLine, clock, makeButton, makeLine, makingLeft, makingPercent, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
+import { createStudioStore, type StudioSnapshot } from "./studioSnapshot";
+import * as X from "./bx";
+
+/** press one of the studio's own controls (a button the flow turned off is turned on for this press, as flow.ts does) */
+function press(root: HTMLElement, selector: string) {
+  const el = root.querySelector<HTMLElement>(selector);
+  if (!el) return;
+  if (el instanceof HTMLButtonElement && el.disabled) el.disabled = false;
+  el.click();
+}
+
+/** puts one of the studio's live parts here while this is on screen, and back where it was after */
+function Live({ root, id, className }: { root: HTMLElement; id: string; className?: string }) {
+  "use memo";
+  const slot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = root.querySelector<HTMLElement>("#" + id), box = slot.current;
+    if (!el || !box) return;
+    const home = el.parentNode, after = el.nextSibling;
+    box.appendChild(el);
+    window.dispatchEvent(new Event("resize"));   // the waveform redraws for its new width
+    return () => { if (home?.isConnected) home.insertBefore(el, after && after.parentNode === home ? after : null); };
+  }, [root, id]);
+  return <div ref={slot} className={className} />;
+}
+
+const Ic = {
+  music: <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>,
+  back: <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>,
+  play: <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>,
+};
+
+function Beats({ n = 8, h = 24, className = "" }: { n?: number; h?: number; className?: string }) {
+  return <span className={X.BEATS + " " + className} style={{ height: h }} aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} className={X.BEAT(i + 1)} />)}</span>;
+}
+
+function Steps({ at }: { at: number }) {
+  return (
+    <ol className={X.STEPS} aria-label="Steps">
+      {BEAT_STEPS.map((s, i) => { const st = i < at ? "ok" : i === at ? "on" : ""; return <li key={s} className={X.STEP(st)} aria-current={i === at ? "step" : undefined}><b className={X.STEP_N(st)}>{i < at ? "✓" : i + 1}</b><span>{STEP_NAMES[s]}</span></li>; })}
+    </ol>
+  );
+}
+
+function AiStrip({ title, sub, chat }: { title: string; sub: string; chat?: () => void }) {
+  return (
+    <div className={X.AI}>
+      <span className={X.AI_ICON} aria-hidden="true">✦</span>
+      <div className={X.AI_TEXT}><b className={X.AI_B}>{title}</b><small className={X.AI_SMALL}>{sub}</small></div>
+      {chat && <button type="button" className={X.AI_CHAT} onClick={chat}>✦ Chat</button>}
+    </div>
+  );
+}
+
+type ChatPlace = "song" | "clips";
+type ChatProps = { root: HTMLElement; s: StudioSnapshot; place: ChatPlace; close: () => void; act?: ReactNode };
+
+/** Chat with Shubix AI (the design's sheet on phones, the right-hand panel on computers). The talking is the studio's own
+ * Ask Shubix box (engine.ts askBar: the same AI, its credits, its voice typing), moved in here while the chat is open, so
+ * what is said here is used when the Reel is made, as before. Each message costs credits (the server's chat price). */
+function Chat({ root, s, place, close, act }: ChatProps) {
+  "use memo";
+  // the ideas sit just above the typing box (boards Desk-2/3, Phone-2): a spot inside the studio's own chat box for them
+  const [chipsAt, setChipsAt] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const field = root.querySelector("#askbody .askfield"); if (!field) return;
+    const d = document.createElement("div"); field.before(d); setChipsAt(d);
+    return () => { d.remove(); setChipsAt(null); };
+  }, [root]);
+  useLayoutEffect(() => {
+    const bar = root.querySelector("#askbar"), y = scrollY;
+    if (bar && !bar.classList.contains("open")) press(root, "#asktoggle");   // opens the box with its messages in it
+    const keep = setTimeout(() => scrollTo({ top: y, behavior: "instant" }), 120);   // (the box scrolls itself into view: here it is already)
+    const inp = root.querySelector<HTMLInputElement>("#askin"), was = inp?.placeholder ?? "";
+    if (inp) inp.placeholder = "Tell Shubix AI…";
+    const t = setTimeout(() => inp?.focus({ preventScroll: true }), 80);
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    addEventListener("keydown", key);
+    return () => { clearTimeout(t); clearTimeout(keep); removeEventListener("keydown", key); if (inp) inp.placeholder = was; };
+  }, [root, close, place]);
+  const say = (text: string) => {
+    const inp = root.querySelector<HTMLInputElement>("#askin"), form = root.querySelector<HTMLFormElement>("#askbar");
+    if (!inp || !form) return;
+    inp.value = text; form.requestSubmit();
+  };
+  const cost = s.ai.chat;
+  return (
+    <>
+      <div className={X.SCRIM} onClick={close} aria-hidden="true" />
+      <section className={X.CHAT} role="dialog" aria-label="Chat with Shubix AI">
+        <span className={X.GRAB} aria-hidden="true" />
+        <div className={X.CHAT_HD}>
+          <button type="button" className={X.X} onClick={close} aria-label="Close">✕</button>
+          <b className={X.CHAT_HD_B}>✦ Chat with Shubix AI</b>
+          {s.ai.balance !== null ? <span className={X.CREDITS}>{plural(s.ai.balance, "credit")}</span> : <span className={X.X0} />}
+        </div>
+        <p className={X.CHAT_HI}><span className={X.CHAT_AV} aria-hidden="true">✦</span><span className={X.CHAT_HI_TEXT}>{place === "song" && s.song !== "ready" ? "Hi, I'm Shubix AI. Tell me the feel you want for your Reel, then add your song: I find its beats and the best part." : place === "song" ? "Hi, I'm Shubix AI. Want a different part of the song, or a feel for the Reel? Tell me." : "Hi, I'm Shubix AI. Tell me how your Reel should feel and I'll make it that way."}</span></p>
+        <Live root={root} id="askbar" className={X.ASK} />
+        {chipsAt && createPortal(<div className={X.CHAT_CHIPS}>{CHAT_SUGGESTIONS[place === "song" && s.song !== "ready" ? "clips" : place].map((c) => <button key={c} type="button" className={X.CHIP(false, "h-8 flex-none whitespace-nowrap")} onClick={() => say(c)}>{c}</button>)}</div>, chipsAt)}
+        <p className={X.UNDER}>{cost ? chatLine({ perMessage: cost, balance: s.ai.balance ?? 0 }, place) : place === "song" ? "Shubix AI remembers this chat on Your clips and while making." : "Your words are used when Shubix AI makes the Reel."}</p>
+        {act && <div className="grid flex-none gap-1.5 max-lg:hidden">{act}</div>}
+      </section>
+    </>
+  );
+}
+
+function Screen({ title, heading, onBack, back, step, credits, side, foot, chat, children }: { title: string; heading?: string; onBack: () => void; back?: string; step: number | null; credits?: number | null; side?: ReactNode; foot?: ReactNode; chat?: ReactNode; children: ReactNode }) {
+  return (
+    <section className={X.SCREEN}>
+      <header className={X.TOP}>
+        <button type="button" className={X.BACK} onClick={onBack} aria-label={back ? "Cancel" : "Back"}>{back ?? Ic.back}</button>
+        {/* a phone: the screen's own name on top (boards BS-Phone), a computer: Beat Reel and the steps */}
+        <b className={X.TITLE}>{heading ? <><span className="lg:hidden">{heading}</span><span className="max-lg:hidden">{title}</span></> : title}</b>
+        <span className={X.GROW} />
+        {step !== null && <Steps at={step} />}
+        <span className={X.GROW} />
+        {credits != null && <span className={X.BADGE}>{plural(credits, "credit")}</span>}
+      </header>
+      <div className={X.BODY}>
+        <div className={X.MAIN}>{step !== null && heading && <div className={X.DOTS} aria-hidden="true">{BEAT_STEPS.map((k, i) => <i key={k} className={X.DOT(i <= step)} />)}</div>}{children}</div>
+        {side && <aside className={X.SIDE + (chat ? " hidden!" : "")}>{side}</aside>}
+        {chat}
+      </div>
+      {foot && <footer className={X.FOOT}>{foot}</footer>}
+    </section>
+  );
+}
+
+function StartScreen({ root, credits }: { root: HTMLElement; credits: number | null }) {
+  const start = () => press(root, "#fintro [data-fnext], [data-fnext]");
+  return (
+    // a phone: Let's start at the bottom (board BS-Phone 1); a computer: under the list (BS-Desk 1)
+    <Screen title="Beat Reel" onBack={() => press(root, "#fback")} step={null} credits={credits}
+      foot={<button type="button" className={X.BTN("gold", "lg")} onClick={start}>Let&apos;s start</button>}>
+      <div className={X.START}>
+        <div className={X.HERO} aria-hidden="true">
+          <div className={X.SIDE_REEL(false)}><i className={X.SCENE.s1} /></div>
+          <div className={X.SIDE_REEL(true)}><i className={X.SCENE.s3} /></div>
+          <div className={X.RING}><div className={X.RING_REEL}><i className={X.SCENE.s2} /><span className={X.PERSON} /></div></div>
+        </div>
+        <div className={X.START_T}>
+          <Beats n={10} h={26} className="max-lg:justify-self-center" />
+          <h1 className={X.START_H1}>Your clips,<br /><span className={X.GOLD}>cut on the beat</span></h1>
+          <ul className={X.CHECKS}>{["Add your own song", "Add your videos or photos", "Shubix edits on the beat", "Preview, make changes and export"].map((t) => <li key={t} className={X.CHECK}><span className={X.CHECK_MARK}>✓</span>{t}</li>)}</ul>
+          <button type="button" className={X.BTN("gold", "lg") + " lg:w-[240px]! max-lg:hidden!"} onClick={start}>Let&apos;s start</button>
+        </div>
+      </div>
+    </Screen>
+  );
+}
+
+type Part = { play(): void; readonly on: boolean; readonly at: number | null; nudge(d: number): void; peaks(n: number): number[] };
+const partOf = (root: HTMLElement) => (root as unknown as { __studio?: { part?: Part } }).__studio?.part;
+
+/** The song's waveform as the design draws it: gold bars from the song's own sound, the chosen part in a gold window
+ * (dashed while Auto picks it) with its handle, the drop marked, a line where it is playing. The studio's own waveform
+ * lies over it, unseen, so a tap plays and a drag moves the part exactly as before. */
+function SongWave({ root, s, playing, poke }: { root: HTMLElement; s: StudioSnapshot; playing: boolean; poke: () => void }) {
+  "use memo";
+  const cv = useRef<HTMLCanvasElement>(null), line = useRef<HTMLElement>(null);
+  const a = s.whole ? s.partStart / s.whole : 0, w = s.whole ? Math.min(1 - a, (s.partLen || s.whole) / s.whole) : 1;
+  useEffect(() => {
+    const c = cv.current;
+    if (!c) return;
+    const draw = () => {
+      const r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      if (!r.width) return;
+      c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+      const g = c.getContext("2d"); if (!g) return;
+      const gold = getComputedStyle(c).color, n = Math.floor(r.width / 5), pk = partOf(root)?.peaks(n) ?? [];
+      g.clearRect(0, 0, c.width, c.height);
+      for (let i = 0; i < n; i++) {
+        const v = pk[i] ?? 0.3, h = Math.max(0.1, v) * r.height * 0.92, x = i * 5, inPart = i / n >= a && i / n <= a + w;
+        g.globalAlpha = inPart ? 1 : 0.45; g.fillStyle = gold;
+        g.fillRect(x * dpr, ((r.height - h) / 2) * dpr, 2 * dpr, h * dpr);
+      }
+    };
+    draw();
+    const ro = new ResizeObserver(draw); ro.observe(c);
+    return () => ro.disconnect();
+  }, [root, a, w, s.songName, s.whole]);
+  // the line where the part is playing
+  useEffect(() => {
+    if (!playing) return;
+    let f = 0;
+    const tick = () => { const t = partOf(root)?.at, el = line.current; if (el && t != null && s.whole) { el.style.left = `${(t / s.whole) * 100}%`; el.hidden = false; } f = requestAnimationFrame(tick); };
+    f = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(f); if (line.current) line.current.hidden = true; };
+  }, [playing, root, s.whole]);
+  return (
+    <div className={X.WV} onPointerUp={() => { poke(); setTimeout(poke, 400); }}>
+      <canvas ref={cv} className={X.WAVE_CANVAS} aria-hidden="true" />
+      <span className={X.WIN(s.auto)} style={{ left: `${a * 100}%`, width: `${w * 100}%` }} aria-hidden="true"><i className={X.HANDLE} /></span>
+      <i ref={line} className={X.PLAYHEAD} hidden aria-hidden="true" />
+      {s.drop != null && s.whole > 0 && <span className={X.DROP} style={{ left: `${(s.drop / s.whole) * 100}%` }}>DROP</span>}
+      <Live root={root} id="mwave" className={X.WAVE_LIVE} />
+    </div>
+  );
+}
+
+function SongScreen({ root, s, chat, setChat, poke }: { root: HTMLElement; s: StudioSnapshot; chat: boolean; setChat: (p: ChatPlace | null) => void; poke: () => void }) {
+  "use memo";
+  const ready = s.song === "ready";
+  // the song from a video (board Desk-1 screen 3): its own words while its sound is taken
+  const [fromVideo, setFromVideo] = useState(false);
+  useEffect(() => { if (s.song === "none" && fromVideo) { const t = setTimeout(() => setFromVideo(false), 4000); return () => clearTimeout(t); } }, [s.song, fromVideo]);
+  // Play this part: the studio plays it (engine playPart); its state is read while it may be playing
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => { if (!partOf(root)?.on) setPlaying(false); }, 250);
+    return () => clearInterval(t);
+  }, [playing, root]);
+  const play = () => { const p = partOf(root); if (!p) return; p.play(); setPlaying(p.on); };
+  const nudge = (d: number) => { partOf(root)?.nudge(d); poke(); };
+  const pickLen = (l: string) => press(root, `#slen [data-l="${l}"]`);
+  const setCustom = (v: number) => { const inp = root.querySelector<HTMLInputElement>("#slenc"); if (!inp) return; inp.disabled = false; inp.value = String(v); inp.dispatchEvent(new Event("change", { bubbles: true })); poke(); };
+  const dropIn = s.drop != null && s.partLen > 0 && s.drop >= s.partStart && s.drop <= s.partStart + s.partLen;
+  const back = s.clips.total > 0;   // back on the song after adding clips (board Desk-6)
+  const next = <button type="button" className={X.BTN(ready ? "gold" : "off", "lg")} disabled={!ready} onClick={() => press(root, "#fchnext")}>{back ? "Back to your clips" : "Next: your clips"}</button>;
+  const nudgeOff = s.partLen <= 0 || s.partLen >= s.whole;
+  return (
+    <Screen title="Beat Reel" heading="Your song" onBack={() => press(root, "#fback")} step={0} credits={s.ai.balance}
+      side={<><p className={X.EYEBROW}>{ready ? "Reel length" : "Next"}</p><p className={X.MUTED}>{ready ? (s.auto ? "✦ Auto is on: the song plays as long as your clips." : "Auto is off: pick how long the Reel is.") : "Add a song first. Shubix finds its beats and picks the best part."}</p>
+        {!chat && <div className="mt-3"><AiStrip title="Chat with Shubix AI" sub={ready ? "Ask for another part of the song, or a feel for the Reel" : "Say how you want your Reel: the feel, the pace, the moments"} chat={() => setChat("song")} /></div>}<span className={X.GROW} /><div className={X.SIDEBTN}>{next}</div></>}
+      foot={next} chat={chat && <Chat root={root} s={s} place="song" close={() => setChat(null)} act={next} />}>
+      <h2 className={X.H}>Your song</h2>
+      {!chat && <button type="button" className={X.AIFAB + " lg:hidden!"} onClick={() => setChat("song")}>✦ Chat with Shubix AI</button>}
+      {!ready ? (
+        <>
+          <button type="button" className={X.ADD(s.song === "reading")} onClick={() => press(root, "#mpick")} aria-busy={s.song === "reading"}>
+            <span className={X.ADDIC}>{Ic.music}</span>
+            <b className={X.ADD_B}>{s.song === "reading" ? (fromVideo ? "✦ Taking the song from your video…" : "Reading the song…") : "Add your song"}</b>
+            <small className={X.ADD_SMALL}>{s.song === "reading" && fromVideo ? "Only the sound is used. The video is not added to your clips. When it is done, Shubix finds its beats and the best part, like any song." : "An MP3, M4A or WAV song file."}</small>
+            <span className={X.TAG}>✦ Shubix AI finds its beats and the best part</span>
+          </button>
+          {s.song === "reading" && fromVideo && <p className={X.MUTED_SM + " text-center"}>The song is ready in a moment.</p>}
+          <button type="button" className={X.ROW} onClick={() => { setFromVideo(true); press(root, "#mpick"); }}>
+            <span className={X.VID} aria-hidden="true">{Ic.play}</span>
+            <span className={X.ROW_TEXT}><b>Use the song from a video</b><small className={X.ROW_SMALL}>A Reel you saved, a WhatsApp video: only its sound is used</small></span><span aria-hidden="true">›</span>
+          </button>
+          <Live root={root} id="recent" className={X.RECENT} />
+          <p className={X.MUTED + " text-center"}>No song? <button type="button" className={X.LINK} onClick={() => press(root, "#mget")}>Get songs</button></p>
+          {!chat && <span className="block h-12 lg:hidden" aria-hidden="true" />}{/* (room under it: the Chat button stood over Get songs) */}
+        </>
+      ) : (
+        <div className={X.SONG}>
+          <div className={X.SONG_HD}><span className={X.DISC} aria-hidden="true" /><div className={X.SONG_HD_TEXT}><b className={X.SONG_HD_B}>{s.songName}</b><small className={X.SONG_HD_SMALL}>{[s.bpm && `${s.bpm} BPM`, s.songLength].filter(Boolean).join(" · ")}</small></div><button type="button" className={X.LINK} onClick={() => press(root, "#mpick")}>Change</button></div>
+          {s.auto && s.clips.seconds > 0 ? (
+            // back after adding clips (board Desk-6): Auto fitted the song to them
+            <AiStrip title="Shubix AI fitted the song to your clips" sub={`Your clips are ${Math.round(s.partLen)} s, so the song plays ${Math.round(s.partLen)} s${dropIn ? ", with the drop inside" : ""}. Add clips and it follows.`} />
+          ) : <AiStrip title="Shubix AI picked the best part" sub={[s.bpm && `${s.bpm} BPM`, s.beats && `${s.beats} beats`, dropIn ? `the drop at ${clock(s.drop!)} goes on your best moment` : `from ${clock(s.partStart)}`].filter(Boolean).join(" · ")} />}
+          <SongWave root={root} s={s} playing={playing} poke={poke} />
+          <div className={X.TM}>
+            <div className={X.TBOX}><small className={X.TBOX_SMALL}>Start</small><div className={X.TBOX_ROW}><button type="button" className={X.TBOX_BTN} onClick={() => nudge(-1)} aria-label="Start 1 second earlier" disabled={nudgeOff}>−</button><b className={X.TBOX_B}>{clock(s.partStart)}</b><button type="button" className={X.TBOX_BTN} onClick={() => nudge(1)} aria-label="Start 1 second later" disabled={nudgeOff}>+</button></div></div>
+            <div className={X.TBOX}><small className={X.TBOX_SMALL}>End</small><div className={X.TBOX_ROW}>{s.auto ? <b className={X.TBOX_B + " " + X.GOLD}>Auto</b> : <b className={X.TBOX_B}>{clock(s.partStart + s.partLen)}</b>}</div></div>
+          </div>
+          <div className={X.PLAYROW}>
+            <button type="button" className={X.BTN("gold", "sm")} onClick={play} aria-pressed={playing}>{playing ? "❚❚ Pause" : "▶ Play this part"}</button>
+            <b className={X.PLAYROW_B + (s.auto ? " " + X.GOLD : "")}>{s.auto ? "Auto" : clock(s.partLen)}</b>
+          </div>
+          <div className={X.AUTOROW}>
+            <div className={X.AUTOROW_TEXT}><b>✦ Auto</b><small className={X.AUTOROW_SMALL}>{s.auto ? "The song is as long as your clips" : "Pick a length below"}</small></div>
+            <button type="button" role="switch" aria-checked={s.auto} className={X.SWITCH(s.auto)} onClick={() => press(root, "#fitclips")} aria-label="Auto: the song as long as the clips" />
+          </div>
+          <div className={X.LENS(s.auto)} role="group" aria-label="Reel length">
+            {[["15", "15 s"], ["30", "30 s"], ["60", "1 min"], ["c", "Custom"]].map(([l, t]) => { const on = !s.auto && s.len === l; return <button key={l} type="button" disabled={s.auto} aria-pressed={on} className={X.LEN(on)} onClick={() => pickLen(l)}>{t}</button>; })}
+          </div>
+          {!s.auto && s.len === "c" && <label className={X.CUSTOM}>Length <input type="number" inputMode="numeric" min={5} max={180} step={1} className={X.CUSTOM_IN} defaultValue={s.custom} onChange={(e) => { const v = +e.currentTarget.value; if (v >= 5 && v <= 180) setCustom(v); }} /> seconds</label>}
+          <p className={X.MUTED_SM}>{s.auto ? (back ? "Add or remove clips and the song follows. Drag End to set it yourself (Auto turns off)." : "Switch Auto off to pick 15 s, 30 s, 1 min or your own length.") : "Drag on the waveform to choose the part yourself."}</p>
+        </div>
+      )}
+    </Screen>
+  );
+}
+
+/** files dropped on the clips box: given to the studio's own picker (#vfile), as if browsed; only what its tab takes */
+function dropFiles(root: HTMLElement, files: File[]) {
+  const input = root.querySelector<HTMLInputElement>("#vfile"); if (!input || !files.length) return;
+  const takes = (f: File) => input.accept.split(",").some((a) => { a = a.trim().toLowerCase(); return a.endsWith("/*") ? f.type.startsWith(a.slice(0, -1)) : a.startsWith(".") ? f.name.toLowerCase().endsWith(a) : f.type === a; });
+  const ok = files.filter(takes); if (!ok.length) return;
+  const dt = new DataTransfer(); ok.forEach((f) => dt.items.add(f)); input.files = dt.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElement; s: StudioSnapshot; how: MakeHow; setHow: (h: MakeHow) => void; chat: boolean; setChat: (p: ChatPlace | null) => void }) {
+  const has = s.clips.total > 0;
+  const [drag, setDrag] = useState(0);
+  const tab = s.media;   // (the studio's own tab: Photos makes it a Photo Reel, the same screens)
+  const pickTab = (t: typeof tab) => { if (t !== tab) press(root, `#ftabs [data-ft="${t}"]`); };
+  const what = tab === "photos" ? { add: "Add your photos", more: "+ Add more" } : tab === "mix" ? { add: "Add your videos and photos", more: "+ Add more" } : { add: "Add your videos", more: "+ Add more" };
+  const cost = s.ai.cost, balance = s.ai.balance ?? 0;
+  const make = <button type="button" className={X.BTN(has ? "gold" : "off", "lg")} disabled={!has} onClick={() => { root.dataset.how = how; press(root, "#fgen"); }}>{has ? makeButton(how) : "Make my Reel"}</button>;
+  const under = <p className={X.UNDER}>{!has ? "Add your clips first" : how === "ai" && !cost ? "In your plan · a failed Reel costs nothing" : makeLine(how, cost, balance)}</p>;
+  const ai = has
+    ? <AiStrip title={s.clips.reading ? "Shubix AI is reading your clips" : "Shubix AI read your clips"} sub={s.clips.reading ? `Best moments found in ${s.clips.ready} of ${s.clips.total}` : `Best moments found in ${s.clips.ready === s.clips.total ? "all " : `${s.clips.ready} of `}${plural(s.clips.total, "clip")}`} chat={() => setChat("clips")} />
+    : <AiStrip title="Shubix AI reads every clip" sub="It finds the best moments as soon as you add them. 5 or more clips works well." />;
+  // Your Reel: the clips' order and Shubix's opening words (the studio's own #seq and #htext, pressed from here);
+  // in the computer's side panel a box, on a phone one plain row (board BS-Phone 2)
+  const reelBox = (row: boolean) => (
+    <div className={X.REELBOX(row)}>
+      <div className={X.OPTROW(row, false)}><b className={X.OPTROW_B(row)}><span className="max-lg:hidden">Clip order</span><span className="lg:hidden">Order</span></b>{!row && <span className={X.GROW} />}{(["order", "mix"] as const).map((q) => <button key={q} type="button" aria-pressed={s.order === q} className={X.CHIP(s.order === q, "h-[30px]")} onClick={() => press(root, `#seq [data-q="${q}"]`)}>{q === "order" ? "In my order" : "Mix"}</button>)}</div>
+      <div className={X.OPTROW(row, true)}><b className={X.OPTROW_B(row)}>Opening text</b>{!row && <span className={X.GROW} />}<button type="button" role="switch" aria-checked={s.hook} aria-label="Opening text" className={X.SWITCH(s.hook)} onClick={() => press(root, `#htext [data-h="${s.hook ? "none" : "auto"}"]`)} /></div>
+    </div>
+  );
+  const howBox = (side: boolean) => (
+    <div className={X.HOW(side)} role="radiogroup" aria-label="How to make it">
+      <button type="button" role="radio" aria-checked={how === "ai"} className={X.HOW_BTN(how === "ai")} onClick={() => setHow("ai")}><span><b className={X.HOW_B}><span className={X.GOLD}>✦</span> Shubix AI <em className={X.HOW_EM(false)}>{cost ? plural(cost, "credit") : "In your plan"}</em></b><small className={X.HOW_SMALL}>Best moments, beat transitions, captions, colour</small></span></button>
+      <button type="button" role="radio" aria-checked={how === "free"} className={X.HOW_BTN(how === "free")} onClick={() => setHow("free")}><span><b className={X.HOW_B}>Free edit <em className={X.HOW_EM(true)}>Free</em></b><small className={X.HOW_SMALL}>A quick cut on the beat, now</small></span></button>
+    </div>
+  );
+  return (
+    <Screen title="Beat Reel" heading="Add your clips" onBack={() => press(root, "#fback")} step={1} credits={s.ai.balance}
+      side={<><p className={X.EYEBROW}>Your Reel</p>{has && reelBox(false)}{ai}{has && <><p className={X.EYEBROW}>How to make it</p>{howBox(true)}</>}<span className={X.GROW} /><div className={X.SIDEBTN}>{make}{under}</div></>}
+      foot={<>{make}{under}</>} chat={chat && <Chat root={root} s={s} place="clips" close={() => setChat(null)} act={<>{make}{under}</>} />}>
+      <h2 className={X.H}>Add your clips</h2>
+      <button type="button" className={X.SONGBAR} onClick={() => press(root, "#fback")}>
+        <Beats n={5} h={20} /><span className={X.SONGBAR_TEXT}><b>{s.songName || "Your song"}{s.song === "ready" ? ` · from ${clock(s.partStart)}` : ""}</b><small className={X.SONGBAR_SMALL}>{s.auto ? <><b className={X.GOLD}>✦ Auto</b> · as long as your clips</> : `${clock(s.partLen)} of the song`}</small></span><span className={X.CHANGE}><span className="max-lg:hidden">Change </span>›</span>
+      </button>
+      <div className={X.TABS} role="group" aria-label="Videos, photos or both">
+        {(["videos", "photos", "mix"] as const).map((t) => <button key={t} type="button" aria-pressed={tab === t} className={X.TAB(tab === t)} onClick={() => pickTab(t)}>{t === "mix" ? "Mix" : t[0].toUpperCase() + t.slice(1)}</button>)}
+      </div>
+      {/* drag videos in from the computer (board Desk-2/3): the box lights up, then they go to the studio's own picker */}
+      <div className={X.CLIPS(has) + (drag ? " outline-2 outline-dashed outline-accent bg-accent/[0.06]" : "")}
+        onDragOver={(e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag(e.dataTransfer.items.length || 1); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(0); }}
+        onDrop={(e) => { e.preventDefault(); setDrag(0); dropFiles(root, [...e.dataTransfer.files]); }}>
+        {drag > 0 && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-[inherit] bg-black/55 text-[17px] font-extrabold text-accent">Drop to add {plural(drag, tab === "photos" ? "photo" : "video")}</div>}
+        <Live root={root} id="clips" className={X.CLIP_CARDS} />
+        <button type="button" className={X.ADDCLIP(has)} onClick={() => press(root, "#addv")}>
+          {has ? what.more : <><span className={X.ADDIC}>+</span><b className={X.ADD_B}>{what.add}</b><small className={X.ADD_SMALL}><span className="max-lg:hidden">Drag your {tab === "photos" ? "photos" : "videos"} here or browse your computer. </span>Pick them in the order they should play.</small><span className={X.TAG}>{tab === "photos" ? "✦ Shubix AI moves each photo on the beat" : "✦ Shubix AI finds the best moment in each"}</span></>}
+        </button>
+      </div>
+      {has && s.clips.total > 1 && <p className={X.MUTED_SM}>{s.clips.ready} of {s.clips.total} read{s.partLen > 0 ? ` · Reel of about ${Math.round(s.partLen)} s` : ""}{s.clips.bad ? ` · ${s.clips.bad} can't read` : ""}</p>}
+      <div className={X.PHONE}>{ai}</div>
+      {has && <div className={X.PHONE + " " + X.OPTS}>{reelBox(true)}{howBox(false)}</div>}
+    </Screen>
+  );
+}
+
+/** Making your Reel (step 3): the studio's own work, shown as the design draws it. Its buttons are the studio popup's own
+ * (tasks.ts: Stop = Cancel, nothing is lost; Retry when Shubix AI stalls), pressed from here. */
+function MakingScreen({ root, s, how }: { root: HTMLElement; s: StudioSnapshot; how: MakeHow }) {
+  "use memo";
+  const steps = MAKING_STEPS[how], m = s.making;
+  // the circle and the time left move every second (a step that cannot say how far it is creeps on with its time)
+  const [now, setNow] = useState(() => Date.now()), [began] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const pct = makingPercent(steps.map(([id]) => id), m.tasks, now), left = m.left || makingLeft((now - began) / 1000, pct);
+  const running = steps.reduce((at, [id], i) => (m.tasks[id]?.run ? i : at), -1);
+  const [tip, setTip] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTip((n) => (n + 1) % MAKING_TIPS.length), 4500); return () => clearInterval(t); }, []);
+  const actBtn = (i: number) => press(root, `:scope > [data-tasks] [data-acts] button:nth-child(${i + 1})`);
+  const acts = m.acts.map((a, i) => ({ ...a, i })).filter((a) => !/discard/i.test(a.label));
+  const cancel = acts.find((a) => /stop/i.test(a.label));
+  const buttons = (desk: boolean) => <div className={X.MK_ACTS(desk)}>{acts.map((a) => <button key={a.i} type="button" className={X.BTN(/stop/i.test(a.label) ? "ghost" : "gold", "lg")} disabled={a.off} onClick={() => (/stop/i.test(a.label) ? void stop() : actBtn(a.i))}>{/stop/i.test(a.label) ? "Cancel" : a.label}</button>)}</div>;
+  // (board Desk-7/8 on a computer: the tab; board Phone-4: the app and the screen)
+  const desk = typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
+  const spent = how === "ai" && steps.findIndex(([id]) => id === "ai") >= 0 && running >= steps.findIndex(([id]) => id === "ai");
+  const note = how === "ai"
+    ? (spent ? `${m.credit ? m.credit + ". " : ""}If Shubix fails, the credits come back; if you stop, they do not.` : desk ? "Keep this tab open. If it fails, no credits are used." : "Keep Shubix open and the screen on. If it fails, no credits are used.")
+    : `Free edit · no credits used · made on this ${desk ? "computer" : "device"}, no internet needed.`;
+  // Cancel, Back or ✕ asks first (boards Desk-8 / Phone-4): before Shubix AI starts nothing is lost; after, the credits are
+  const stop = async () => {
+    if (!cancel) return;
+    const lost = spent ? s.ai.cost : 0;
+    const ok = await confirmAction(lost
+      ? { title: "Stop now? Your credits will not come back", body: `Shubix AI has started: ${plural(lost, "credit")} ${lost === 1 ? "is" : "are"} already used. If you stop now, they are not returned and the Reel is not made.`, ok: `Stop and lose ${plural(lost, "credit")}`, cancel: "Keep making", danger: true }
+      : { title: "Stop making your Reel?", body: `Your song and clips stay as they are.${how === "ai" ? " No credits have been used yet." : ""}`, ok: "Stop", cancel: "Keep making", keep: true });
+    if (ok) actBtn(cancel.i);
+  };
+  const tips = (
+    <div className={X.TIPS}><p className={X.EYEBROW}>While you wait</p>
+      <div className={X.TIP} key={tip}><b>{MAKING_TIPS[tip][0]}</b> {MAKING_TIPS[tip][1]}</div>
+      <div className={X.TIP_DOTS} aria-hidden="true">{MAKING_TIPS.map((_, i) => <i key={i} className={X.TIP_DOT(i === tip)} />)}</div>
+    </div>
+  );
+  return (
+    <Screen title="Making your Reel" onBack={() => void stop()} back="✕" step={2} side={tips} foot={buttons(false)}>
+      <div className={X.MK_HEAD}>
+        <div className={X.MK_RING} style={{ "--p": pct } as CSSProperties}>
+          <div className={X.MK_IN}><i className={X.MK_SCENE} /><i className={X.MK_SCAN} /><b className={X.MK_PCT}>{pct}%</b></div>
+        </div>
+        <div><p className={X.EYEBROW}>Shubix Studio</p><h2 className={X.MK_H}>Crafting your Reel</h2><p className={X.MUTED}>Every beat, every clip, every moment.{left ? ` · ${left}` : ""}</p></div>
+      </div>
+      <ol className={X.STAGES} aria-label="Steps">
+        {steps.map(([id, words], i) => {
+          const t = m.tasks[id], ok = !!t?.done || (!t?.run && i < running), now = !!t?.run && !ok, st = ok ? "ok" : now ? "now" : "wt";
+          return (
+            <li key={id} className={X.STAGE(st)}>
+              <span className={X.STAGE_MK(st)} aria-hidden="true">{ok ? "✓" : ""}</span>
+              {now ? <div className={X.STNOW}><b>{words}</b>{id === "ai" && how === "ai" && <small className={X.STNOW_SMALL + " " + X.GOLD}>Credits are used from here</small>}{t.detail && <small className={X.STNOW_SMALL}>{t.detail}</small>}{t.p !== null && <span className={X.STNOW_BAR}><i className={X.STNOW_FILL} style={{ width: `${Math.round((t.p ?? 0) * 100)}%` }} /></span>}</div> : <span>{words}{id === "ai" && how === "ai" && !ok && <small className={X.STNOW_SMALL + " block"}>Credits are used from here</small>}</span>}
+            </li>
+          );
+        })}
+      </ol>
+      <div className={X.PHONE}>{tips}</div>
+      <p className={X.MK_NOTE}>{note}</p>
+      <div className={X.DESK}>{buttons(true)}</div>
+    </Screen>
+  );
+}
+
+export function BeatSync({ root }: { root: HTMLElement }) {
+  "use memo";
+  const store = useMemo(() => createStudioStore(root), [root]);
+  const s = useSyncExternalStore(store.subscribe, store.get, store.getServer);
+  const [how, setHow] = useState<MakeHow>("ai");
+  const [chat, setChat] = useState<ChatPlace | null>(null);
+  const host = useMemo(() => { const d = document.createElement("div"); d.className = "bsx"; return d; }, []);
+  useLayoutEffect(() => {
+    root.appendChild(host);
+    root.classList.add("bnew");
+    return () => { host.remove(); root.classList.remove("bnew"); };
+  }, [root, host]);
+  // the internet goes while choosing the song or the clips: a message at the top, by itself (boards 2, 5: "No internet")
+  const onSteps = s.on && !s.making.on;
+  useEffect(() => {
+    if (!onSteps) return;
+    const off = () => toast.info(s.step === "choose" || s.step === "adjust"
+      ? (s.song === "reading" ? "No internet. Taking the song from the video goes on: it happens on this device." : "No internet. Shubix AI needs the internet to make the Reel; you can still add your song and clips.")
+      : BEAT_MESSAGES["no-internet"].text);
+    window.addEventListener("offline", off);
+    return () => window.removeEventListener("offline", off);
+  }, [onSteps]);
+  // the new screens cover the flow's song and clip steps; Making (the old Analysing screen for now) and the editor show as they were
+  const making = s.on && s.making.on;
+  const mine = s.on && (making || s.step !== "analyse");
+  useLayoutEffect(() => {
+    root.classList.toggle("bnew-on", mine); root.classList.toggle("bmaking", making);
+    // while these screens are on, the studio's own page under them is hidden (its Create flow, its chat button) and does
+    // not scroll; while Making shows, so is the studio's own work popup (its buttons are pressed from here)
+    for (const c of X.ROOT_ON) root.classList.toggle(c, mine);
+    for (const c of X.ROOT_MAKING) root.classList.toggle(c, making);
+    const html = document.documentElement.style;
+    if (mine && !making) html.setProperty("overflow", "hidden", "important"); else html.removeProperty("overflow");
+    if (s.on) root.classList.remove("bnew-wait");   // (FastStudio hid the old flow until the studio's state is read here)
+  }, [root, mine, making, s.on]);
+  useLayoutEffect(() => () => {
+    for (const c of [...X.ROOT_ON, ...X.ROOT_MAKING]) root.classList.remove(c);
+    document.documentElement.style.removeProperty("overflow");
+  }, [root]);
+  return createPortal(
+    <div className={X.ROOT + (mine ? "" : " hidden!")}>
+      <div className={X.AURORA} aria-hidden="true">{X.GLOWS.map((g, i) => <i key={i} className={g} />)}</div>
+      {/* each step keeps its state while another is on screen (React 19 Activity): Back is instant, nothing is read again */}
+      {making && <MakingScreen root={root} s={s} how={root.dataset.how === "free" || !s.ai.on ? "free" : how} />}
+      <Activity mode={!making && s.step === "intro" ? "visible" : "hidden"}><StartScreen root={root} credits={s.ai.balance} /></Activity>
+      <Activity mode={!making && (s.step === "choose" || s.step === "adjust") ? "visible" : "hidden"}><SongScreen root={root} s={s} chat={chat === "song"} setChat={setChat} poke={store.poke} /></Activity>
+      <Activity mode={!making && s.step === "clips" ? "visible" : "hidden"}><ClipsScreen root={root} s={s} how={how} setHow={setHow} chat={chat === "clips"} setChat={setChat} /></Activity>
+    </div>,
+    host,
+  );
+}

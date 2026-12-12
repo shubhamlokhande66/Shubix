@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Keyboard, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, BackHandler, Keyboard, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
+import { useNetworkState } from "expo-network";
+import { makeButton, makeLine, type MakeHow } from "@mobile/core/lib/beat-sync";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
-import { Button, Icon, askAction, confirmAction, tasks, tell, useColors } from "@mobile/ui-mobile";
+import { Button, Gold, Icon, askAction, confirmAction, tasks, tell, useColors } from "@mobile/ui-mobile";
 import { clock } from "@mobile/utils";
 import { PlanGate } from "../../components/templates/PlanGate";
 import type { ProjectClip } from "@mobile/validations";
@@ -44,8 +46,20 @@ function CreateFlowScreen() {
   useFocusEffect(useCallback(() => { if (signInFirst.current && signedIn) { signInFirst.current = false; void makeNow.current(); } }, [signedIn]));
   const [music, setMusic] = useState<SongAnalysis | null>(null), [song, setSong] = useState<Song | null>(null), [recent, setRecent] = useState<Song[]>([]), [reading, setReading] = useState(false);
   const [length, setLength] = useState(0), [start, setStart] = useState(0), [pick, setPick] = useState<MediaPick>(kind === "photo" ? "photos" : "videos"), [media, setMedia] = useState<ImagePicker.ImagePickerAsset[]>([]);
+  const [chat, setChat] = useState(false);
+  const [fromVideo, setFromVideo] = useState(false);
+  // How to make it (board BS-Phone 2): Shubix AI or the Free edit; what Shubix AI costs and the balance
+  const [how, setHow] = useState<MakeHow>("ai");
+  // the internet goes while choosing the song or the clips: a message, by itself (boards BS-Phone 1-2 "No internet")
+  const net = useNetworkState(), online = useRef(true);
+  useEffect(() => {
+    const on = net.isConnected !== false && net.isInternetReachable !== false;
+    if (online.current && !on && (step === "choose" || step === "adjust" || step === "clips"))
+      tell(words(step === "clips" ? "No internet. Your clips are read on this device, so nothing stops. Shubix AI needs the internet to make the Reel." : reading ? "No internet. Taking the song from the video goes on: it happens on this device." : "No internet. Shubix AI needs the internet to make the Reel; you can still add your song and clips."), "info");
+    online.current = on;
+  }, [net.isConnected, net.isInternetReachable]); // eslint-disable-line react-hooks/exhaustive-deps   // the song is taken from a video (board BS-Phone 1: its own words)
   const photos = pick === "photos", choosing = kind !== "talking" && kind !== "copy";   // the clips step's choice: Videos, Photos or Mix
-  const [settings, setSettings] = useState<ClipSettings>({ order: "order", aspect: "9:16", pace: "natural", under: "0.09", fit: true });
+  const [settings, setSettings] = useState<ClipSettings>({ order: "order", aspect: "1:1", pace: "natural", under: "0.09", fit: true });
   const [wish, setWish] = useState(""), [working, setWorking] = useState(false), [focused, setFocused] = useState(true);
   const [clipState, setClipState] = useState<Record<string, ClipState>>({}), [clipBest, setClipBest] = useState<Record<string, number>>({});
   const clipBad = useRef(clipState); clipBad.current = clipState;
@@ -69,7 +83,8 @@ function CreateFlowScreen() {
   const styleNow = () => styleFromWords(wish);
   // leaving the screen: the studio drops everything (no AI keeps working), so what it held is read again
   const making = useRef(false), stage = useRef<"song" | "clips" | "ai">("song"), askAgain = useRef(false), songStopped = useRef(false), madeReel = useRef<{ id: string; sig: string; media: ImagePicker.ImagePickerAsset[]; song: Song | null; start: number; length: number; kept: { uris: string[]; clips: ProjectClip[] } } | null>(null), kept = useRef<{ uris: string[]; clips: ProjectClip[] }>({ uris: [], clips: [] }), fresh = useRef(false), heard = useRef("");
-  const longTold = useRef("");   // the clips a long reading was told for
+  const longTold = useRef("");
+  const spent = useRef(false);   // Shubix AI has started on this Reel: its credits are used   // the clips a long reading was told for
   const read = useRef<{ key: string; clips: ProjectClip[]; sources: ProjectClip[]; names: string[] } | null>(null), draft = useRef(`draft-${Date.now()}`);
   const stop = () => { making.current = false; tasks.clear("flow"); read.current = null; heard.current = ""; fresh.current = true; engine.stop(); };
   // the popup's Cancel: the studio stops what is running, what is done stays done, and Next goes on from there
@@ -79,14 +94,23 @@ function CreateFlowScreen() {
     if (stage.current === "clips") askAgain.current = true;
     if (stage.current === "ai") setStep("clips");
   };
+  // Cancel while making asks first (board Phone-4): before Shubix AI starts nothing is lost; after, the credits are
+  async function askStop() {
+    if (stage.current !== "ai") return cancelWork();
+    const lost = spent.current ? price?.cost ?? 0 : 0;
+    const v = await askAction(lost
+      ? { title: words("Stop now? Your credits will not come back"), body: words("Shubix AI has started: {n} credits are already used. If you stop now, they are not returned and the Reel is not made.", { n: lost }), ok: words("Keep making"), cancel: words("Stop and lose {n} credits", { n: lost }) }
+      : { title: words("Stop making your Reel?"), body: words(how === "free" ? "Your song and clips stay as they are." : "Your song and clips stay as they are. No credits have been used yet."), ok: words("Keep making"), cancel: words("Stop") });
+    if (v === 1 && stage.current === "ai") { spent.current = false; cancelWork(); }
+  }
   // Discard Reel: nothing of it stays, back to Home
   async function cancelReel() {
     if (!(await confirmAction({ title: words("Discard this Reel?"), body: words("Your song, clips and progress for this Reel will be removed."), ok: words("Discard Reel"), cancel: words("Keep working"), danger: true }))) return;
     stop(); forgetKeptFiles(draft.current); void AsyncStorage.removeItem(DRAFT); router.replace("/");
   }
-  const act = useRef({ cancelWork, cancelReel }); act.current = { cancelWork, cancelReel };
+  const act = useRef({ cancelWork, cancelReel, askStop }); act.current = { cancelWork, cancelReel, askStop };
   useFocusEffect(useCallback(() => {
-    setFocused(true); onScreen.current = true; tasks.quiet(true); tasks.guard({ onCancel: () => act.current.cancelWork(), onCancelReel: () => void act.current.cancelReel() });
+    setFocused(true); onScreen.current = true; tasks.quiet(true); tasks.guard({ onCancel: () => void act.current.askStop(), onCancelReel: () => void act.current.cancelReel() });
     return () => { setFocused(false); onScreen.current = false; tasks.quiet(false); tasks.guard(null); if (making.current) stop(); };
   }, [])); // eslint-disable-line react-hooks/exhaustive-deps
   const back = () => { if (step === "adjust") return go("clips"); const i = order.indexOf(step); if (i <= 0) router.back(); else go(order[i - 1]); };
@@ -137,14 +161,27 @@ function CreateFlowScreen() {
     if (!engineOn) { tell(words("The song's beats and the Reel's edit are made by the Shubix app: Expo Go cannot run them."), "info"); return false; }
     startFresh(); stage.current = "song"; making.current = true; tasks.start("flow", "music", words("Adding your song"), s.name);
     try {
-      const m = await engine.song(s.uri, s.name); setMusic(m); heard.current = s.uri;
+      const m = await engine.song(s.uri, s.name);
+      // a song under 10 s (board Phone-1): too short to cut a Beat Reel on
+      if (!talking && m.duration > 0 && m.duration < 10) { making.current = false; tasks.clear("flow"); void songAgain("short", m.duration); return false; }
+      setMusic(m); heard.current = s.uri;
       await readRef(s);
       // the Reel's length until the person chooses one: 30 s on the song's best part, a short song whole
       if (!lengthChosen.current && m.duration > 45) { setLength(30); setStart((await engine.choose({ length: 30 })).start); }
       return true;
     }
-    catch (e) { if (making.current) tell(errorMessage(e), "danger"); return false; }
+    catch { if (making.current) { making.current = false; tasks.clear("flow"); void songAgain(/\.(mov|mp4|m4v|webm|3gp)$/i.test(s.uri) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(s.name) ? "video" : "unread"); } return false; }
     finally { making.current = false; tasks.clear("flow"); }
+  }
+  // the song could not be used (board Phone-1): a popup, and the way to pick another
+  async function songAgain(why: "short" | "video" | "unread", secs = 0) {
+    const o = why === "short"
+      ? { title: words("This song is too short"), body: words("It is {n} s long. A Beat Reel needs a song of at least 10 s.", { n: Math.max(1, Math.round(secs)) }), ok: words("Choose another song") }
+      : why === "video" ? { title: words("This video has no sound"), body: words("Pick a video with music in it, or add a song file."), ok: words("Choose another video") }
+      : { title: words("We couldn't read this song"), body: words("The file may be broken or not a song. Try another MP3, M4A or WAV file."), ok: words("Choose another song") };
+    setSong(null); setMusic(null); heard.current = "";
+    if (order.includes("choose")) go("choose");
+    await askAction({ ...o, cancel: words("Close") });
   }
   // the Reel's length: the website's engine places the part on the song's best part (without it, from the start)
   async function lengthTo(n: number) {
@@ -345,7 +382,7 @@ function CreateFlowScreen() {
         await engine.choose({ aspect: settings.aspect });
         if (again) await engine.newReel();
         await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0, captions: settings.captions !== false, lang: settings.capLang ?? "", words: !!settings.broll, dub: settings.dub ?? "" });
-        const went = await engine.ai();
+        spent.current = !!price?.on; const went = await engine.ai(); spent.current = false;
         if (!went && again && making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return void keepOldReel(old); }
         if (!went || !making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return; }
         const sources = await withPreviews(read0);
@@ -357,7 +394,7 @@ function CreateFlowScreen() {
         tasks.start("flow", "ai", words("Shubix at work"), words("Getting your Reel ready…"));
         await engine.choose({ order: settings.order, text: settings.text ?? "none", aspect: settings.aspect, mode: style || "auto" }); // (the length and the part are set already)
         if (again) await engine.newReel();
-        const went = await engine.ai();
+        spent.current = how !== "free" && !!price?.on; const went = await engine.ai(how === "free" && !!price?.on); spent.current = false;
         if (!went && again && making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return void keepOldReel(old); }   // Shubix AI's question closed: the old Reel
         if (!went || !making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return; }
         const sources = await withPreviews(read0);
@@ -435,30 +472,30 @@ function CreateFlowScreen() {
   // the bottom button: its words say what it waits for while it is off (the website's flow.ts)
   const needSong = kind !== "talking";
   const button = {
-    intro: { title: words(kind === "copy" ? "Pick the Reel to match" : "Let's Start"), on: true, press: () => go(order[1]) },
-    choose: { title: words(!song ? "Add your song to continue" : "Next"), on: !!song, press: () => go("clips") },
+    intro: { title: words(kind === "copy" ? "Pick the Reel to match" : "Let's start"), on: true, press: () => go(order[1]) },
+    choose: { title: words(kind === "copy" ? (!song ? "Add your song to continue" : "Next") : media.length ? (photos ? "Back to your photos" : "Back to your clips") : photos ? "Next: your photos" : "Next: your clips"), on: !!song, press: () => go("clips") },
     adjust: { title: words("Done"), on: true, press: () => go("clips") },
-    clips: { title: words(!media.length ? (photos ? "Add your photos to continue" : "Add your clips to continue") : needSong && !song ? "Add your song first" : "Make Reel"), on: !!media.length && (!needSong || !!song), press: () => void make() },
+    clips: { title: words(!media.length ? (photos ? "Add your photos first" : "Add your clips first") : needSong && !song ? "Add your song first" : kind === "music" && price?.on ? makeButton(how) : "Make Reel"), on: !!media.length && (!needSong || !!song), press: () => void make() },
     analyse: null,
   }[step];
-  const title = { intro: "", choose: kind === "copy" ? words("Music") : words("Add your song"), adjust: words("Adjust Music"), clips: words(photos ? "Add Your Photos" : "Add Your Clips"), analyse: "" }[step];
+  const title = { intro: words(KINDS[kind].title), choose: kind === "copy" ? words("Music") : words("Your song"), adjust: words("Your song"), clips: words(photos ? "Your photos" : "Your clips"), analyse: "" }[step];
   return (
     <View className="flex-1 bg-background">
       <FlowHead title={title} at={{ intro: 1, choose: 1, adjust: 1, clips: 2, analyse: 3 }[step]} onBack={back} />
       <ScrollView className="flex-1" contentContainerClassName="px-4 pb-6 pt-2" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
-        {step !== "intro" && step !== "analyse" && <View className="mb-4"><AskShubix onAsk={(t) => { setWish((w) => `${w} · ${t}`.replace(/^ · /, "").slice(-800)); return words("Got it! I'll edit your Reel this way as soon as it is made."); }} /></View>}
         {step === "intro" && <FlowIntro kind={kind} />}
-        {step === "choose" && <FlowChoose kind={kind} song={song} recent={recent} busy={reading} onPick={() => void choose(() => pickSong())} onPickReel={() => void choose(async () => { const s = await pickSong("video"); if (s) refUri.current = s.uri; return s; })} onRecent={(s) => void pickRecent(s)} onForget={(uri) => { setRecent((r) => r.filter((s) => s.uri !== uri)); if (song?.uri === uri) setSong(null); }} />}
-        {step === "adjust" && song && <FlowAdjust song={song} music={music} length={length} start={start} onLength={(n) => void lengthTo(n)} onStart={(t) => void partFrom(t)} locked={settings.fit !== false && kind !== "talking"} />}
+        {step === "choose" && <FlowChoose kind={kind} song={song} recent={recent} busy={reading} fromVideo={fromVideo} onPick={() => { setFromVideo(false); void choose(() => pickSong()); }} onPickReel={() => { setFromVideo(true); void choose(async () => { const s = await pickSong("video"); if (s) refUri.current = s.uri; return s; }); }} onRecent={(s) => void pickRecent(s)} onForget={(uri) => { setRecent((r) => r.filter((s) => s.uri !== uri)); if (song?.uri === uri) setSong(null); }} />}
+        {step === "adjust" && song && <FlowAdjust song={song} music={music} length={length} start={start} onLength={(n) => void lengthTo(n)} onStart={(t) => void partFrom(t)} locked={settings.fit !== false && kind !== "talking"} onAuto={kind === "talking" ? undefined : (fit) => setSettings((x) => ({ ...x, fit }))} hasClips={media.length > 0} />}
         {step === "clips" && song && needSong && (
-          <View className="mb-3 flex-row items-center gap-3 rounded-[16px] border border-border bg-surface px-3.5 py-3">
-            <View className="h-9 w-9 items-center justify-center rounded-full bg-surface-2">{music ? <Icon name="check" size={18} color="accent" /> : <ActivityIndicator color={look.accent} />}</View>
+          // (board BS-Phone 2: the song as a bar on top: its name and part, Auto or the length; a tap goes back to it)
+          <Pressable onPress={() => go("adjust")} accessibilityRole="button" accessibilityLabel={words("Change")} className="mb-3 flex-row items-center gap-3 rounded-2xl border border-foreground/10 bg-surface px-3.5 py-2.5 active:opacity-80">
+            {music ? <View className="flex-row items-end gap-[2px]">{[8, 14, 6, 16, 10].map((h, k) => <View key={k} style={{ height: h }} className="w-[3px] rounded-full bg-accent" />)}</View> : <ActivityIndicator color={look.accent} />}
             <View className="min-w-0 flex-1">
-              <Text numberOfLines={1} className="text-[13.5px] font-semibold text-foreground">{music ? words("Song ready · {bpm} BPM · {n} beats", { bpm: String(Math.round(music.bpm)), n: String(music.beats) }) : words("Shubix is reading your song: beats, drops and parts…")}</Text>
-              <Text numberOfLines={2} className="text-[12px] text-muted">{music ? (length ? words("Your Reel uses {len} s of it, from {at}. Tap Change to hear or choose the part.", { len: String(Math.round(length)), at: clock(start) }) : words("Your Reel follows the song from {at}. Tap Change to hear or choose the part.", { at: clock(start) })) : words("You can add your clips meanwhile.")}</Text>
+              <Text numberOfLines={1} className="text-[13.5px] font-bold text-foreground">{song.name}{music ? ` · ${words("from")} ${clock(start)}` : ""}</Text>
+              <Text numberOfLines={1} className="text-[11.5px] text-muted">{!music ? words("Shubix is reading your song: beats, drops and the best part…") : settings.fit !== false ? <><Text className="font-bold text-accent">✦ {words("Auto")}</Text> · {words("as long as your clips")}</> : words("{len} s", { len: String(Math.round(length)) })}</Text>
             </View>
-            <Button size="sm" variant="secondary" icon="music" title={words("Change")} onPress={() => go("adjust")} />
-          </View>
+            <Text className="text-[18px] text-muted">›</Text>
+          </Pressable>
         )}
         {step === "clips" && song && needSong && music && <View className="-mt-1.5 mb-3"><PartPlay uri={song.uri} from={start} len={length} /></View>}
         {step === "clips" && !!advice && (
@@ -484,7 +521,29 @@ function CreateFlowScreen() {
         )}
         {step === "clips" && <FlowClips kind={kind} pick={pick} onTab={(p) => { setPick(p); setMedia((m) => m.filter((x) => pickTakes(p, mediaKindOf(x)))); }} media={media} states={media.map((m) => clipState[m.uri])} bests={media.map((m) => clipBest[m.uri])} onAdd={() => void addMedia()} onRemove={(i) => setMedia((m) => m.filter((_, j) => j !== i))} onMove={(from, to) => setMedia((m) => { const list = [...m], [one] = list.splice(from, 1); list.splice(to, 0, one); return list; })} play={focused && !working && step === "clips"} settings={settings} onSettings={(s) => setSettings((o) => ({ ...o, ...s }))} />}
       </ScrollView>
-      {button && <View className="gap-1.5 px-4 pt-2" style={{ paddingBottom: Math.max(12, insets.bottom + 4) }}>{step === "clips" && badNow > 0 && <Text className="text-center text-[12.5px] font-semibold text-warning">{words(badNow > 1 ? "{n} clips couldn't be read and will be left out. Remove them or continue without them." : "1 clip couldn't be read and will be left out. Remove it or continue without it.", { n: String(badNow) })}</Text>}{step === "clips" && !!priceLine && <Text className="text-center text-[12.5px] font-semibold text-muted">{priceLine}</Text>}<Button full size="xl" title={button.title} iconAfter={button.on ? "arrow" : undefined} disabled={!button.on} onPress={() => { Keyboard.dismiss(); button.press(); }} /></View>}
+      {/* ✦ Chat with Shubix AI (the boards): a small gold button over the bottom; the chat opens as a sheet */}
+      {step !== "intro" && step !== "analyse" && (
+        <Pressable onPress={() => setChat(true)} accessibilityRole="button" className="mb-2 mr-4 self-end overflow-hidden rounded-[12px] px-3.5 py-2 active:opacity-80"><Gold /><Text className="text-[12.5px] font-extrabold text-[#1a1405]">✦ {words("Chat with Shubix AI")}</Text></Pressable>
+      )}
+      <Modal visible={chat} transparent animationType="slide" onRequestClose={() => setChat(false)} statusBarTranslucent>
+        <Pressable className="flex-1 justify-end bg-black/60" onPress={() => setChat(false)} accessibilityLabel={words("Close")}>
+          <Pressable onPress={() => undefined} className="max-h-[85%] rounded-t-[26px] border-t border-accent/30 bg-surface px-4 pb-6 pt-3">
+            <View className="mb-3 h-1 w-10 self-center rounded-full bg-foreground/20" />
+            <ScrollView keyboardShouldPersistTaps="handled"><AskShubix sheet hi={step === "clips" ? "Hi, I'm Shubix AI. Tell me how your Reel should feel and I'll make it that way." : "Hi, I'm Shubix AI. Want a different part of the song, or a feel for the Reel? Tell me."} onAsk={(t) => { setWish((w) => `${w} · ${t}`.replace(/^ · /, "").slice(-800)); return words("Got it! I'll edit your Reel this way as soon as it is made."); }} /></ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+      {button && <View className="gap-1.5 px-4 pt-2" style={{ paddingBottom: Math.max(12, insets.bottom + 4) }}>{step === "clips" && badNow > 0 && <Text className="text-center text-[12.5px] font-semibold text-warning">{words(badNow > 1 ? "{n} clips couldn't be read and will be left out. Remove them or continue without them." : "1 clip couldn't be read and will be left out. Remove it or continue without it.", { n: String(badNow) })}</Text>}{step === "clips" && kind === "music" && price?.on && media.length > 0 && (
+        // How to make it (board BS-Phone 2): Shubix AI or the Free edit, chosen in gold
+        <View accessibilityRole="radiogroup" className="flex-row gap-2">
+          {([["ai", "✦ Shubix AI", price.cost ? `${price.cost} ${words("credits")}` : words("In your plan"), "Best moments, beat transitions, captions, colour"], ["free", words("Free edit"), words("Free"), "A quick cut on the beat, now"]] as const).map(([k, t, tag, sub]) => (
+            <Pressable key={k} onPress={() => setHow(k)} accessibilityRole="radio" accessibilityState={{ checked: how === k }} className={`flex-1 gap-0.5 rounded-[14px] border-[1.5px] px-3 py-2 ${how === k ? "border-accent bg-accent/10" : "border-foreground/10 bg-surface"}`}>
+              <Text className="text-[13.5px] font-extrabold text-foreground">{t} <Text className="text-[11px] font-bold text-accent">{tag}</Text></Text>
+              <Text numberOfLines={2} className="text-[11px] text-muted">{words(sub)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}{step === "clips" && (kind === "music" && price?.on && media.length > 0 ? <Text className="text-center text-[12.5px] font-semibold text-muted">{words(how === "ai" && !price.cost ? "In your plan · a failed Reel costs nothing" : makeLine(how, price.cost, price.balance ?? 0, "phone"))}</Text> : !!priceLine && <Text className="text-center text-[12.5px] font-semibold text-muted">{priceLine}</Text>)}<Button full size="xl" title={button.title} iconAfter={button.on ? "arrow" : undefined} disabled={!button.on} onPress={() => { Keyboard.dismiss(); button.press(); }} /></View>}
     </View>
   );
 }

@@ -4,7 +4,7 @@ import { planRank } from '@mobile/core/lib/plan-locks';
 
 export function createSharedBrain(ES, EH){
 const lockNeed = (cat, key) => ES.LOCKS[cat + ':' + key] || 'free';
-const isLocked = (cat, key) => !EH.allOpen() && planRank(lockNeed(cat, key)) > planRank(EH.asFree() ? 'free' : ES.planNow);
+const isLocked = (cat, key) => cat === 'export' && !EH.allOpen() && planRank(lockNeed(cat, key)) > planRank(EH.asFree() ? 'free' : ES.planNow);
 const isPartStart = t => ES.songPartsRel.some(x => Math.abs(x.t - t) < 0.08);
 const SIZES = {'9:16':[1080,1920], '4:5':[1080,1350], '1:1':[1080,1080], '16:9':[1920,1080], '3:4':[1080,1440], '4:3':[1440,1080], '2:1':[1920,960], '2.35:1':[1920,816]};
 const SPEED = {

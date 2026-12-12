@@ -109,9 +109,11 @@ export function makeClip(source: { id?: string; uri: string; name?: string | nul
   const sourceDuration = source.kind === "image" ? 5 : Math.max(0.5, source.duration || 5);
   return { id, uri: source.uri, name: source.name || "Moment", kind: source.kind || "video", duration: sourceDuration, sourceDuration, start: 0, end: sourceDuration, speed: 1, reverse: false, muted: false, volume: 1, filter: "Original", transition: "Cut", rotation: 0, mirror: false, flip: false, fit: "cover" };
 }
-export function splitClip(clip: ProjectClip, newId: string): [ProjectClip, ProjectClip] | null {
-  const mid = clip.start + (clip.end - clip.start) / 2;
-  if (mid - clip.start < 0.2 || clip.end - mid < 0.2) return null;
+/** cuts a clip in two: at `at` (a moment of its footage, in seconds; as VN, the playhead) or in its middle; each side keeps
+ * at least 0.1 s, so a clip can be cut again and again */
+export function splitClip(clip: ProjectClip, newId: string, at?: number): [ProjectClip, ProjectClip] | null {
+  const mid = at ?? clip.start + (clip.end - clip.start) / 2;
+  if (!(mid - clip.start >= 0.1) || !(clip.end - mid >= 0.1)) return null;
   const splitAt = mid - clip.start, duration = clip.end - clip.start;
   const sampleCount = Math.min(1201, Math.ceil(duration / 0.2) + 1);
   const sampled = clip.speedRamp?.length ? Array.from({ length: sampleCount }, (_, index) => {
