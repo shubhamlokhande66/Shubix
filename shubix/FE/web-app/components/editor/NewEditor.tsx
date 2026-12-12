@@ -335,7 +335,7 @@ function SongPanel({ root }: { root: HTMLElement }) {
         {openRow === "vol" && <StudioRange key={"v" + muted} root={root} id="mvol" name="Volume" show={pct} />}
         <Row icon="M3 18L9 6h6l6 12" name="Fade" sub={`In ${secs(num("mfin"))} · out ${secs(num("mfout"))}`} on={() => toggle("fade")} />
         {openRow === "fade" && <><StudioRange root={root} id="mfin" name="Fade in" show={secs} /><StudioRange root={root} id="mfout" name="Fade out" show={secs} /></>}
-        <Row icon="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2" name="Beats" sub="Shown on the track" on={() => {}} />
+        <Row icon="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2" name="Beats" sub="Shown on the track · add or move markers" on={() => { root.dispatchEvent(new CustomEvent("edx-beatmarks")); press(root, '#dock .tool[data-tool="music"]'); }} />
         <Row icon="M9 18V6l11-2v12M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" name="Song part" sub={`From ${Math.floor(from / 60)}:${String(Math.floor(from % 60)).padStart(2, "0")}`} on={() => press(root, '[data-open-step="s1"]')} />
         <Row icon="M4 6l6 6-6 6M12 18h8" name="Lower under voices" sub={cs === "voices" ? "On" : "Off"} on={() => { press(root, `#csnd [data-c="${cs === "voices" ? "mute" : "voices"}"]`); tick((x) => x + 1); }} />
         {root.querySelector("#clipsnd:not([hidden])") && (
@@ -1261,6 +1261,15 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     root.addEventListener("edx-insert", on); return () => root.removeEventListener("edx-insert", on);
   }, [root]);
   useEffect(() => { if (s.tool) setDeskIns(null); }, [s.tool]);
+  // the Music tool in the rail: Add music (board 29: Your songs, Shubix songs, From a video); the song's beat markers
+  // open from its Beats row on the right (board 28)
+  const [beatMarks, setBeatMarks] = useState(false);
+  useEffect(() => {
+    const on = () => setBeatMarks(true);
+    root.addEventListener("edx-beatmarks", on); return () => root.removeEventListener("edx-beatmarks", on);
+  }, [root]);
+  useEffect(() => { if (s.tool !== "music") setBeatMarks(false); }, [s.tool]);
+  const closeTool = () => press(root, "#pclose");
   // straight into editing once the Reel is made (unless editing is a plan's tool this account lacks), the Media panel open
   const entered = useRef(false), opened = useRef(false);
   useEffect(() => {
@@ -1329,7 +1338,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       <TopBar root={root} s={s} />
       <Rail root={root} s={s} />
       {/* Ask Shubix: the left panel while the chat is open (board 34), the tool's panel otherwise */}
-      <AskSheet root={root} desk slot={s.tool ? <Panel root={root} s={s} /> : deskIns ? <InsertSheet root={root} k={deskIns} close={() => setDeskIns(null)} desk /> : <div className="border-r border-foreground/8" />} />
+      <AskSheet root={root} desk slot={s.tool === "music" && !beatMarks ? <InsertSheet root={root} k="music" close={closeTool} desk /> : s.tool ? <Panel root={root} s={s} /> : deskIns ? <InsertSheet root={root} k={deskIns} close={() => setDeskIns(null)} desk /> : <div className="border-r border-foreground/8" />} />
       <Stage root={root} s={s} />
       <Right root={root} s={s} pick={s.picked ? "" : pick} />
       <Controls root={root} s={s} />
