@@ -500,7 +500,7 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
   closeRef.current = () => { if (speed.sp) speed.done(false); if (s.sheet) popKeep(root, s.sheet, false); setAct(""); };
   useEffect(() => { const on = () => closeRef.current(); root.addEventListener("edx-before-edit", on); return () => root.removeEventListener("edx-before-edit", on); }, [root]);
   return (
-    <aside aria-label="The shot's settings" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-l border-foreground/8 p-4">
+    <aside aria-label="The shot's settings" onClick={() => root.dispatchEvent(new CustomEvent("edx-outside-edit"))} className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-l border-foreground/8 p-4">
       {pick === "song" ? <SongPanel root={root} /> : pick === "photo" ? <PhotoPanel root={root} /> : textOn && !s.picked ? (
         <>
           <h4 className="m-0 font-display text-[15px] font-extrabold">Text</h4>
@@ -1000,7 +1000,7 @@ function InsertSheet({ root, k, close, desk }: { root: HTMLElement; k: "music" |
   return (
     <div className={desk ? "flex min-h-0 flex-col border-r border-foreground/8" : "flex h-[46%] flex-none flex-col border-t border-foreground/8"}>
       {desk && <div className="flex items-center gap-2 px-4 pt-4"><h4 className="m-0 flex-1 font-display text-[17px] font-extrabold">{k === "music" ? "Add music" : "Add a sound"}</h4><button type="button" aria-label="Close" onClick={close} className="grid size-8 place-items-center rounded-[10px] bg-foreground/8 hover:bg-foreground/12"><Line d={I.close} size={14} /></button></div>}
-      <div className={`min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 ${QUIET}`}>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3">
         {k === "music" ? (
           <div className="grid gap-2">
             {([["Your songs", "A song from your phone", "#mpick", "M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"], ["Shubix songs", "Free to use songs picked for Reels", "#mget", "M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"], ["From a video", "Use the sound of one of your videos", "#mpick", "M4 5h16v14H4zM10 9l5 3-5 3z"]] as const).map(([n, d, sel, path]) => (

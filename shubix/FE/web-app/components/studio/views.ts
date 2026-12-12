@@ -120,8 +120,11 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       if (st && snap) st.unsnap(snap);
     };
   };
+  const deskEd = () => wide() && root.classList.contains("edx");
   const toolTurn = () => {
     if (tool === openTool) return;
+    // a computer: another tool picked in the rail keeps what was done (only the panel's ✕ puts it back)
+    if (tool && openTool && deskEd()) toolKeep = true;
     const back = toolKeep ? null : toolBack; toolKeep = false; toolBack = null; openTool = tool;
     back?.();
     if (tool && made() && (!wide() || root.classList.contains("edx"))) toolBack = toolBackOf(tool);   // the new editor: on a computer too (its ✕ / ✓)
@@ -228,6 +231,15 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   $("xmsg").addEventListener("click", () => { if ($("xmsg").classList.contains("addclips")) { tool = "media"; apply(); } }, sig);
   // computers: the tool panel's ✕ closes it (the Reel takes the whole width again)
   $("pclose").addEventListener("click", () => { tool = ""; apply(); }, sig);
+  // an edit made outside the open tool (the timeline, the settings on the right, a key: Delete, Ctrl Z, S) is not the
+  // tool's: the tool's ✕ puts back only what was done after it, never a deleted text coming back (2026-12-12)
+  // (taken just after that edit: a moment after its click, key or drag ends)
+  let reSnapT = 0;
+  const reSnap = () => { clearTimeout(reSnapT); reSnapT = window.setTimeout(() => { if (toolBack && openTool) toolBack = toolBackOf(openTool); }, 120); };
+  root.addEventListener("edx-before-edit", reSnap, sig);
+  root.addEventListener("edx-outside-edit", reSnap, sig);
+  $("lanes").addEventListener("pointerup", reSnap, sig);
+  document.addEventListener("keyup", (e) => { const t = e.target as HTMLElement; if (!t?.closest?.("input,textarea,select,[contenteditable]")) reSnap(); }, sig);
   $("pdone")?.addEventListener("click", () => { toolKeep = true; tool = ""; apply(); }, sig); // the popup's Done: what was tried stays
   // play over the preview, previous / next shot
   $("playov").addEventListener("click", () => $("play").click(), sig);
