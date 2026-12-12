@@ -15,7 +15,8 @@ import { CaptionsPanel, TextPanel } from "./TextPanels";
 import { ToolPanel } from "./ToolPanel";
 import { FirstTips } from "./FirstTips";
 import { AskSheet } from "./AskSheet";
-import { Live, press, studioOf, useEditorState, useWide, type EditorState } from "./studioLink";
+import { Live, press, rvOf, studioOf, useEditorState, useWide, type EditorState } from "./studioLink";
+import { PreviewNote, ReadyScreen } from "./ReadyScreen";
 
 const Sign = ({ name, size = 18 }: { name: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -102,6 +103,7 @@ function TopBar({ root, s }: { root: HTMLElement; s: EditorState }) {
     <header className="col-span-4 flex h-[60px] items-center gap-3.5 border-b border-foreground/8 px-6">
       <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-[38px] place-items-center rounded-[12px] bg-foreground/8 hover:bg-foreground/12"><Line d={I.close} size={16} /></button>
       <Title root={root} title={s.title} />
+      {s.rv.editing && <span className="flex-none whitespace-nowrap rounded-[8px] bg-[rgba(46,230,176,.14)] px-2 py-[3px] text-[11px] font-extrabold text-[#2EE6B0]">✎ My edit</span>}
       <span className="text-[12px] font-semibold text-muted">{s.saved}</span>
       <span className="flex-1" />
       <button type="button" aria-label="Undo" title="Undo" disabled={!s.canUndo} onClick={() => press(root, "#undo")} className={ICON_BTN}><Line d={I.undo} /></button>
@@ -256,23 +258,6 @@ function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
         : s.tool === "captions" && (studioOf(root) as { kind?: string } | undefined)?.kind !== "talk" ? <CaptionsPanel root={root} />
         : <ToolPanel key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`} />}
     </section>
-  );
-}
-
-/** over the picture: "Preview loading…" while its picture is not there yet (Play waits), then "Ready · tap Play" for 2 s,
- * so a slow clip never looks broken (owner, 2026-12-12) */
-function PreviewNote({ loading }: { loading: boolean }) {
-  const [ready, setReady] = useState(false), was = useRef(false);
-  useEffect(() => {
-    if (loading) { was.current = true; setReady(false); return; }
-    if (!was.current) return;
-    was.current = false; setReady(true); const t = setTimeout(() => setReady(false), 2000); return () => clearTimeout(t);
-  }, [loading]);
-  if (!loading && !ready) return null;
-  return (
-    <span role="status" className="pointer-events-none absolute left-1/2 top-1/2 z-[5] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-black/70 px-3.5 py-2 text-[12.5px] font-bold text-white backdrop-blur">
-      {loading ? <><span aria-hidden="true" className="size-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />Preview loading…</> : <>✓ Ready · tap Play</>}
-    </span>
   );
 }
 
@@ -845,10 +830,34 @@ const PHONE_SHOT: [string, string, string][] = [
 ];
 /** ✕ at the top of the editor (board 37's popup): the Reel is a draft already; Leave goes, Keep editing stays */
 function LeaveAsk({ root }: { root: HTMLElement }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => { const on = () => setOpen(true); window.addEventListener("edx-leave", on); return () => window.removeEventListener("edx-leave", on); }, []);
+  const [open, setOpen] = useState(false), [keep, setKeep] = useState(false);
+  useEffect(() => {
+    // a Reel with Your Reel is ready (a copy open in the editor): no change goes straight back; a change asks Keep your edit?
+    const on = () => {
+      const st = rvOf(root);
+      if (st?.rv?.seen && st.rv.editing) {
+        if (!st.rvChanged?.()) { st.rvBack?.(); press(root, "#feditdone"); return; }
+        setKeep(true); setOpen(true); return;
+      }
+      setKeep(false); setOpen(true);
+    };
+    window.addEventListener("edx-leave", on); return () => window.removeEventListener("edx-leave", on);
+  }, [root]);
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [open]);
   if (!open) return null;
+  const done = (k: "keep" | "throw") => { setOpen(false); const st = rvOf(root); if (k === "keep") st?.rvKeep?.(); else st?.rvThrow?.(); press(root, "#feditdone"); };
+  if (keep) return (
+    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/50 lg:items-center" onClick={() => setOpen(false)}>
+      <div role="dialog" aria-modal="true" aria-labelledby="edxkeeph" onClick={(e) => e.stopPropagation()}
+        className="grid w-full max-w-[420px] gap-3 rounded-t-[22px] bg-background p-5 pb-7 shadow-[0_-18px_40px_rgba(0,0,0,.35)] [animation:sheetUp_.22s_ease-out] lg:rounded-[22px] lg:pb-5">
+        <h3 id="edxkeeph" className="m-0 font-display text-[17px] font-extrabold">Keep your edit?</h3>
+        <p className="m-0 text-[13px] text-muted">Shubix&apos;s Reel stays as it is either way. Keep your edit as a second version, or throw it away.</p>
+        <button type="button" autoFocus onClick={() => done("keep")} className="h-11 rounded-[12px] bg-gold text-[14px] font-extrabold text-[#1a1405]">Keep my edit</button>
+        <button type="button" onClick={() => done("throw")} className="h-11 rounded-[12px] border border-foreground/15 text-[14px] font-bold">Throw away my edit</button>
+        <button type="button" onClick={() => setOpen(false)} className="h-11 rounded-[12px] border border-foreground/15 text-[14px] font-bold">Keep editing</button>
+      </div>
+    </div>
+  );
   return (
     <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/50 lg:items-center" onClick={() => setOpen(false)}>
       <div role="dialog" aria-modal="true" aria-labelledby="edxleaveh" onClick={(e) => e.stopPropagation()}
@@ -1137,6 +1146,7 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
       <header hidden={!!ins || !!songOpen || !!speed.sp || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
+        {s.rv.editing && <span className="flex-none whitespace-nowrap rounded-[8px] bg-[rgba(46,230,176,.14)] px-2 py-[3px] text-[11px] font-extrabold text-[#2EE6B0]">✎ My edit</span>}
         <LookMenu root={root} s={s} />{/* (board Phone-5: the look beside Export, as on a computer) */}
         <button type="button" onClick={() => press(root, "#topexport")} className="h-9 flex-none rounded-[11px] bg-gold px-3.5 text-[13.5px] font-extrabold text-[#1a1405]">Export</button>
       </header>
@@ -1275,10 +1285,12 @@ export function NewEditor({ root }: { root: HTMLElement }) {
   useEffect(() => {
     if (!s.made) { entered.current = false; opened.current = false; return; }
     // made: straight into the editor (computer and phone boards: Making -> Editor); a computer opens Media beside it
-    if (!s.editing && !entered.current && !s.editLocked) { entered.current = true; press(root, "#fedit"); return; }
+    // a Reel with Your Reel is ready shows that first (ReadyScreen); its copy left open in the editor opens there again
+    if (!s.editing && !entered.current && !s.editLocked) { entered.current = true; const R = rvOf(root)?.rv; if (!R?.seen || R.editing) press(root, "#fedit"); return; }
     if (wide && s.editing && !s.tool && !opened.current) { opened.current = true; press(root, '#dock .tool[data-tool="media"]'); }
   }, [root, wide, s.made, s.editing, s.tool, s.editLocked]);
   const on = wide && s.made && s.editing, phoneOn = !wide && s.made && s.editing;
+  const readyOn = s.made && !s.editing && s.rv.seen, phoneish = phoneOn || (!wide && readyOn);
   // what was last clicked on the timeline: the song or a photo show their settings on the right (a shot: its own)
   const [pick, setPick] = useState<"" | "song" | "photo">("");
   useEffect(() => {
@@ -1299,18 +1311,19 @@ export function NewEditor({ root }: { root: HTMLElement }) {
   useEditKeys(root, on);
   // while it is open: no shade from the studio's popups behind it (they open in the right column here)
   useLayoutEffect(() => {
-    if (!on) return;
+    if (!on && !readyOn) return;
     root.classList.add("before:!hidden");
     return () => root.classList.remove("before:!hidden");
-  }, [root, on]);
+  }, [root, on, readyOn]);
   // its own box inside the studio (the studio's styles still reach the parts moved in; React may not portal into an
   // element whose inside it sets as HTML)
   const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const hostOn = on || phoneOn || readyOn;
   useLayoutEffect(() => {
-    if (!on && !phoneOn) return;
+    if (!hostOn) return;
     const d = document.createElement("div"); d.dataset.neweditor = ""; root.append(d); setHost(d);
     return () => { d.remove(); setHost(null); };
-  }, [root, on, phoneOn]);
+  }, [root, hostOn]);
   // the studio's shot popups only keep what is open and its snapshot (✕ / ✓): the new editor draws them (ClipPanel, ShotTiles)
   useLayoutEffect(() => {
     if (!on && !phoneOn) return;
@@ -1319,7 +1332,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
   }, [root, on, phoneOn]);
   // a phone: the studio's popups (tool sheets, the shot's) slide up over the phone editor; its own clip bar is ours here
   useLayoutEffect(() => {
-    if (!phoneOn) return;
+    if (!phoneish) return;
     const c = ["[&_#clipbar]:!hidden",
       // the studio's popups show only once they are in the phone editor's panel (Volume flashed in its old place for a moment)
 "[&_#s3]:![transform:none]", "before:!hidden", "[&_#panels]:!hidden",
@@ -1330,7 +1343,8 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       "[&_#xsheet_[role=radiogroup]>button]:!min-h-[50px]", "[&_#xsheet_.xsh_>div>button]:!min-h-[50px]", "[&_#xsheet_.xsh_>div>button]:!text-[13.5px]"];   // (a transform there would keep the tool sheets under the editor; their own z is over it)
     root.classList.add(...c);
     return () => root.classList.remove(...c);
-  }, [root, phoneOn]);
+  }, [root, phoneish]);
+  if (readyOn && host) return createPortal(<><ReadyScreen root={root} s={s} /><ExportFormat root={root} /></>, host);
   if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} song={pick === "song" && !s.picked} unsong={() => setPick("")} /><ShotMenu root={root} s={s} /><ExportFormat root={root} /><LeaveAsk root={root} /><AskSheet root={root} /><FirstTips phone /></>, host);
   if (!on || !host) return null;
   return createPortal(

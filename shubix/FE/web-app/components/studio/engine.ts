@@ -5390,6 +5390,49 @@ function histGo(back){
   if(edit.length) showShot(Math.min(segAt(pos), edit.length - 1)); else redrawFrame();
   hist.cur = histSnap(); histUI(); notify(back ? 'Undone' : 'Redone');
 }
+/* Your Reel is ready (owner, 2026-12-12): after Making, Shubix's Reel plays first; Edit in the editor edits a copy of it and
+ * Shubix's own stays as it was. Kept: "My edit" becomes a second version; each can be watched and exported. Saved with
+ * the Reel (settings.rv). `open`: the version the editor opened from, while it is open (✕ asks Keep your edit?). */
+const RV0 = () => ({ seen: false, ai: null, mine: null, on: 'ai', open: null, from: 'ai' });
+let rv = RV0();
+const rvSnap = () => { const s = histSnap(); return { ed: s.ed, ov: s.ov, ly: s.ly, mu: s.mu }; };
+const rvSig = s => JSON.stringify([s.ed, s.ov, s.ly, s.mu]);
+function rvLoad(s){
+  if(!s || !snapRestore(s)) return false;
+  if(s.mu){ au = { ...au, mcut: [...(s.mu.mcut || [])], moff: (s.mu.moff || []).map(r => [...r]) }; applyVo(); }
+  return true;
+}
+function rvSaved(){ return rv.seen && rv.ai ? { seen: true, ai: rv.ai, mine: rv.mine, on: rv.on, open: rv.open, from: rv.from } : undefined; }
+function rvRestore(R){
+  rv = RV0();
+  if(!R || !R.seen || !R.ai || !Array.isArray(R.ai.ed)) return;
+  rv = { seen: true, ai: R.ai, mine: R.mine && Array.isArray(R.mine.ed) ? R.mine : null, on: R.on === 'mine' && R.mine ? 'mine' : 'ai', open: R.open && Array.isArray(R.open.ed) ? R.open : null, from: R.from === 'mine' ? 'mine' : 'ai' };
+}
+const rvNow = () => ({ seen: rv.seen && !!rv.ai, two: !!rv.mine, on: rv.on, editing: !!rv.open, dur: buf ? buf.duration : 0, shots: edit.length });
+// (no getter in here: `...rvApi` below copies values, a getter would be read once)
+const rvApi = {
+  // the Reel Shubix just made: its own version, the editor not opened yet
+  rvFresh(){ if(kind === 'talk' || !edit.length) return; rv = { ...RV0(), seen: true, ai: rvSnap() }; histRebase(); void saveNow(); },
+  rvShow(w){
+    if(!rv.seen || (w === 'mine' && !rv.mine) || rv.on === w || exporting || recording) return false;
+    if(playing) stopAll();
+    if(!rv.open) rv[rv.on] = rvSnap();
+    if(!rvLoad(rv[w])) return false;
+    rv.on = w; pos = 0; histRebase(); redrawFrame(); void saveNow(); return true;
+  },
+  // (the Reel on Your Reel is ready is never changed there: what it shows now is that version, work Shubix finished after
+  // Making included; it is the copy's starting point)
+  rvEdit(){ if(!rv.seen) return; if(playing) stopAll(); rv.from = rv.on; rv[rv.on] = rvSnap(); rv.open = rv[rv.on]; histRebase(); void saveNow(); },
+  rvChanged(){ return !!rv.open && rvSig(rvSnap()) !== rvSig(rv.open); },
+  rvKeep(){ if(playing) stopAll(); rv.mine = rvSnap(); rv.on = 'mine'; rv.open = null; histRebase(); void saveNow(); notify('Your edit is kept. Shubix\'s Reel is kept too.'); },
+  rvThrow(){
+    if(playing) stopAll();
+    if(rv.open) rvLoad(rv.open);
+    rv.on = rv.from; rv.open = null; histRebase(); void saveNow();
+    notify(rv.from === 'ai' ? 'Your edit was thrown away. Shubix\'s Reel is as it was.' : 'Your changes were thrown away. My edit is as it was.');
+  },
+  rvBack(){ rv.open = null; void saveNow(); notify('Back to your Reel. Nothing was changed.'); },
+};
 // a pop-up's changes are tried live; its ✕ puts the Reel back as it was when it opened (views.ts)
 function snapRestore(s){
   if(!s || exporting || recording || restoring) return false;
@@ -9757,7 +9800,7 @@ function editOf(){
 function stateOf(){
   return { kind, song: song && song.file ? { fp: fileFp(song.file), name: song.name } : null, sec: { len: sec.len, auto: sec.auto, start: sec.start },
     clips: sources.map(s => ({ fp: fileFp(s.file), name: s.name, ...(keepable(s.file) ? {} : { big: true }) })),
-    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, capAi, capPlan, capPlanKey, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, reelId, aiOk: !!reelId && aiReel === reelId, chatUsed },
+    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, capAi, capPlan, capPlanKey, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, rv: rvSaved(), reelId, aiOk: !!reelId && aiReel === reelId, chatUsed },
     overlays: overlays.map(o => { const c = { ...o }; delete c.box; return c; }),
     lmedia: lmedia.map(M => FILLS.includes(M.kind) ? { fill: M.kind, name: M.name } : ({ fp: fileFp(M.file), name: M.name })), layers: lyOf(),
     edit: editOf(),
@@ -9901,7 +9944,7 @@ async function openProject(id){
     if(S.au) au = { ...AU0, ...S.au }; auUI();
     if(S.tts && S.tts.length){ ttsClips = S.tts.map(c => ({ ...c })); ttsSeq = ttsClips.reduce((q, c) => Math.max(q, c.id), 0); ttsList(); }
     if(S.dub && S.dub.lang){ dubLang = S.dub.lang; dubVoice = S.dub.voice || ''; $('dublang').value = dubLang; if(dubVoice && tts) $('dubvoice').value = dubVoice; }   // (the voices may come later: toolsAgain)   // made again once the talk is built (buildTalk)
-    hookText = S.hookText || ''; $('hook').value = hookText; seed = S.seed || 1; chatRestore(S.chat); chatVers = Array.isArray(S.vers) ? S.vers.filter(v => v && v.snap && Array.isArray(v.snap.ed)).slice(-VERS_MAX) : []; versOpen = false; reviewDone(); if(typeof S.reelId === 'string' && S.reelId){ reelId = S.reelId; if(S.aiOk) aiReel = reelId; chatUsed = Number(S.chatUsed) || 0; } if(S.denoise === false){ denoiseOn = false; $('dn1').checked = false; $('dn2').checked = false; }
+    hookText = S.hookText || ''; $('hook').value = hookText; seed = S.seed || 1; chatRestore(S.chat); rvRestore(S.rv); chatVers = Array.isArray(S.vers) ? S.vers.filter(v => v && v.snap && Array.isArray(v.snap.ed)).slice(-VERS_MAX) : []; versOpen = false; reviewDone(); if(typeof S.reelId === 'string' && S.reelId){ reelId = S.reelId; if(S.aiOk) aiReel = reelId; chatUsed = Number(S.chatUsed) || 0; } if(S.denoise === false){ denoiseOn = false; $('dn1').checked = false; $('dn2').checked = false; }
     if(S.caplang !== undefined) $('caplang').value = S.caplang;
     capAi = S.capAi !== false; $('capai').checked = capAi; capPlan = S.capPlan && Array.isArray(S.capPlan.lines) ? S.capPlan : null; capPlanKey = S.capPlanKey || '';
     if(S.trTo){ for(const [k, v] of S.tr || []) trCache.set(k, v); trTo = S.trTo; trOnly = !!S.trOnly; $('captr').value = trTo; $('tronly').checked = trOnly; $('trwrap').hidden = false; }
@@ -10079,6 +10122,7 @@ root.__studio = {
     au = { ...au, moff: out ? [...rest, [a, b]] : rest }; stopAll(); applyVo(); redrawFrame(); notify(out ? 'That part of the song is off.' : 'That part of the song is back.'); return true; },
   songJoin: () => { au = { ...au, mcut: [], moff: [] }; applyVo(); redrawFrame(); notify('The song is whole again.'); return true; },
   moveOff: (i) => { const e = edit[i]; if(!e || !e.ak || !e.ak.length || lockedSay(i)) return false; stopAll(); e.ak = []; e.cam = null; e.kf = keyframesFor(e); renderEDL(true); editGen++; redrawFrame(); notify('Camera move removed from shot ' + (i + 1) + '.'); return true; }, get layerSel(){ return lySel; }, layerTimes: () => { lyUI(); redrawFrame(); }, shotLock, get shotLocked(){ return !!(edit.length && edit[segAt(pos)] && edit[segAt(pos)].lock); }, get previewStats(){ return previewStats; }, aiPrice, askShort, askLow: () => aiGate(true), get songR(){ return song && song.r; }, get now(){ return playing ? Math.max(0, curTime()) : (pos || 0); }, get playing(){ return playing; }, get dur(){ return buf ? buf.duration : 0; }, get songName(){ return song && song.name ? song.name.replace(/\.[^.]+$/, '') : ''; }, get title(){ return reelTitle; }, get hook(){ return hookText; }, get capsOn(){ return capsOn; }, segAt, drawTimeline, state: () => stateOf(), get pos(){ return pos; }, get playing(){ return playing; }, kfSet, kfTarget: () => kfTarget(), kfSeek, uAt, emph: emphAt, get capLines(){ return capLines; }, get editGen(){ return editGen; }, get vo(){ return vo; }, get base(){ return { buf: baseBuf, norm: baseNorm }; }, get overlays(){ return overlays; }, setOverlays: setOverlaysFromNative, get bg(){ return { mode: bgMode, mask: !!bgMask, err: bgErr }; }, get faceHow(){ return sources.map(s => s.faceHow); }, seek: t => { pos = t; const i = segAt(t); return prepare(i, t).then(()=>drawFrame(t)); }, get talk(){ return talk; }, get audio(){ return buf; }, get kind(){ return kind; }, get section(){ return { start: secStart, len: buf ? buf.duration : 0, auto: sec.auto, whole: song ? song.buf.duration : 0, words: capWords }; }, get wakeLockHeld(){ return !!wakeLock; }, get layers(){ return layers; }, subjectPop, finishSet, brandSave, get brandLayers(){ return layers.filter(L => L.brand || L.finish).map(L => ({ kind: (lmedia[L.m] || {}).kind, role: L.role, finish: L.finish, t0: L.t0, t1: L.t1 })); }, loseGL: () => GL && GL.gl.getExtension('WEBGL_lose_context'), renderedLook, get capLines(){ return capLines; }, faceYOnScreen, get edit(){ return edit; }, setEdit: list => restoreEdit(list), get plan(){ return plan; }, sources, gl: !!GL, get beats(){ return beats; }, get beatAccents(){ return beatAccents; }, get drumHits(){ return drumHits; }, get parts(){ return songPartsRel; }, get mode(){ return mode; }, get recipe(){ return recipeNow().name; }, planNow: () => adaptPlan().map(x => +x.start.toFixed(2)), get beatInfo(){ return beatInfo; }, get ref(){ return refProfile; }, fingerprint: () => refProfile ? fingerprintOf(refProfile) : null, copyMatch, get grade(){ return GRADES[look]; },
+  ...rvApi, get rv(){ return rvNow(); },
   useLibSong, snap: histSnap, unsnap: snapRestore, upsell, changeGate, keepOldReel, askNotDone, aiRetry,
   // Make Reel waits for Shubix's plan and nothing is running (flow.ts): its next step is tried again, then it is said (Retry / Close)
   // the preview has no picture yet where the playhead stands (a clip loading, back after time away): the editor says
