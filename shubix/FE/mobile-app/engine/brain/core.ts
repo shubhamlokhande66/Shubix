@@ -401,7 +401,10 @@ function changed(i, refit){
   EH.stopAll(); const e = ES.edit[i]; e.kf = keyframesFor(e);
   if(refit){ const need = e.sp.pos(e.end-e.start)*e.scaleR, src = ES.sources[e.src];
     const clash = ES.edit.some((x,k)=>k!==i && x.src===e.src && Math.min(x.in+x.sp.pos(x.end-x.start)*x.scaleR, e.in+need)-Math.max(x.in,e.in) > 0.001);
-    if(e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) EH.repick(i, false); }
+    if((e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) && !EH.repick(i, false) && e.in + need > src.dur - TAIL){
+      // no other moment fits (each crosses a scene, or no clip is long enough): its own moment, played a little slower
+      // to end with its clip, never a picture standing still past the clip's end (2026-12-12, as the website)
+      const room = src.dur - TAIL - e.in, raw = e.sp.pos(e.end-e.start); if(room > 0.1 && raw > 0) e.scaleR = Math.max(0.05, room/raw); } }
   if(ES.kind !== 'talk') smoothShot(e, Math.max(30, EH.xq.fps || 30));   // a speed changed: the shot glides if it now has too few pictures
   EH.renderEDL(true); showShot(i);
 }

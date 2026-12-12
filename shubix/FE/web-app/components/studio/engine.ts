@@ -5136,7 +5136,10 @@ function changed(i, refit){
   stopAll(); const e = edit[i]; e.kf = keyframesFor(e);
   if(refit){ const need = e.sp.pos(e.end-e.start)*e.scaleR, src = sources[e.src];
     const clash = edit.some((x,k)=>k!==i && x.src===e.src && Math.min(x.in+x.sp.pos(x.end-x.start)*x.scaleR, e.in+need)-Math.max(x.in,e.in) > 0.001);
-    if(e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) repick(i, false); }
+    if((e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) && !repick(i, false) && e.in + need > src.dur - TAIL){
+      // no other moment fits (each crosses a scene, or no clip is long enough): its own moment, played a little slower
+      // to end with its clip, never a picture standing still past the clip's end (2026-12-12)
+      const room = src.dur - TAIL - e.in, raw = e.sp.pos(e.end-e.start); if(room > 0.1 && raw > 0) e.scaleR = Math.max(0.05, room/raw); } }
   if(kind !== 'talk') smoothShot(e, Math.max(30, xq.fps || 30));   // a speed changed: the shot glides if it now has too few pictures
   renderEDL(true); showShot(i);
 }
