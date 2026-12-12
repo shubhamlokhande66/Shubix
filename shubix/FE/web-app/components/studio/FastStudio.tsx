@@ -107,10 +107,10 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
         // the AI voices and pictures are not waited for: the engine asks for them once it is open (loadVoices,
         // loadPictures), so a server waking up never keeps a saved Reel from opening (2026-12-12)
         const tts = null, aiPicture = null;
-        const [{ initStudio }] = await Promise.all([
-          import("@/components/studio/engine"),
-          (async () => { for (const src of SCRIPTS) await loadScript(src); })(),
-        ]);
+        // the face finder's fallback scripts (BlazeFace finds faces first) load beside it, in order, not waited for: 4-5 s
+        // more before a saved Reel could open (2026-12-12)
+        void (async () => { for (const src of SCRIPTS) await loadScript(src); })();
+        const { initStudio } = await import("@/components/studio/engine");
         if (cancelled || !root.current) return;
         cleanup = initStudio(root.current, {
           loadMediabunny: () => import("mediabunny"),
