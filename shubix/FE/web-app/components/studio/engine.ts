@@ -7543,7 +7543,15 @@ function drawFrameGL(t){
   if(!exporting){ $('prog').style.width = (t/buf.duration*100).toFixed(2)+'%';
     const rows = $('edl').children; if(rows[i] && !rows[i].classList.contains('cur')){ [...rows].forEach(r=>r.classList.remove('cur')); rows[i].classList.add('cur'); } }
 }
-function drawFrame(t){ if(!edit.length){ og.fillStyle='#000'; og.fillRect(0,0,out.width,out.height); return; } if(GL && !GL.lost) drawFrameGL(t); else drawFrame2D(t);
+// the preview while playing: a shot whose video has no picture yet (Play starts the song at once; a heavy clip, or one the
+// background work is copying, answers later) keeps the last picture on screen instead of a blank one ("blank, the song
+// plays, the picture comes 2 s later", 2026-12-12). Saving and a still picture always draw.
+function notReady(t){ const e = edit[segAt(t)], v = e && e.el; return !!v && v.readyState !== undefined && v.readyState < 2; }
+let drewOnce = false;
+function drawFrame(t){ if(!edit.length){ og.fillStyle='#000'; og.fillRect(0,0,out.width,out.height); return; }
+  if(playing && !exporting && !recording && drewOnce && notReady(t)) return;
+  drewOnce = true;
+  if(GL && !GL.lost) drawFrameGL(t); else drawFrame2D(t);
   if(!exporting && !recording && kfOpen()) kfSoon(); }
 
 let coverMode=false;
