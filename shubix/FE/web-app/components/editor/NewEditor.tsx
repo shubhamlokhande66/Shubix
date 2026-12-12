@@ -783,7 +783,7 @@ function PictureBar({ root }: { root: HTMLElement }) {
     if (ti && !ti.readOnly) {
       const w = Math.max(160, at.b[2] + 24), h = Math.max(34, at.b[3] + 8);
       return createPortal(
-        <input autoFocus key={at.i} defaultValue={ti.value} maxLength={80} aria-label="Text on the picture" onFocus={(e) => e.currentTarget.select()}
+        <input data-neweditor="" autoFocus key={at.i} defaultValue={ti.value} maxLength={80} aria-label="Text on the picture" onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => { ti.value = e.target.value; ti.dispatchEvent(new Event("input", { bubbles: true })); root.dispatchEvent(new CustomEvent("edx-typed")); }}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); setTyping(false); } e.stopPropagation(); }} onBlur={() => setTyping(false)}
           style={{ left: at.b[0] + at.b[2] / 2 - w / 2, top: at.b[1] + at.b[3] / 2 - h / 2, width: w, height: h }}
@@ -801,7 +801,9 @@ function PictureBar({ root }: { root: HTMLElement }) {
   };
   const b = "grid h-8 min-w-8 place-items-center rounded-[8px] px-1.5 text-[12px] font-bold hover:bg-white/12";
   return createPortal(
-    <div role="toolbar" aria-label={at.kind === "text" ? "This text" : "This photo"} style={{ left: at.x, top: at.y }}
+    // data-neweditor: part of the editor (views.ts: a phone's tap outside the editor closes the open tool and puts back what
+    // was not kept; these sit on the page's body, so ✎ and typing on the picture closed Text and the new text went, 2026-12-12)
+    <div data-neweditor="" role="toolbar" aria-label={at.kind === "text" ? "This text" : "This photo"} style={{ left: at.x, top: at.y }}
       className="fixed z-[80] flex -translate-x-1/2 items-center gap-0.5 rounded-[12px] bg-[#16131f]/95 p-1 text-white shadow-[0_10px_28px_rgba(0,0,0,.45)]">
       <button type="button" title="Edit" aria-label="Edit" className={b} onClick={() => editIt(root, at.kind)}><Line d="M4 20h4L19 9l-4-4L4 16z" size={15} /></button>
       <button type="button" title="Smaller" aria-label="Smaller" className={b} onClick={() => size(1 / 1.12)}>A−</button>
