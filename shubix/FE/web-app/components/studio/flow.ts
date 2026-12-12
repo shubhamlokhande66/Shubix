@@ -310,6 +310,44 @@ export function initFlow(root: HTMLElement): () => void {
       }));
       if (!sites.length) list.textContent = "No places to get songs yet.";
     }).catch(() => { got = null; $("songsitelist").textContent = "Could not load the list. Check your connection and try again."; });
+    // Shubix songs (Admin → Songs, each with its licence): listed first, each heard here and used in one tap (as a song
+    // from the phone); the places to get songs stay under them. None yet: only the places (board 29's "Shubix songs")
+    type Lib = { id: string; name: string; artist: string; licence: string; dur: number; url: string };
+    let libGot: Promise<void> | null = null, hear: HTMLAudioElement | null = null, hearing = "";
+    const hush = () => { hear?.pause(); hearing = ""; $("songlib").querySelectorAll("[data-hear]").forEach((b) => { b.textContent = "▶"; b.setAttribute("aria-label", "Listen"); }); };
+    const libLoad = () => libGot ??= fetch("/api/songs").then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j: { songs?: Lib[] }) => {
+      const list = $("songlib"), songs = j.songs ?? [];
+      list.hidden = !songs.length; $("songsitesmore").hidden = !songs.length;
+      $("songsitesh").textContent = songs.length ? "Shubix songs" : "Get songs";
+      const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+      list.replaceChildren(...songs.map((x) => {
+        const row = document.createElement("div"), play = document.createElement("button"), txt = document.createElement("span"), name = document.createElement("b"), sub = document.createElement("small"), use = document.createElement("button");
+        row.className = "flex items-center gap-3 rounded-2xl border border-line bg-surface-2 px-3 py-2.5";
+        play.type = "button"; play.dataset.hear = x.id; play.textContent = "▶"; play.setAttribute("aria-label", "Listen");
+        play.className = "grid size-9 flex-none place-items-center rounded-full bg-accent/15 text-[13px] text-accent";
+        txt.className = "grid min-w-0 flex-1"; name.className = "truncate text-[14px] text-ink"; name.textContent = x.name + (x.artist ? " · " + x.artist : "");
+        sub.className = "truncate text-[12px] text-muted"; sub.textContent = `${mmss(x.dur || 0)} · ${x.licence}`;
+        use.type = "button"; use.dataset.use = x.id; use.textContent = "Use";
+        use.className = "h-9 flex-none rounded-[12px] bg-accent px-4 text-[13px] font-bold text-on-accent disabled:opacity-60";
+        play.addEventListener("click", () => {
+          if (hearing === x.id) { hush(); return; }
+          hush(); hear ??= new Audio(); hear.src = x.url; void hear.play().catch(() => hush()); hearing = x.id; play.textContent = "❚❚"; play.setAttribute("aria-label", "Stop");
+          hear.onended = hush;
+        });
+        use.addEventListener("click", async () => {
+          const st = live() as unknown as { useLibSong?: (s: Lib) => Promise<void> } | undefined; if (!st?.useLibSong) return;
+          hush(); use.disabled = true; use.textContent = "Adding…"; log("Shubix song used: " + x.id, { song: x.id });
+          try { await st.useLibSong(x); shut(); }
+          catch { use.textContent = "Try again"; use.disabled = false; return; }
+          use.textContent = "Use"; use.disabled = false;
+        });
+        txt.append(name, sub); row.append(play, txt, use);
+        return row;
+      }));
+    }).catch(() => { libGot = null; });
+    $("mget").addEventListener("click", () => { void libLoad(); }, sig);
+    $("songsitesx").addEventListener("click", hush, sig);
+    box.addEventListener("click", (e) => { if (e.target === box) hush(); }, sig);
     $("mget").addEventListener("click", () => { box.hidden = false; void load().then(() => box.querySelector<HTMLElement>("a")?.focus({ preventScroll: true })); log("Get songs opened", {}); }, sig);
     $("songsitesx").addEventListener("click", shut, sig);
     box.addEventListener("click", (e) => {

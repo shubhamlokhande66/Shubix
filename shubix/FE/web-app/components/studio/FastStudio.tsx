@@ -57,13 +57,16 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
   const beatPage = (kind === "music" || kind === "photo") && !engine;   // (Photos is the same flow: its tab makes a Photo Reel)
   // the old Create flow is hidden from the first paint (class bnew-wait) until the new screens are drawn over it;
   // shown again only if the new ones could not load (the old switch ?beat=old is gone)
+  // /editor (a Reel opened from My Reels, or after Making): the new screens too, so Back / Leave from the editor goes to
+  // the new Your clips / Your song, not the old flow under them (they draw only for a Beat or Photo Reel, 2026-12-12)
+  const beatMount = beatPage || (!kind && !engine);
   useEffect(() => {
-    if (!beatPage) return;
+    if (!beatMount) return;
     const el = root.current;
     if (!el) return;
     try { localStorage.removeItem("shubix-beat"); } catch { /* private mode */ }   // (the old switch's leftover)
     loadBeat().then(() => setBeatRoot(el), () => el.classList.remove("bnew-wait"));
-  }, [beatPage]);
+  }, [beatMount]);
   // the new editor (components/editor/NewEditor.tsx, the Beat Sync boards): on every studio page but the phone app's hidden engine
   const [edRoot, setEdRoot] = useState<HTMLDivElement | null>(null);
   useEffect(() => {

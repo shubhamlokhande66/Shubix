@@ -681,6 +681,8 @@ export const STUDIO_HTML = `
   <span class="lg:hidden mx-auto -mt-2 h-1 w-10 rounded-full bg-foreground/20" aria-hidden="true"></span>
   <button type="button" class="${Button.close} absolute top-2.5 right-2.5" id="songsitesx" aria-label="Close" title="Close">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
   <b id="songsitesh" class="pr-10">Get songs</b>
+  <div class="grid gap-2" id="songlib" hidden aria-live="polite"></div>
+  <b class="mt-1 text-[13px] text-muted" id="songsitesmore" hidden>More places to get songs</b>
   <div class="grid gap-2" id="songsitelist" aria-live="polite"><span class="text-[13px] text-muted">Loading…</span></div>
   <p class="text-[12.5px]!">The page opens in a new tab. Download the song to your device, come back to Shubix and tap Add your song.</p>
 </div></div>

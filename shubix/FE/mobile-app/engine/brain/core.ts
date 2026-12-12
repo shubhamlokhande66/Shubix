@@ -441,14 +441,24 @@ function shotOp(op, arg){
   }
   if(op === 'delete'){
     if(L.length < 2){ EH.notify('A Reel needs at least one shot.'); return false; }
-    // its time goes to the shot before (the first shot's to the next one), which then gets enough footage
-    const j = i > 0 ? i - 1 : 1, y = L[j];
-    if(i > 0) y.end = x.end;
-    else { const d = y.start - x.start; y.start = x.start; y.tr = x.tr; if(y.uk) y.uk = y.uk.map(k => ({ ...k, t: k.t + d })); }
+    // as VN: the shots after it move up (each cut stays on its beat: the shot ran beat to beat) and the Reel still ends
+    // with the song; the time freed at the end is a new shot of fresh footage (Shubix picks it), never one shot stretched
+    // past its clip (2026-12-12, as the website). Under a second freed: the last shot takes it.
+    const d = x.end - x.start, D = ES.buf.duration;
+    if(i === 0) L[1].tr = x.tr;
     L.splice(i, 1);
-    const k = i > 0 ? i - 1 : 0;
-    if(!done(L, k, 'Shot ' + (i + 1) + ' deleted.')) return false;
-    changed(k, true); return true;
+    for(let k = i; k < L.length; k++){ L[k].start -= d; L[k].end -= d; }
+    const last = L[L.length - 1];
+    let fresh = -1;
+    if(d >= 1 && D - last.end >= 1){ L.push({ ...last, start: last.end, end: D, tr: 'hard', uk: undefined, lock: undefined }); fresh = L.length - 1; }
+    else last.end = D;
+    const k = Math.max(0, Math.min(i, L.length - 1));
+    if(!restoreEdit(L)) return false;
+    if(fresh >= 0){ EH.repick(fresh, true); changed(fresh, true); }
+    changed(ES.edit.length - 1 === fresh ? Math.max(0, fresh - 1) : ES.edit.length - 1, true);
+    ES.pos = ES.edit[k].start + 0.05; showShot(k);
+    EH.notify('Shot ' + (i + 1) + ' deleted · the shots after it moved up.');
+    return true;
   }
   if(op === 'replace'){
     const si = +arg; if(!ES.sources[si]) return false;

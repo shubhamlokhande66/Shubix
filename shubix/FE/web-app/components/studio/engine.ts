@@ -1011,14 +1011,21 @@ async function songForMe(){
   finally{ btn.disabled = false; }
 }
 $('mauto').addEventListener('click', () => songForMe(), SIG);
+// a song of Shubix's library (Admin → Songs), loaded as if picked from the phone: the Shubix songs list, ?song= links
+async function useLibSong(s){
+  const f = await apiFetch(s.url, { signal: ac.signal });
+  if(!f.ok) throw new Error('The song could not be downloaded. Check your connection and try again.');
+  const blob = await f.blob();
+  try{ localStorage.setItem('shubix-song-last', s.id); }catch(e){}
+  await loadMusic(new File([blob], (s.name + (s.artist ? ' - ' + s.artist : '')).replace(/[\\/:*?"<>|]/g, '') + '.mp3', { type: blob.type || 'audio/mpeg' }));
+  notify('Song: ' + s.name + (s.artist ? ' · ' + s.artist : '') + (s.licence ? ' (' + s.licence + ')' : ''));
+}
 // ?song=<library song id> (Explore: a trending song, the challenge's song): that song, loaded as if picked
 { const sid = new URLSearchParams(location.search).get('song');
   // after the studio has finished setting up (run at once, it used parts declared further down: "Cannot access … before initialization")
   if(sid && /^[0-9a-f]{24}$/.test(sid)) setTimeout(async () => { try{
     const j = await (await apiFetch('/api/songs', { signal: ac.signal })).json().catch(() => ({})), s = (j.songs || []).find(x => x.id === sid); if(!s) return;
-    const f = await apiFetch(s.url, { signal: ac.signal }); if(!f.ok) return;
-    const blob = await f.blob(); await loadMusic(new File([blob], (s.name + (s.artist ? ' - ' + s.artist : '')).replace(/[\\/:*?"<>|]/g, '') + '.mp3', { type: blob.type || 'audio/mpeg' }));
-    notify('Song: ' + s.name + (s.artist ? ' · ' + s.artist : ''));
+    await useLibSong(s);
   }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('song from the link not loaded', err); } }, 600); }
 window.addEventListener('resize', ()=>{ drawMusic(); sources.forEach(drawSpark); drawTimeline(); }, SIG);
 
@@ -5174,14 +5181,24 @@ function shotOp(op, arg){
   }
   if(op === 'delete'){
     if(L.length < 2){ notify('A Reel needs at least one shot.'); return false; }
-    // its time goes to the shot before (the first shot's to the next one), which then gets enough footage
-    const j = i > 0 ? i - 1 : 1, y = L[j];
-    if(i > 0) y.end = x.end;
-    else { const d = y.start - x.start; y.start = x.start; y.tr = x.tr; if(y.uk) y.uk = y.uk.map(k => ({ ...k, t: k.t + d })); }
+    // as VN: the shots after it move up (each cut stays on its beat: the shot ran beat to beat) and the Reel still ends
+    // with the song; the time freed at the end is a new shot of fresh footage (Shubix picks it), never one shot stretched
+    // past its clip (2026-12-12). Under a second freed: the last shot takes it.
+    const d = x.end - x.start, D = buf.duration;
+    if(i === 0) L[1].tr = x.tr;
     L.splice(i, 1);
-    const k = i > 0 ? i - 1 : 0;
-    if(!done(L, k, 'Shot ' + (i + 1) + ' deleted.')) return false;
-    changed(k, true); return true;
+    for(let k = i; k < L.length; k++){ L[k].start -= d; L[k].end -= d; }
+    const last = L[L.length - 1];
+    let fresh = -1;
+    if(d >= 1 && D - last.end >= 1){ L.push({ ...last, start: last.end, end: D, tr: 'hard', uk: undefined, lock: undefined }); fresh = L.length - 1; }
+    else last.end = D;
+    const k = Math.max(0, Math.min(i, L.length - 1));
+    if(!restoreEdit(L)) return false;
+    if(fresh >= 0){ repick(fresh, true); changed(fresh, true); }
+    changed(edit.length - 1 === fresh ? Math.max(0, fresh - 1) : edit.length - 1, true);
+    pos = edit[k].start + 0.05; showShot(k);
+    notify('Shot ' + (i + 1) + ' deleted · the shots after it moved up.');
+    return true;
   }
   if(op === 'replace'){
     const si = +arg; if(!sources[si]) return false;
@@ -10024,7 +10041,7 @@ root.__studio = {
     au = { ...au, moff: out ? [...rest, [a, b]] : rest }; stopAll(); applyVo(); redrawFrame(); notify(out ? 'That part of the song is off.' : 'That part of the song is back.'); return true; },
   songJoin: () => { au = { ...au, mcut: [], moff: [] }; applyVo(); redrawFrame(); notify('The song is whole again.'); return true; },
   moveOff: (i) => { const e = edit[i]; if(!e || !e.ak || !e.ak.length || lockedSay(i)) return false; stopAll(); e.ak = []; e.cam = null; e.kf = keyframesFor(e); renderEDL(true); editGen++; redrawFrame(); notify('Camera move removed from shot ' + (i + 1) + '.'); return true; }, get layerSel(){ return lySel; }, layerTimes: () => { lyUI(); redrawFrame(); }, shotLock, get shotLocked(){ return !!(edit.length && edit[segAt(pos)] && edit[segAt(pos)].lock); }, get previewStats(){ return previewStats; }, aiPrice, askShort, askLow: () => aiGate(true), get songR(){ return song && song.r; }, get now(){ return playing ? Math.max(0, curTime()) : (pos || 0); }, get playing(){ return playing; }, get dur(){ return buf ? buf.duration : 0; }, get songName(){ return song && song.name ? song.name.replace(/\.[^.]+$/, '') : ''; }, get title(){ return reelTitle; }, get hook(){ return hookText; }, get capsOn(){ return capsOn; }, segAt, drawTimeline, state: () => stateOf(), get pos(){ return pos; }, get playing(){ return playing; }, kfSet, kfTarget: () => kfTarget(), kfSeek, uAt, emph: emphAt, get capLines(){ return capLines; }, get editGen(){ return editGen; }, get vo(){ return vo; }, get base(){ return { buf: baseBuf, norm: baseNorm }; }, get overlays(){ return overlays; }, setOverlays: setOverlaysFromNative, get bg(){ return { mode: bgMode, mask: !!bgMask, err: bgErr }; }, get faceHow(){ return sources.map(s => s.faceHow); }, seek: t => { pos = t; const i = segAt(t); return prepare(i, t).then(()=>drawFrame(t)); }, get talk(){ return talk; }, get audio(){ return buf; }, get kind(){ return kind; }, get section(){ return { start: secStart, len: buf ? buf.duration : 0, auto: sec.auto, whole: song ? song.buf.duration : 0, words: capWords }; }, get wakeLockHeld(){ return !!wakeLock; }, get layers(){ return layers; }, subjectPop, finishSet, brandSave, get brandLayers(){ return layers.filter(L => L.brand || L.finish).map(L => ({ kind: (lmedia[L.m] || {}).kind, role: L.role, finish: L.finish, t0: L.t0, t1: L.t1 })); }, loseGL: () => GL && GL.gl.getExtension('WEBGL_lose_context'), renderedLook, get capLines(){ return capLines; }, faceYOnScreen, get edit(){ return edit; }, setEdit: list => restoreEdit(list), get plan(){ return plan; }, sources, gl: !!GL, get beats(){ return beats; }, get beatAccents(){ return beatAccents; }, get drumHits(){ return drumHits; }, get parts(){ return songPartsRel; }, get mode(){ return mode; }, get recipe(){ return recipeNow().name; }, planNow: () => adaptPlan().map(x => +x.start.toFixed(2)), get beatInfo(){ return beatInfo; }, get ref(){ return refProfile; }, fingerprint: () => refProfile ? fingerprintOf(refProfile) : null, copyMatch, get grade(){ return GRADES[look]; },
-  snap: histSnap, unsnap: snapRestore, upsell, changeGate, keepOldReel, askNotDone, aiRetry,
+  useLibSong, snap: histSnap, unsnap: snapRestore, upsell, changeGate, keepOldReel, askNotDone, aiRetry,
   // Make Reel waits for Shubix's plan and nothing is running (flow.ts): its next step is tried again, then it is said (Retry / Close)
   // the preview has no picture yet where the playhead stands (a clip loading, back after time away): the editor says
   // "Preview loading…" and holds Play until it is there (owner, 2026-12-12). Worked out each time it is asked, so it

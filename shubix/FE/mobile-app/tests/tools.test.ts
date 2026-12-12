@@ -34,8 +34,14 @@ describe("shots: split, duplicate, freeze, reverse, delete, trim, slip, speed, l
     expect(ES.edit.some((e) => /freeze/i.test(String(e.sp?.label ?? "")))).toBe(true);
     await call("undo"); expect(sig(ES)).toBe(before);
     await call("seek", { time: mid(ES.edit[i]) });
+    // delete, as VN: the shots after it move up, the Reel still ends with the song, and the freed end is a fresh shot
+    // (or the last shot's, under a second): no shot is slowed to stretch past its clip
+    const gone = ES.edit[i], nextIn = ES.edit[i + 1] && { src: ES.edit[i + 1].src, in: ES.edit[i + 1].in };
     expect((await call("shotOp", { op: "delete" }) as { ok: boolean }).ok).toBe(true);
-    expect(ES.edit.length).toBe(n0 - 1);
+    expect([n0 - 1, n0]).toContain(ES.edit.length);
+    if (nextIn) { expect(ES.edit[i].start).toBeCloseTo(gone.start, 3); expect({ src: ES.edit[i].src, in: ES.edit[i].in }).toEqual(nextIn); }
+    expect(ES.edit[ES.edit.length - 1].end).toBeCloseTo(ES.buf.duration, 3);
+    expect(ES.edit.every((e) => (e.scaleR ?? 1) >= 0.99)).toBe(true);
     await call("redo").catch(() => null); await call("undo"); await call("undo").catch(() => null);
   });
   it("slip moves the moment inside the clip, not the cut", async () => {
