@@ -4196,9 +4196,16 @@ aiCheck();
 async function account(){ planLoad(); await aiCheck(); if(!IN_APP) void toolsAgain(); }
 // signed in over the page: the AI voices and pictures, asked for while nobody was signed in, were refused and stayed hidden
 async function toolsAgain(){
-  if(!tts && loadVoices){ tts = await loadVoices().catch(() => null); if(tts) voicesPaint(); }
-  if(!aiPicture && loadPictures){ aiPicture = await loadPictures().catch(() => null); picturesPaint(); }
+  await Promise.all([
+    (async () => { if(!tts && loadVoices){ tts = await loadVoices().catch(() => null); if(tts){ voicesPaint();
+      // a Talking Reel opened with its AI dub: made once the voices are here (they come after the studio is open)
+      if(dubLang && kind === 'talk' && talk && !dub){ if(dubVoice) $('dubvoice').value = dubVoice; makeDub(); } } } })(),
+    (async () => { if(!aiPicture && loadPictures){ aiPicture = await loadPictures().catch(() => null); picturesPaint(); } })(),
+  ]);
 }
+// the AI voices and pictures are asked for once the studio is open, never before it: a server waking up (5-15 s) kept a
+// saved Reel from opening that long (2026-12-12)
+if(!IN_APP && (!tts || !aiPicture)) void toolsAgain();
 /* ---- virtual camera: the crop follows the subject smoothly ----
    Like a camera operator: hold still while the subject stays near the middle (a locked-off shot looks professional),
    pan smoothly when it moves away, never twitch. Positions come from the tracked face, else from what moves on its own
@@ -9885,7 +9892,7 @@ async function openProject(id){
     press('tpace', 'p', S.talkPace); press('tmusic', 'v', String(S.talkMusic));
     if(S.au) au = { ...AU0, ...S.au }; auUI();
     if(S.tts && S.tts.length){ ttsClips = S.tts.map(c => ({ ...c })); ttsSeq = ttsClips.reduce((q, c) => Math.max(q, c.id), 0); ttsList(); }
-    if(S.dub && S.dub.lang && tts){ dubLang = S.dub.lang; dubVoice = S.dub.voice || ''; $('dublang').value = dubLang; if(dubVoice) $('dubvoice').value = dubVoice; }   // made again once the talk is built (buildTalk)
+    if(S.dub && S.dub.lang){ dubLang = S.dub.lang; dubVoice = S.dub.voice || ''; $('dublang').value = dubLang; if(dubVoice && tts) $('dubvoice').value = dubVoice; }   // (the voices may come later: toolsAgain)   // made again once the talk is built (buildTalk)
     hookText = S.hookText || ''; $('hook').value = hookText; seed = S.seed || 1; chatRestore(S.chat); chatVers = Array.isArray(S.vers) ? S.vers.filter(v => v && v.snap && Array.isArray(v.snap.ed)).slice(-VERS_MAX) : []; versOpen = false; reviewDone(); if(typeof S.reelId === 'string' && S.reelId){ reelId = S.reelId; if(S.aiOk) aiReel = reelId; chatUsed = Number(S.chatUsed) || 0; } if(S.denoise === false){ denoiseOn = false; $('dn1').checked = false; $('dn2').checked = false; }
     if(S.caplang !== undefined) $('caplang').value = S.caplang;
     capAi = S.capAi !== false; $('capai').checked = capAi; capPlan = S.capPlan && Array.isArray(S.capPlan.lines) ? S.capPlan : null; capPlanKey = S.capPlanKey || '';

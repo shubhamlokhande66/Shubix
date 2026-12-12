@@ -104,12 +104,11 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
     (async () => {
       try {
         // all at once: one after another they kept the studio's buttons waiting (a server asleep: 5 s each)
-        const [{ initStudio }, tts, aiPicture] = await Promise.all([
+        // the AI voices and pictures are not waited for: the engine asks for them once it is open (loadVoices,
+        // loadPictures), so a server waking up never keeps a saved Reel from opening (2026-12-12)
+        const tts = null, aiPicture = null;
+        const [{ initStudio }] = await Promise.all([
           import("@/components/studio/engine"),
-          // AI voices (text to speech) from the server, when it has them (OpenAI / Gemini); without them the tool is hidden
-          import("@/lib/tts/client").then((m) => m.loadTts()).catch(() => null),
-          // AI pictures (B-roll) from the server, when it makes them (Cloudflare FLUX / OpenAI / Gemini)
-          import("@/lib/broll/client").then((m) => m.loadAiPicture()).catch(() => null),
           (async () => { for (const src of SCRIPTS) await loadScript(src); })(),
         ]);
         if (cancelled || !root.current) return;
