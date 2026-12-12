@@ -10,7 +10,7 @@ export type EditorState = {
   made: boolean; editing: boolean; editLocked: boolean;
   tool: string; locked: Record<string, boolean>;
   title: string; saved: string;
-  playing: boolean;
+  playing: boolean; loading: boolean;
   looks: Look[]; look: string;
   picked: boolean; shotTitle: string; shotLen: string; shotTools: ShotTool[];
   sheet: "" | "shot" | "tool";
@@ -48,6 +48,7 @@ function read(root: HTMLElement): EditorState {
     title: txt(root, "#tbrename") || "Your Reel",
     saved: !saved || /saved/i.test(saved) ? "Saved" : saved,
     playing: !!studioOf(root)?.playing,
+    loading: !!(studioOf(root) as { pvLoading?: boolean } | undefined)?.pvLoading,
     looks,
     look: root.querySelector('#look [aria-pressed="true"]')?.textContent?.trim() || "Original",
     picked: root.classList.contains("shotpick"),

@@ -259,6 +259,23 @@ function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
   );
 }
 
+/** over the picture: "Preview loading…" while its picture is not there yet (Play waits), then "Ready · tap Play" for 2 s,
+ * so a slow clip never looks broken (owner, 2026-12-12) */
+function PreviewNote({ loading }: { loading: boolean }) {
+  const [ready, setReady] = useState(false), was = useRef(false);
+  useEffect(() => {
+    if (loading) { was.current = true; setReady(false); return; }
+    if (!was.current) return;
+    was.current = false; setReady(true); const t = setTimeout(() => setReady(false), 2000); return () => clearTimeout(t);
+  }, [loading]);
+  if (!loading && !ready) return null;
+  return (
+    <span role="status" className="pointer-events-none absolute left-1/2 top-1/2 z-[5] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-black/70 px-3.5 py-2 text-[12.5px] font-bold text-white backdrop-blur">
+      {loading ? <><span aria-hidden="true" className="size-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />Preview loading…</> : <>✓ Ready · tap Play</>}
+    </span>
+  );
+}
+
 function Stage({ root, s }: { root: HTMLElement; s: EditorState }) {
   return (
     <div className="relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden bg-black/25 p-3.5 in-data-[theme=light]:bg-black/5">
@@ -266,6 +283,7 @@ function Stage({ root, s }: { root: HTMLElement; s: EditorState }) {
         <Live root={root} sel="#s3 .pvbox, .pvbox" className="h-full"
           add="!relative !m-0 !grid !h-full !w-auto !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!h-full [&_canvas#out]:!w-auto [&_canvas#out]:!rounded-none [&_canvas#out]:!shadow-none !shadow-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
         <span className="pointer-events-none absolute left-2.5 top-2.5 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{s.look}</span>
+        <PreviewNote loading={s.loading} />
         <button type="button" onClick={() => press(root, "#tbchat")}
           className="absolute bottom-2.5 right-2.5 z-[4] flex h-8 max-w-[calc(100%-20px)] items-center gap-1.5 truncate rounded-[11px] bg-gold px-3 text-[12px] font-extrabold whitespace-nowrap text-[#1a1405] shadow-[0_6px_18px_rgba(0,0,0,.4)]">✦ Chat with Shubix</button>
       </div>
@@ -530,7 +548,7 @@ function Controls({ root, s }: { root: HTMLElement; s: EditorState }) {
       <Clock root={root} />
       <span className="flex-1" />
       <button type="button" aria-label="Previous shot" title="Previous shot" onClick={() => press(root, "#pshot")} className={ICON_BTN}><Line d={I.prev} size={16} /></button>
-      <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
+      <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.loading ? "Preview loading…" : s.playing ? "Pause" : "Play"} disabled={s.loading} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
         {s.playing ? <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg> : <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>}
       </button>
       <button type="button" aria-label="Next shot" title="Next shot" onClick={() => press(root, "#nshot")} className={ICON_BTN}><Line d={I.next} size={16} /></button>
@@ -1127,6 +1145,7 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
           <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
             add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_canvas#out]:!shadow-none !shadow-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
           <span className="pointer-events-none absolute left-2 top-2 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{s.look}</span>
+          <PreviewNote loading={s.loading} />
           <button type="button" hidden={full} onClick={() => press(root, "#tbchat")} className="absolute bottom-2 right-2 z-[4] h-7 whitespace-nowrap rounded-[10px] bg-gold px-2.5 text-[11.5px] font-extrabold text-[#1a1405]">✦ Chat with Shubix</button>
         </div>
         {full && <FullBar root={root} playing={s.playing} exit={() => setFull(false)} />}
@@ -1135,7 +1154,7 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
         <Clock root={root} />
         <span className="flex-1" />
         <button type="button" aria-label="Previous shot" title="Previous shot" onClick={() => press(root, "#pshot")} className={ICON_BTN}><Line d={I.prev} size={15} /></button>
-        <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
+        <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.loading ? "Preview loading…" : s.playing ? "Pause" : "Play"} disabled={s.loading} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
           {s.playing ? <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>}
         </button>
         <button type="button" aria-label="Next shot" title="Next shot" onClick={() => press(root, "#nshot")} className={ICON_BTN}><Line d={I.next} size={15} /></button>
