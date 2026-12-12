@@ -5193,12 +5193,16 @@ function shotOp(op, arg){
     for(let k = i; k < L.length; k++){ L[k].start -= d; L[k].end -= d; }
     const last = L[L.length - 1];
     let fresh = -1;
-    if(d >= 1 && D - last.end >= 1){ L.push({ ...last, start: last.end, end: D, tr: 'hard', uk: undefined, lock: undefined }); fresh = L.length - 1; }
+    // (the new shot plays at normal speed with the last shot's look: a copied 2× curve needed more footage than any clip had,
+    // and the same moment played twice)
+    if(d >= 1 && D - last.end >= 1){ L.push({ ...last, start: last.end, end: D, tr: 'hard', uk: undefined, lock: undefined, sp: 'normal', scaleR: 1, ak: undefined,
+      cs: last.cs ? { ...last.cs, curve: undefined } : last.cs }); fresh = L.length - 1; }
     else last.end = D;
     const k = Math.max(0, Math.min(i, L.length - 1));
     if(!restoreEdit(L)) return false;
     if(fresh >= 0){ repick(fresh, true); changed(fresh, true); }
-    changed(edit.length - 1 === fresh ? Math.max(0, fresh - 1) : edit.length - 1, true);
+    // a shot that now runs past the end of its clip (moved, or longer) is fitted again: never a picture standing still
+    edit.forEach((e, q) => { if(q !== fresh && e.in + e.sp.pos(e.end - e.start)*(e.scaleR || 1) > sources[e.src].dur - 0.05) changed(q, true); });
     pos = edit[k].start + 0.05; showShot(k);
     notify('Shot ' + (i + 1) + ' deleted · the shots after it moved up.');
     return true;
