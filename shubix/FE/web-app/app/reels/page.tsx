@@ -26,7 +26,7 @@ const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-
 
 function MakeReel() {
   const text = useText();
-  return <Button href="/create/music" reload icon="plus">{text("reels.makeReel")}</Button>;
+  return <span data-create className="contents"><Button href="/create/music" reload icon="plus">{text("reels.makeReel")}</Button></span>;   // (the + sheet)
 }
 
 /** a Reel's cover: the picture, its length, ▶ on hover */
@@ -277,7 +277,7 @@ function MyReels() {
           <h1 className="m-0 font-[family-name:var(--font-display)] text-[clamp(30px,4.4vw,48px)] font-extrabold leading-[1.02] tracking-[-0.03em]">{text("nav.reels")}</h1>
           <p className="sx-muted m-0 text-[14px] md:text-[15px]">{text("reels.sub")}</p>
         </div>
-        <a href="/create/music" className="sx-btn sx-btn-gold max-md:hidden">+ {text("nav.newReel")}</a>
+        <a href="/create/music" data-create className="sx-btn sx-btn-gold max-md:hidden">+ {text("nav.newReel")}</a>
       </header>
       <div className="sx-rise sx-d1 grid grid-cols-3 gap-2.5 md:gap-4">
         {stats.map(([icon, label, value]) => (

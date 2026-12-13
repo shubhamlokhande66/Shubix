@@ -2656,6 +2656,7 @@ async function toPricing(where){
 }
 const pricingLink = label => { const a = document.createElement('a'); a.href = '/pricing'; a.className = `${Button.primary} up`; a.textContent = label; a.addEventListener('click', e => { e.preventDefault(); void toPricing(''); }, SIG); return a; };
 function aiNeed(on, low){
+  if(manual) on = false;   // (Manual edit: nothing waits for Shubix AI)
   root.classList.toggle('aineed', !!on); if(!on) return;
   const cost = aiCostOf('reel');
   $('aiaskt').textContent = low ? 'Top up to make this Reel' : 'Your Reel is waiting for Shubix AI';
@@ -2672,6 +2673,7 @@ function aiGate(again = false){
   if(!aiOn) return Promise.resolve(false);
   // the new Beat Sync screens ask "How to make it" before Make (components/beat): the Free edit chosen there is the answer
   if(root.dataset.how === 'free') return Promise.resolve(false);
+  if(manual) return Promise.resolve(false);   // Manual edit: the creator's own Reel, Shubix AI never asks for it
   const id = reelIdNow(); if(aiReel === id) return Promise.resolve(true);
   if(!again && (aiReel === 'no:' + id || gateNo === id)) return Promise.resolve(false);
   if(gateP) return gateP;
@@ -2896,7 +2898,7 @@ async function aiCompare(stop){
 }
 async function aiRun(){
   // keepSaved: a Reel opened with its own edit is not looked at again by itself (a change, Make new Reel or the chat does)
-  if(!aiOn || aiBusy || !sources.length || aiHeldBack() || keepSaved) return;
+  if(!aiOn || aiBusy || !sources.length || aiHeldBack() || keepSaved || manual) return;
   if(!aiReelOk()){ aiBusy = true; const go = await aiGate(); aiBusy = false; if(!go) return; }
   sources.forEach(s=>{ if(!s.ai) aiRestore(s); });
   keepOneComparison(sources.filter(s=>!s.removed));

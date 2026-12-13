@@ -60,7 +60,7 @@ export function ManualPick() {
         <input ref={input} type="file" accept="video/*,image/*" multiple hidden onChange={(e) => add(e.target.files)} />
         {!clips.length ? (
           <button type="button" onClick={() => input.current?.click()}
-            className="grid min-h-[260px] place-items-center gap-2 rounded-[22px] border-2 border-dashed border-[color-mix(in_srgb,var(--accent)_55%,var(--line))] bg-[color-mix(in_srgb,var(--accent)_6%,transparent)] p-6 text-center transition-colors hover:border-accent">
+            className="grid min-h-[260px] place-items-center gap-2 rounded-[22px] border-2 border-dashed border-[color-mix(in_srgb,var(--accent)_55%,transparent)] bg-[color-mix(in_srgb,var(--accent)_6%,transparent)] p-6 text-center transition-colors hover:border-accent">
             <span className="grid justify-items-center gap-2">
               <span className="grid size-14 place-items-center rounded-2xl bg-accent text-on-accent"><Icon name="plus" size={26} stroke={2.4} /></span>
               <b className="text-[16px]">{text("manual.add")}</b>
