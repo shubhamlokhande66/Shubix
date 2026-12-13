@@ -27,6 +27,7 @@ import { STICKERS as SHAPES } from "@mobile/core/lib/stickers";
 import { SFX_REC } from "@mobile/core/lib/sfx-recorded";
 import Svg, { Path } from "react-native-svg";
 import { FirstTips } from "../components/organisms/FirstTips";
+import { KeepAsk, ReadyPanel } from "../components/organisms/EditorParts";
 import { Choices, DOCK, LeaveAsk, SwitchRow, Tabs, Tiles, useShotPicture, MoreTools, PHONE_SHOT, ShotMenu, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
 
 type Overlay = ReelProject["overlays"][number];
@@ -188,6 +189,12 @@ const SHOT_ROW = [
   ...SHOT_TOOLS.filter((t) => !PHONE_SHOT.some((x) => x.key === t.key) && t.key !== "extract").map((t, i) => ({ key: t.key, name: t.name, glyph: t.name, gap: i === 0 })),
 ];
 
+type Ver = NonNullable<ReelProject["rv"]>["ai"];
+/** one version of the Reel (Your Reel is ready): its shots, texts and the studio's choices */
+const verOf = (p: ReelProject): Ver => ({ clips: p.clips, overlays: p.overlays, ...(p.studio !== undefined ? { studio: p.studio } : {}), ...(p.settings ? { settings: p.settings as Record<string, unknown> } : {}) });
+const verBack = (v: Ver): Partial<ReelProject> => ({ clips: v.clips, overlays: v.overlays, studio: v.studio, settings: v.settings as ReelProject["settings"] });
+const sameVer = (a: Ver, b: Ver) => JSON.stringify([a.clips, a.overlays, a.settings ?? null]) === JSON.stringify([b.clips, b.overlays, b.settings ?? null]);
+
 export default function EditorScreen() {
   const { id, made, broll } = useLocalSearchParams<{ id: string; made?: string; broll?: string }>(), words = useStudioText(), look = useColors();
   const [p, setP] = useState<ReelProject | null>(null), [selected, setSelected] = useState(0), [playing, setPlaying] = useState(false), [local, setLocal] = useState(0);
@@ -252,7 +259,55 @@ export default function EditorScreen() {
     return () => clearTimeout(t);
   }, [p]);
   const back = useCallback(() => { setPlaying(false); router.back(); }, []);
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState(false), [keeping, setKeeping] = useState(false);
+  /* Your Reel is ready (owner, 2026-12-12, as the website's): after Making, Shubix's Reel shows first (Export / Edit in the
+   * editor); the editor edits a copy and Shubix's stays (p.rv); ✕ after a change asks Keep your edit?; a kept edit is a
+   * second version. A Talking Reel opens in the editor as before. */
+  const ready = !!p?.rv && !p.rv.open;
+  const rvFirst = useRef(false);
+  useEffect(() => {
+    if (!p || rvFirst.current) return;
+    rvFirst.current = true;
+    if (made === "1" && !p.rv && p.kind !== "talking") { setP((o) => o ? { ...o, rv: { on: "ai", from: "ai", ai: verOf(o) } } : o); setPlaying(true); }
+  }, [p, made]);
+  const leaveAsk = () => {
+    if (p?.rv?.open) {
+      if (sameVer(verOf(p), p.rv.open)) { setPlaying(false); setP((o) => o?.rv ? { ...o, rv: { ...o.rv, open: undefined } } : o); tell(words("Back to your Reel. Nothing was changed."), "info"); }
+      else setKeeping(true);
+      return;
+    }
+    setLeaving(true);
+  };
+  const editCopy = (chat = false) => {
+    if (!p?.rv) return;
+    setPlaying(false);
+    const cur = verOf(p), rv = p.rv;
+    setP({ ...p, rv: { ...rv, from: rv.on, open: cur, ...(rv.on === "mine" ? { mine: cur } : { ai: cur }) } });
+    undo.current = []; redo.current = [];
+    if (chat) setTool({ key: "ask", name: "Ask Shubix" });
+  };
+  const keepEdit = () => {
+    setKeeping(false); setPlaying(false);
+    setP((o) => o?.rv ? { ...o, rv: { ...o.rv, mine: verOf(o), on: "mine", open: undefined } } : o);
+    undo.current = []; redo.current = [];
+    tell(words("Your edit is kept. Shubix's Reel is kept too."), "success");
+  };
+  const throwEdit = () => {
+    setKeeping(false); setPlaying(false);
+    const from = p?.rv?.from;
+    setP((o) => o?.rv?.open ? { ...o, ...verBack(o.rv.open), rv: { ...o.rv, on: o.rv.from, open: undefined } } : o);
+    undo.current = []; redo.current = []; synced.current = null; setSelected(0); setLocal(0);
+    tell(words(from === "mine" ? "Your changes were thrown away. My edit is as it was." : "Your edit was thrown away. Shubix's Reel is as it was."), "info");
+  };
+  const showVersion = (w: "ai" | "mine") => {
+    setPlaying(false); setSelected(0); setLocal(0); synced.current = null;
+    setP((o) => {
+      const rv = o?.rv; if (!o || !rv || rv.on === w) return o;
+      const to = w === "mine" ? rv.mine : rv.ai; if (!to) return o;
+      const cur = verOf(o);
+      return { ...o, ...verBack(to), rv: { ...rv, on: w, ...(rv.on === "mine" ? { mine: cur } : { ai: cur }) } };
+    });
+  };
   const [picked, setPicked] = useState(false), [more, setMore] = useState(false), [shotMenu, setShotMenu] = useState(false), [smoothOn, setSmoothOn] = useState(false);
   const [stageBox, setStageBox] = useState<{ w: number; h: number } | null>(null);
   // Android's back: a tool open is cancelled (its ✕), else Leave the editor? as the ✕ at the top
@@ -307,7 +362,7 @@ export default function EditorScreen() {
     undo.current = s.undo; redo.current = s.redo; synced.current = null;
     setP(s.p); setSelected((i) => Math.min(i, Math.max(0, s.p.clips.length - 1)));
   };
-  backPress.current = () => { if (tool) void toolCancel(); else if (leaving) setLeaving(false); else if (p) setLeaving(true); else back(); };
+  backPress.current = () => { if (tool) void toolCancel(); else if (keeping) setKeeping(false); else if (leaving) setLeaving(false); else if (p && ready) back(); else if (p) leaveAsk(); else back(); };
   const setClips = (next: ProjectClip[]) => { change({ clips: next }); setSelected((i) => Math.min(i, Math.max(0, next.length - 1))); };
   const patch = (x: Partial<ProjectClip>) => clip && setClips(clips.map((c, i) => (i === selected ? { ...c, ...x } : c)));
   const setMusicMix = async (patch: { musicVolume?: number; musicFadeIn?: number; musicFadeOut?: number; musicDucking?: boolean; musicDuckLevel?: number }) => {
@@ -1241,21 +1296,29 @@ export default function EditorScreen() {
             return words("Done ✓ I used {style} (on your phone).", { style: words(style === "fast" ? "the Fast style" : "the Smooth style") });
           }} />
   );
+  const startExport = () => { if (chatBusy) return tell(words("Shubix is changing your Reel. You can export when it's done."), "info"); if (!videoEngine.ready) return tell(words("Export needs the Shubix app (Expo Go has no video engine). Your Reel is saved on this phone."), "info"); setPlaying(false); setExporting(p);
+        // the creator's changes after Shubix made it (this editor's Undo steps): Admin's "Kept as Shubix made it"
+        void mobileApi.reelLog(p.id, { step: "export", msg: `Export started · ${p.clips.length} shots`, data: { changes: undo.current.length, opened: made !== "1", platform: "android", shots: p.clips.length } }).catch(() => undefined); };
   return (
     <View className="flex-1 bg-background">
+      {ready && (
+        <View className="h-[52px] flex-row items-center gap-2 px-3">
+          <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={words("Close")} className="h-9 w-9 items-center justify-center rounded-[11px] bg-surface-2"><Text className="text-[15px] text-foreground">✕</Text></Pressable>
+          <Text numberOfLines={1} className="flex-1 text-[17px] font-extrabold text-foreground">{words("Your Reel is ready")}</Text>
+        </View>
+      )}
       {planLocked.length > 0 && (
         <Pressable onPress={() => router.push("/credits")} accessibilityRole="button" className="flex-row items-center gap-2 border-b border-accent/25 bg-accent/10 px-4 py-2">
           <Text className="flex-1 text-[12px] text-foreground">{words(planLocked.length > 1 ? "{n} effects aren't included in your plan. They'll be left out of the exported video: {list}" : "1 effect isn't included in your plan. It'll be left out of the exported video: {list}", { n: String(planLocked.length), list: planLocked.join(", ") })}</Text>
           <Text className="text-[12px] font-semibold text-accent">{words("See plans")}</Text>
         </Pressable>
       )}
-      {!tool && <StudioBar title={p.title} onBack={() => setLeaving(true)} onExport={() => { if (chatBusy) return tell(words("Shubix is changing your Reel. You can export when it's done."), "info"); if (!videoEngine.ready) return tell(words("Export needs the Shubix app (Expo Go has no video engine). Your Reel is saved on this phone."), "info"); setPlaying(false); setExporting(p);
-        // the creator's changes after Shubix made it (this editor's Undo steps): Admin's "Kept as Shubix made it"
-        void mobileApi.reelLog(p.id, { step: "export", msg: `Export started · ${p.clips.length} shots`, data: { changes: undo.current.length, opened: made !== "1", platform: "android", shots: p.clips.length } }).catch(() => undefined); }} />}
+      {!tool && !ready && <StudioBar title={p.rv?.open ? `${p.title} · ${words("✎ My edit")}` : p.title} onBack={leaveAsk} onExport={startExport} />}
       {/* the picture, as big as the space allows; the play row; then a tool opened (✕ / ✓) or the timeline and the tools */}
-      <View style={tool ? { flex: 1, minHeight: 0 } : { height: "50%" }} className="justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
+      <View style={tool || ready ? { flex: 1, minHeight: 0 } : { height: "50%" }} className="justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
           <Preview look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} /></Preview>
       </View>
+      {ready && p.rv ? <ReadyPanel two={!!p.rv.mine} on={p.rv.on} dur={total} shots={clips.length} onShow={showVersion} onExport={startExport} onEdit={() => editCopy()} onChat={() => editCopy(true)} /> : <>
       <Transport onCover={() => void saveCover()} canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
       {tool ? (
         <View style={{ height: "42%" }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
@@ -1280,7 +1343,8 @@ export default function EditorScreen() {
         <ShotMenu open={shotMenu} onPick={(k, n) => { setShotMenu(false); use(k, n); }} onClose={() => setShotMenu(false)} />
         <MoreTools open={more} title={`${words("Shot")} ${selected + 1}`} items={SHOT_TOOLS.filter((t) => !PHONE_SHOT.some((x) => x.key === t.key) && t.key !== "extract")} onPick={(k, n) => { setMore(false); use(k, n); }} onClose={() => setMore(false)} />
       </>)}
-      <FirstTips />
+      </>}
+      {!ready && <FirstTips />}
       <ExportScreen reel={exporting ? p : null} format={p.settings?.aspect ?? "9:16"} onFormat={(a) => void choose("aspect", a, "aspect", "data-a", () => ({}))} onClose={() => setExporting(null)} />
       {/* board 37: after a Shubix AI change, with the chat closed: what happened and Undo */}
       {review && tool?.key !== "ask" && (
@@ -1291,6 +1355,7 @@ export default function EditorScreen() {
           <Pressable onPress={() => setReview(false)} accessibilityLabel={words("Keep")} className="h-9 w-9 items-center justify-center rounded-[11px] bg-surface-2"><Text className="text-[14px] text-foreground">✕</Text></Pressable>
         </View>
       )}
+      <KeepAsk open={keeping} onStay={() => setKeeping(false)} onKeep={keepEdit} onThrow={throwEdit} />
       <LeaveAsk open={leaving} onStay={() => setLeaving(false)} onLeave={() => { setLeaving(false); back(); }} />
     </View>
   );
