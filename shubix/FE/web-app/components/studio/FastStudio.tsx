@@ -13,6 +13,7 @@ import { STUDIO_WORDS } from "@shubix/core/lib/studio-words";
 import { useLang } from "@/lib/useLang";
 import { startTextSwap } from "@/components/studio/textSwap";
 import { ErrorBanner } from "@/components/molecules";
+import { safeMessage } from "@shubix/utils";
 import "./studio.css";
 
 // the new Beat Sync screens (the 2026-12-09 design), loaded only when they are switched on (components/beat)
@@ -154,6 +155,25 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
             void (async () => { for (let i = 0; gen && i < 240 && !cancelled; i++) { if (!gen.disabled) { gen.click(); break; } await new Promise((ok) => setTimeout(ok, 250)); } })();
           }
           else root.current?.dispatchEvent(new Event("studio-handoff-end"));   // nothing came over: the clips screen, to add them
+          const u = new URL(location.href); u.searchParams.delete("from"); history.replaceState(history.state, "", u);
+        }
+        // Manual edit (the + sheet, /create/manual): the clips picked there go on the timeline whole, in that order, and the
+        // editor opens on them; no song, nothing cut by Shubix
+        if (!engine && new URLSearchParams(location.search).get("from") === "manual") {
+          const toast = (kind: "info" | "error", t: string) => window.dispatchEvent(new CustomEvent("shubix-toast", { detail: { kind, text: t } }));
+          const media = await import("@/lib/clips/media");
+          let clips = await media.takeForStudio();
+          const st = (root.current as unknown as { __studio?: { manualRun?: (f: File[]) => Promise<number> } } | null)?.__studio;
+          if (!clips.length || !st?.manualRun) { toast("error", text("manual.lost")); location.replace("/create/manual"); return; }
+          toast("info", text("manual.putting"));
+          try {
+            const { photoClip, photosUnread } = await import("@/components/studio/steps"), out: File[] = [], bad: File[] = [];
+            for (const f of clips) { if (/^image\//.test(f.type)) { try { out.push(await photoClip(f)); } catch { bad.push(f); } } else out.push(f); }
+            if (bad.length) toast("error", photosUnread(bad));
+            clips = out;
+            if (!cancelled && clips.length) await st.manualRun(clips);
+            if (!cancelled) toast("info", text("manual.ready"));
+          } catch (e) { toast("error", safeMessage(e instanceof Error ? e.message : "", text("manual.failed"))); }
           const u = new URL(location.href); u.searchParams.delete("from"); history.replaceState(history.state, "", u);
         }
         if (engine && root.current) { const { initBridge } = await import("@/components/studio/bridge"); const stop = initBridge(root.current), stopStudio = cleanup; cleanup = () => { stop(); stopStudio?.(); }; }

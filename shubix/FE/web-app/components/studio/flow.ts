@@ -43,7 +43,8 @@ export function initFlow(root: HTMLElement): () => void {
   const q = new URLSearchParams(location.search);
   // a saved Reel, a Story or a picked template opens in the editor as before
   // (a Reel left in the steps, ?p=…&step=clips: its steps again, the engine fills in what it had)
-  let revealed = (q.has("p") && !q.has("step")) || location.pathname === "/create/story";
+  // Manual edit (from=manual): the clips go straight on the timeline, never through the steps
+  let revealed = (q.has("p") && !q.has("step")) || location.pathname === "/create/story" || q.get("from") === "manual";
   // a saved Reel being opened: "Opening your Reel…" from the first paint (the engine takes it away once it is back)
   if (q.has("p")) root.classList.add("opening");
   let step: Step = q.has("p") && (["choose", "adjust", "clips"] as string[]).includes(q.get("step") ?? "") ? (q.get("step") as Step) : "intro";

@@ -585,12 +585,13 @@ async function loadMusic(file, cached = null){
   const songT0 = performance.now(); rlog('song', 'Song added: ' + name, { name, type: file.type, mb: mb2(file.size), fromBefore: !!cached });
   stopAll(); songBusy(true);
   $('s1st').textContent = 'Analysing the song… (you can keep using the page)'; $('mname').textContent = name; $('s1').classList.remove('done');
-  tasks.start('song', 'music', 'Adding your song', 'Reading the sound of ' + name.replace(/\.[^.]+$/, ''));
+  const quiet = manual && name === MANUAL_SOUND;   // Manual edit's empty sound: no "Adding your song" for it
+  if(!quiet) tasks.start('song', 'music', 'Adding your song', 'Reading the sound of ' + name.replace(/\.[^.]+$/, ''));
   let whole;
   try{ whole = await decodeAnyAudio(file); }
   catch(e){ if(token !== musicToken) return; songBusy(false); console.warn('song not readable', e); rlog('song', 'Song could not be read: ' + String(e && e.message || e), { name }, 'error'); tasks.clear('song'); $('s1st').textContent = 'Could not read the sound of this file. Use MP3, M4A, WAV or a video with sound. (Songs in the Apple Music app are protected and cannot be opened by websites.)'; songAgain(file, 'unread'); return; }
   // a song under 10 s (boards Desk-2 / Phone-1): too short to cut a Beat Reel on
-  if(kind !== 'talk' && whole.duration < 10 && !restoring && !keepSaved){ songBusy(false); tasks.clear('song'); rlog('song', 'Song too short: ' + whole.duration.toFixed(1) + ' s', { name }, 'warn'); $('s1st').textContent = 'This song is too short.'; songAgain(file, 'short', whole.duration); return; }
+  if(kind !== 'talk' && whole.duration < 10 && !restoring && !keepSaved && !quiet){ songBusy(false); tasks.clear('song'); rlog('song', 'Song too short: ' + whole.duration.toFixed(1) + ' s', { name }, 'warn'); $('s1st').textContent = 'This song is too short.'; songAgain(file, 'short', whole.duration); return; }
   if(token !== musicToken) return;
   // A plain average can cancel the kick/snare almost completely when a stereo file has
   // one channel polarity-inverted (common in phone/edited audio). Pick the strongest
@@ -629,7 +630,7 @@ async function loadMusic(file, cached = null){
   buf = whole; mono = m; secStart = 0; capWords = null; capLines = null; capAll = null;
   drawMusic();
   let r = cached && cached.r && cached.r.downbeats ? cached.r : null;   // kept before bars were found: read again
-  tasks.update('song', null, r ? 'Using the beats found before' : 'Finding the beats, drops and breaks');
+  if(!quiet) tasks.update('song', null, r ? 'Using the beats found before' : 'Finding the beats, drops and breaks');
   if(!r){
     try{ r = await analyseInWorker(m, whole.sampleRate); }
     catch(err){ console.warn('song analysis worker unavailable, analysing on the page', err); await new Promise(rr=>setTimeout(rr,30)); r = songAnalysis(m, whole.sampleRate); }
@@ -3885,7 +3886,7 @@ function refitDirector(src, withShots){
   return slots;
 }
 function directorMaybe(){
-  if(keepSaved || aiHeldBack()) return;
+  if(keepSaved || manual || aiHeldBack()) return;   // (Manual edit: Shubix plans nothing)
   if(!aiOn || dirBusy || !edit.length || recording || !aiReelOk() || refReading) return;
   if(!sources.length || sources.some(s=>!s.ai && !s.aiFailed && !s.removed)) return;   // after the AI has looked at the clips (or could not)
   if(paceBusy || paceWanted()) return;   // the pace first: it decides where the cuts are
@@ -4047,7 +4048,7 @@ function paceFromSong(sp){
     return { t: x.t, len: x.len, every: best ? best.every : x.now }; }) };
 }
 function paceMaybe(){
-  if(keepSaved || aiHeldBack()) return;
+  if(keepSaved || manual || aiHeldBack()) return;   // (Manual edit: Shubix plans nothing)
   if(paceBusy || !paceWanted() || !aiReelOk() || refReading) return;
   if(sources.some(s=>!s.ai && !s.aiFailed && !s.removed)) return;   // after the AI has seen what the clips are about
   const key = paceKey();
@@ -4760,6 +4761,7 @@ function makeEdit(){
 // their next Reels): never given, and one already on the Reel goes.
 function autoFinish(){
   if(kind === 'talk' || mode === 'copy' || !edit.length || keepSaved) return;
+  if(manual) return;   // Manual edit: the creator's own Reel, no words of Shubix's
   if(story && story.cards) return;   // Text & shapes: the cards are the words; no opening text or subject pop over them
   // a subject pop before the hero shot, when one has a clear subject (an old one of Shubix's went with the old edit)
   if(layers.some(L => L.pop === 'auto') && popKey !== String(editGen)){ layers = layers.filter(L => L.pop !== 'auto'); lyUI(); }
@@ -4781,6 +4783,7 @@ function makeEditNow(){
   if(keepSaved) return;   // an opened Reel: as it was saved
   if(kind === 'talk'){ if(sources.length) buildTalk(); return; }
   if(story && storyEdit()) return;
+  if(manual && manualEdit()) return;
   if(!buf || !sources.length) return;
   const keptUk = ukKeep();
   stopAll(); plan = adaptPlan(); { const pc = paceNow(); if(pc) plan = beatEdit(endWell(noFlashCuts(withPartCuts(repace(basePlan, pc.secs.map(x => ({ ...x, every: x.every === 'hits' ? 1 : x.every === 'flicker' ? 8 : x.every })), beats, buf.duration, mode, downbeats)))), pc.secs); } styleEdit(); let dirInfo = applyDirectorStyle(); if(!dirInfo) finishTransitions(); tastePlan();
@@ -5574,6 +5577,7 @@ const LOOKS = {
   mono:{name:'B&W', filter:'grayscale(1) contrast(1.25)', grain:0.1},
   copy:{name:'Copied', filter:'none', grain:0},   // until the copied look is matched (copyLook sets it)
 };
+let manual = false;   // Manual edit (manualRun below)
 let look = 'vivid', hookText = '', showSafe = true, loopImg = null, holdText = false;
 const bufA = document.createElement('canvas'), gA = bufA.getContext('2d');
 const bufB = document.createElement('canvas'), gB = bufB.getContext('2d');
@@ -9582,10 +9586,10 @@ async function storyVoice(text, voice, onP, speakAll){
   return { pcm, sr, scenes, words, dur: N/sr };
 }
 // a quiet track the length of the story, for a Reel without a song (the edit needs a sound to follow)
-function silentWav(sec){
+function silentWav(sec, name = 'Story.wav'){
   const sr = 22050, n = Math.ceil(sec*sr), b = new ArrayBuffer(44 + n*2), v = new DataView(b), s = (o, t) => { for(let i=0;i<t.length;i++) v.setUint8(o + i, t.charCodeAt(i)); };
   s(0, 'RIFF'); v.setUint32(4, 36 + n*2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr*2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n*2, true);
-  return new File([b], 'Story.wav', { type: 'audio/wav', lastModified: Date.now() });
+  return new File([b], name, { type: 'audio/wav', lastModified: Date.now() });
 }
 // the edit of a story: the scenes cover the whole Reel, each in shots of about 3 s, clips taken in turn
 function storyEdit(){
@@ -9604,6 +9608,33 @@ function storyEdit(){
   assignPlayers(); edit.forEach(e => { e.cam = null; e.kf = keyframesFor(e); camAt(e, 0); }); renderEDL(); autoTools();
   $('s3').classList.remove('locked'); $('s3').classList.add('done'); ['play','remix','export','cover'].forEach(id => $(id).disabled = false);
   captureLoop(); editGen++; return true;
+}
+// Manual edit (the + sheet's second way, 2026-12-13): the creator's clips whole, in the order picked, each with its own
+// sound; no song, no cuts on the beat, no opening text. They cut, add music and texts in the editor themselves.
+const MANUAL_MAX = 180;   // the Reel's longest (as the length setting's)
+const MANUAL_SOUND = 'No song.wav';
+function manualEdit(){
+  if(!manual || !sources.length || !buf || kind === 'talk') return false;
+  const list = []; let t = 0;
+  sources.forEach((s, i) => { if(s.removed || !(s.dur > 0.1) || t >= MANUAL_MAX - 0.1) return;
+    const len = Math.min(s.dur, MANUAL_MAX - t);
+    list.push({ start: t, end: t + len, type: list.length ? 'cut' : 'hit', fx: 'Manual', tr: 'hard', efx: 'none', sp: 'normal', src: i, in: 0, scaleR: 1, cx: 0.5, cy: 0.5, face: 0, fs: 0 });
+    t += len; });
+  if(!list.length || !restoreEdit(list)) return false;
+  assignPlayers(); edit.forEach(e => { e.cam = null; e.kf = keyframesFor(e); camAt(e, 0); }); renderEDL();
+  $('s3').classList.remove('locked'); $('s3').classList.add('done'); ['play','remix','export','cover'].forEach(id => $(id).disabled = false);
+  captureLoop(); editGen++; return true;
+}
+async function manualRun(clipFiles){
+  manual = true; story = null; setKind('music');
+  addVideos(clipFiles); await addQueue;
+  const total = Math.min(MANUAL_MAX, sources.reduce((a, s) => a + (s.removed ? 0 : s.dur || 0), 0));
+  if(!(total > 0.1)){ manual = false; throw new Error('These clips could not be read. Try other clips.'); }
+  au = { ...au, clip: 'all', mvol: 1 }; auUI();
+  { const b = $('look').querySelector('[data-l="natural"]'); if(b) b.click(); }   // the clips' own colours, nearly as shot (not Vivid)
+  await loadMusic(silentWav(total, MANUAL_SOUND));
+  if(!edit.length || edit[0].fx !== 'Manual') makeEdit();
+  return edit.length;
 }
 // the whole story: voice, sound, clips, captions (Story -> Reel drives it and shows the progress)
 // opts.speakAll: the whole story's speech in one request; opts.cards(scenes, onP): Text & shapes, the cards made once the
@@ -9800,7 +9831,7 @@ function editOf(){
 function stateOf(){
   return { kind, song: song && song.file ? { fp: fileFp(song.file), name: song.name } : null, sec: { len: sec.len, auto: sec.auto, start: sec.start },
     clips: sources.map(s => ({ fp: fileFp(s.file), name: s.name, ...(keepable(s.file) ? {} : { big: true }) })),
-    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, capAi, capPlan, capPlanKey, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, rv: rvSaved(), reelId, aiOk: !!reelId && aiReel === reelId, chatUsed },
+    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, capAi, capPlan, capPlanKey, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, rv: rvSaved(), manual: manual || undefined, reelId, aiOk: !!reelId && aiReel === reelId, chatUsed },
     overlays: overlays.map(o => { const c = { ...o }; delete c.box; return c; }),
     lmedia: lmedia.map(M => FILLS.includes(M.kind) ? { fill: M.kind, name: M.name } : ({ fp: fileFp(M.file), name: M.name })), layers: lyOf(),
     edit: editOf(),
@@ -9944,7 +9975,7 @@ async function openProject(id){
     if(S.au) au = { ...AU0, ...S.au }; auUI();
     if(S.tts && S.tts.length){ ttsClips = S.tts.map(c => ({ ...c })); ttsSeq = ttsClips.reduce((q, c) => Math.max(q, c.id), 0); ttsList(); }
     if(S.dub && S.dub.lang){ dubLang = S.dub.lang; dubVoice = S.dub.voice || ''; $('dublang').value = dubLang; if(dubVoice && tts) $('dubvoice').value = dubVoice; }   // (the voices may come later: toolsAgain)   // made again once the talk is built (buildTalk)
-    hookText = S.hookText || ''; $('hook').value = hookText; seed = S.seed || 1; chatRestore(S.chat); rvRestore(S.rv); chatVers = Array.isArray(S.vers) ? S.vers.filter(v => v && v.snap && Array.isArray(v.snap.ed)).slice(-VERS_MAX) : []; versOpen = false; reviewDone(); if(typeof S.reelId === 'string' && S.reelId){ reelId = S.reelId; if(S.aiOk) aiReel = reelId; chatUsed = Number(S.chatUsed) || 0; } if(S.denoise === false){ denoiseOn = false; $('dn1').checked = false; $('dn2').checked = false; }
+    hookText = S.hookText || ''; $('hook').value = hookText; seed = S.seed || 1; chatRestore(S.chat); rvRestore(S.rv); manual = !!S.manual; chatVers = Array.isArray(S.vers) ? S.vers.filter(v => v && v.snap && Array.isArray(v.snap.ed)).slice(-VERS_MAX) : []; versOpen = false; reviewDone(); if(typeof S.reelId === 'string' && S.reelId){ reelId = S.reelId; if(S.aiOk) aiReel = reelId; chatUsed = Number(S.chatUsed) || 0; } if(S.denoise === false){ denoiseOn = false; $('dn1').checked = false; $('dn2').checked = false; }
     if(S.caplang !== undefined) $('caplang').value = S.caplang;
     capAi = S.capAi !== false; $('capai').checked = capAi; capPlan = S.capPlan && Array.isArray(S.capPlan.lines) ? S.capPlan : null; capPlanKey = S.capPlanKey || '';
     if(S.trTo){ for(const [k, v] of S.tr || []) trCache.set(k, v); trTo = S.trTo; trOnly = !!S.trOnly; $('captr').value = trTo; $('tronly').checked = trOnly; $('trwrap').hidden = false; }
@@ -10001,7 +10032,7 @@ function restoreEdit(list){
   flickBuild();   // a saved flicker montage: its stills again
   return true;
 }
-{ const q = new URLSearchParams(location.search).get('p'); if(q && typeof indexedDB !== 'undefined') openProject(q); else { keptSweep(); resumeOffer(); } }
+{ const q = new URLSearchParams(location.search).get('p'); if(q && typeof indexedDB !== 'undefined') openProject(q); else { keptSweep(); if(new URLSearchParams(location.search).get('from') !== 'manual') resumeOffer(); } }
 
 /* ---- My music: the songs used lately, on this phone, picked again in one tap ----
  * Each song is kept once (with the saved Reels' files) together with its finished analysis (beats, drops, AI check), so
@@ -10146,7 +10177,7 @@ root.__studio = {
     })();
     await Promise.race([work, new Promise(r => setTimeout(r, ms))]);
   },
-  aiKick: () => { if(sources.some(s => !s.ai && !s.aiFailed && !s.removed)) aiRun(); else if(buf && sources.length && !recording){ paceMaybe(); directorMaybe(); } }, aiStalled: () => { dirFailedKey = dirKey(); aiDown(); }, cancelled: () => ({ song: songCancelled, clips: clipsStopped }), guard: on => tasks.setGuard(on ? flowGuard : null), projId: () => proj ? proj.id : '', saveNow, shotOp, shotMove: shotReorder, ovSelect: i => { ovSel = overlays[i] ? i : -1; renderOvList(); redraw(); }, ovRefresh: () => { renderOvList(); redraw(); }, get ovSel(){ return ovSel; }, shotCs, shotSet, shotSlip, shotTrim, shotRipple, shotTrimIn, shotReverse, addMark, clearMarks, setTlZoom, sfxAdd, sfxEvents, ensureMix, setLook: k => { const b = $('look').querySelector('[data-l="' + k + '"]'); if(b) b.click(); return look; }, get marks(){ return userMarks; }, autoExport, extractAudio, autoSound, storyRun, setPart: t => { remakeOk(); sec.start = Math.max(0, +t || 0); sec.auto = false; return useSection(); }, saveLast: () => lastVideo && saveFile(lastVideo, lastName || 'reel.mp4'),
+  aiKick: () => { if(sources.some(s => !s.ai && !s.aiFailed && !s.removed)) aiRun(); else if(buf && sources.length && !recording){ paceMaybe(); directorMaybe(); } }, aiStalled: () => { dirFailedKey = dirKey(); aiDown(); }, cancelled: () => ({ song: songCancelled, clips: clipsStopped }), guard: on => tasks.setGuard(on ? flowGuard : null), projId: () => proj ? proj.id : '', saveNow, shotOp, shotMove: shotReorder, ovSelect: i => { ovSel = overlays[i] ? i : -1; renderOvList(); redraw(); }, ovRefresh: () => { renderOvList(); redraw(); }, get ovSel(){ return ovSel; }, shotCs, shotSet, shotSlip, shotTrim, shotRipple, shotTrimIn, shotReverse, addMark, clearMarks, setTlZoom, sfxAdd, sfxEvents, ensureMix, setLook: k => { const b = $('look').querySelector('[data-l="' + k + '"]'); if(b) b.click(); return look; }, get marks(){ return userMarks; }, autoExport, extractAudio, autoSound, storyRun, manualRun, setPart: t => { remakeOk(); sec.start = Math.max(0, +t || 0); sec.auto = false; return useSection(); }, saveLast: () => lastVideo && saveFile(lastVideo, lastName || 'reel.mp4'),
   wantPaint: clipWantPaint,
   get work(){ return { song: !!song || kind === 'talk', songReady: kind === 'talk' || !!(song && buf && song.r), beats: beatsBusy, pending, clips: sources.length, shots: edit.length, ai: aiBusy, dir: dirBusy, pace: paceBusy,
     // Shubix AI is on for this Reel and its plan has not come yet (nor failed): the Reel is not final (the phone app waits)

@@ -11,6 +11,7 @@ import { useApi, useStudioText } from "@mobile/hooks";
 import { Button, Gold, Icon, askAction, confirmAction, tasks, tell, useColors } from "@mobile/ui-mobile";
 import { clock } from "@mobile/utils";
 import { PlanGate } from "../../components/templates/PlanGate";
+import { ManualEdit } from "../../components/organisms/ManualEdit";
 import type { ProjectClip } from "@mobile/validations";
 import { engine, engineOn, keepAwake, onClipRead, shotsOf, type SongAnalysis } from "../../lib/engine";
 import { errorMessage } from "@mobile/api-client";
@@ -29,6 +30,7 @@ import { FlowAdjust, FlowChoose, FlowClips, FlowHead, FlowIntro, PartPlay, KINDS
  * done so far, then Shubix AI; then the editor opens. What was chosen stays as a draft until the Reel is made. */
 export default function CreateScreen() {
   const { kind } = useLocalSearchParams<{ kind: string }>();
+  if (kind === "manual") return <ManualEdit />;   // Manual edit (the + sheet): the clips whole on the timeline
   // Copy a Reel and Story Maker open on their plan (the website's /create/copy, /create/story)
   return <PlanGate href={`/create/${kind}`}><CreateFlowScreen /></PlanGate>;
 }
