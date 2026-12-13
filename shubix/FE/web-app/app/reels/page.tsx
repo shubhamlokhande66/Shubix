@@ -125,6 +125,7 @@ function Drafts({ drafts, onGone }: { drafts: Draft[] | null; onGone: (ids: stri
                   <b className="block truncate text-[13.5px] group-hover:text-accent">{d.name}</b>
                   <span className="flex items-center gap-1.5 text-[11.5px] text-muted">
                     {d.kind === "talk" && <Badge className="h-[18px] px-1.5 text-[10px]">{text("reels.talking")}</Badge>}
+                    {d.two && <Badge className="h-[18px] px-1.5 text-[10px]">{text("reels.versions")}</Badge>}
                     <span className="truncate">{text("reels.edited", { when: formatRelative(new Date(d.updated).toISOString()) })}</span>
                   </span>
                 </a>

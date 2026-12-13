@@ -5422,7 +5422,7 @@ const rvApi = {
   },
   // (the Reel on Your Reel is ready is never changed there: what it shows now is that version, work Shubix finished after
   // Making included; it is the copy's starting point)
-  rvEdit(){ if(!rv.seen) return; if(playing) stopAll(); rv.from = rv.on; rv[rv.on] = rvSnap(); rv.open = rv[rv.on]; histRebase(); void saveNow(); },
+  rvEdit(){ if(!rv.seen) return; if(playing) stopAll(); rv.from = rv.on; rv[rv.on] = rvSnap(); rv.open = rv[rv.on]; histRebase(); void saveNow(); notify('This is your copy. Shubix\'s Reel stays as it is.'); },
   rvChanged(){ return !!rv.open && rvSig(rvSnap()) !== rvSig(rv.open); },
   rvKeep(){ if(playing) stopAll(); rv.mine = rvSnap(); rv.on = 'mine'; rv.open = null; histRebase(); void saveNow(); notify('Your edit is kept. Shubix\'s Reel is kept too.'); },
   rvThrow(){

@@ -326,6 +326,7 @@ export const TEXTS_HI: Record<string, string> = {
   "reels.edited": "{when} एडिट किया",
   "reels.open": "{name} खोलें",
   "reels.talking": "बातचीत",
+  "reels.versions": "2 वर्ज़न",
   "reels.deleteDraft": "यह ड्राफ़्ट हटाएँ",
   "reels.deleteDraftTitle": "“{name}” हटाएँ?",
   "reels.deleteDraftText": "यह ड्राफ़्ट और इसकी क्लिप इस फ़ोन से हट जाएँगी। यह वापस नहीं होगा।",

@@ -326,6 +326,7 @@ export const TEXTS_MR: Record<string, string> = {
   "reels.edited": "{when} एडिट केलं",
   "reels.open": "{name} उघडा",
   "reels.talking": "बोलणे",
+  "reels.versions": "2 आवृत्त्या",
   "reels.deleteDraft": "हा ड्राफ्ट काढा",
   "reels.deleteDraftTitle": "“{name}” काढायचं?",
   "reels.deleteDraftText": "हा ड्राफ्ट आणि त्याच्या क्लिप या फोनवरून काढल्या जातील. हे परत होणार नाही.",

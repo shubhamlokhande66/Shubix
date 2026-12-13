@@ -284,6 +284,7 @@ export default function EditorScreen() {
     const cur = verOf(p), rv = p.rv;
     setP({ ...p, rv: { ...rv, from: rv.on, open: cur, ...(rv.on === "mine" ? { mine: cur } : { ai: cur }) } });
     undo.current = []; redo.current = [];
+    tell(words("This is your copy. Shubix's Reel stays as it is."), "success");
     if (chat) setTool({ key: "ask", name: "Ask Shubix" });
   };
   const keepEdit = () => {

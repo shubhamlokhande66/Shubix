@@ -393,7 +393,7 @@ export const TEXT_GROUPS: TextGroup[] = [
       T("reels.makeReel", "Button: make a Reel", "Make a Reel"))),
     S("Drafts",
       C("No drafts", T("reels.noDrafts", "Title", "No drafts yet"), T("reels.noDraftsText", "Line", "The Reels you make are kept on this phone and show up here.")),
-      C("A draft", T("reels.edited", "When edited ({when})", "Edited {when}"), T("reels.open", "Open ({name})", "Open {name}"), T("reels.talking", "Kind: talking", "Talking"), T("reels.deleteDraft", "Delete (hover)", "Delete this draft"), T("common.open", "Menu: open", "Open")),
+      C("A draft", T("reels.edited", "When edited ({when})", "Edited {when}"), T("reels.open", "Open ({name})", "Open {name}"), T("reels.talking", "Kind: talking", "Talking"), T("reels.versions", "Kind: two versions (Shubix AI and My edit)", "2 versions"), T("reels.deleteDraft", "Delete (hover)", "Delete this draft"), T("common.open", "Menu: open", "Open")),
       C("Delete a draft", T("reels.deleteDraftTitle", "Title ({name})", "Delete “{name}”?"), T("reels.deleteDraftText", "Line", "This draft and its clips are removed from this phone. This cannot be undone."),
         T("reels.delete", "Button", "Delete"), T("reels.deleted", "After it ({name})", "“{name}” was deleted."), T("reels.deleteFailed", "Failed", "That draft could not be deleted. Please try again."))),
     S("Saved",
