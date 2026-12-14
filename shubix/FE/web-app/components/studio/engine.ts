@@ -36,7 +36,7 @@ import { DEFAULT_TEMPLATES, liveTemplates, edgeAt } from '@shubix/core/lib/studi
 import { songAnalysis } from '@shubix/core/engine/studio/song';
 import { soundMap, describeCut, sectionsOf, repace } from './soundmap';
 import { shapeInside, SHAPE_REACH } from './refread';
-import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS } from '@shubix/video-engine';
+import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS, refStyleRows } from '@shubix/video-engine';
 import { onsetCurve, alignInSong, refineAlign } from './songAlign';
 import { Button, Chip } from "./ui";
 import { blobTarget, reserveHead } from '../../lib/blobTarget';
@@ -216,6 +216,9 @@ function smoothPic(e, pic, ts, want, step){
 function smoothLive(e, local){ const v = e.el; if(!v || v.readyState < 2 || !v.requestVideoFrameCallback) return v;
   if(!v.__rvf){ v.__rvf = 1; const cb = (now, m) => { if(v.__mt !== undefined && m.mediaTime > v.__mt && m.mediaTime - v.__mt < 0.2) v.__dt = m.mediaTime - v.__mt; v.__mt = m.mediaTime; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
   if(v.__mt === undefined) return v;
+  // its frame times behind the video (Chrome tells them rarely for a video not on the page): the video as it is, never a
+  // picture standing still while the song plays (2026-12-12)
+  if(Math.abs(v.currentTime - v.__mt) > 0.15) return v;
   return smoothPic(e, v, v.__mt, srcPos(e, local), v.__dt || 1/30); }
 const fmt = t => { t = Math.max(0,t); const m = Math.floor(t/60), s = t - m*60; return m + ':' + (s<10?'0':'') + s.toFixed(2); };
 let ctx = null, buf = null, mono = null;
@@ -269,6 +272,7 @@ function snap(t, w){
 /* =============== STEP 1: MUSIC =============== */
 let plan = [], basePlan = [], normGain = 1, mode = 'auto', musicToken = 0, editGen = 0;
 let keepCutsOnce = false;   // "Keep my cuts" after a new song in the editor: the next section leaves the edit as it is
+let refUrl = '', refStage = { p: 0, what: '' }, refFailed = false;   // the Reel to match: its picture (for the new design's screens), how far its reading is, not readable
 let refReading = false, refRun = 0, refJob = Promise.resolve(), refWaiters = [];   // a Reel to copy is being read: the AI waits for it (its pace and plan are for the copy)
 // Copy a Reel: clips added while the Reel to copy is read wait for it (one heavy job at a time on a phone), and no Reel is
 // made meanwhile (it would be an ordinary Reel, replaced moments later by the copy)
@@ -570,6 +574,8 @@ let lastSong = null, songCancelled = false, clipsStopped = false;   // what the 
 // the song could not be used (boards Desk-2 / Phone-1): said in a popup, with a way to pick another
 function songAgain(file, why, secs = 0){
   const vid = /^video\//.test(file.type || '') || /\.(mov|mp4|m4v|webm)$/i.test(file.name || '');
+  // the Reel being matched had no song: Match a Reel's own screens say so and ask for a song (no popup over them)
+  if(vid && why !== 'short' && refProfile && !refProfile.learned && refProfile.name === file.name && root.classList.contains('bnew')) return;
   const o = why === 'short'
     ? { title: 'This song is too short', text: 'It is ' + Math.max(1, Math.round(secs)) + ' s long. A Beat Reel needs a song of at least 10 s.', ok: 'Choose another song' }
     : vid ? { title: 'This video has no sound', text: 'Pick a video with music in it, or add a song file.', ok: 'Choose another video' }
@@ -582,12 +588,13 @@ async function loadMusic(file, cached = null){
   const songT0 = performance.now(); rlog('song', 'Song added: ' + name, { name, type: file.type, mb: mb2(file.size), fromBefore: !!cached });
   stopAll(); songBusy(true);
   $('s1st').textContent = 'Analysing the song… (you can keep using the page)'; $('mname').textContent = name; $('s1').classList.remove('done');
-  tasks.start('song', 'music', 'Adding your song', 'Reading the sound of ' + name.replace(/\.[^.]+$/, ''));
+  const quiet = manual && name === MANUAL_SOUND;   // Manual edit's empty sound: no "Adding your song" for it
+  if(!quiet) tasks.start('song', 'music', 'Adding your song', 'Reading the sound of ' + name.replace(/\.[^.]+$/, ''));
   let whole;
   try{ whole = await decodeAnyAudio(file); }
   catch(e){ if(token !== musicToken) return; songBusy(false); console.warn('song not readable', e); rlog('song', 'Song could not be read: ' + String(e && e.message || e), { name }, 'error'); tasks.clear('song'); $('s1st').textContent = 'Could not read the sound of this file. Use MP3, M4A, WAV or a video with sound. (Songs in the Apple Music app are protected and cannot be opened by websites.)'; songAgain(file, 'unread'); return; }
   // a song under 10 s (boards Desk-2 / Phone-1): too short to cut a Beat Reel on
-  if(kind !== 'talk' && whole.duration < 10 && !restoring && !keepSaved){ songBusy(false); tasks.clear('song'); rlog('song', 'Song too short: ' + whole.duration.toFixed(1) + ' s', { name }, 'warn'); $('s1st').textContent = 'This song is too short.'; songAgain(file, 'short', whole.duration); return; }
+  if(kind !== 'talk' && whole.duration < 10 && !restoring && !keepSaved && !quiet){ songBusy(false); tasks.clear('song'); rlog('song', 'Song too short: ' + whole.duration.toFixed(1) + ' s', { name }, 'warn'); $('s1st').textContent = 'This song is too short.'; songAgain(file, 'short', whole.duration); return; }
   if(token !== musicToken) return;
   // A plain average can cancel the kick/snare almost completely when a stereo file has
   // one channel polarity-inverted (common in phone/edited audio). Pick the strongest
@@ -622,11 +629,11 @@ async function loadMusic(file, cached = null){
   }
   { const cut = noInstaCard(whole, m); if(cut){ whole = cut.buf; m = cut.mono;
     if(cached && cached.r && (cached.r.beats || []).some(b => b > cut.end)) cached = null; } }   // beats kept from before the card was cut off: found again
-  song = { buf: whole, mono: m, r: null, name, file, key: name + '|' + whole.duration.toFixed(2) };
+  song = { buf: whole, mono: m, r: null, name, file, key: name + '|' + whole.duration.toFixed(2), partR: (cached && cached.parts) || {} };
   buf = whole; mono = m; secStart = 0; capWords = null; capLines = null; capAll = null;
   drawMusic();
   let r = cached && cached.r && cached.r.downbeats ? cached.r : null;   // kept before bars were found: read again
-  tasks.update('song', null, r ? 'Using the beats found before' : 'Finding the beats, drops and breaks');
+  if(!quiet) tasks.update('song', null, r ? 'Using the beats found before' : 'Finding the beats, drops and breaks');
   if(!r){
     try{ r = await analyseInWorker(m, whole.sampleRate); }
     catch(err){ console.warn('song analysis worker unavailable, analysing on the page', err); await new Promise(rr=>setTimeout(rr,30)); r = songAnalysis(m, whole.sampleRate); }
@@ -639,7 +646,9 @@ async function loadMusic(file, cached = null){
     beatAccents: r.beatAccents || [], drumHits: r.drumHits || [],
     downbeats: (r.downbeats || []).length, beatJudge: r.beatJudge || null, parts: r.parts || [], beats: (r.beats || []).map(b => +b.toFixed(3)), cuts: (r.cuts || []).slice(0, 120).map((c, i) => ({ t: +c.toFixed(3), type: r.cutType && r.cutType[i], fx: r.cutFx && r.cutFx[i] })) }, 'info', performance.now() - songT0);
   // a new song in the editor (boards Desk-11 / Phone-7): the cuts move onto its beats, or the shots keep their lengths
-  if(edit.length && root.classList.contains('made') && !root.classList.contains('fopen') && !keepSaved && !restoring && kind !== 'talk' && location.pathname !== '/engine')
+  // Manual edit: a song added plays under the clips, as long as they are (its best part); the clips are not cut on it
+  if(manual && !quiet && !restoring && !keepSaved){ sec.len = Math.max(1, Math.round(Math.min(MANUAL_MAX, sources.reduce((a, s) => a + (s.removed ? 0 : s.dur || 0), 0)))); sec.auto = true; keepCutsOnce = true; }
+  if(edit.length && root.classList.contains('made') && !root.classList.contains('fopen') && !keepSaved && !restoring && kind !== 'talk' && location.pathname !== '/engine' && !manual)
     keepCutsOnce = !(await confirmAction({ title: 'Cut your shots on the new beats?', body: 'Shubix can move every cut onto the beats of the new song. Your text, photos and sounds stay.', ok: 'Cut on the new beats', cancel: 'Keep my cuts' }));
   if(token !== musicToken) return;
   await useSection(token);
@@ -841,7 +850,15 @@ async function useSection(token = musicToken){
     const m = song.mono.slice(a, a+n);
     const given = (song.r.beats || []).filter(t => t >= st - 0.01 && t < st + L - 0.02).map(t => Math.max(0, t - st));
     const opts = given.length >= 4 ? { forceBeats: given, forceSource: song.source, forceDownbeats: (song.r.downbeats || []).filter(t => t >= st - 0.01 && t < st + L - 0.02).map(t => Math.max(0, t - st)) } : {};
-    try{ r = await analyseInWorker(m, sr, opts); }catch(err){ r = songAnalysis(m, sr, opts); }
+    // the part's reading is kept with the song on this phone (its start, length and the whole song's beats are the key):
+    // opening a saved Reel read it again each time, 6 s and more (2026-12-12)
+    const pk = st.toFixed(3) + '|' + n + '|' + (song.r.beats || []).length + ':' + (+song.r.period || 0).toFixed(4) + '|' + songAnaVer();
+    const kept = song.partR && song.partR[pk];
+    if(kept){ try{ r = structuredClone(kept); }catch(e){ r = null; } }
+    if(!r){
+      try{ r = await analyseInWorker(m, sr, opts); }catch(err){ r = songAnalysis(m, sr, opts); }
+      if(run === secBusy && token === musicToken){ try{ song.partR = { ...(song.partR || {}), [pk]: structuredClone(r) }; void keepSongParts(song); }catch(e){} }
+    }
     if(run !== secBusy || token !== musicToken) return;
     // drops and breaks are judged on the whole song (a drop needs what came before it, which the part may not have; a
     // part's own edges look like breaks): each cut of the part takes the kind of the whole song's cut at the same
@@ -1011,14 +1028,21 @@ async function songForMe(){
   finally{ btn.disabled = false; }
 }
 $('mauto').addEventListener('click', () => songForMe(), SIG);
+// a song of Shubix's library (Admin → Songs), loaded as if picked from the phone: the Shubix songs list, ?song= links
+async function useLibSong(s){
+  const f = await apiFetch(s.url, { signal: ac.signal });
+  if(!f.ok) throw new Error('The song could not be downloaded. Check your connection and try again.');
+  const blob = await f.blob();
+  try{ localStorage.setItem('shubix-song-last', s.id); }catch(e){}
+  await loadMusic(new File([blob], (s.name + (s.artist ? ' - ' + s.artist : '')).replace(/[\\/:*?"<>|]/g, '') + '.mp3', { type: blob.type || 'audio/mpeg' }));
+  notify('Song: ' + s.name + (s.artist ? ' · ' + s.artist : '') + (s.licence ? ' (' + s.licence + ')' : ''));
+}
 // ?song=<library song id> (Explore: a trending song, the challenge's song): that song, loaded as if picked
 { const sid = new URLSearchParams(location.search).get('song');
   // after the studio has finished setting up (run at once, it used parts declared further down: "Cannot access … before initialization")
   if(sid && /^[0-9a-f]{24}$/.test(sid)) setTimeout(async () => { try{
     const j = await (await apiFetch('/api/songs', { signal: ac.signal })).json().catch(() => ({})), s = (j.songs || []).find(x => x.id === sid); if(!s) return;
-    const f = await apiFetch(s.url, { signal: ac.signal }); if(!f.ok) return;
-    const blob = await f.blob(); await loadMusic(new File([blob], (s.name + (s.artist ? ' - ' + s.artist : '')).replace(/[\\/:*?"<>|]/g, '') + '.mp3', { type: blob.type || 'audio/mpeg' }));
-    notify('Song: ' + s.name + (s.artist ? ' · ' + s.artist : ''));
+    await useLibSong(s);
   }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('song from the link not loaded', err); } }, 600); }
 window.addEventListener('resize', ()=>{ drawMusic(); sources.forEach(drawSpark); drawTimeline(); }, SIG);
 
@@ -2013,6 +2037,9 @@ async function denoise(pcm, sr){
   return resampleTo(y, 48000, sr);
 }
 let kind = 'music', talkPace = 'natural', talkMusic = 0.09, talk = null, talkToken = 0;
+// what was done to the talk (Ready's "What Shubix did", the Vlog / Talking video design 2026-12-14): its length before and
+// after, the parts kept (seconds of all the clips end to end), the retakes left out
+let talkStat = null;
 // AI dub (components/studio/dub.ts): the talk's voice in another language, made once per talk + language + voice
 let dub = null, dubLang = '', dubVoice = '', dubToken = 0;
 const PACE = { tight: { pre: 0.08, post: 0.12, merge: 0.22 }, natural: { pre: 0.12, post: 0.2, merge: 0.42 }, relaxed: { pre: 0.18, post: 0.3, merge: 0.8 } };
@@ -2151,6 +2178,8 @@ async function buildTalk(){
   setCanvas(); edit.forEach(e=>camAt(e, 0)); renderEDL(); drawMusic();
   $('s3').classList.remove('locked'); $('s3').classList.add('done');
   const total = sources.reduce((q,s)=>q + s.dur, 0), how = sources.some(s => s.voice.how === 'level') ? ' (by loudness)' : '';
+  { const at = []; let off = 0; sources.forEach(s => { at.push(off); off += s.dur; });
+    talkStat = { total, talk: T, cut: talkPace !== 'off' ? Math.max(0, total - T) : 0, retakes, kept: parts.map(p => [+(at[p.si] + p.a).toFixed(2), +(at[p.si] + p.b).toFixed(2)]) }; }
   $('s3st').textContent = edit.length + ' shots · ' + fmt(T) + ' of talk from ' + fmt(total) + ' of clips' + (talkPace !== 'off' ? ' · ' + fmt(total - T) + ' of pauses cut' + how : '') + (retakes ? ' · ' + retakes + ' retake' + (retakes > 1 ? 's' : '') + ' left out' : '');
   $('mdur').textContent = fmt(T);
   $('tinfo').textContent = mute ? mute + ' clip' + (mute > 1 ? 's' : '') + ' without a voice left out' : '';
@@ -2637,6 +2666,7 @@ async function toPricing(where){
 }
 const pricingLink = label => { const a = document.createElement('a'); a.href = '/pricing'; a.className = `${Button.primary} up`; a.textContent = label; a.addEventListener('click', e => { e.preventDefault(); void toPricing(''); }, SIG); return a; };
 function aiNeed(on, low){
+  if(manual) on = false;   // (Manual edit: nothing waits for Shubix AI)
   root.classList.toggle('aineed', !!on); if(!on) return;
   const cost = aiCostOf('reel');
   $('aiaskt').textContent = low ? 'Top up to make this Reel' : 'Your Reel is waiting for Shubix AI';
@@ -2653,6 +2683,7 @@ function aiGate(again = false){
   if(!aiOn) return Promise.resolve(false);
   // the new Beat Sync screens ask "How to make it" before Make (components/beat): the Free edit chosen there is the answer
   if(root.dataset.how === 'free') return Promise.resolve(false);
+  if(manual) return Promise.resolve(false);   // Manual edit: the creator's own Reel, Shubix AI never asks for it
   const id = reelIdNow(); if(aiReel === id) return Promise.resolve(true);
   if(!again && (aiReel === 'no:' + id || gateNo === id)) return Promise.resolve(false);
   if(gateP) return gateP;
@@ -2877,8 +2908,9 @@ async function aiCompare(stop){
 }
 async function aiRun(){
   // keepSaved: a Reel opened with its own edit is not looked at again by itself (a change, Make new Reel or the chat does)
-  if(!aiOn || aiBusy || !sources.length || aiHeldBack() || keepSaved) return;
+  if(!aiOn || aiBusy || !sources.length || aiHeldBack() || keepSaved || manual) return;
   if(!aiReelOk()){ aiBusy = true; const go = await aiGate(); aiBusy = false; if(!go) return; }
+  refLookLater();   // Match a Reel: its texts, once Shubix AI is agreed
   sources.forEach(s=>{ if(!s.ai) aiRestore(s); });
   keepOneComparison(sources.filter(s=>!s.removed));
   const need = sources.filter(s=>!s.ai && !s.aiFailed && !s.removed);
@@ -3867,7 +3899,7 @@ function refitDirector(src, withShots){
   return slots;
 }
 function directorMaybe(){
-  if(keepSaved || aiHeldBack()) return;
+  if(keepSaved || manual || aiHeldBack()) return;   // (Manual edit: Shubix plans nothing)
   if(!aiOn || dirBusy || !edit.length || recording || !aiReelOk() || refReading) return;
   if(!sources.length || sources.some(s=>!s.ai && !s.aiFailed && !s.removed)) return;   // after the AI has looked at the clips (or could not)
   if(paceBusy || paceWanted()) return;   // the pace first: it decides where the cuts are
@@ -4029,7 +4061,7 @@ function paceFromSong(sp){
     return { t: x.t, len: x.len, every: best ? best.every : x.now }; }) };
 }
 function paceMaybe(){
-  if(keepSaved || aiHeldBack()) return;
+  if(keepSaved || manual || aiHeldBack()) return;   // (Manual edit: Shubix plans nothing)
   if(paceBusy || !paceWanted() || !aiReelOk() || refReading) return;
   if(sources.some(s=>!s.ai && !s.aiFailed && !s.removed)) return;   // after the AI has seen what the clips are about
   const key = paceKey();
@@ -4186,9 +4218,16 @@ aiCheck();
 async function account(){ planLoad(); await aiCheck(); if(!IN_APP) void toolsAgain(); }
 // signed in over the page: the AI voices and pictures, asked for while nobody was signed in, were refused and stayed hidden
 async function toolsAgain(){
-  if(!tts && loadVoices){ tts = await loadVoices().catch(() => null); if(tts) voicesPaint(); }
-  if(!aiPicture && loadPictures){ aiPicture = await loadPictures().catch(() => null); picturesPaint(); }
+  await Promise.all([
+    (async () => { if(!tts && loadVoices){ tts = await loadVoices().catch(() => null); if(tts){ voicesPaint();
+      // a Talking Reel opened with its AI dub: made once the voices are here (they come after the studio is open)
+      if(dubLang && kind === 'talk' && talk && !dub){ if(dubVoice) $('dubvoice').value = dubVoice; makeDub(); } } } })(),
+    (async () => { if(!aiPicture && loadPictures){ aiPicture = await loadPictures().catch(() => null); picturesPaint(); } })(),
+  ]);
 }
+// the AI voices and pictures are asked for once the studio is open, never before it: a server waking up (5-15 s) kept a
+// saved Reel from opening that long (2026-12-12)
+if(!IN_APP && (!tts || !aiPicture)) void toolsAgain();
 /* ---- virtual camera: the crop follows the subject smoothly ----
    Like a camera operator: hold still while the subject stays near the middle (a locked-off shot looks professional),
    pan smoothly when it moves away, never twitch. Positions come from the tracked face, else from what moves on its own
@@ -4361,7 +4400,8 @@ async function askShort(){
   const sk = Math.round(have*10) + ':' + (song ? song.key : '');
   const mine = sr ? sr.len : Math.max(5, Math.floor(have));   // the Reel these clips make
   if(shortOk === sk && sec.len && Math.abs(sec.len - mine) < 0.01) return 'go';
-  const v = await askCredits({ title: 'Not enough clips', text: 'Your clips have ' + fmtS(have) + ' of good video. Your Reel is ' + fmtS(need) + '. No credits were used.', ok: 'Add clips', ...(have >= 5 || sr ? { no: 'Make a ' + fmtS(mine) + ' Reel' } : {}) });
+  const pics = root.classList.contains('photomode');   // (photos are not "video": QA 2026-12-14)
+  const v = await askCredits({ title: pics ? 'Not enough photos' : 'Not enough clips', text: (pics ? 'Your photos fill ' + fmtS(have) : 'Your clips have ' + fmtS(have) + ' of good video') + '. Your Reel is ' + fmtS(need) + '. No credits were used.', ok: pics ? 'Add photos' : 'Add clips', ...(have >= 5 || sr ? { no: 'Make a ' + fmtS(mine) + ' Reel' } : {}) });
   if(v === true){ $('vfile').click(); return 'stop'; }
   if(v === false){ shortOk = sk; await setLen(mine); return 'again'; }
   return 'stop';
@@ -4735,6 +4775,7 @@ function makeEdit(){
 // their next Reels): never given, and one already on the Reel goes.
 function autoFinish(){
   if(kind === 'talk' || mode === 'copy' || !edit.length || keepSaved) return;
+  if(manual) return;   // Manual edit: the creator's own Reel, no words of Shubix's
   if(story && story.cards) return;   // Text & shapes: the cards are the words; no opening text or subject pop over them
   // a subject pop before the hero shot, when one has a clear subject (an old one of Shubix's went with the old edit)
   if(layers.some(L => L.pop === 'auto') && popKey !== String(editGen)){ layers = layers.filter(L => L.pop !== 'auto'); lyUI(); }
@@ -4756,6 +4797,7 @@ function makeEditNow(){
   if(keepSaved) return;   // an opened Reel: as it was saved
   if(kind === 'talk'){ if(sources.length) buildTalk(); return; }
   if(story && storyEdit()) return;
+  if(manual && manualEdit()) return;
   if(!buf || !sources.length) return;
   const keptUk = ukKeep();
   stopAll(); plan = adaptPlan(); { const pc = paceNow(); if(pc) plan = beatEdit(endWell(noFlashCuts(withPartCuts(repace(basePlan, pc.secs.map(x => ({ ...x, every: x.every === 'hits' ? 1 : x.every === 'flicker' ? 8 : x.every })), beats, buf.duration, mode, downbeats)))), pc.secs); } styleEdit(); let dirInfo = applyDirectorStyle(); if(!dirInfo) finishTransitions(); tastePlan();
@@ -5126,7 +5168,10 @@ function changed(i, refit){
   stopAll(); const e = edit[i]; e.kf = keyframesFor(e);
   if(refit){ const need = e.sp.pos(e.end-e.start)*e.scaleR, src = sources[e.src];
     const clash = edit.some((x,k)=>k!==i && x.src===e.src && Math.min(x.in+x.sp.pos(x.end-x.start)*x.scaleR, e.in+need)-Math.max(x.in,e.in) > 0.001);
-    if(e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) repick(i, false); }
+    if((e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) && !repick(i, false) && e.in + need > src.dur - TAIL){
+      // no other moment fits (each crosses a scene, or no clip is long enough): its own moment, played a little slower
+      // to end with its clip, never a picture standing still past the clip's end (2026-12-12)
+      const room = src.dur - TAIL - e.in, raw = e.sp.pos(e.end-e.start); if(room > 0.1 && raw > 0) e.scaleR = Math.max(0.05, room/raw); } }
   if(kind !== 'talk') smoothShot(e, Math.max(30, xq.fps || 30));   // a speed changed: the shot glides if it now has too few pictures
   renderEDL(true); showShot(i);
 }
@@ -5174,14 +5219,28 @@ function shotOp(op, arg){
   }
   if(op === 'delete'){
     if(L.length < 2){ notify('A Reel needs at least one shot.'); return false; }
-    // its time goes to the shot before (the first shot's to the next one), which then gets enough footage
-    const j = i > 0 ? i - 1 : 1, y = L[j];
-    if(i > 0) y.end = x.end;
-    else { const d = y.start - x.start; y.start = x.start; y.tr = x.tr; if(y.uk) y.uk = y.uk.map(k => ({ ...k, t: k.t + d })); }
+    // as VN: the shots after it move up (each cut stays on its beat: the shot ran beat to beat) and the Reel still ends
+    // with the song; the time freed at the end is a new shot of fresh footage (Shubix picks it), never one shot stretched
+    // past its clip (2026-12-12). Under a second freed: the last shot takes it.
+    const d = x.end - x.start, D = buf.duration;
+    if(i === 0) L[1].tr = x.tr;
     L.splice(i, 1);
-    const k = i > 0 ? i - 1 : 0;
-    if(!done(L, k, 'Shot ' + (i + 1) + ' deleted.')) return false;
-    changed(k, true); return true;
+    for(let k = i; k < L.length; k++){ L[k].start -= d; L[k].end -= d; }
+    const last = L[L.length - 1];
+    let fresh = -1;
+    // (the new shot plays at normal speed with the last shot's look: a copied 2× curve needed more footage than any clip had,
+    // and the same moment played twice)
+    if(d >= 1 && D - last.end >= 1){ L.push({ ...last, start: last.end, end: D, tr: 'hard', uk: undefined, lock: undefined, sp: 'normal', scaleR: 1, ak: undefined,
+      cs: last.cs ? { ...last.cs, curve: undefined } : last.cs }); fresh = L.length - 1; }
+    else last.end = D;
+    const k = Math.max(0, Math.min(i, L.length - 1));
+    if(!restoreEdit(L)) return false;
+    if(fresh >= 0){ repick(fresh, true); changed(fresh, true); }
+    // a shot that now runs past the end of its clip (moved, or longer) is fitted again: never a picture standing still
+    edit.forEach((e, q) => { if(q !== fresh && e.in + e.sp.pos(e.end - e.start)*(e.scaleR || 1) > sources[e.src].dur - 0.05) changed(q, true); });
+    pos = edit[k].start + 0.05; showShot(k);
+    notify('Shot ' + (i + 1) + ' deleted · the shots after it moved up.');
+    return true;
   }
   if(op === 'replace'){
     const si = +arg; if(!sources[si]) return false;
@@ -5348,6 +5407,50 @@ function histGo(back){
   if(edit.length) showShot(Math.min(segAt(pos), edit.length - 1)); else redrawFrame();
   hist.cur = histSnap(); histUI(); notify(back ? 'Undone' : 'Redone');
 }
+/* Your Reel is ready (owner, 2026-12-12): after Making, Shubix's Reel plays first; Edit in the editor edits a copy of it and
+ * Shubix's own stays as it was. Kept: "My edit" becomes a second version; each can be watched and exported. Saved with
+ * the Reel (settings.rv). `open`: the version the editor opened from, while it is open (✕ asks Keep your edit?). */
+const RV0 = () => ({ seen: false, ai: null, mine: null, on: 'ai', open: null, from: 'ai' });
+let rv = RV0();
+const rvSnap = () => { const s = histSnap(); return { ed: s.ed, ov: s.ov, ly: s.ly, mu: s.mu }; };
+const rvSig = s => JSON.stringify([s.ed, s.ov, s.ly, s.mu]);
+function rvLoad(s){
+  if(!s || !snapRestore(s)) return false;
+  if(s.mu){ au = { ...au, mcut: [...(s.mu.mcut || [])], moff: (s.mu.moff || []).map(r => [...r]) }; applyVo(); }
+  return true;
+}
+function rvSaved(){ return rv.seen && rv.ai ? { seen: true, ai: rv.ai, mine: rv.mine, on: rv.on, open: rv.open, from: rv.from } : undefined; }
+function rvRestore(R){
+  rv = RV0();
+  if(!R || !R.seen || !R.ai || !Array.isArray(R.ai.ed)) return;
+  rv = { seen: true, ai: R.ai, mine: R.mine && Array.isArray(R.mine.ed) ? R.mine : null, on: R.on === 'mine' && R.mine ? 'mine' : 'ai', open: R.open && Array.isArray(R.open.ed) ? R.open : null, from: R.from === 'mine' ? 'mine' : 'ai' };
+}
+const rvNow = () => ({ seen: rv.seen && !!rv.ai, two: !!rv.mine, on: rv.on, editing: !!rv.open, dur: buf ? buf.duration : 0, shots: edit.length });
+// (no getter in here: `...rvApi` below copies values, a getter would be read once)
+const rvApi = {
+  // the Reel Shubix just made: its own version, the editor not opened yet
+  rvFresh(){ if(!edit.length) return;   // (talking Reels too: Your Reel is ready shows What Shubix did, 2026-12-14)
+    rv = { ...RV0(), seen: true, ai: rvSnap() }; histRebase(); void saveNow(); },
+  rvShow(w){
+    if(!rv.seen || (w === 'mine' && !rv.mine) || rv.on === w || exporting || recording) return false;
+    if(playing) stopAll();
+    if(!rv.open) rv[rv.on] = rvSnap();
+    if(!rvLoad(rv[w])) return false;
+    rv.on = w; pos = 0; histRebase(); redrawFrame(); void saveNow(); return true;
+  },
+  // (the Reel on Your Reel is ready is never changed there: what it shows now is that version, work Shubix finished after
+  // Making included; it is the copy's starting point)
+  rvEdit(){ if(!rv.seen) return; if(playing) stopAll(); rv.from = rv.on; rv[rv.on] = rvSnap(); rv.open = rv[rv.on]; histRebase(); void saveNow(); notify('This is your copy. Shubix\'s Reel stays as it is.'); },
+  rvChanged(){ return !!rv.open && rvSig(rvSnap()) !== rvSig(rv.open); },
+  rvKeep(){ if(playing) stopAll(); rv.mine = rvSnap(); rv.on = 'mine'; rv.open = null; histRebase(); void saveNow(); notify('Your edit is kept. Shubix\'s Reel is kept too.'); },
+  rvThrow(){
+    if(playing) stopAll();
+    if(rv.open) rvLoad(rv.open);
+    rv.on = rv.from; rv.open = null; histRebase(); void saveNow();
+    notify(rv.from === 'ai' ? 'Your edit was thrown away. Shubix\'s Reel is as it was.' : 'Your changes were thrown away. My edit is as it was.');
+  },
+  rvBack(){ rv.open = null; void saveNow(); notify('Back to your Reel. Nothing was changed.'); },
+};
 // a pop-up's changes are tried live; its ✕ puts the Reel back as it was when it opened (views.ts)
 function snapRestore(s){
   if(!s || exporting || recording || restoring) return false;
@@ -5489,6 +5592,7 @@ const LOOKS = {
   mono:{name:'B&W', filter:'grayscale(1) contrast(1.25)', grain:0.1},
   copy:{name:'Copied', filter:'none', grain:0},   // until the copied look is matched (copyLook sets it)
 };
+let manual = false;   // Manual edit (manualRun below)
 let look = 'vivid', hookText = '', showSafe = true, loopImg = null, holdText = false;
 const bufA = document.createElement('canvas'), gA = bufA.getContext('2d');
 const bufB = document.createElement('canvas'), gB = bufB.getContext('2d');
@@ -7121,8 +7225,13 @@ const GL = (()=>{
     // (60-120 a second against 24-30), and each copy is a full picture (Safari's is slow; an Android phone's costs too)
     const shown = [], frameNo = v => { if(!v.requestVideoFrameCallback) return null;
       if(v.__frames === undefined){ v.__frames = 0; const cb = () => { v.__frames++; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); } return v.__frames; };
-    const sameFrame = (k, v) => { if(!playing || recording || exporting) { shown[k] = null; return false; } const n = frameNo(v), was = shown[k];
-      if(n === null || !n) { shown[k] = null; return false; } shown[k] = { v, n }; return !!was && was.v === v && was.n === n; };
+    // (the count alone is not enough: Chrome tells the frames of a video that is not on the page about once a second, less
+    // after the tab was hidden, so the picture stood still while the song played on, 2026-12-12; a frame whose time moved
+    // on by about a frame is a new one too)
+    const sameFrame = (k, v) => { if(!playing || recording || exporting) { shown[k] = null; return false; } const n = frameNo(v), was = shown[k], t = v.currentTime;
+      if(n === null || !n) { shown[k] = null; return false; }
+      if(was && was.v === v && was.n === n && Math.abs(t - was.t) < 0.025) return true;
+      shown[k] = { v, n, t }; return false; };
     const upload = (k, src) => { if(!src) return; if(src.readyState!==undefined && src.readyState<2) return; if(src.readyState!==undefined){ if(sameFrame(k, src)) return; src = fitIOS(k, src); } else shown[k] = null; gl.activeTexture(gl.TEXTURE0+k); gl.bindTexture(gl.TEXTURE_2D,tex[k]);
       try{ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src); }catch(e){} };
     const set = (name, v) => { const l=U[name]; if(!l) return; if(typeof v==='number') gl.uniform1f(l,v); else if(v.length===2) gl.uniform2fv(l,v); else if(v.length===3) gl.uniform3fv(l,v); else gl.uniform4fv(l,v); };
@@ -7543,7 +7652,15 @@ function drawFrameGL(t){
   if(!exporting){ $('prog').style.width = (t/buf.duration*100).toFixed(2)+'%';
     const rows = $('edl').children; if(rows[i] && !rows[i].classList.contains('cur')){ [...rows].forEach(r=>r.classList.remove('cur')); rows[i].classList.add('cur'); } }
 }
-function drawFrame(t){ if(!edit.length){ og.fillStyle='#000'; og.fillRect(0,0,out.width,out.height); return; } if(GL && !GL.lost) drawFrameGL(t); else drawFrame2D(t);
+// the preview while playing: a shot whose video has no picture yet (Play starts the song at once; a heavy clip, or one the
+// background work is copying, answers later) keeps the last picture on screen instead of a blank one ("blank, the song
+// plays, the picture comes 2 s later", 2026-12-12). Saving and a still picture always draw.
+function notReady(t){ const e = edit[segAt(t)], v = e && e.el; return !!v && v.readyState !== undefined && v.readyState < 2; }
+let drewOnce = false, pvAsked = 0;
+function drawFrame(t){ if(!edit.length){ og.fillStyle='#000'; og.fillRect(0,0,out.width,out.height); return; }
+  if(playing && !exporting && !recording && drewOnce && notReady(t)) return;
+  drewOnce = true;
+  if(GL && !GL.lost) drawFrameGL(t); else drawFrame2D(t);
   if(!exporting && !recording && kfOpen()) kfSoon(); }
 
 let coverMode=false;
@@ -8202,6 +8319,21 @@ $('fexpcancel')?.addEventListener('click', () => { if(!exportBusy) return; expCa
 document.addEventListener('visibilitychange', ()=>{ if((exportBusy || reading > 0) && !document.hidden && !wakeLock) holdScreen(); }, SIG);
 // the preview stops when the person goes to another tab or app (the song is WebAudio: pausing the page's videos alone keeps it playing)
 document.addEventListener('visibilitychange', ()=>{ if(isHidden() && playing && !recording) stopAll(); }, SIG);
+// back after a long time away (the phone locked, another tab: 20-30 min): the browser took the clips' video decoders back,
+// and Play showed one clip again and again while the song went on (owner, 2026-12-12; a page refresh fixed it). After a
+// 30 s or more hidden, every clip's player is let go and loads fresh when it is needed (playersAround), and the picture
+// where the playhead stands is made again.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', ()=>{
+  if(isHidden()){ hiddenAt = Date.now(); return; }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+  if(away < 30000 || exporting || recording || playing || !edit.length) return;   // (30 s: a phone may take the decoders back that soon)
+  for(const s of sources) for(const v of s.els || []) if(v.tagName === 'VIDEO' && v.getAttribute('src')){
+    try{ v.pause(); v.removeAttribute('src'); v.load(); }catch(e){}
+    v.__seekLag = 0; v.__movedAt = 0; v.__kickAt = 0; }
+  edit.forEach(x => { x._cued = false; x._rolled = false; });
+  const i = segAt(pos); prepare(i, pos).then(() => { if(!playing){ try{ drawFrame(pos); }catch(e){} } }).catch(() => {});
+}, SIG);
 async function autoExport(cloud = false){
   if(exportBusy) return null; exportKeep = true; exportP = 0; lastVideo = null;
   // cloud: also kept in My Reels, as the website's Export sheet does (when the account has room and the switch is on)
@@ -8212,6 +8344,7 @@ async function runExport(toCloud){
   if(recording || exportBusy) return;
   if(root.classList.contains('aineed') && !$('aiaskgo').dataset.change){ $('aiaskgo').click(); return; }   // no Reel without its Shubix AI (the creator closed the question)
   exportBusy = true; $('saverow').hidden = true; lastVideo = null;
+  xq.my = false;   // (asked for this export only: the next Reel starts with Save to My Reels off again)
   if(kind !== 'talk') smoothSlowShots();   // the export's frame rate is chosen now: a 60 fps Reel needs more slowed shots blended
   const expT0 = performance.now();
   try{ const L = shotsForLog(); rlog('export', 'Export started · ' + L.shots + ' shots · ' + L.onBeat + '/' + L.cuts + ' cuts on the beat', { ...L, ...creatorChanges(), clips: sources.length, toCloud: !!toCloud, mem: navigator.deviceMemory || null, ua: navigator.userAgent.slice(0, 200) }); }catch(e){}
@@ -8259,8 +8392,9 @@ async function runExport(toCloud){
 /* ---- the export sheet: quality, frame rate, the file size, "Export to phone" or "Export & save to My Reels" ---- */
 // bitrates for 30 fps (60 fps gets half as much again); 4K is offered only where this browser can encode it
 const XQ = { '720': { scale: 2/3, bitrate: 6e6, label: '720p' }, '1080': { scale: 1, bitrate: 12e6, label: '1080p' }, '4k': { scale: 2, bitrate: 35e6, label: '4K' } };
-const xq = { res: '1080', fps: 30, nowm: false, my: true };
-try{ const v = JSON.parse(localStorage.getItem('studio-export') || 'null'); if(v && XQ[v.res]) xq.res = v.res; if(v && (v.fps === 25 || v.fps === 30 || v.fps === 60)) xq.fps = v.fps; if(v && typeof v.nowm === 'boolean') xq.nowm = v.nowm; if(v && typeof v.my === 'boolean') xq.my = v.my; }catch(e){}
+// my (Save to My Reels): off for every Reel, the person turns it on each time (owner, 2026-12-12); never kept from the last one
+const xq = { res: '1080', fps: 30, nowm: false, my: false };
+try{ const v = JSON.parse(localStorage.getItem('studio-export') || 'null'); if(v && XQ[v.res]) xq.res = v.res; if(v && (v.fps === 25 || v.fps === 30 || v.fps === 60)) xq.fps = v.fps; if(v && typeof v.nowm === 'boolean') xq.nowm = v.nowm; }catch(e){}
 wmOff = false;   // set from the person's plan when the sheet opens (sheetOpen)
 let can4k = null, cloudInfo = null, cloudAt = 0;
 function exportDims(){ const [W0,H0] = SIZES[aspect], k = XQ[xq.res].scale; return [Math.round(W0*k/2)*2, Math.round(H0*k/2)*2]; }
@@ -8720,20 +8854,11 @@ function copyMatch(){
 }
 // the create flow's "Style found" panel (markup.ts #fstyle): the Reel's cuts, pace, moves, transitions and look as read,
 // and, once the Reel is made, how close it came (copyMatch). Hidden for a learned style (not a Reel picked here).
+const styleRows = R => refStyleRows(R);   // (video-engine refReader.ts: the Android app shows the same rows)
 function showStyleFound(){
   const box = $('fstyle'), R = refProfile; if(!box) return;
   if(!R || R.learned || !R.cuts){ box.hidden = true; return; }
-  const L = R.look || {}, colour = [];
-  if(L.sat < 0.05) colour.push('Black & white'); else { if(L.warm > 0.07) colour.push('Warm'); else if(L.warm < -0.05) colour.push('Cool'); if(L.sat > 0.42) colour.push('saturated'); else if(L.sat < 0.22) colour.push('muted'); }
-  if(L.std > 0.25) colour.push('high contrast'); if(L.grain > 0.01) colour.push('film grain');
-  const tr = Object.entries(R.trans || {}).sort((a,b)=>b[1]-a[1]).slice(0, 2).map(([k])=>REF_KINDS[k]).filter(Boolean);
-  const rows = [
-    ['Cuts', R.cuts.length + (R.onBeat ? ' · ' + Math.round(R.onBeat*100) + '% on the beat' : '')],
-    ['Pace', R.medianBeats ? 'A cut every ' + R.medianBeats + ' beat' + (R.medianBeats === 1 ? '' : 's') : 'A cut every ' + (R.medianSec || 0).toFixed(1) + ' s'],
-    ['Moves', R.zoomShare > 0.15 ? 'Zooms in ' + Math.round(R.zoomShare*100) + '% of shots' : 'Few camera moves'],
-    ['Transitions', tr.length ? tr.join(', ') : 'Hard cuts'],
-    ['Colour', colour.length ? colour.join(', ') : 'Natural'],
-  ];
+  const rows = styleRows(R).filter(r => r[0] !== 'Speed');
   const dl = $('fstyrows'); dl.textContent = '';
   for(const [k, v] of rows){ const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; d.append(dt, dd); dl.append(d); }
   const m = copyMatch(); $('fstym').textContent = m ? m.total + '% match' : 'Read ✓';
@@ -8796,6 +8921,7 @@ async function copyLook(){
 }
 $('reffile').addEventListener('change', async e=>{
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return;
+  if(refUrl) URL.revokeObjectURL(refUrl); refUrl = URL.createObjectURL(f); refFileKept = f; refStage = { p: 0, what: '' }; refFailed = false;   // (the new design's screens play it and say how far the reading is)
   $('refbox').hidden = false; $('refinfo').textContent = 'Reading the Reel…';
   const run = ++refRun;   // another Reel picked while this one is read: that one counts, read after it (one heavy job at a time)
   const before = refJob; let jobDone = () => {}; refJob = new Promise(r => { jobDone = r; });
@@ -8804,7 +8930,7 @@ $('reffile').addEventListener('change', async e=>{
   mirror.observe($('refinfo'), { childList: true, characterData: true, subtree: true });
   try{
     await before; if(run !== refRun) return;
-    const read = await analyzeReference(f, (p, what)=>{ if(run === refRun) $('refinfo').textContent = 'Reading the Reel: ' + what + ' ' + Math.round(p*100) + '%'; });
+    const read = await analyzeReference(f, (p, what)=>{ if(run === refRun){ refStage = { p, what }; $('refinfo').textContent = 'Reading the Reel: ' + what + ' ' + Math.round(p*100) + '%'; } });
     if(run !== refRun) return;
     refProfile = read;
     $('refinfo').textContent = '“' + f.name + '”: ' + describeRef(refProfile); showStyleFound(); $('stsaverow').hidden = false; $('ststat').textContent = ''; learnedKind = '';
@@ -8815,7 +8941,7 @@ $('reffile').addEventListener('change', async e=>{
     setMode('copy');
     refLookRun(f, refProfile);   // its texts, stickers, captions, background: the AI reads them (when it is on)
     refBoxesSoon(refProfile);   // its photo boxes, on the new Reel's long shots
-  }catch(err){ console.warn('reference not read:', err); if(run !== refRun) return; $('refinfo').textContent = 'We could not read that Reel. Please try another video.'; notify('We could not read that Reel. Please try another video.', 'err'); }
+  }catch(err){ console.warn('reference not read:', err); if(run !== refRun) return; refFailed = true; $('refinfo').textContent = 'We could not read that Reel. Please try another video.'; notify('We could not read that Reel. Please try another video.', 'err'); }
   finally{ jobDone(); mirror.disconnect(); if(run !== refRun) return; refReading = false; root.classList.remove('refread'); refWaiters.splice(0).forEach(r => r());
     // the same song as the Reel's, given as its own file: its part is cut again at the Reel's place (useSection makes the edit)
     if(song && song.r && sec.auto && refAlign()) void useSection(); else if(buf && sources.length && !recording) makeEdit(); }   // now the AI may plan (the copy, or the Reel as it is)
@@ -8839,7 +8965,9 @@ $('refchange').addEventListener('click', ()=>$('reffile').click());
 let refLookBusy = false;
 async function refLookRun(file, R){
   if(!aiOn || !R || refLookBusy) return;
-  if(!aiReelOk() && !(await aiGate())) return;   // Shubix AI only after the Reel's gate (Use), as everything else
+  // Shubix AI only after the Reel's gate (Use). The new design asks it once, at Match with Shubix AI: its texts wait for
+  // that (no question while the Reel is read, and none at all for a Free edit: owner, 2026-12-14)
+  if(!aiReelOk()){ if(root.classList.contains('bnew')){ R.lookWait = true; return; } if(!(await aiGate())) return; }
   refLookBusy = true; const url = URL.createObjectURL(file), note = t => { if(refProfile === R) $('refinfo').textContent = '“' + R.name + '”: ' + describeRef(R) + (t ? ' · ' + t : ''); };
   try{
     note('Shubix is reading its texts and stickers…');
@@ -8872,6 +9000,9 @@ function refBoxesSoon(R){
     if(!edit.length || pending || !reelLen() || layers.some(L => L.boxes)){ if(!layers.some(L => L.boxes)) refBoxesSoon(R); return; }
     R.boxesDone = true; await photoBoxes(0, 'ref', R.boxes); }, 800);
 }
+// Shubix AI agreed for this Reel (Match with Shubix AI): the texts that waited for it are read now
+let refFileKept = null;
+function refLookLater(){ const R = refProfile; if(R && R.lookWait && refFileKept && aiReelOk()){ R.lookWait = false; void refLookRun(refFileKept, R); } }
 // once the new Reel has its edit (song part and clips in)
 function refLookApplySoon(R){
   clearTimeout(refLookApplySoon.h);
@@ -9467,10 +9598,10 @@ async function storyVoice(text, voice, onP, speakAll){
   return { pcm, sr, scenes, words, dur: N/sr };
 }
 // a quiet track the length of the story, for a Reel without a song (the edit needs a sound to follow)
-function silentWav(sec){
+function silentWav(sec, name = 'Story.wav'){
   const sr = 22050, n = Math.ceil(sec*sr), b = new ArrayBuffer(44 + n*2), v = new DataView(b), s = (o, t) => { for(let i=0;i<t.length;i++) v.setUint8(o + i, t.charCodeAt(i)); };
   s(0, 'RIFF'); v.setUint32(4, 36 + n*2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr*2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n*2, true);
-  return new File([b], 'Story.wav', { type: 'audio/wav', lastModified: Date.now() });
+  return new File([b], name, { type: 'audio/wav', lastModified: Date.now() });
 }
 // the edit of a story: the scenes cover the whole Reel, each in shots of about 3 s, clips taken in turn
 function storyEdit(){
@@ -9489,6 +9620,34 @@ function storyEdit(){
   assignPlayers(); edit.forEach(e => { e.cam = null; e.kf = keyframesFor(e); camAt(e, 0); }); renderEDL(); autoTools();
   $('s3').classList.remove('locked'); $('s3').classList.add('done'); ['play','remix','export','cover'].forEach(id => $(id).disabled = false);
   captureLoop(); editGen++; return true;
+}
+// Manual edit (the + sheet's second way, 2026-12-13): the creator's clips whole, in the order picked, each with its own
+// sound; no song, no cuts on the beat, no opening text. They cut, add music and texts in the editor themselves.
+const MANUAL_MAX = 180;   // the Reel's longest (as the length setting's)
+const MANUAL_SOUND = 'No song.wav';
+function manualEdit(){
+  if(!manual || !sources.length || !buf || kind === 'talk') return false;
+  const list = []; let t = 0;
+  const most = Math.min(MANUAL_MAX, buf.duration);   // (a song shorter than the clips: the Reel is as long as the song)
+  sources.forEach((s, i) => { if(s.removed || !(s.dur > 0.1) || t >= most - 0.1) return;
+    const len = Math.min(s.dur, most - t);
+    list.push({ start: t, end: t + len, type: list.length ? 'cut' : 'hit', fx: 'Manual', tr: 'hard', efx: 'none', sp: 'normal', src: i, in: 0, scaleR: 1, cx: 0.5, cy: 0.5, face: 0, fs: 0 });
+    t += len; });
+  if(!list.length || !restoreEdit(list)) return false;
+  assignPlayers(); edit.forEach(e => { e.cam = null; e.kf = keyframesFor(e); camAt(e, 0); }); renderEDL();
+  $('s3').classList.remove('locked'); $('s3').classList.add('done'); ['play','remix','export','cover'].forEach(id => $(id).disabled = false);
+  captureLoop(); editGen++; return true;
+}
+async function manualRun(clipFiles){
+  manual = true; story = null; setKind('music');
+  addVideos(clipFiles); await addQueue; root.dispatchEvent(new CustomEvent('open-progress', { detail: { step: 'edit' } }));
+  const total = Math.min(MANUAL_MAX, sources.reduce((a, s) => a + (s.removed ? 0 : s.dur || 0), 0));
+  if(!(total > 0.1)){ manual = false; throw new Error('These clips could not be read. Try other clips.'); }
+  au = { ...au, clip: 'all', mvol: 1 }; auUI();
+  { const b = $('look').querySelector('[data-l="natural"]'); if(b) b.click(); }   // the clips' own colours, nearly as shot (not Vivid)
+  await loadMusic(silentWav(total, MANUAL_SOUND));
+  if(!edit.length || edit[0].fx !== 'Manual') makeEdit();
+  return edit.length;
 }
 // the whole story: voice, sound, clips, captions (Story -> Reel drives it and shows the progress)
 // opts.speakAll: the whole story's speech in one request; opts.cards(scenes, onP): Text & shapes, the cards made once the
@@ -9683,9 +9842,9 @@ function editOf(){
   return kind === 'talk' ? [] : edit.map(e => ({ start: e.start, end: e.end, type: e.type, fx: e.fx, tr: e.tr, efx: e.efx, sp: speedKey(e.sp), src: e.src, in: e.in, scaleR: e.scaleR, cx: e.cx, cy: e.cy, face: e.face, fs: e.fs, uk: e.uk && e.uk.length ? e.uk : undefined, acc: e.acc && e.acc.length ? e.acc : undefined, ak: e.ak && e.ak.length ? e.ak : undefined, cs: e.cs ? JSON.parse(JSON.stringify(e.cs)) : undefined, flick: e.flick || undefined, trd: e.trd ?? undefined, trRev: e.trRev || undefined, black: e.black || undefined, lock: e.lock || undefined }));
 }
 function stateOf(){
-  return { kind, song: song && song.file ? { fp: fileFp(song.file), name: song.name } : null, sec: { len: sec.len, auto: sec.auto, start: sec.start },
+  return { kind, song: song && song.file ? { fp: fileFp(song.file), name: song.name } : null, sec: { len: sec.len, auto: sec.auto, start: sec.start, fit: fitOn() },
     clips: sources.map(s => ({ fp: fileFp(s.file), name: s.name, ...(keepable(s.file) ? {} : { big: true }) })),
-    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, capAi, capPlan, capPlanKey, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, reelId, aiOk: !!reelId && aiReel === reelId, chatUsed },
+    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, capAi, capPlan, capPlanKey, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, rv: rvSaved(), manual: manual || undefined, reelId, aiOk: !!reelId && aiReel === reelId, free: !!reelId && aiReel === 'no:' + reelId || undefined, chatUsed },
     overlays: overlays.map(o => { const c = { ...o }; delete c.box; return c; }),
     lmedia: lmedia.map(M => FILLS.includes(M.kind) ? { fill: M.kind, name: M.name } : ({ fp: fileFp(M.file), name: M.name })), layers: lyOf(),
     edit: editOf(),
@@ -9814,11 +9973,13 @@ const press = (seg, attr, val) => { const b = $(seg).querySelector(`[data-${attr
 async function openProject(id){
   // "Opening your Reel…" over the page until the edit is back (flow.ts shows it from the first paint); its line follows say()
   restoring = true; root.classList.add('opening'); const say = t => { $('psaved').textContent = t; $('openstep').textContent = t.replace(/…$/, ''); };
-  let expectedClips = 0, savedMade = true;
+  // the Opening your Reel page (components/beat/OpeningScreen.tsx) follows these: the step, the Reel's name, clips, length
+  const prog = (step, more) => root.dispatchEvent(new CustomEvent('open-progress', { detail: { step, ...more } }));
+  let expectedClips = 0, savedMade = true, backOut = false;
   try{
-    const p = await idb('meta', 'readonly', s => s.get(id)); if(!p){ say('That Reel is no longer on this phone.'); return; }
+    const p = await idb('meta', 'readonly', s => s.get(id)); if(!p){ say('That Reel is no longer on this phone.'); root.classList.add('openfail'); return; }
     const st = p.state; expectedClips = (st.clips || []).length; savedMade = st.made !== false; const getF = async (fp, name) => { const b = fp ? await idb('files', 'readonly', s => s.get('f:' + fp)) : null; return b ? new File([b], name || b.name || 'file', { type: b.type, lastModified: +fp.split('|').pop() || Date.now() }) : null; };
-    say('Opening "' + p.name + '"…'); proj = { id: p.id, created: p.created, made: savedMade && !!(st.edit && st.edit.length) };
+    say('Opening "' + p.name + '"…'); prog('find', { name: p.name || '', n: expectedClips, dur: p.dur || 0 }); proj = { id: p.id, created: p.created, made: savedMade && !!(st.edit && st.edit.length) };
     reelTitle = (st.settings && st.settings.title) || p.name || '';
     const S = st.settings || {};
     keepSaved = st.kind !== 'talk' && !!(st.edit && st.edit.length);   // no plan / rebuild while it opens: its own edit comes back
@@ -9828,8 +9989,8 @@ async function openProject(id){
     press('tpace', 'p', S.talkPace); press('tmusic', 'v', String(S.talkMusic));
     if(S.au) au = { ...AU0, ...S.au }; auUI();
     if(S.tts && S.tts.length){ ttsClips = S.tts.map(c => ({ ...c })); ttsSeq = ttsClips.reduce((q, c) => Math.max(q, c.id), 0); ttsList(); }
-    if(S.dub && S.dub.lang && tts){ dubLang = S.dub.lang; dubVoice = S.dub.voice || ''; $('dublang').value = dubLang; if(dubVoice) $('dubvoice').value = dubVoice; }   // made again once the talk is built (buildTalk)
-    hookText = S.hookText || ''; $('hook').value = hookText; seed = S.seed || 1; chatRestore(S.chat); chatVers = Array.isArray(S.vers) ? S.vers.filter(v => v && v.snap && Array.isArray(v.snap.ed)).slice(-VERS_MAX) : []; versOpen = false; reviewDone(); if(typeof S.reelId === 'string' && S.reelId){ reelId = S.reelId; if(S.aiOk) aiReel = reelId; chatUsed = Number(S.chatUsed) || 0; } if(S.denoise === false){ denoiseOn = false; $('dn1').checked = false; $('dn2').checked = false; }
+    if(S.dub && S.dub.lang){ dubLang = S.dub.lang; dubVoice = S.dub.voice || ''; $('dublang').value = dubLang; if(dubVoice && tts) $('dubvoice').value = dubVoice; }   // (the voices may come later: toolsAgain)   // made again once the talk is built (buildTalk)
+    hookText = S.hookText || ''; $('hook').value = hookText; seed = S.seed || 1; chatRestore(S.chat); rvRestore(S.rv); manual = !!S.manual; chatVers = Array.isArray(S.vers) ? S.vers.filter(v => v && v.snap && Array.isArray(v.snap.ed)).slice(-VERS_MAX) : []; versOpen = false; reviewDone(); if(typeof S.reelId === 'string' && S.reelId){ reelId = S.reelId; if(S.aiOk) aiReel = reelId; if(S.free){ aiReel = 'no:' + reelId; root.dataset.how = 'free'; }   /* (a Free edit says so again when opened: QA 2026-12-14) */ chatUsed = Number(S.chatUsed) || 0; } if(S.denoise === false){ denoiseOn = false; $('dn1').checked = false; $('dn2').checked = false; }
     if(S.caplang !== undefined) $('caplang').value = S.caplang;
     capAi = S.capAi !== false; $('capai').checked = capAi; capPlan = S.capPlan && Array.isArray(S.capPlan.lines) ? S.capPlan : null; capPlanKey = S.capPlanKey || '';
     if(S.trTo){ for(const [k, v] of S.tr || []) trCache.set(k, v); trTo = S.trTo; trOnly = !!S.trOnly; $('captr').value = trTo; $('tronly').checked = trOnly; $('trwrap').hidden = false; }
@@ -9843,13 +10004,27 @@ async function openProject(id){
     bgColor = S.bgColor || bgColor; if(S.bgMode && S.bgMode !== 'none') press('bgmode', 'b', S.bgMode);
     overlays = (st.overlays || []).map(o => ({ ...o })); ovSeq = overlays.reduce((q, o) => Math.max(q, o.id || 0), 0); renderOvList();
     if(st.sec){ sec.len = st.sec.len; sec.auto = st.sec.auto; sec.start = st.sec.start;
+      /* the length's Auto as it was made: a 15 s Reel opened again came back 27 s, as long as its clips (QA 2026-12-14) */
+      if(typeof st.sec.fit === 'boolean'){ $('fitclips').checked = st.sec.fit; lenLock(); }
       [...$('slen').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === (!sec.len ? '0' : [15,30,60].includes(sec.len) ? String(sec.len) : 'c'))));
       if(sec.len && ![15,30,60].includes(sec.len)){ $('slenc').value = sec.len; $('slencw').hidden = false; } $('sauto').hidden = !sec.len; $('lenhint').hidden = !sec.len; $('mwave').classList.toggle('drag', !!sec.len); }
     aiRestoreSaved(st.ai, savedMade && !!(st.edit && st.edit.length));
-    const clips = []; for(const c of st.clips || []){ const f = await getF(c.fp, c.name); if(f) clips.push(f); }
+    const slots = []; for(const [i, c] of (st.clips || []).entries()){ prog('find', { i: i + 1, n: expectedClips }); slots.push(await getF(c.fp, c.name)); }
+    // clips no longer on this phone: the page asks (Add them again: they go back in their places; Open without them;
+    // Back to My Reels). With no page to ask (the phone app's engine): opened without them
+    const gone = slots.filter(f => !f).length;
+    if(gone && slots.length > gone){
+      const ans = await new Promise(res => { const ev = new CustomEvent('open-ask', { cancelable: true, detail: { n: gone, res } }); root.dispatchEvent(ev); if(!ev.defaultPrevented) res(null); });
+      if(ans === 'back'){ backOut = leavingOk = true; location.assign('/reels'); return; }
+      if(Array.isArray(ans)){ let k = 0; slots.forEach((f, i) => { if(!f && k < ans.length) slots[i] = ans[k++]; }); }
+    }
+    const clips = slots.filter(Boolean);
+    prog('song');
     const sf = st.song ? await getF(st.song.fp, st.song.name) : null;
-    if(sf){ let cs = null; try{ cs = await idb('songs', 'readonly', s => s.get(st.song.fp)); }catch(e){} await loadMusic(sf, cs && cs.r ? { r: cs.r, aiDone: cs.aiDone } : null); }
+    if(sf){ let cs = null; try{ cs = await idb('songs', 'readonly', s => s.get(st.song.fp)); }catch(e){} await loadMusic(sf, cs && cs.r ? { r: cs.r, aiDone: cs.aiDone, parts: cs.v === songAnaVer() ? cs.parts : null } : null); }
+    prog('clips');
     if(clips.length){ addVideos(clips, true); await addQueue; }
+    prog('edit');
     if(st.kind !== 'talk' && st.edit && st.edit.length && clips.length === (st.clips || []).length && restoreEdit(st.edit)){ keepSaved = true;
       // the editor opens on it, as after making a Reel (the step, Play / Change Reel / Export)
       $('s3').classList.remove('locked'); $('s3').classList.add('done'); $('s3st').textContent = edit.length + ' shots · ' + fmt(buf ? buf.duration : 0);
@@ -9863,12 +10038,15 @@ async function openProject(id){
     redrawFrame();
     const missing = (st.clips || []).length - clips.length + (st.song && !sf ? 1 : 0);
     const unreadable = (st.clips || []).length - sources.length;
+    // opened as it was left (board BS-Phone 10): the message; a Reel not made yet: on its steps, where it was left
+    if(!missing && !unreadable) notify(edit.length && savedMade ? 'Opened "' + p.name + '" · saved on this device' : 'Picked up where you left off', 'ok');
     say(missing ? missing + ' file(s) of this Reel are no longer on this phone' + ((st.clips || []).some(c => c.big) ? ' (clips over 1.5 GB are not kept with drafts: add them again)' : '') : unreadable ? unreadable + ' clip(s) could not be read on this device' : 'Opened "' + p.name + '" · saved on this phone');
   }catch(err){ console.warn('project not opened:', err); say('This Reel could not be opened.'); notify('This Reel could not be opened.', 'err'); }
   // (decided = made: a draft never made asks again on Make Reel, Free edit or Shubix AI)
   finally{ if(keepSaved && edit.length && savedMade) aiDoneSig = inputSig(); lastSig = JSON.stringify(stateOf()); restoring = false; root.classList.remove('opening');
     // nothing to show (gone, or its files are not on this phone): say so, not a blank page
-    if(!edit.length && !sources.length && expectedClips){ root.classList.add('openfail'); $('openh').textContent = 'This Reel could not be opened'; }
+    if(backOut){ /* on its way to My Reels */ }
+    else if(!edit.length && !sources.length && expectedClips){ root.classList.add('openfail'); $('openh').textContent = 'This Reel could not be opened'; }
     // a Reel left in the Create steps (a song, no clips yet; or its clips, never made: Pricing was opened from Make Reel to buy
     // credits): not an empty editor, but its steps again, where it was left. Make Reel there asks Shubix AI or the Free edit
     // again, with the credits now on the account (a draft opened from Home or My Reels is /editor?p=…)
@@ -9886,7 +10064,7 @@ function restoreEdit(list){
   flickBuild();   // a saved flicker montage: its stills again
   return true;
 }
-{ const q = new URLSearchParams(location.search).get('p'); if(q && typeof indexedDB !== 'undefined') openProject(q); else { keptSweep(); resumeOffer(); } }
+{ const q = new URLSearchParams(location.search).get('p'); if(q && typeof indexedDB !== 'undefined') openProject(q); else { keptSweep(); if(new URLSearchParams(location.search).get('from') !== 'manual') resumeOffer(); } }
 
 /* ---- My music: the songs used lately, on this phone, picked again in one tap ----
  * Each song is kept once (with the saved Reels' files) together with its finished analysis (beats, drops, AI check), so
@@ -9900,11 +10078,19 @@ const songAnaVer = () => { if(!anaVer){ const t = songAnalysis.toString(); let h
 async function rememberSong(file, r, aiDone){
   if(typeof indexedDB === 'undefined' || !file) return;
   try{ await putFile(file); const fp = fileFp(file);
-    await idb('songs', 'readwrite', s => s.put({ fp, name: file.name, type: file.type, dur: song ? song.buf.duration : 0, usedAt: Date.now(), r, aiDone: !!aiDone, v: songAnaVer() }));
+    await idb('songs', 'readwrite', s => s.put({ fp, name: file.name, type: file.type, dur: song ? song.buf.duration : 0, usedAt: Date.now(), r, aiDone: !!aiDone, v: songAnaVer(),
+      parts: song && song.file === file ? song.partR || {} : {} }));
     const all = (await idb('songs', 'readonly', s => s.getAll()) || []).sort((a, b) => b.usedAt - a.usedAt);
     for(const old of all.slice(RECENT_MAX)) await forgetSong(old.fp, true);
     listRecent();
   }catch(e){ console.info('recent song not kept:', e && e.message); }
+}
+// the song's parts read so far (useSection), kept on its record: the last 4
+async function keepSongParts(sg){
+  if(typeof indexedDB === 'undefined' || !sg || !sg.file) return;
+  try{ const fp = fileFp(sg.file), rec = await idb('songs', 'readonly', s => s.get(fp)); if(!rec) return;
+    const keys = Object.keys(sg.partR || {}).slice(-4), parts = {}; for(const k of keys) parts[k] = sg.partR[k];
+    sg.partR = parts; await idb('songs', 'readwrite', s => s.put({ ...rec, parts })); }catch(e){ console.info('song part not kept:', e && e.message); }
 }
 async function forgetSong(fp, quiet){
   await idb('songs', 'readwrite', s => s.delete(fp));
@@ -9972,6 +10158,9 @@ listRecent();
 
 const aiPrice = () => ({ on: !!aiOn && !aiLocked, cost: aiCostOf('reel'), chat: aiCostOf('small'), balance: aiBal(), low: !!aiOn && !aiLocked && (IN_APP || planNow !== 'free') && !!aiCostOf('reel') && aiBal() !== null && aiBal() < aiCostOf('reel') && lowAsked !== reelIdNow() });
 root.__studio = {
+  // a Talking Reel: what Shubix did to the talk (null for any other Reel)
+  get talkDone(){ if(kind !== 'talk' || !talkStat) return null; const sel = $('caplang'), o = sel && sel.selectedOptions && sel.selectedOptions[0];
+    return { ...talkStat, lines: capsOn && capLines ? capLines.length : 0, lang: o && o.value ? o.textContent.trim() : '' }; },
   // the chosen photo on top, for the editor's photo panel (board Desk-11): its size, opacity, fades, mask; a value set; a new
   // picture in its place (same time, place and size)
   lyNow: () => { const L = layers[lySel]; return L ? { s: L.s, op: L.op ?? 1, fin: L.fin || 0, fout: L.fout || 0, mask: L.mask || 'none' } : null; },
@@ -9998,10 +10187,32 @@ root.__studio = {
     const a = parts[k], b = parts[k + 1], rest = (au.moff || []).filter(r => Math.abs(r[0] - a) >= 0.01);
     au = { ...au, moff: out ? [...rest, [a, b]] : rest }; stopAll(); applyVo(); redrawFrame(); notify(out ? 'That part of the song is off.' : 'That part of the song is back.'); return true; },
   songJoin: () => { au = { ...au, mcut: [], moff: [] }; applyVo(); redrawFrame(); notify('The song is whole again.'); return true; },
-  moveOff: (i) => { const e = edit[i]; if(!e || !e.ak || !e.ak.length || lockedSay(i)) return false; stopAll(); e.ak = []; e.cam = null; e.kf = keyframesFor(e); renderEDL(true); editGen++; redrawFrame(); notify('Camera move removed from shot ' + (i + 1) + '.'); return true; }, get layerSel(){ return lySel; }, layerTimes: () => { lyUI(); redrawFrame(); }, shotLock, get shotLocked(){ return !!(edit.length && edit[segAt(pos)] && edit[segAt(pos)].lock); }, get previewStats(){ return previewStats; }, aiPrice, askShort, askLow: () => aiGate(true), get songR(){ return song && song.r; }, get now(){ return playing ? Math.max(0, curTime()) : (pos || 0); }, get playing(){ return playing; }, get dur(){ return buf ? buf.duration : 0; }, get songName(){ return song && song.name ? song.name.replace(/\.[^.]+$/, '') : ''; }, get title(){ return reelTitle; }, get hook(){ return hookText; }, get capsOn(){ return capsOn; }, segAt, drawTimeline, state: () => stateOf(), get pos(){ return pos; }, get playing(){ return playing; }, kfSet, kfTarget: () => kfTarget(), kfSeek, uAt, emph: emphAt, get capLines(){ return capLines; }, get editGen(){ return editGen; }, get vo(){ return vo; }, get base(){ return { buf: baseBuf, norm: baseNorm }; }, get overlays(){ return overlays; }, setOverlays: setOverlaysFromNative, get bg(){ return { mode: bgMode, mask: !!bgMask, err: bgErr }; }, get faceHow(){ return sources.map(s => s.faceHow); }, seek: t => { pos = t; const i = segAt(t); return prepare(i, t).then(()=>drawFrame(t)); }, get talk(){ return talk; }, get audio(){ return buf; }, get kind(){ return kind; }, get section(){ return { start: secStart, len: buf ? buf.duration : 0, auto: sec.auto, whole: song ? song.buf.duration : 0, words: capWords }; }, get wakeLockHeld(){ return !!wakeLock; }, get layers(){ return layers; }, subjectPop, finishSet, brandSave, get brandLayers(){ return layers.filter(L => L.brand || L.finish).map(L => ({ kind: (lmedia[L.m] || {}).kind, role: L.role, finish: L.finish, t0: L.t0, t1: L.t1 })); }, loseGL: () => GL && GL.gl.getExtension('WEBGL_lose_context'), renderedLook, get capLines(){ return capLines; }, faceYOnScreen, get edit(){ return edit; }, setEdit: list => restoreEdit(list), get plan(){ return plan; }, sources, gl: !!GL, get beats(){ return beats; }, get beatAccents(){ return beatAccents; }, get drumHits(){ return drumHits; }, get parts(){ return songPartsRel; }, get mode(){ return mode; }, get recipe(){ return recipeNow().name; }, planNow: () => adaptPlan().map(x => +x.start.toFixed(2)), get beatInfo(){ return beatInfo; }, get ref(){ return refProfile; }, fingerprint: () => refProfile ? fingerprintOf(refProfile) : null, copyMatch, get grade(){ return GRADES[look]; },
-  snap: histSnap, unsnap: snapRestore, upsell, changeGate, keepOldReel, askNotDone, aiRetry,
+  moveOff: (i) => { const e = edit[i]; if(!e || !e.ak || !e.ak.length || lockedSay(i)) return false; stopAll(); e.ak = []; e.cam = null; e.kf = keyframesFor(e); renderEDL(true); editGen++; redrawFrame(); notify('Camera move removed from shot ' + (i + 1) + '.'); return true; }, get layerSel(){ return lySel; }, layerTimes: () => { lyUI(); redrawFrame(); }, shotLock, get shotLocked(){ return !!(edit.length && edit[segAt(pos)] && edit[segAt(pos)].lock); }, get previewStats(){ return previewStats; }, aiPrice, askShort, askLow: () => aiGate(true), get songR(){ return song && song.r; }, get now(){ return playing ? Math.max(0, curTime()) : (pos || 0); }, get playing(){ return playing; }, get dur(){ return buf ? buf.duration : 0; }, get manual(){ return manual; }, get songName(){ return song && song.name && song.name !== MANUAL_SOUND ? song.name.replace(/\.[^.]+$/, '') : ''; }, get title(){ return reelTitle; }, get hook(){ return hookText; }, get capsOn(){ return capsOn; }, segAt, drawTimeline, state: () => stateOf(), get pos(){ return pos; }, get playing(){ return playing; }, kfSet, kfTarget: () => kfTarget(), kfSeek, uAt, emph: emphAt, get capLines(){ return capLines; }, get editGen(){ return editGen; }, get vo(){ return vo; }, get base(){ return { buf: baseBuf, norm: baseNorm }; }, get overlays(){ return overlays; }, setOverlays: setOverlaysFromNative, get bg(){ return { mode: bgMode, mask: !!bgMask, err: bgErr }; }, get faceHow(){ return sources.map(s => s.faceHow); }, seek: t => { pos = t; const i = segAt(t); return prepare(i, t).then(()=>drawFrame(t)); }, get talk(){ return talk; }, get audio(){ return buf; }, get kind(){ return kind; }, get section(){ return { start: secStart, asked: sec.start, len: buf ? buf.duration : 0, auto: sec.auto, whole: song ? song.buf.duration : 0, words: capWords }; }, get wakeLockHeld(){ return !!wakeLock; }, get layers(){ return layers; }, subjectPop, finishSet, brandSave, get brandLayers(){ return layers.filter(L => L.brand || L.finish).map(L => ({ kind: (lmedia[L.m] || {}).kind, role: L.role, finish: L.finish, t0: L.t0, t1: L.t1 })); }, loseGL: () => GL && GL.gl.getExtension('WEBGL_lose_context'), renderedLook, get capLines(){ return capLines; }, faceYOnScreen, get edit(){ return edit; }, setEdit: list => restoreEdit(list), get plan(){ return plan; }, sources, gl: !!GL, get beats(){ return beats; }, get beatAccents(){ return beatAccents; }, get drumHits(){ return drumHits; }, get parts(){ return songPartsRel; }, get mode(){ return mode; }, get recipe(){ return recipeNow().name; }, planNow: () => adaptPlan().map(x => +x.start.toFixed(2)), get beatInfo(){ return beatInfo; }, get ref(){ return refProfile; }, fingerprint: () => refProfile ? fingerprintOf(refProfile) : null, copyMatch, get grade(){ return GRADES[look]; },
+  ...rvApi, get rv(){ return rvNow(); },
+  useLibSong, snap: histSnap, unsnap: snapRestore, upsell, changeGate, keepOldReel, askNotDone, aiRetry,
   // Make Reel waits for Shubix's plan and nothing is running (flow.ts): its next step is tried again, then it is said (Retry / Close)
-  aiKick: () => { if(sources.some(s => !s.ai && !s.aiFailed && !s.removed)) aiRun(); else if(buf && sources.length && !recording){ paceMaybe(); directorMaybe(); } }, aiStalled: () => { dirFailedKey = dirKey(); aiDown(); }, cancelled: () => ({ song: songCancelled, clips: clipsStopped }), guard: on => tasks.setGuard(on ? flowGuard : null), projId: () => proj ? proj.id : '', saveNow, shotOp, shotMove: shotReorder, ovSelect: i => { ovSel = overlays[i] ? i : -1; renderOvList(); redraw(); }, ovRefresh: () => { renderOvList(); redraw(); }, get ovSel(){ return ovSel; }, shotCs, shotSet, shotSlip, shotTrim, shotRipple, shotTrimIn, shotReverse, addMark, clearMarks, setTlZoom, sfxAdd, sfxEvents, ensureMix, setLook: k => { const b = $('look').querySelector('[data-l="' + k + '"]'); if(b) b.click(); return look; }, get marks(){ return userMarks; }, autoExport, extractAudio, autoSound, storyRun, setPart: t => { remakeOk(); sec.start = Math.max(0, +t || 0); sec.auto = false; return useSection(); }, saveLast: () => lastVideo && saveFile(lastVideo, lastName || 'reel.mp4'),
+  // the preview has no picture yet where the playhead stands (a clip loading, back after time away): the editor says
+  // "Preview loading…" and holds Play until it is there (owner, 2026-12-12). Worked out each time it is asked, so it
+  // cannot stay on; still on after 2 s, that picture is asked for again.
+  get pvLoading(){
+    if(playing || exporting || recording || !edit.length) return false;
+    const on = notReady(pos);
+    if(on && Date.now() - (pvAsked || 0) > 2000){ pvAsked = Date.now(); const i = segAt(pos); prepare(i, pos).then(() => { if(!playing){ try{ drawFrame(pos); }catch(e){} } }).catch(() => {}); }
+    return on;
+  },
+  // the Making screen waits for this before the editor opens (owner, 2026-12-12: "open the preview only once everything is
+  // ready"): the smooth copies made behind, the clips' sound mix, and the first two shots' pictures decoded where they start.
+  // At most `ms`: many heavy clips never hold Making for ever (the preview then keeps its last picture until one is ready).
+  previewReady: async (ms = 30000) => {
+    const work = (async () => {
+      try{ await copiesReady(); }catch(e){}
+      try{ await ensureMix(); }catch(e){}
+      if(edit.length){ try{ await prepare(0, 0); }catch(e){} if(edit[1]){ try{ await prepare(1, edit[1].start, false, PREROLL); }catch(e){} } }
+      try{ if(!playing) drawFrame(pos); }catch(e){}
+    })();
+    await Promise.race([work, new Promise(r => setTimeout(r, ms))]);
+  },
+  aiKick: () => { if(sources.some(s => !s.ai && !s.aiFailed && !s.removed)) aiRun(); else if(buf && sources.length && !recording){ paceMaybe(); directorMaybe(); } }, aiStalled: () => { dirFailedKey = dirKey(); aiDown(); }, cancelled: () => ({ song: songCancelled, clips: clipsStopped }), guard: on => tasks.setGuard(on ? flowGuard : null), projId: () => proj ? proj.id : '', saveNow, shotOp, shotMove: shotReorder, ovSelect: i => { ovSel = overlays[i] ? i : -1; renderOvList(); redraw(); }, ovRefresh: () => { renderOvList(); redraw(); }, get ovSel(){ return ovSel; }, shotCs, shotSet, shotSlip, shotTrim, shotRipple, shotTrimIn, shotReverse, addMark, clearMarks, setTlZoom, sfxAdd, sfxEvents, ensureMix, setLook: k => { const b = $('look').querySelector('[data-l="' + k + '"]'); if(b) b.click(); return look; }, get marks(){ return userMarks; }, autoExport, extractAudio, autoSound, storyRun, manualRun, setPart: t => { remakeOk(); sec.start = Math.max(0, +t || 0); sec.auto = false; return useSection(); }, saveLast: () => lastVideo && saveFile(lastVideo, lastName || 'reel.mp4'),
   wantPaint: clipWantPaint,
   get work(){ return { song: !!song || kind === 'talk', songReady: kind === 'talk' || !!(song && buf && song.r), beats: beatsBusy, pending, clips: sources.length, shots: edit.length, ai: aiBusy, dir: dirBusy, pace: paceBusy,
     // Shubix AI is on for this Reel and its plan has not come yet (nor failed): the Reel is not final (the phone app waits)
@@ -10020,7 +10231,8 @@ root.__studio.toPricing = where => toPricing(where);
 root.__studio.part = {
   play(){ if(!song || !song.r) return; if(partSrc){ stopPart(true); return; } if(playing) stopAll(); playPart(partPos); },
   get on(){ return !!partSrc; },
-  nudge(d){ if(!song || !song.r || recording || !sec.len) return; stopPart(); remakeOk(); sec.start = Math.max(0, Math.min(song.buf.duration - secLenNow(), secStart + d)); sec.auto = false; useSection(); },
+  nudge(d){ if(!song || !song.r || recording || !sec.len) return; stopPart(); remakeOk(); const from = buf && buf !== song.buf ? sec.start : secStart;   // (the start asked for: presses while the part is still read counted from the old start and were lost, QA 2026-12-14)
+    sec.start = Math.max(0, Math.min(song.buf.duration - secLenNow(), from + d)); sec.auto = false; useSection(); },
   /** where the part being heard is (seconds in the song), or null */
   get at(){ return partSrc ? partNow() : partPos; },
   /** the song's loudness in n bars (0..1, the loudest is 1), for Beat Sync's own waveform; kept for the song */
@@ -10029,6 +10241,15 @@ root.__studio.part = {
     for(let i = 0; i < n; i++){ let m = 0; const a = i * step, b = Math.min(d.length, a + step); for(let j = a; j < b; j += 16){ const v = Math.abs(d[j]); if(v > m) m = v; } out[i] = m; if(m > top) top = m; }
     song.peaks = out.map(v => v / top); song.peaksN = n; return song.peaks; },
   get drops(){ if(!song || !song.r) return []; const r = song.r, pt = partsOfSong(); return pt && pt.length ? pt.filter(x => x.ty === 'drop').map(x => x.t) : (r.cuts || []).filter((c, k) => r.cutType[k] === 'drop'); },
+};
+// the Reel to match, for the new design's Match a Reel screens (components/beat/MatchStyle.tsx): what was read and how far
+root.__studio.copy = {
+  get now(){ const R = refProfile && !refProfile.learned ? refProfile : null, D = R && R.design, m = R ? copyMatch() : null;
+    return { reading: refReading, failed: refFailed && !refReading, p: refStage.p, what: refStage.what, url: refUrl, name: R ? R.name.replace(/\.[^.]+$/, '') : '',
+      dur: R ? R.dur : 0, shots: R ? R.cuts.length + 1 : 0, bpm: R && R.bpm ? Math.round(R.bpm) : 0, onBeat: R ? R.onBeat || 0 : 0, sound: !!(R && R.audio),
+      rows: R ? styleRows(R) : [], texts: D ? (D.texts || []).map(x => ({ text: x.text || "", t0: x.t0, t1: x.t1 })) : null,
+      stickers: D ? (D.stickers || []).length : 0, textsBusy: refLookBusy, textsLater: !!(R && R.lookWait), words: refWordsOn(),
+      match: m && !silentStyle() ? m : null }; },
 };
 root.__studio.stopPreview = () => { if(!recording && !exporting && !exportBusy && (playing || starting)) stopAll(); };
 // another page of the website (a link, Back): nothing of the Reel goes on playing there

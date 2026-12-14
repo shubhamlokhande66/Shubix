@@ -43,7 +43,8 @@ export function initFlow(root: HTMLElement): () => void {
   const q = new URLSearchParams(location.search);
   // a saved Reel, a Story or a picked template opens in the editor as before
   // (a Reel left in the steps, ?p=…&step=clips: its steps again, the engine fills in what it had)
-  let revealed = (q.has("p") && !q.has("step")) || location.pathname === "/create/story";
+  // Manual edit (from=manual): the clips go straight on the timeline, never through the steps
+  let revealed = (q.has("p") && !q.has("step")) || location.pathname === "/create/story" || q.get("from") === "manual";
   // a saved Reel being opened: "Opening your Reel…" from the first paint (the engine takes it away once it is back)
   if (q.has("p")) root.classList.add("opening");
   let step: Step = q.has("p") && (["choose", "adjust", "clips"] as string[]).includes(q.get("step") ?? "") ? (q.get("step") as Step) : "intro";
@@ -121,7 +122,7 @@ export function initFlow(root: HTMLElement): () => void {
   const aiWork = () => (root as unknown as { __studio?: { work?: { ai?: boolean; dir?: boolean; pace?: boolean; aiWait?: boolean } } }).__studio?.work;
   const aiWorking = () => { const w = aiWork(); return !!w && (!!w.ai || !!w.dir || !!w.pace || !!w.aiWait); };   // (aiWait: agreed to, its plan not here yet, also between its steps)
   const aiRunning = () => { const w = aiWork(); return !!w && (!!w.ai || !!w.dir || !!w.pace); };   // a step of it is running right now
-  type Live = { aiRetry?: () => boolean; aiKick?: () => void; aiStalled?: () => void; aiPrice?: () => { on: boolean; cost: number; balance: number | null; low: boolean }; askLow?: () => Promise<unknown>; askShort?: () => Promise<"go" | "stop" | "again">; upsell?: () => Promise<string>; account?: () => Promise<void>; changeGate?: () => Promise<string>; keepOldReel?: () => void; saveNow?: () => Promise<string>; askNotDone?: () => Promise<"" | "go" | "stay">; cancelled?: () => { song: boolean; clips: boolean }; guard?: (on: boolean) => void; stopPreview?: () => void };
+  type Live = { rvFresh?: () => void; aiRetry?: () => boolean; aiKick?: () => void; previewReady?: (ms?: number) => Promise<void>; aiStalled?: () => void; aiPrice?: () => { on: boolean; cost: number; balance: number | null; low: boolean }; askLow?: () => Promise<unknown>; askShort?: () => Promise<"go" | "stop" | "again">; upsell?: () => Promise<string>; account?: () => Promise<void>; changeGate?: () => Promise<string>; keepOldReel?: () => void; saveNow?: () => Promise<string>; askNotDone?: () => Promise<"" | "go" | "stay">; cancelled?: () => { song: boolean; clips: boolean }; guard?: (on: boolean) => void; stopPreview?: () => void };
   const live = () => (root as unknown as { __studio?: Live }).__studio;
   const stopped = () => live()?.cancelled?.() ?? { song: false, clips: false };
   let aiRunNo = 0;   // the wait for the Reel that the popup's Cancel ended
@@ -310,6 +311,44 @@ export function initFlow(root: HTMLElement): () => void {
       }));
       if (!sites.length) list.textContent = "No places to get songs yet.";
     }).catch(() => { got = null; $("songsitelist").textContent = "Could not load the list. Check your connection and try again."; });
+    // Shubix songs (Admin → Songs, each with its licence): listed first, each heard here and used in one tap (as a song
+    // from the phone); the places to get songs stay under them. None yet: only the places (board 29's "Shubix songs")
+    type Lib = { id: string; name: string; artist: string; licence: string; dur: number; url: string };
+    let libGot: Promise<void> | null = null, hear: HTMLAudioElement | null = null, hearing = "";
+    const hush = () => { hear?.pause(); hearing = ""; $("songlib").querySelectorAll("[data-hear]").forEach((b) => { b.textContent = "▶"; b.setAttribute("aria-label", "Listen"); }); };
+    const libLoad = () => libGot ??= fetch("/api/songs").then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j: { songs?: Lib[] }) => {
+      const list = $("songlib"), songs = j.songs ?? [];
+      list.hidden = !songs.length; $("songsitesmore").hidden = !songs.length;
+      $("songsitesh").textContent = songs.length ? "Shubix songs" : "Get songs";
+      const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+      list.replaceChildren(...songs.map((x) => {
+        const row = document.createElement("div"), play = document.createElement("button"), txt = document.createElement("span"), name = document.createElement("b"), sub = document.createElement("small"), use = document.createElement("button");
+        row.className = "flex items-center gap-3 rounded-2xl border border-line bg-surface-2 px-3 py-2.5";
+        play.type = "button"; play.dataset.hear = x.id; play.textContent = "▶"; play.setAttribute("aria-label", "Listen");
+        play.className = "grid size-9 flex-none place-items-center rounded-full bg-accent/15 text-[13px] text-accent";
+        txt.className = "grid min-w-0 flex-1"; name.className = "truncate text-[14px] text-ink"; name.textContent = x.name + (x.artist ? " · " + x.artist : "");
+        sub.className = "truncate text-[12px] text-muted"; sub.textContent = `${mmss(x.dur || 0)} · ${x.licence}`;
+        use.type = "button"; use.dataset.use = x.id; use.textContent = "Use";
+        use.className = "h-9 flex-none rounded-[12px] bg-accent px-4 text-[13px] font-bold text-on-accent disabled:opacity-60";
+        play.addEventListener("click", () => {
+          if (hearing === x.id) { hush(); return; }
+          hush(); hear ??= new Audio(); hear.src = x.url; void hear.play().catch(() => hush()); hearing = x.id; play.textContent = "❚❚"; play.setAttribute("aria-label", "Stop");
+          hear.onended = hush;
+        });
+        use.addEventListener("click", async () => {
+          const st = live() as unknown as { useLibSong?: (s: Lib) => Promise<void> } | undefined; if (!st?.useLibSong) return;
+          hush(); use.disabled = true; use.textContent = "Adding…"; log("Shubix song used: " + x.id, { song: x.id });
+          try { await st.useLibSong(x); shut(); }
+          catch { use.textContent = "Try again"; use.disabled = false; return; }
+          use.textContent = "Use"; use.disabled = false;
+        });
+        txt.append(name, sub); row.append(play, txt, use);
+        return row;
+      }));
+    }).catch(() => { libGot = null; });
+    $("mget").addEventListener("click", () => { void libLoad(); }, sig);
+    $("songsitesx").addEventListener("click", hush, sig);
+    box.addEventListener("click", (e) => { if (e.target === box) hush(); }, sig);
     $("mget").addEventListener("click", () => { box.hidden = false; void load().then(() => box.querySelector<HTMLElement>("a")?.focus({ preventScroll: true })); log("Get songs opened", {}); }, sig);
     $("songsitesx").addEventListener("click", shut, sig);
     box.addEventListener("click", (e) => {
@@ -344,12 +383,12 @@ export function initFlow(root: HTMLElement): () => void {
     if (wasRevealed && !revealed) live()?.stopPreview?.();
     wasRevealed = revealed;
     live()?.guard?.(!revealed);   // the popup's Cancel, while the Reel is being made
-    const on = (chosen() || !!urlKind()) && !revealed && !has("autoing");
+    const on = (chosen() || !!urlKind()) && !revealed;
     setClass(root, "fopen", on);
     setFlag($("fhead"), "hidden", !on);
     // phones, once the Reel is made: "Your Reel is Ready!" (the editor under the flow's head, step 4), and its
     // tools as "Edit Options" (screens 6 and 7 of the design)
-    const post = !on && revealed && made() && !has("autoing") && phone();
+    const post = !on && revealed && made() && phone();
     setClass(root, "fpost", post);
     if (post) {
       setText($("fptitle"), root.dataset.tool ? "Edit Options" : "");
@@ -648,6 +687,9 @@ export function initFlow(root: HTMLElement): () => void {
           if (still === 33) live()?.aiKick?.();
           if (still >= 100) { live()?.aiStalled?.(); break; }
         }
+        // the Reel is made: Making stays until its preview is ready (copies, sound, the first pictures), then the editor opens;
+        // it opened at once and the preview stood blank while the song played, the clips still being worked on (2026-12-12)
+        if (run === aiRunNo && made()) { await st?.previewReady?.(30000); st?.rvFresh?.(); apply(); }   // (rvFresh: Shubix's own version, shown first on Your Reel is ready)
         openWait = false;
         if (run === aiRunNo && !made()) { aiGo = false; wantGen = false; apply(); return; }   // no Reel after all that: never a dead Make Reel
         if (run === aiRunNo && made() && phone()) {   // phones: the finished Reel, with its timeline (also when it is opened again after Back)

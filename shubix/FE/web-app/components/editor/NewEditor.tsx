@@ -13,9 +13,11 @@ import { ClipPanel } from "./ClipPanel";
 import { ShotTiles } from "./ShotTiles";
 import { CaptionsPanel, TextPanel } from "./TextPanels";
 import { ToolPanel } from "./ToolPanel";
+import { BoardPanel, hasBoardPanel } from "./ToolPanels";
 import { FirstTips } from "./FirstTips";
 import { AskSheet } from "./AskSheet";
-import { Live, press, studioOf, useEditorState, useWide, type EditorState } from "./studioLink";
+import { Live, press, rvOf, studioOf, useEditorState, useWide, type EditorState } from "./studioLink";
+import { PreviewNote, ReadyScreen } from "./ReadyScreen";
 
 const Sign = ({ name, size = 18 }: { name: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -102,6 +104,7 @@ function TopBar({ root, s }: { root: HTMLElement; s: EditorState }) {
     <header className="col-span-4 flex h-[60px] items-center gap-3.5 border-b border-foreground/8 px-6">
       <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-[38px] place-items-center rounded-[12px] bg-foreground/8 hover:bg-foreground/12"><Line d={I.close} size={16} /></button>
       <Title root={root} title={s.title} />
+      {s.rv.editing && <span className="flex-none whitespace-nowrap rounded-[8px] bg-[rgba(46,230,176,.14)] px-2 py-[3px] text-[11px] font-extrabold text-[#2EE6B0]">✎ My edit</span>}
       <span className="text-[12px] font-semibold text-muted">{s.saved}</span>
       <span className="flex-1" />
       <button type="button" aria-label="Undo" title="Undo" disabled={!s.canUndo} onClick={() => press(root, "#undo")} className={ICON_BTN}><Line d={I.undo} /></button>
@@ -117,9 +120,9 @@ function Rail({ root, s }: { root: HTMLElement; s: EditorState }) {
   const item = "relative grid w-[62px] flex-none justify-items-center gap-[3px] rounded-[12px] py-[7px] text-[10px] font-bold transition";
   return (
     <nav aria-label="Editor tools" className="row-span-3 flex flex-col items-center gap-0.5 overflow-y-auto border-r border-foreground/8 py-2.5 [scrollbar-width:none]">
-      <button type="button" aria-pressed={root.dataset.asking === "1"} onClick={() => press(root, root.dataset.asking === "1" ? "#chatclose" : "#tbchat")} className={`${item} text-accent hover:bg-foreground/8 aria-pressed:bg-gold aria-pressed:text-[#1a1405]`}><Line d={I.ask} /><span>Ask Shubix</span></button>
+      <button type="button" aria-pressed={s.asking} onClick={() => press(root, s.asking ? "#chatclose" : "#tbchat")} className={`${item} text-accent hover:bg-foreground/8 aria-pressed:bg-gold aria-pressed:text-[#1a1405]`}><Line d={I.ask} /><span>Ask Shubix</span></button>
       {DOCK_CATEGORIES_DEF.map(([k, name, pro]) => (
-        <button key={k} type="button" aria-pressed={root.dataset.asking !== "1" && railOn(root, s.tool, k)} onClick={() => { if (root.dataset.asking === "1") press(root, "#chatclose"); press(root, `#dock .tool[data-tool="${k}"]`); }}
+        <button key={k} type="button" aria-pressed={!s.asking && railOn(root, s.tool, k)} onClick={() => { if (s.asking) press(root, "#chatclose"); press(root, `#dock .tool[data-tool="${k}"]`); }}
           className={`${item} opacity-80 hover:bg-foreground/8 hover:opacity-100 aria-pressed:bg-gold aria-pressed:text-[#1a1405] aria-pressed:opacity-100`}>
           <Sign name={name} /><span>{name}</span>
           {pro && <b className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px] py-px text-[7px] leading-[1.2] font-extrabold text-on-accent">PRO</b>}
@@ -254,6 +257,7 @@ function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
         : <KeepBar name={name} onX={() => { toolKeep(root, false); press(root, '#dock .tool[data-tool="media"]'); }} onOk={() => { toolKeep(root, true); press(root, '#dock .tool[data-tool="media"]'); }} />}
       {s.tool === "media" ? <MediaPanel root={root} /> : s.tool === "look" ? <FiltersPanel root={root} /> : s.tool === "text" ? <TextPanel root={root} />
         : s.tool === "captions" && (studioOf(root) as { kind?: string } | undefined)?.kind !== "talk" ? <CaptionsPanel root={root} />
+        : hasBoardPanel(s.tool) ? <BoardPanel key={s.tool} root={root} tool={s.tool} />
         : <ToolPanel key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`} />}
     </section>
   );
@@ -266,6 +270,7 @@ function Stage({ root, s }: { root: HTMLElement; s: EditorState }) {
         <Live root={root} sel="#s3 .pvbox, .pvbox" className="h-full"
           add="!relative !m-0 !grid !h-full !w-auto !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!h-full [&_canvas#out]:!w-auto [&_canvas#out]:!rounded-none [&_canvas#out]:!shadow-none !shadow-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
         <span className="pointer-events-none absolute left-2.5 top-2.5 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{s.look}</span>
+        <PreviewNote loading={s.loading} />
         <button type="button" onClick={() => press(root, "#tbchat")}
           className="absolute bottom-2.5 right-2.5 z-[4] flex h-8 max-w-[calc(100%-20px)] items-center gap-1.5 truncate rounded-[11px] bg-gold px-3 text-[12px] font-extrabold whitespace-nowrap text-[#1a1405] shadow-[0_6px_18px_rgba(0,0,0,.4)]">✦ Chat with Shubix</button>
       </div>
@@ -290,6 +295,12 @@ function StudioRange({ root, id, name, show }: { root: HTMLElement; id: string; 
   );
 }
 const pct = (v: number) => Math.round(v * 100) + "%", secs = (v: number) => v.toFixed(1) + " s";
+
+/** Change song / Song part: the Beat Sync song step; a Manual edit Reel has no steps: the Add music sheet (boards 29 / 30) */
+function changeSong(root: HTMLElement) {
+  if ((studioOf(root) as { manual?: boolean } | undefined)?.manual) root.dispatchEvent(new CustomEvent("edx-insert", { detail: { k: "music" } }));
+  else press(root, '[data-open-step="s1"]');
+}
 
 /** the song, clicked on the timeline (board 28): its name, volume, fades, the clips' own sound, its part, Change song,
  * Mute music */
@@ -317,8 +328,8 @@ function SongPanel({ root }: { root: HTMLElement }) {
         {openRow === "vol" && <StudioRange key={"v" + muted} root={root} id="mvol" name="Volume" show={pct} />}
         <Row icon="M3 18L9 6h6l6 12" name="Fade" sub={`In ${secs(num("mfin"))} · out ${secs(num("mfout"))}`} on={() => toggle("fade")} />
         {openRow === "fade" && <><StudioRange root={root} id="mfin" name="Fade in" show={secs} /><StudioRange root={root} id="mfout" name="Fade out" show={secs} /></>}
-        <Row icon="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2" name="Beats" sub="Shown on the track" on={() => {}} />
-        <Row icon="M9 18V6l11-2v12M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" name="Song part" sub={`From ${Math.floor(from / 60)}:${String(Math.floor(from % 60)).padStart(2, "0")}`} on={() => press(root, '[data-open-step="s1"]')} />
+        <Row icon="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2" name="Beats" sub="Shown on the track · add or move markers" on={() => { root.dispatchEvent(new CustomEvent("edx-beatmarks")); press(root, '#dock .tool[data-tool="music"]'); }} />
+        <Row icon="M9 18V6l11-2v12M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" name="Song part" sub={`From ${Math.floor(from / 60)}:${String(Math.floor(from % 60)).padStart(2, "0")}`} on={() => changeSong(root)} />
         <Row icon="M4 6l6 6-6 6M12 18h8" name="Lower under voices" sub={cs === "voices" ? "On" : "Off"} on={() => { press(root, `#csnd [data-c="${cs === "voices" ? "mute" : "voices"}"]`); tick((x) => x + 1); }} />
         {root.querySelector("#clipsnd:not([hidden])") && (
           <div role="group" aria-label="Clips' own sound" className="flex gap-1 rounded-[12px] bg-foreground/6 p-1">
@@ -327,7 +338,7 @@ function SongPanel({ root }: { root: HTMLElement }) {
             ))}
           </div>
         )}
-        <Row icon="M4 8h13l-3-3M20 16H7l3 3" name="Change song" on={() => press(root, '[data-open-step="s1"]')} />
+        <Row icon="M4 8h13l-3-3M20 16H7l3 3" name="Change song" on={() => changeSong(root)} />
         <Row icon="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" name={muted ? "Put the music back" : "Remove music"} danger={!muted} on={() => {
           if (!mv) return;
           if (+mv.value > 0) { mv.dataset.was = mv.value; mv.value = "0"; } else mv.value = mv.dataset.was && +mv.dataset.was > 0 ? mv.dataset.was : "1";
@@ -482,7 +493,7 @@ function Right({ root, s, pick }: { root: HTMLElement; s: EditorState; pick: "" 
   closeRef.current = () => { if (speed.sp) speed.done(false); if (s.sheet) popKeep(root, s.sheet, false); setAct(""); };
   useEffect(() => { const on = () => closeRef.current(); root.addEventListener("edx-before-edit", on); return () => root.removeEventListener("edx-before-edit", on); }, [root]);
   return (
-    <aside aria-label="The shot's settings" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-l border-foreground/8 p-4">
+    <aside aria-label="The shot's settings" onClick={() => root.dispatchEvent(new CustomEvent("edx-outside-edit"))} className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto border-l border-foreground/8 p-4">
       {pick === "song" ? <SongPanel root={root} /> : pick === "photo" ? <PhotoPanel root={root} /> : textOn && !s.picked ? (
         <>
           <h4 className="m-0 font-display text-[15px] font-extrabold">Text</h4>
@@ -530,7 +541,7 @@ function Controls({ root, s }: { root: HTMLElement; s: EditorState }) {
       <Clock root={root} />
       <span className="flex-1" />
       <button type="button" aria-label="Previous shot" title="Previous shot" onClick={() => press(root, "#pshot")} className={ICON_BTN}><Line d={I.prev} size={16} /></button>
-      <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
+      <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.loading ? "Preview loading…" : s.playing ? "Pause" : "Play"} disabled={s.loading} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
         {s.playing ? <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg> : <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>}
       </button>
       <button type="button" aria-label="Next shot" title="Next shot" onClick={() => press(root, "#nshot")} className={ICON_BTN}><Line d={I.next} size={16} /></button>
@@ -692,7 +703,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
           <SplitRow />
           <button type="button" role="menuitem" className={`${row} ${songOut ? "" : "text-danger"}`} onClick={del}><Line d={songOut ? "M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7" : "M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"} size={16} />{songOut ? "Bring this part back" : "Take this part out"}<Key k="Del" /></button>
           {(st?.songCuts ?? []).length > 0 && <button type="button" role="menuitem" className={row} onClick={() => { setM(null); st?.songJoin?.(); }}><Line d="M4 12h16" size={16} />Join the song again</button>}
-          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); press(root, '[data-open-step="s1"]'); }}><Sign name="Music" size={16} />Change song</button>
+          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); changeSong(root); }}><Sign name="Music" size={16} />Change song</button>
         </>
       ) : m.hit.kind === "move" ? (
         <>
@@ -783,7 +794,7 @@ function PictureBar({ root }: { root: HTMLElement }) {
     if (ti && !ti.readOnly) {
       const w = Math.max(160, at.b[2] + 24), h = Math.max(34, at.b[3] + 8);
       return createPortal(
-        <input autoFocus key={at.i} defaultValue={ti.value} maxLength={80} aria-label="Text on the picture" onFocus={(e) => e.currentTarget.select()}
+        <input data-neweditor="" autoFocus key={at.i} defaultValue={ti.value} maxLength={80} aria-label="Text on the picture" onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => { ti.value = e.target.value; ti.dispatchEvent(new Event("input", { bubbles: true })); root.dispatchEvent(new CustomEvent("edx-typed")); }}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); setTyping(false); } e.stopPropagation(); }} onBlur={() => setTyping(false)}
           style={{ left: at.b[0] + at.b[2] / 2 - w / 2, top: at.b[1] + at.b[3] / 2 - h / 2, width: w, height: h }}
@@ -801,7 +812,9 @@ function PictureBar({ root }: { root: HTMLElement }) {
   };
   const b = "grid h-8 min-w-8 place-items-center rounded-[8px] px-1.5 text-[12px] font-bold hover:bg-white/12";
   return createPortal(
-    <div role="toolbar" aria-label={at.kind === "text" ? "This text" : "This photo"} style={{ left: at.x, top: at.y }}
+    // data-neweditor: part of the editor (views.ts: a phone's tap outside the editor closes the open tool and puts back what
+    // was not kept; these sit on the page's body, so ✎ and typing on the picture closed Text and the new text went, 2026-12-12)
+    <div data-neweditor="" role="toolbar" aria-label={at.kind === "text" ? "This text" : "This photo"} style={{ left: at.x, top: at.y }}
       className="fixed z-[80] flex -translate-x-1/2 items-center gap-0.5 rounded-[12px] bg-[#16131f]/95 p-1 text-white shadow-[0_10px_28px_rgba(0,0,0,.45)]">
       <button type="button" title="Edit" aria-label="Edit" className={b} onClick={() => editIt(root, at.kind)}><Line d="M4 20h4L19 9l-4-4L4 16z" size={15} /></button>
       <button type="button" title="Smaller" aria-label="Smaller" className={b} onClick={() => size(1 / 1.12)}>A−</button>
@@ -825,10 +838,34 @@ const PHONE_SHOT: [string, string, string][] = [
 ];
 /** ✕ at the top of the editor (board 37's popup): the Reel is a draft already; Leave goes, Keep editing stays */
 function LeaveAsk({ root }: { root: HTMLElement }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => { const on = () => setOpen(true); window.addEventListener("edx-leave", on); return () => window.removeEventListener("edx-leave", on); }, []);
+  const [open, setOpen] = useState(false), [keep, setKeep] = useState(false);
+  useEffect(() => {
+    // a Reel with Your Reel is ready (a copy open in the editor): no change goes straight back; a change asks Keep your edit?
+    const on = () => {
+      const st = rvOf(root);
+      if (st?.rv?.seen && st.rv.editing) {
+        if (!st.rvChanged?.()) { st.rvBack?.(); press(root, "#feditdone"); return; }
+        setKeep(true); setOpen(true); return;
+      }
+      setKeep(false); setOpen(true);
+    };
+    window.addEventListener("edx-leave", on); return () => window.removeEventListener("edx-leave", on);
+  }, [root]);
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [open]);
   if (!open) return null;
+  const done = (k: "keep" | "throw") => { setOpen(false); const st = rvOf(root); if (k === "keep") st?.rvKeep?.(); else st?.rvThrow?.(); press(root, "#feditdone"); };
+  if (keep) return (
+    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/50 lg:items-center" onClick={() => setOpen(false)}>
+      <div role="dialog" aria-modal="true" aria-labelledby="edxkeeph" onClick={(e) => e.stopPropagation()}
+        className="grid w-full max-w-[420px] gap-3 rounded-t-[22px] bg-background p-5 pb-7 shadow-[0_-18px_40px_rgba(0,0,0,.35)] [animation:sheetUp_.22s_ease-out] lg:rounded-[22px] lg:pb-5">
+        <h3 id="edxkeeph" className="m-0 font-display text-[17px] font-extrabold">Keep your edit?</h3>
+        <p className="m-0 text-[13px] text-muted">Shubix&apos;s Reel stays as it is either way. Keep your edit as a second version, or throw it away.</p>
+        <button type="button" autoFocus onClick={() => done("keep")} className="h-11 rounded-[12px] bg-gold text-[14px] font-extrabold text-[#1a1405]">Keep my edit</button>
+        <button type="button" onClick={() => done("throw")} className="h-11 rounded-[12px] border border-foreground/15 text-[14px] font-bold">Throw away my edit</button>
+        <button type="button" onClick={() => setOpen(false)} className="h-11 rounded-[12px] border border-foreground/15 text-[14px] font-bold">Keep editing</button>
+      </div>
+    </div>
+  );
   return (
     <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/50 lg:items-center" onClick={() => setOpen(false)}>
       <div role="dialog" aria-modal="true" aria-labelledby="edxleaveh" onClick={(e) => e.stopPropagation()}
@@ -980,10 +1017,10 @@ function InsertSheet({ root, k, close, desk }: { root: HTMLElement; k: "music" |
   return (
     <div className={desk ? "flex min-h-0 flex-col border-r border-foreground/8" : "flex h-[46%] flex-none flex-col border-t border-foreground/8"}>
       {desk && <div className="flex items-center gap-2 px-4 pt-4"><h4 className="m-0 flex-1 font-display text-[17px] font-extrabold">{k === "music" ? "Add music" : "Add a sound"}</h4><button type="button" aria-label="Close" onClick={close} className="grid size-8 place-items-center rounded-[10px] bg-foreground/8 hover:bg-foreground/12"><Line d={I.close} size={14} /></button></div>}
-      <div className={`min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3 ${QUIET}`}>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3">
         {k === "music" ? (
           <div className="grid gap-2">
-            {([["Your songs", "A song from your phone", "#mpick", "M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"], ["Shubix songs", "Free to use songs picked for Reels", "#mget", "M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"], ["From a video", "Use the sound of one of your videos", "#mpick", "M4 5h16v14H4zM10 9l5 3-5 3z"]] as const).map(([n, d, sel, path]) => (
+            {([["Your songs", desk ? "A song from your computer" : "A song from your phone", "#mpick", "M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"], ["Shubix songs", "Free to use songs picked for Reels", "#mget", "M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"], ["From a video", "Use the sound of one of your videos", "#mpick", "M4 5h16v14H4zM10 9l5 3-5 3z"]] as const).map(([n, d, sel, path]) => (
               <button key={n} type="button" onClick={() => go(sel)} className={row}>
                 <span className={ic}><Line d={path} size={18} /></span>
                 <span className="min-w-0 flex-1"><b className="block text-[14px]">{n}</b><small className="text-[12px] text-muted">{d}</small></span>
@@ -1074,7 +1111,7 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
   // the song's Volume / Fade panel: what it was when opened, for ✕
   const [songOpen, setSongOpen] = useState<string[] | null>(null);
   const songTool = (k: string) => {
-    if (k === "change" || k === "part") { press(root, '[data-open-step="s1"]'); return; }
+    if (k === "change" || k === "part") { changeSong(root); return; }
     if (k === "beats") { press(root, '#dock .tool[data-tool="music"]'); return; }
     setSongOpen(SONG_IDS.map((id) => root.querySelector<HTMLInputElement>("#" + id)?.value ?? ""));
   };
@@ -1117,6 +1154,7 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
       <header hidden={!!ins || !!songOpen || !!speed.sp || !!s.tool || !!s.sheet} className="flex h-[52px] flex-none items-center gap-2 px-3">
         <button type="button" aria-label="Close the editor" title="Close the editor" onClick={() => window.dispatchEvent(new Event("edx-leave"))} className="grid size-9 flex-none place-items-center rounded-[11px] bg-foreground/8"><Line d={I.close} size={15} /></button>
         <div className="min-w-0 flex-1"><Title root={root} title={s.title} /></div>
+        {s.rv.editing && <span className="flex-none whitespace-nowrap rounded-[8px] bg-[rgba(46,230,176,.14)] px-2 py-[3px] text-[11px] font-extrabold text-[#2EE6B0]">✎ My edit</span>}
         <LookMenu root={root} s={s} />{/* (board Phone-5: the look beside Export, as on a computer) */}
         <button type="button" onClick={() => press(root, "#topexport")} className="h-9 flex-none rounded-[11px] bg-gold px-3.5 text-[13.5px] font-extrabold text-[#1a1405]">Export</button>
       </header>
@@ -1125,6 +1163,7 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
           <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
             add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-[12px] !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_canvas#out]:!shadow-none !shadow-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
           <span className="pointer-events-none absolute left-2 top-2 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{s.look}</span>
+          <PreviewNote loading={s.loading} />
           <button type="button" hidden={full} onClick={() => press(root, "#tbchat")} className="absolute bottom-2 right-2 z-[4] h-7 whitespace-nowrap rounded-[10px] bg-gold px-2.5 text-[11.5px] font-extrabold text-[#1a1405]">✦ Chat with Shubix</button>
         </div>
         {full && <FullBar root={root} playing={s.playing} exit={() => setFull(false)} />}
@@ -1133,7 +1172,7 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
         <Clock root={root} />
         <span className="flex-1" />
         <button type="button" aria-label="Previous shot" title="Previous shot" onClick={() => press(root, "#pshot")} className={ICON_BTN}><Line d={I.prev} size={15} /></button>
-        <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.playing ? "Pause" : "Play"} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
+        <button type="button" aria-label={s.playing ? "Pause" : "Play"} title={s.loading ? "Preview loading…" : s.playing ? "Pause" : "Play"} disabled={s.loading} onClick={() => press(root, "#play")} className="grid size-[34px] place-items-center rounded-[10px] bg-accent text-on-accent">
           {s.playing ? <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>}
         </button>
         <button type="button" aria-label="Next shot" title="Next shot" onClick={() => press(root, "#nshot")} className={ICON_BTN}><Line d={I.next} size={15} /></button>
@@ -1240,15 +1279,26 @@ export function NewEditor({ root }: { root: HTMLElement }) {
     root.addEventListener("edx-insert", on); return () => root.removeEventListener("edx-insert", on);
   }, [root]);
   useEffect(() => { if (s.tool) setDeskIns(null); }, [s.tool]);
+  // the Music tool in the rail: Add music (board 29: Your songs, Shubix songs, From a video); the song's beat markers
+  // open from its Beats row on the right (board 28)
+  const [beatMarks, setBeatMarks] = useState(false);
+  useEffect(() => {
+    const on = () => setBeatMarks(true);
+    root.addEventListener("edx-beatmarks", on); return () => root.removeEventListener("edx-beatmarks", on);
+  }, [root]);
+  useEffect(() => { if (s.tool !== "music") setBeatMarks(false); }, [s.tool]);
+  const closeTool = () => press(root, "#pclose");
   // straight into editing once the Reel is made (unless editing is a plan's tool this account lacks), the Media panel open
   const entered = useRef(false), opened = useRef(false);
   useEffect(() => {
     if (!s.made) { entered.current = false; opened.current = false; return; }
     // made: straight into the editor (computer and phone boards: Making -> Editor); a computer opens Media beside it
-    if (!s.editing && !entered.current && !s.editLocked) { entered.current = true; press(root, "#fedit"); return; }
+    // a Reel with Your Reel is ready shows that first (ReadyScreen); its copy left open in the editor opens there again
+    if (!s.editing && !entered.current && !s.editLocked) { entered.current = true; const R = rvOf(root)?.rv; if (!R?.seen || R.editing) press(root, "#fedit"); return; }
     if (wide && s.editing && !s.tool && !opened.current) { opened.current = true; press(root, '#dock .tool[data-tool="media"]'); }
   }, [root, wide, s.made, s.editing, s.tool, s.editLocked]);
   const on = wide && s.made && s.editing, phoneOn = !wide && s.made && s.editing;
+  const readyOn = s.made && !s.editing && s.rv.seen, phoneish = phoneOn || (!wide && readyOn);
   // what was last clicked on the timeline: the song or a photo show their settings on the right (a shot: its own)
   const [pick, setPick] = useState<"" | "song" | "photo">("");
   useEffect(() => {
@@ -1269,18 +1319,19 @@ export function NewEditor({ root }: { root: HTMLElement }) {
   useEditKeys(root, on);
   // while it is open: no shade from the studio's popups behind it (they open in the right column here)
   useLayoutEffect(() => {
-    if (!on) return;
+    if (!on && !readyOn) return;
     root.classList.add("before:!hidden");
     return () => root.classList.remove("before:!hidden");
-  }, [root, on]);
+  }, [root, on, readyOn]);
   // its own box inside the studio (the studio's styles still reach the parts moved in; React may not portal into an
   // element whose inside it sets as HTML)
   const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const hostOn = on || phoneOn || readyOn;
   useLayoutEffect(() => {
-    if (!on && !phoneOn) return;
+    if (!hostOn) return;
     const d = document.createElement("div"); d.dataset.neweditor = ""; root.append(d); setHost(d);
     return () => { d.remove(); setHost(null); };
-  }, [root, on, phoneOn]);
+  }, [root, hostOn]);
   // the studio's shot popups only keep what is open and its snapshot (✕ / ✓): the new editor draws them (ClipPanel, ShotTiles)
   useLayoutEffect(() => {
     if (!on && !phoneOn) return;
@@ -1289,7 +1340,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
   }, [root, on, phoneOn]);
   // a phone: the studio's popups (tool sheets, the shot's) slide up over the phone editor; its own clip bar is ours here
   useLayoutEffect(() => {
-    if (!phoneOn) return;
+    if (!phoneish) return;
     const c = ["[&_#clipbar]:!hidden",
       // the studio's popups show only once they are in the phone editor's panel (Volume flashed in its old place for a moment)
 "[&_#s3]:![transform:none]", "before:!hidden", "[&_#panels]:!hidden",
@@ -1300,7 +1351,8 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       "[&_#xsheet_[role=radiogroup]>button]:!min-h-[50px]", "[&_#xsheet_.xsh_>div>button]:!min-h-[50px]", "[&_#xsheet_.xsh_>div>button]:!text-[13.5px]"];   // (a transform there would keep the tool sheets under the editor; their own z is over it)
     root.classList.add(...c);
     return () => root.classList.remove(...c);
-  }, [root, phoneOn]);
+  }, [root, phoneish]);
+  if (readyOn && host) return createPortal(<><ReadyScreen root={root} s={s} /><ExportFormat root={root} /></>, host);
   if (phoneOn && host) return createPortal(<><PhoneEditor root={root} s={s} song={pick === "song" && !s.picked} unsong={() => setPick("")} /><ShotMenu root={root} s={s} /><ExportFormat root={root} /><LeaveAsk root={root} /><AskSheet root={root} /><FirstTips phone /></>, host);
   if (!on || !host) return null;
   return createPortal(
@@ -1308,7 +1360,7 @@ export function NewEditor({ root }: { root: HTMLElement }) {
       <TopBar root={root} s={s} />
       <Rail root={root} s={s} />
       {/* Ask Shubix: the left panel while the chat is open (board 34), the tool's panel otherwise */}
-      <AskSheet root={root} desk slot={s.tool ? <Panel root={root} s={s} /> : deskIns ? <InsertSheet root={root} k={deskIns} close={() => setDeskIns(null)} desk /> : <div className="border-r border-foreground/8" />} />
+      <AskSheet root={root} desk slot={s.tool === "music" && !beatMarks ? <InsertSheet root={root} k="music" close={closeTool} desk /> : s.tool ? <Panel root={root} s={s} /> : deskIns ? <InsertSheet root={root} k={deskIns} close={() => setDeskIns(null)} desk /> : <div className="border-r border-foreground/8" />} />
       <Stage root={root} s={s} />
       <Right root={root} s={s} pick={s.picked ? "" : pick} />
       <Controls root={root} s={s} />

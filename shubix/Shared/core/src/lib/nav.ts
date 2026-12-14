@@ -19,6 +19,8 @@ export const GROUPS: NavGroup[] = [
       // one entry for talking videos: up to 3 minutes -> one Reel at once; longer -> its best moments (ClipsFinder)
       { href: "/create/vlog", label: "Vlog / Talking video", tk: "nav.vlog", icon: "mic" },
       { href: "/create/photo", label: "Photo Reel", tk: "nav.photo", icon: "image", fullLoad: true },
+      // Story Maker (the app's app/create/story.tsx, the website's components/story/StoryMaker.tsx; on its plan, page:story)
+      { href: "/create/story", label: "Story Maker", tk: "nav.story", icon: "book", fullLoad: true },
       { href: "/create/copy", label: "Match a Reel's Style", tk: "nav.copy", icon: "copy", fullLoad: true },
       { href: "/reels", label: "My Reels", tk: "nav.reels", icon: "reels" },
     ],
@@ -82,6 +84,7 @@ const PAGES: Record<string, PageMeta> = {
   "/create/talking": { title: "Talking Reel", tk: "nav.talking", credits: true },
   "/create/clips": { title: "Clips from a Video", tk: "nav.clips", credits: true },
   "/create/vlog": { title: "Vlog / Talking video", tk: "nav.vlog", credits: true },
+  "/create/story": { title: "Story Maker", tk: "nav.story", credits: true },
   "/create/photo": { title: "Photo Reel", tk: "nav.photo", credits: true },
   "/explore": { title: "Explore", tk: "explore.title", credits: true, tabs: true },
   "/templates": { title: "Templates", tk: "nav.templates" },

@@ -84,6 +84,7 @@ internal class StudioTextRenderer(texts: JSONArray, private val w: Int, private 
   }
 
   private fun draw(g: Canvas, ov: JSONObject, t: Double) {
+    ov.optJSONObject("cap")?.let { drawCap(g, it, t); return }   // a caption line: drawn word by word
     val W = w.toFloat(); val H = h.toFloat(); val a = ov.optDouble("start"); val b = ov.optDouble("end")
     val emoji = ov.optBoolean("emoji"); val style = ov.optString("style", "bold"); val anim = ov.optString("anim", "pop")
     val out = ov.optString("out", "none"); val loop = ov.optString("loop", "none"); val color = col(ov.optString("color", "#FFFFFF"))
@@ -179,6 +180,92 @@ internal class StudioTextRenderer(texts: JSONArray, private val w: Int, private 
       else -> { stroke(if (dark(color)) Color.argb(230, 255, 255, 255) else Color.argb(224, 0, 0, 0), fs * 0.16f); p.setShadowLayer(fs * 0.18f, 0f, 0f, Color.argb(102, 0, 0, 0)); fill(color, 0f, 0f) }
     }
     g.restoreToCount(layer)
+  }
+
+  // ---- captions: the website's drawLine / drawWord (engine.ts), one line at a time, each word as it is said ----
+  private class CapWord(val text: String, val s: Double, val e: Double, val key: Boolean, val sz: Float) { var w = 0f; var x = 0f; var y = 0f }
+  private fun indic(s: String) = s.any { it in 'ऀ'..'෿' }
+  private fun shownCap(s: String) = if (indic(s)) s else s.uppercase()
+  /** #RRGGBB, #AARRGGBB or rgba(r, g, b, a) */
+  private fun capCol(s: String, d: Int): Int {
+    val m = Regex("""rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)""").find(s.trim())
+    if (m != null) { val (r, g2, b) = m.destructured; val al = m.groupValues[4].toDoubleOrNull() ?: 1.0
+      return Color.argb((al.coerceIn(0.0, 1.0) * 255).toInt(), r.toDouble().toInt().coerceIn(0, 255), g2.toDouble().toInt().coerceIn(0, 255), b.toDouble().toInt().coerceIn(0, 255)) }
+    return col(s, d)
+  }
+  private fun capFont(p: Paint, txt: String, size: Float) { p.textSize = size; p.typeface = if (indic(txt)) Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) else face("bricolage", false) }
+  private fun withAlpha(c: Int, a: Double) = Color.argb((Color.alpha(c) * a.coerceIn(0.0, 1.0)).toInt(), Color.red(c), Color.green(c), Color.blue(c))
+
+  private fun drawCap(g: Canvas, cap: JSONObject, t: Double) {
+    val words = cap.optJSONArray("words") ?: return
+    val W = w.toFloat(); val H = h.toFloat(); val a = cap.optDouble("a"); val b = cap.optDouble("b")
+    val style = cap.optString("st", "pop"); val kinetic = style == "kinetic"; val shape = cap.optString("sh", "none")
+    val sizeK = when (cap.optString("sz")) { "s" -> 0.85f; "l" -> 1.22f; else -> 1f }
+    val fs = Math.round(min(W, H * 0.5625f) * (if (style == "clean") 0.06f else 0.072f) * sizeK).toFloat()
+    val accent = capCol(cap.optString("ac", "#FFD54A"), Color.rgb(255, 213, 74))
+    val boxCol = cap.optString("bx").takeIf { it.isNotEmpty() }?.let { capCol(it, Color.argb(158, 0, 0, 0)) }
+    val la = min(1.0, (t - a) / 0.12) * (1 - max(0.0, (t - (b - 0.15)) / 0.15))
+    if (la <= 0.001) return
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; strokeJoin = Paint.Join.ROUND }
+    val list = (0 until words.length()).mapNotNull { words.optJSONObject(it) }.filter { it.optString("t").isNotBlank() }.map { o ->
+      val k = o.optBoolean("k"); CapWord(shownCap(o.optString("t")), o.optDouble("s"), o.optDouble("e"), k, if (kinetic) (if (k) 1.45f else 0.78f) else 1f) }
+    if (list.isEmpty()) return
+    // laid out in rows centred on the line's height, wrapped to 78% of the width (layoutWords)
+    val sp = fs * 0.3f; val maxW = W * 0.78f; val lh = fs * (if (kinetic) 1.4f else 1.25f)
+    val rows = mutableListOf(mutableListOf<CapWord>()); var rw = 0f
+    for (wd in list) {
+      capFont(p, wd.text, fs * wd.sz); wd.w = p.measureText(wd.text)
+      if (rows.last().isNotEmpty() && rw + sp + wd.w > maxW) { rows += mutableListOf<CapWord>(); rw = 0f }
+      rows.last() += wd; rw += (if (rows.last().size > 1) sp else 0f) + wd.w
+    }
+    val cy = (cap.optDouble("y", 0.7) * H).toFloat()
+    rows.forEachIndexed { k, r ->
+      val total = r.fold(0f) { q, x -> q + x.w } + sp * (r.size - 1); var x = W / 2 - total / 2; val y = cy + (k - (rows.size - 1) / 2f) * lh
+      for (wd in r) { wd.x = x + wd.w / 2; wd.y = y; x += wd.w + sp }
+    }
+    // the whole line on a soft dark pill
+    if (shape == "pill") {
+      val x0 = list.minOf { it.x - it.w / 2 } - fs * 0.45f; val x1 = list.maxOf { it.x + it.w / 2 } + fs * 0.45f
+      val y0 = list.minOf { it.y } - fs * 0.85f; val y1 = list.maxOf { it.y } + fs * 0.85f
+      g.drawRoundRect(RectF(x0, y0, x1, y1), fs * 0.6f, fs * 0.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(boxCol ?: Color.argb(153, 0, 0, 0), la * 0.9) })
+    }
+    for (wd in list) {
+      val sung = t >= wd.s || style == "sentence"; val cur = t >= wd.s && t < max(wd.e, wd.s + 0.12)
+      val state = if (wd.key && sung) 1 else if (cur) 1 else if (sung) 2 else 0
+      var al = la; var sc = if (wd.key && sung && !kinetic) 1.16 else 1.0
+      if (style == "pop" || kinetic) { if (!sung) continue; val since = t - wd.s; al *= min(1.0, since / 0.06); sc *= 0.7 + 0.3 * outBack(min(1.0, since / 0.16)) }
+      else if (style == "karaoke" && cur) sc = 1.08
+      val f2 = fs * wd.sz; val mark = if (wd.key && sung) shape else "none"
+      if (mark == "highlight") capWord(g, p, wd, f2, "box", 1, al, sc, accent, boxCol)
+      else capWord(g, p, wd, f2, if (kinetic || style == "sentence") "pop" else style, if (style == "sentence" && !wd.key) 2 else state, al, sc, accent, boxCol)
+      if (mark == "underline" || mark == "circle") {   // drawn on as the word is said
+        val pr = if (style == "sentence") 1.0 else outCubic(min(1.0, max(0.0, t - wd.s) / 0.3))
+        val sk = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE; color = withAlpha(accent, al); strokeCap = Paint.Cap.ROUND; strokeWidth = f2 * 0.11f }
+        val save = g.save(); g.translate(wd.x, wd.y); g.scale(sc.toFloat(), sc.toFloat())
+        if (mark == "underline") g.drawLine(-wd.w / 2, f2 * 0.62f, -wd.w / 2 + wd.w * pr.toFloat(), f2 * 0.62f, sk)
+        else g.drawArc(RectF(-wd.w / 2 - f2 * 0.38f, -f2 * 0.78f, wd.w / 2 + f2 * 0.38f, f2 * 0.78f), -90f, (360 * pr).toFloat(), false, sk)
+        g.restoreToCount(save)
+      }
+    }
+  }
+  /** one word (drawWord): state 0 not said yet, 1 being said, 2 said */
+  private fun capWord(g: Canvas, p: Paint, wd: CapWord, fs: Float, style: String, state: Int, a: Double, sc: Double, accent: Int, boxCol: Int?) {
+    if (a <= 0.001) return
+    val save = g.save(); g.translate(wd.x, wd.y); g.scale(sc.toFloat(), sc.toFloat())
+    capFont(p, wd.text, fs); p.clearShadowLayer()
+    val mid = -(p.ascent() + p.descent()) / 2; val white = Color.WHITE; val dim = Color.argb(140, 255, 255, 255)
+    fun fill(c: Int, dy: Float = 0f) { p.style = Paint.Style.FILL; p.color = withAlpha(c, a); g.drawText(wd.text, 0f, mid + dy, p) }
+    fun stroke(c: Int, wdt: Float) { p.style = Paint.Style.STROKE; p.strokeWidth = wdt; p.color = withAlpha(c, a); g.drawText(wd.text, 0f, mid, p) }
+    when (style) {
+      "box" -> { val tw = p.measureText(wd.text); val pw = tw + fs * 0.36f; val ph = fs * 1.18f; val r = fs * 0.18f
+        g.drawRoundRect(RectF(-pw / 2, -ph / 2, pw / 2, ph / 2), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(if (state == 1) accent else boxCol ?: Color.argb(158, 0, 0, 0), a) })
+        fill(if (state == 1) Color.rgb(17, 17, 17) else white, fs * 0.03f) }
+      "bold" -> { stroke(Color.BLACK, fs * 0.24f); fill(if (state == 1) accent else white) }
+      "clean" -> { p.setShadowLayer(fs * 0.125f, 0f, 0f, withAlpha(Color.argb(140, 0, 0, 0), a)); fill(if (state == 0) dim else white); p.clearShadowLayer() }
+      else -> { stroke(Color.argb(217, 0, 0, 0), fs * 0.14f); p.setShadowLayer(fs * 0.1f, 0f, 0f, withAlpha(Color.argb(102, 0, 0, 0), a))
+        fill(if (style == "karaoke") (if (state == 1) accent else if (state == 2) white else dim) else if (state == 1 && style == "pop") accent else white); p.clearShadowLayer() }
+    }
+    g.restoreToCount(save)
   }
 
   /** "Video in letters": the colour fills the frame, the shot shows through the letters (cut out of it) */

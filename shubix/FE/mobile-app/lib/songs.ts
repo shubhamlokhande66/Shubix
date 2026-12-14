@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
 import { File } from "expo-file-system";
 import { createAudioPlayer } from "expo-audio";
 import { keepFile } from "./projects";
@@ -32,6 +33,15 @@ export function songLength(uri: string): Promise<number> {
 }
 
 /** The phone's file picker (songs, or a video's sound): null when nothing was chosen. `kind`: a song or a video. */
+/** Match a Reel's Style: the Reel to match, from the phone's videos (gallery) or its files; kept like a song (its sound
+ * is the Reel's song), never added to the recent songs */
+export async function pickRefVideo(from: "gallery" | "files"): Promise<Song | null> {
+  if (from === "files") return pickSong("video");
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["videos"], allowsMultipleSelection: false, quality: 1 });
+  if (r.canceled || !r.assets[0]) return null;
+  const a = r.assets[0], name = (a.fileName || `Reel-${Date.now()}.mp4`), uri = await keepFile(a.uri, "songs", `${Date.now()}-${name}`);
+  return { uri, name: name.replace(/\.[^.]+$/, ""), duration: a.duration ? a.duration / 1000 : await songLength(uri) };
+}
 export async function pickSong(kind: "audio" | "video" = "audio"): Promise<Song | null> {
   const r = await DocumentPicker.getDocumentAsync({ type: kind === "video" ? ["video/*"] : ["audio/*", "video/*"], copyToCacheDirectory: true });
   if (r.canceled || !r.assets[0]) return null;

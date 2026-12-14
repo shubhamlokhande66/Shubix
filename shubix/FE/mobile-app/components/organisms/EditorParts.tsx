@@ -1,4 +1,6 @@
 import { memo, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import type { TalkDone } from "@mobile/core/lib/talk-style";
+import { TalkDoneCard } from "./TalkStyle";
 import { Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -57,6 +59,57 @@ export function LeaveAsk({ open, onStay, onLeave }: { open: boolean; onStay: () 
         </View>
       </ThemeLayer>
     </Modal>
+  );
+}
+
+/** ✕ in the editor after a change, on a copy of the Reel (Your Reel is ready, as the website's): Shubix's Reel stays either way */
+export function KeepAsk({ open, onKeep, onThrow, onStay }: { open: boolean; onKeep: () => void; onThrow: () => void; onStay: () => void }) {
+  const words = useStudioText(), insets = useSafeAreaInsets();
+  const ghost = "h-11 items-center justify-center rounded-[12px] border border-border";
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onStay} statusBarTranslucent>
+      <ThemeLayer className="flex-1 justify-end bg-black/50">
+        <Pressable className="flex-1" onPress={onStay} accessibilityLabel={words("Keep editing")} />
+        <View accessibilityViewIsModal className="gap-3 rounded-t-[22px] bg-background p-5" style={{ paddingBottom: 22 + insets.bottom }}>
+          <Text className="text-[17px] font-extrabold text-foreground">{words("Keep your edit?")}</Text>
+          <Text className="text-[13px] text-muted">{words("Shubix's Reel stays as it is either way. Keep your edit as a second version, or throw it away.")}</Text>
+          <Pressable onPress={onKeep} accessibilityRole="button" className="h-11 items-center justify-center rounded-[12px] bg-accent"><Text className="text-[14px] font-extrabold text-on-accent">{words("Keep my edit")}</Text></Pressable>
+          <Pressable onPress={onThrow} accessibilityRole="button" className={ghost}><Text className="text-[14px] font-bold text-foreground">{words("Throw away my edit")}</Text></Pressable>
+          <Pressable onPress={onStay} accessibilityRole="button" className={ghost}><Text className="text-[14px] font-bold text-foreground">{words("Keep editing")}</Text></Pressable>
+        </View>
+      </ThemeLayer>
+    </Modal>
+  );
+}
+
+/** Your Reel is ready (2026-12-12, as the website's ReadyScreen): under the picture, after Making, Shubix's Reel first;
+ * Export, Edit in the editor (a copy), and once an edit is kept the two versions, ✦ Shubix AI and ✎ My edit */
+export function ReadyPanel({ two, on, dur, shots, onShow, onExport, onEdit, onChat, talk }: { two: boolean; on: "ai" | "mine"; dur: number; shots: number; talk?: TalkDone;
+  onShow: (w: "ai" | "mine") => void; onExport: () => void; onEdit: () => void; onChat: () => void }) {
+  const words = useStudioText(), mine = on === "mine";
+  const seg = (w: "ai" | "mine", label: string) => (
+    <Pressable key={w} onPress={() => onShow(w)} accessibilityRole="button" accessibilityState={{ selected: on === w }}
+      className={`h-10 flex-1 items-center justify-center rounded-[11px] ${on === w ? "border border-accent/60 bg-accent/15" : ""}`}>
+      <Text className={`text-[13px] font-extrabold ${on === w ? "text-accent" : "text-muted"}`}>{words(label)}</Text>
+    </Pressable>
+  );
+  return (
+    <View className="gap-2.5 px-4 pb-3 pt-2">
+      {two && <View className="flex-row gap-1.5 rounded-[14px] bg-surface-2 p-1">{seg("ai", "✦ Shubix AI")}{seg("mine", "✎ My edit")}</View>}
+      <View className="items-center gap-0.5">
+        <Text className="text-[21px] font-extrabold text-foreground">{words(two ? (mine ? "My edit" : "Shubix AI") : "Your Reel is ready")}</Text>
+        <Text className="text-center text-[12.5px] text-muted">{mmss(dur, false)} · {words(talk ? "{n} shots" : "{n} shots on the beat", { n: String(shots) })} · {words(mine ? "Shubix AI's Reel is kept too" : two ? "as Shubix AI made it" : "made by Shubix AI")}</Text>
+      </View>
+      {talk && !mine && <TalkDoneCard d={talk} />}
+      <Pressable onPress={onExport} accessibilityRole="button" className="h-12 items-center justify-center rounded-[14px] bg-accent"><Text className="text-[15px] font-extrabold text-on-accent">{words(two ? (mine ? "Export my edit" : "Export this one") : "Export")}</Text></Pressable>
+      <Pressable onPress={onEdit} accessibilityRole="button" className="h-12 items-center justify-center rounded-[14px] border border-border"><Text className="text-[15px] font-extrabold text-foreground">{words(mine ? "✎ Edit again" : "✎ Edit in the editor")}</Text></Pressable>
+      <Text className="text-center text-[11.5px] text-muted">{words(!two ? "Editing makes your own copy. Shubix's Reel stays as it is." : mine ? "Both versions are kept. Pick one above to watch or export it." : "Keeping a new edit replaces My edit. Shubix's Reel stays as it is.")}</Text>
+      <View className="flex-row items-center gap-2.5 rounded-[14px] border border-accent/35 bg-accent/10 p-2.5">
+        <View className="h-8 w-8 items-center justify-center rounded-[10px] bg-accent"><Text className="text-[14px] font-extrabold text-on-accent">✦</Text></View>
+        <View className="flex-1"><Text className="text-[13px] font-bold text-foreground">{words("Want something changed?")}</Text><Text className="text-[11.5px] text-muted">{words("Tell Shubix AI in your words: \"slow the sunset\"")}</Text></View>
+        <Pressable onPress={onChat} accessibilityRole="button" className="h-8 items-center justify-center rounded-[10px] bg-accent px-3"><Text className="text-[12px] font-extrabold text-on-accent">{words("✦ Chat")}</Text></Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -391,3 +444,33 @@ export function SwitchRow({ title, sub, on, onToggle }: { title: string; sub?: s
 }
 /** the shot's own picture (for its Transition / Effect tiles) */
 export function useShotPicture(clip: ProjectClip | undefined) { return useThumb(clip?.preview ?? clip?.uri, clip?.kind === "image" ? "image" : "video"); }
+
+/** the boards' small gold heading over a part of a tool (HOW SHUBIX CUTS, MY BRAND · ON EVERY REEL …) */
+export function Eyebrow({ children }: { children: string }) {
+  const words = useStudioText();
+  return <Text className="mt-1 text-[10.5px] font-extrabold uppercase tracking-[1.2px] text-accent">{words(children)}</Text>;
+}
+/** a card (boards BS-Phone 11): its name, a line under it, a › or what is given on its right; PRO in gold when asked */
+export function Card({ title, sub, right, onPress, pro }: { title: string; sub?: string; right?: ReactNode; onPress?: () => void; pro?: boolean }) {
+  const words = useStudioText();
+  return (
+    <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? "button" : undefined} className="flex-row items-center gap-2.5 rounded-[14px] bg-surface-2 px-3 py-2.5">
+      <View className="flex-1 gap-0.5">
+        <View className="flex-row items-center gap-1.5"><Text className="text-[13.5px] font-bold text-foreground">{words(title)}</Text>
+          {pro ? <Text className="rounded-[6px] bg-accent/20 px-1.5 py-0.5 text-[9.5px] font-extrabold text-accent">PRO</Text> : null}</View>
+        {sub ? <Text className="text-[11.5px] leading-[16px] text-muted">{words(sub)}</Text> : null}
+      </View>
+      {right ?? (onPress ? <Text className="text-[18px] text-muted">›</Text> : null)}
+    </Pressable>
+  );
+}
+/** the boards' gold button, full width */
+export function GoldButton({ title, onPress, disabled, busy }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean }) {
+  const words = useStudioText();
+  return (
+    <Pressable disabled={disabled || busy} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }}
+      className={`h-11 items-center justify-center rounded-[13px] bg-accent px-4 ${disabled || busy ? "opacity-50" : ""}`}>
+      <Text className="text-[13.5px] font-extrabold text-on-accent">{busy ? "…" : words(title)}</Text>
+    </Pressable>
+  );
+}

@@ -262,3 +262,24 @@ export const ASK =
   "[&_.slashmenu]:bg-[var(--bx-sheet)]! [&_.slashmenu]:border-[var(--bx-line2)]! [&_.slashmenu]:text-[var(--bx-fg)]! [&_.slashmenu]:shadow-[0_14px_40px_-12px_rgba(0,0,0,.45)]! " +
   "[&_.slashmenu_button]:text-[var(--bx-fg)]! [&_.slashmenu_button]:rounded-[10px]! [&_.slashmenu_button.on]:bg-[rgba(var(--bx-gold-rgb),.14)]! [&_.slashmenu_button:hover]:bg-[rgba(var(--bx-gold-rgb),.14)]! [&_.slashmenu_small]:text-[var(--bx-muted)]!";
 export const CHAT_CHIPS = "flex gap-1.5 overflow-x-auto [scrollbar-width:none] flex-none";
+
+/* ---- Match a Reel's Style (the Match a Reel canvas, approved 2026-12-14) ---- */
+/** the Reel being matched: a 9:16 card, gold edged */
+export const REFREEL = "relative grid overflow-hidden aspect-[9/16] rounded-[16px] bg-black shadow-[0_0_0_2px_rgba(var(--bx-gold-rgb),.55),0_14px_36px_rgba(0,0,0,.45)] [&>i]:absolute [&>i]:inset-0";
+/** its small picture in the bar over Your clips */
+export const REFTHUMB = "relative flex-none w-[30px] h-[44px] overflow-hidden rounded-[7px] bg-black shadow-[0_0_0_1.5px_rgba(var(--bx-gold-rgb),.6)]";
+/** a computer: drop the Reel here (phones: the button at the bottom) */
+export const DROPREF = (drag: boolean) => `${ADD_BOX} h-[150px] max-w-[460px] max-lg:hidden! ${drag ? "outline-2 outline-dashed outline-[var(--bx-gold)] bg-[rgba(var(--bx-gold-rgb),.14)]!" : ""}`;
+/** Style found: the Reel beside what was read */
+export const STYLE = "flex gap-3.5 p-3.5 rounded-[22px] border border-[rgba(var(--bx-gold-rgb),.45)] bg-[rgba(255,255,255,.04)] in-data-[theme=light]:bg-white animate-[bxrise_.6s_both] lg:gap-6 lg:p-5 lg:max-w-[760px]";
+export const STYLE_ROWS = "m-0 mt-1 grid gap-[5px] lg:gap-2";
+export const STYLE_ROW = "flex items-baseline justify-between gap-3 text-[12.5px] pb-[5px] border-b border-[var(--bx-line)] last:border-0 lg:text-[14px]";
+/** its texts and its song, under the style */
+export const MATCH_PANEL = "grid gap-2.5 p-3 rounded-[14px] bg-[var(--bx-card)] border border-[var(--bx-line)] lg:max-w-[760px] [&>div]:justify-start";
+export const TEXTROW = "flex items-baseline gap-2 py-2 px-2.5 rounded-[10px] bg-[var(--bx-card)] text-[13px]";
+/** a line over Your song: its Reel had no song (orange), or another song was asked for */
+export const MATCH_WARN = "m-0 py-2.5 px-3 rounded-[14px] text-[12.5px] font-bold text-[#ffb05c] bg-[rgba(255,150,60,.12)] border border-[rgba(255,150,60,.4)] lg:max-w-[760px]";
+export const MATCH_INFO = "m-0 py-2.5 px-3 rounded-[14px] text-[12.5px] text-[var(--bx-muted)] bg-[var(--bx-card)] border border-[var(--bx-line)] lg:max-w-[760px]";
+/** a choice: a sheet on phones, a dialog in the middle on computers */
+export const POP_SCRIM = "fixed inset-0 z-[90] bg-[rgba(0,0,0,.6)] animate-[bxfade_.2s_ease]";
+export const POP = "fixed z-[91] inset-x-0 bottom-0 grid gap-2.5 pt-2 px-4 pb-[calc(18px+env(safe-area-inset-bottom))] rounded-t-[22px] bg-[var(--bx-sheet)] text-[var(--bx-fg)] shadow-[0_-10px_40px_rgba(0,0,0,.5)] animate-[bxup_.28s_cubic-bezier(.2,.9,.25,1)] lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 lg:w-[440px] lg:rounded-[22px] lg:p-6 lg:animate-[bxfade_.2s_ease]";

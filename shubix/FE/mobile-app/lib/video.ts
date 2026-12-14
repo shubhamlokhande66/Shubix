@@ -4,6 +4,7 @@ import { ShubixVideo } from "../modules/shubix-video";
 import { freeBytes, shortOfRoom, videoBytes } from "./space";
 import { ADJ_FRAG, BEAUTY_FRAG, GRADE_FRAG, KEY_FRAG, MAIN_FRAG, PASS_VERT, PIC_FRAG, PIC_FX, TR_DUR } from "@mobile/core/lib/shaders";
 import { STICKERS } from "@mobile/core/lib/stickers";
+import type { CapLine } from "@mobile/core/lib/talk-style";
 import {
   createAndroidRendererAdapter,
   createRenderJobFromProject,
@@ -143,8 +144,15 @@ function nativeSpec(p: ReelProject, width: number, height: number, preview = fal
     audio: p.audioUri ? { uri: p.audioUri, start: p.settings?.start ?? 0, volume: Math.min(1, Math.max(0, p.settings?.musicVolume ?? 1)), fadeIn: p.settings?.musicFadeIn ?? 0, fadeOut: p.settings?.musicFadeOut ?? 0, ducking: p.settings?.musicDucking ?? false, duckLevel: p.settings?.musicDuckLevel ?? 0.35 } : undefined,
     // every setting of a text (style, font, entrance, exit, loop, place, keyframes), drawn as the studio does (StudioTexts.kt)
     studioTexts: true,
-    texts: p.overlays.map((o) => ({ ...o, size: Math.min(120, Math.max(8, o.size ?? 36)), ...(o.stk && STICKERS[o.stk] ? { stkD: STICKERS[o.stk].d } : {}) })),
+    texts: [...p.overlays.map((o) => ({ ...o, size: Math.min(120, Math.max(8, o.size ?? 36)), ...(o.stk && STICKERS[o.stk] ? { stkD: STICKERS[o.stk].d } : {}) })), ...capTexts(p)],
   };
+}
+/** the captions (settings.caps, from the studio): each line one text the renderer draws word by word (StudioTexts.kt
+ * drawCap, as the website's drawLine), after the Reel's own texts so theirs keep their places in the list */
+function capTexts(p: ReelProject) {
+  const caps = (p.settings as { caps?: CapLine[] } | undefined)?.caps;
+  if (!Array.isArray(caps)) return [];
+  return caps.filter((c) => c.b > c.a && c.words?.length).map((c) => ({ text: c.words.map((w) => w.t).join(" "), start: c.a, end: c.b, size: 36, cap: c }));
 }
 /** a shot's keyframes and speed ramp as the phone's engine accepts them (finite, increasing; keyframes within the
  * shot's length, the ramp within its source): one bad key must not stop the Reel from playing. */

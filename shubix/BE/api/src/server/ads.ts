@@ -15,10 +15,10 @@ export interface AdMobConfig { android: string; ios: string; interstitial: strin
 export interface AdsConfig { enabled: boolean; client: string; slot: string; places: Record<AdPlace, boolean>; admob: AdMobConfig }
 const ID = "ads" as unknown as ObjectId;
 const DEF: AdsConfig = { enabled: true, client: "", slot: "", places: Object.fromEntries(AD_PLACES.map((p) => [p, true])) as Record<AdPlace, boolean>, admob: {
-  android: "ca-app-pub-5459735473283681/3626662385", ios: "",
+  android: "ca-app-pub-2674245962230934/2599329205", ios: "",
   // Android full-screen ad after an export (Free plan) and the "watch an ad, get credits" ad (credited only through
   // AdMob's server-side verification: routes/api/public/admob-reward)
-  interstitial: "ca-app-pub-5459735473283681/8878989060", rewarded: "ca-app-pub-5459735473283681/5578697445", rewardCredits: 2, rewardDaily: 5,
+  interstitial: "ca-app-pub-2674245962230934/5632832442", rewarded: "ca-app-pub-2674245962230934/9903104150", rewardCredits: 2, rewardDaily: 5,
 } };
 const ADMOB_UNIT = /^ca-app-pub-\d{10,20}\/\d{6,14}$/;
 

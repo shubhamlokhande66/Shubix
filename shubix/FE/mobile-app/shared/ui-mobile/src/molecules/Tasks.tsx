@@ -19,9 +19,15 @@ export type TaskKind = "music" | "clips" | "ai" | "export" | "cloud" | "voice";
 export type TaskGuard = { onCancel: () => void; onCancelReel: () => void };
 type Task = { id: string; kind: TaskKind; title: string; detail: string; p: number | null; t0: number; state: "run" | "done" | "fail" };
 
-let list: Task[] = [], guard: TaskGuard | null = null, locked = false, quiet = false, note = "";
+let list: Task[] = [], guard: TaskGuard | null = null, locked = false, quiet = false, note = "", mode: "" | "talk" | "story" = "";
 // what the Create flow's popup lists, in order (a process's id, its line)
 const STEPS: [string, string][] = [["song", "Reading your song"], ["beats", "Checking every beat"], ["clips", "Preparing and analysing your clips"], ["ai", "Shubix AI editing your Reel"]];
+// a Talking Reel's own steps (the website's talking Making screen, Shared/core talk-style.ts): its voice heard, the pauses
+// cut, then Shubix AI's captions and the AI dub when they were asked for
+const TALK_STEPS: [string, string][] = [["flow", "Hearing every word"], ["talk", "Cutting the pauses, music under your voice"]];
+const TALK_MORE: [string, string][] = [["caps", "Shubix AI writing your captions"], ["dub", "AI dub: your talk in another voice"]];
+// Story Maker's own steps (Shared/core story-style.ts STORY_MAKING_STEPS.pictures)
+const STORY_STEPS: [string, string][] = [["pics", "Finding a picture for each scene"], ["voice", "Recording the narration"], ["build", "Building the scenes, captions in"]];
 const doneSteps = new Set<string>();
 const listeners = new Set<() => void>(), timers = new Map<string, ReturnType<typeof setTimeout>>();
 const emit = () => listeners.forEach((fn) => fn());
@@ -58,6 +64,8 @@ export const tasks = {
   unlock: () => { locked = false; emit(); },
   /** The Create flow's work before Make Reel goes on behind the screen: its steps are counted, no popup. */
   quiet: (on: boolean) => { quiet = on; emit(); },
+  /** A Talking Reel's Making (its title, line and steps), or the Beat Reel's ("") */
+  mode: (m: "" | "talk" | "story") => { mode = m; emit(); },
   /** The popup's line under its title (what Shubix AI uses) */
   note: (text: string) => { note = text; emit(); },
 };
@@ -148,8 +156,11 @@ export function TaskHost({ cancel, cancelReel, cantCancel, hide, words = (s) => 
   const running = all.filter((t) => t.kind !== "export" && !hidden.includes(t.id)), own = running.filter((t) => t.id !== "flow"), shown = own.length ? own : running;
   const on = shown.length > 0;
   useEffect(() => { if (!on || !g) { began.current = 0; return; } if (!began.current) began.current = Date.now(); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [on, g]);
+  const mo = useSyncExternalStore(subscribe, () => mode), talk = mo === "talk", story = mo === "story";
+  // a talking Reel: its steps by their own ids, the later ones once they were started (or are done)
+  const steps: [string, string][] = story ? STORY_STEPS : talk ? [...TALK_STEPS, ...TALK_MORE.filter(([id]) => all.some((t) => t.id === id) || doneSteps.has(id))] : STEPS;
   const taskOf = (key: string) => all.find((t) => t.state === "run" && (t.id === key || (t.id === "flow" && t.kind === ({ song: "music", clips: "clips", ai: "ai" } as Record<string, TaskKind>)[key])));
-  const pc = reelPercent(STEPS.map(([id]) => { const t = taskOf(id); return { run: !!t, done: !t && doneSteps.has(id), p: t?.p ?? null, at: t?.t0 ?? now }; }), now);
+  const pc = reelPercent(steps.map(([id]) => { const t = taskOf(id); return { run: !!t, done: !t && doneSteps.has(id), p: t?.p ?? null, at: t?.t0 ?? now }; }), now);
   const reelTime = began.current ? reelLeft((now - began.current) / 1000, pc) : "";
   useEffect(() => { setLate(false); if (!on) { setHidden([]); return; } const t = setTimeout(() => setLate(true), 30_000); return () => clearTimeout(t); }, [on]);
   // while the AI works: why to stay, one short line after another
@@ -166,22 +177,24 @@ export function TaskHost({ cancel, cancelReel, cantCancel, hide, words = (s) => 
               <Ring pc={pc} />
               <View className="min-w-0 flex-1 gap-1">
                 <Text className="text-[11px] font-bold uppercase tracking-[2.4px] text-accent">{words("Shubix Studio")}</Text>
-                <Text className="text-[22px] font-semibold tracking-tight text-foreground">{words("Crafting your Reel")}</Text>
-                <Text className="text-[13px] leading-[19px] text-muted">{line || words("Every beat, every clip, every moment.")}{reelTime ? ` · ${words(reelTime)}` : ""}</Text>
-                <Text className="mt-1 text-[11.5px] leading-[16px] text-muted">{words("Keep Shubix open and the screen on. If it fails, no credits are used.")}</Text>
+                <Text className="text-[22px] font-semibold tracking-tight text-foreground">{words(story ? "Making your story" : talk ? "Making your Talking Reel" : "Crafting your Reel")}</Text>
+                <Text className="text-[13px] leading-[19px] text-muted">{line || words(story ? "Scene by scene." : talk ? "Pauses out, captions in." : "Every beat, every clip, every moment.")}{reelTime ? ` · ${words(reelTime)}` : ""}</Text>
+                <Text className="mt-1 text-[11.5px] leading-[16px] text-muted">{words(story ? "Keep Shubix open and the screen on." : "Keep Shubix open and the screen on. If it fails, no credits are used.")}</Text>
               </View>
             </View>
           )}
-          {shown.slice(-1).map((t) => <TaskCard key={t.id} t={t} />)}
+          {((talk || story) && g ? [] : shown.slice(-1)).map((t) => <TaskCard key={t.id} t={t} />)}
           {g && (
             <View className="gap-2.5 rounded-[20px] border border-border bg-foreground/5 p-4">
-              {STEPS.map(([id, line], i) => {
+              {steps.map(([id, line], i) => {
                 const running = (key: string) => all.some((t) => t.state === "run" && (t.id === key || (t.id === "flow" && t.kind === ({ song: "music", clips: "clips", ai: "ai" } as Record<string, TaskKind>)[key])));
-                const now = running(id), ok = !now && (doneSteps.has(id) || STEPS.slice(i + 1).some(([key]) => running(key))); // a step before the one running is behind us
+                // (a talking Reel's first step, "flow", runs to the end: it is done once a later step began)
+                const later = steps.slice(i + 1).some(([key]) => running(key) || ((talk || story) && doneSteps.has(key)));
+                const now = running(id) && !((talk || story) && later), ok = !now && (doneSteps.has(id) || later); // a step before the one running is behind us
                 return (
                   <View key={id} className="flex-row items-center gap-3">
                     <View className={`h-6 w-6 items-center justify-center rounded-full ${ok ? "bg-success/15" : now ? "bg-accent/15" : "border border-border"}`}>{ok ? <Icon name="check" size={13} stroke={2.8} color="success" /> : now ? <View className="h-2 w-2 rounded-full bg-accent" /> : null}</View>
-                    <View className="flex-1"><Text className={`text-[13.5px] ${now ? "font-semibold text-foreground" : "text-muted"}`}>{words(line)}</Text>{id === "ai" && !ok && <Text className="text-[11px] font-semibold text-accent">{words("Credits are used from here")}</Text>}</View>
+                    <View className="flex-1"><Text className={`text-[13.5px] ${now ? "font-semibold text-foreground" : "text-muted"}`}>{words(line)}</Text>{id === (talk ? "talk" : "ai") && !ok && <Text className="text-[11px] font-semibold text-accent">{words("Credits are used from here")}</Text>}</View>
                   </View>
                 );
               })}

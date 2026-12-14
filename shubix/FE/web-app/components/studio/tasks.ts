@@ -111,7 +111,11 @@ export function createTasks(host: HTMLElement) {
   const stopNotes = () => { clearInterval(noteTimer); noteTimer = undefined; void stayAwake(false); };
   let guard: { onCancel: () => void; onCancelReel: () => void } | null = null, locked = false, hideOk = false, hideTimer: ReturnType<typeof setTimeout> | undefined;
   const hiddenIds = new Set<string>();
-  const onOwnScreen = (c: Card) => c.kind === "export" && window.matchMedia("(max-width: 1023px)").matches;
+  // the new design (.edx) shows the reading of the song and the clips on its own screens (the clip cards, Opening your Reel):
+  // "Reading your clips" came over a Reel opened from My Reels while its clips were still read (QA 2026-12-14). Shown only
+  // while Make Reel waits for them (data-fhold).
+  const onOwnScreen = (c: Card) => (c.kind === "export" && window.matchMedia("(max-width: 1023px)").matches)
+    || ((c.kind === "clips" || c.kind === "music") && host.classList.contains("edx") && host.dataset.fhold !== "1");
   const button = (cls: string, text: string, fn: () => void, off = false) => { const b = document.createElement("button"); b.type = "button"; b.className = cls + " min-w-0 flex-1"; b.textContent = text; b.disabled = off; b.onclick = fn; acts.appendChild(b); };
   // the popup shows while a process with no screen of its own runs
   function refresh() {

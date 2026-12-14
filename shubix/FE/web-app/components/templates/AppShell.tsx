@@ -440,9 +440,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           )}
         </div>
+        {/* New Reel: the + sheet (Shubix auto edit / Manual edit), components/molecules/CreateSheet */}
+        <div data-create className="contents">
         <Button href="/create/music" reload icon="plus" full size="md" className="!h-11 !rounded-2xl !px-0 !text-[13px] !shadow-[0_14px_30px_-16px_var(--brand-glow)]">
           <span className="side-lbl">{text("nav.newReel")}</span>
         </Button>
+        </div>
         <nav aria-label="Main" className="relative flex flex-col">
           <NavGroups groups={groups} pathname={pathname} />
         </nav>

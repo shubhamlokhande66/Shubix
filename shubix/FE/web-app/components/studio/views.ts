@@ -120,8 +120,11 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       if (st && snap) st.unsnap(snap);
     };
   };
+  const deskEd = () => wide() && root.classList.contains("edx");
   const toolTurn = () => {
     if (tool === openTool) return;
+    // a computer: another tool picked in the rail keeps what was done (only the panel's ✕ puts it back)
+    if (tool && openTool && deskEd()) toolKeep = true;
     const back = toolKeep ? null : toolBack; toolKeep = false; toolBack = null; openTool = tool;
     back?.();
     if (tool && made() && (!wide() || root.classList.contains("edx"))) toolBack = toolBackOf(tool);   // the new editor: on a computer too (its ✕ / ✓)
@@ -213,8 +216,6 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       root.dataset.sub = k === "stickers" ? "stickers" : "";   // (the Text tool opened as Stickers: its heading says so)
       if (k === "stickers") { tool = "text"; apply(); if ($("emojis")?.hidden !== false) $("ovsticker")?.click(); return; }   // (the grid opened, never toggled shut)
       if (k === "filters") { tool = "look"; apply(); return; }
-      // Shots, as on the phone: the clip under the playhead, selected (its tools are in the bar), not a panel of the same tools
-      if (k === "shots") { const st = S(); if (st && st.edit.length) { if (!editing) setEditing(true); selectClip(Math.max(0, st.segAt(st.now))); } return; }
       tool = tool === k ? "" : k; // a second tap closes it again
       if (sel >= 0 && k !== "look") selectClip(-1, false);   // (Filters colours the picked shot: it stays picked; the right panel's Filters lost it, and Adjust with it)
       apply();
@@ -228,6 +229,15 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   $("xmsg").addEventListener("click", () => { if ($("xmsg").classList.contains("addclips")) { tool = "media"; apply(); } }, sig);
   // computers: the tool panel's ✕ closes it (the Reel takes the whole width again)
   $("pclose").addEventListener("click", () => { tool = ""; apply(); }, sig);
+  // an edit made outside the open tool (the timeline, the settings on the right, a key: Delete, Ctrl Z, S) is not the
+  // tool's: the tool's ✕ puts back only what was done after it, never a deleted text coming back (2026-12-12)
+  // (taken just after that edit: a moment after its click, key or drag ends)
+  let reSnapT = 0;
+  const reSnap = () => { clearTimeout(reSnapT); reSnapT = window.setTimeout(() => { if (toolBack && openTool) toolBack = toolBackOf(openTool); }, 120); };
+  root.addEventListener("edx-before-edit", reSnap, sig);
+  root.addEventListener("edx-outside-edit", reSnap, sig);
+  $("lanes").addEventListener("pointerup", reSnap, sig);
+  document.addEventListener("keyup", (e) => { const t = e.target as HTMLElement; if (!t?.closest?.("input,textarea,select,[contenteditable]")) reSnap(); }, sig);
   $("pdone")?.addEventListener("click", () => { toolKeep = true; tool = ""; apply(); }, sig); // the popup's Done: what was tried stays
   // play over the preview, previous / next shot
   $("playov").addEventListener("click", () => $("play").click(), sig);

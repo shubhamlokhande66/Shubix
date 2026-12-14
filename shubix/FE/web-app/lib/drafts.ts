@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 
 /** A Reel being made in Fast Studio, kept on this phone (components/studio/engine.ts, IndexedDB "brs-projects"). */
-export type Draft = { id: string; name: string; kind?: string; dur?: number; updated: number; thumb?: string };
+/** `status`: "ready" made by Shubix (it opens on Your Reel is ready), "draft" never made (it opens on its steps, where it was
+ * left), "manual" a Manual edit (it opens in the editor) */
+export type DraftStatus = "ready" | "draft" | "manual";
+export type Draft = { id: string; name: string; kind?: string; dur?: number; updated: number; thumb?: string; two?: boolean; status: DraftStatus };
+type Saved = { settings?: { rv?: { mine?: unknown }; manual?: boolean }; edit?: unknown[]; made?: boolean };
+const statusOf = (st?: Saved): DraftStatus => st?.settings?.manual ? "manual" : st && st.made !== false && (st.edit?.length ?? 0) > 0 ? "ready" : "draft";
 
 /** Fast Studio's drafts on this phone, newest first; read only (the studio owns the store and creates it).
  * A new `reload` value reads them again (after a delete). */
@@ -24,7 +29,8 @@ export function useDrafts(reload = 0): Draft[] | null {
         }
         const all = dbx.transaction("meta", "readonly").objectStore("meta").getAll();
         all.onsuccess = () => {
-          done(((all.result as Draft[]) ?? []).sort((a, b) => b.updated - a.updated));
+          // two: Shubix AI's Reel and the creator's kept edit (Your Reel is ready, engine settings.rv)
+          done(((all.result as (Draft & { state?: Saved })[]) ?? []).map(({ state, ...d }) => ({ ...d, two: !!state?.settings?.rv?.mine, status: statusOf(state) })).sort((a, b) => b.updated - a.updated));
           dbx.close();
         };
         all.onerror = () => {

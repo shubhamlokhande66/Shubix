@@ -10,11 +10,15 @@ export type EditorState = {
   made: boolean; editing: boolean; editLocked: boolean;
   tool: string; locked: Record<string, boolean>;
   title: string; saved: string;
-  playing: boolean;
+  playing: boolean; loading: boolean;
   looks: Look[]; look: string;
   picked: boolean; shotTitle: string; shotLen: string; shotTools: ShotTool[];
   sheet: "" | "shot" | "tool";
   canUndo: boolean; canRedo: boolean;
+  /** Ask Shubix open as the computer's left panel (AskSheet: data-asking) */
+  asking: boolean;
+  /** Your Reel is ready (engine rvApi): shown first after Making; a copy edited; two versions once one is kept */
+  rv: { seen: boolean; two: boolean; on: "ai" | "mine"; editing: boolean };
 };
 
 type Studio = { playing?: boolean; now?: number; dur?: number };
@@ -32,7 +36,11 @@ export function press(root: HTMLElement, selector: string): boolean {
 
 const txt = (root: HTMLElement, sel: string) => root.querySelector(sel)?.textContent?.trim() ?? "";
 
+export type RvApi = { rv?: { seen: boolean; two: boolean; on: "ai" | "mine"; editing: boolean; dur: number; shots: number }; rvShow?: (w: "ai" | "mine") => boolean; rvEdit?: () => void; rvChanged?: () => boolean; rvKeep?: () => void; rvThrow?: () => void; rvBack?: () => void };
+export const rvOf = (root: HTMLElement) => studioOf(root) as (Studio & RvApi) | undefined;
+
 function read(root: HTMLElement): EditorState {
+  const R = rvOf(root)?.rv;
   const looks = [...root.querySelectorAll<HTMLButtonElement>("#look [data-l]")].map((b) => ({ key: b.dataset.l ?? "", name: b.textContent?.trim() ?? "" }));
   const locked: Record<string, boolean> = {};
   root.querySelectorAll<HTMLElement>("#dock .tool[data-tool]").forEach((b) => { locked[b.dataset.tool!] = b.dataset.locked === "true"; });
@@ -48,6 +56,7 @@ function read(root: HTMLElement): EditorState {
     title: txt(root, "#tbrename") || "Your Reel",
     saved: !saved || /saved/i.test(saved) ? "Saved" : saved,
     playing: !!studioOf(root)?.playing,
+    loading: !!(studioOf(root) as { pvLoading?: boolean } | undefined)?.pvLoading,
     looks,
     look: root.querySelector('#look [aria-pressed="true"]')?.textContent?.trim() || "Original",
     picked: root.classList.contains("shotpick"),
@@ -57,6 +66,8 @@ function read(root: HTMLElement): EditorState {
     sheet: shotsheet && !shotsheet.hidden ? "shot" : ctpop && !ctpop.hidden ? "tool" : "",
     canUndo: !root.querySelector<HTMLButtonElement>("#undo")?.disabled,
     canRedo: !root.querySelector<HTMLButtonElement>("#redo")?.disabled,
+    asking: root.dataset.asking === "1",
+    rv: { seen: !!R?.seen, two: !!R?.two, on: R?.on === "mine" ? "mine" : "ai", editing: !!R?.editing },
   };
 }
 
@@ -70,7 +81,7 @@ export function useEditorState(root: HTMLElement): EditorState {
   };
   const subscribe = (cb: () => void) => {
     const mo = new MutationObserver(cb);
-    mo.observe(root, { attributes: true, attributeFilter: ["class", "data-tool"] });
+    mo.observe(root, { attributes: true, attributeFilter: ["class", "data-tool", "data-asking"] });
     const t = setInterval(cb, 250);
     return () => { mo.disconnect(); clearInterval(t); };
   };
@@ -94,7 +105,9 @@ export function Live({ root, sel, add = "", className }: { root: HTMLElement; se
     window.dispatchEvent(new Event("resize"));   // the timeline and the picture redraw for their new size
     return () => {
       el.classList.remove(...extra);
-      if (home?.isConnected) home.insertBefore(el, after && after.parentNode === home ? after : null);
+      // put back only while it is still here: another screen may have taken it since (Leave: the Beat Sync clips screen
+      // took the clips, then the editor closing put them back under the old flow, 2026-12-12)
+      if (box.contains(el) && home?.isConnected) home.insertBefore(el, after && after.parentNode === home ? after : null);
       window.dispatchEvent(new Event("resize"));
     };
   }, [root, sel, add]);

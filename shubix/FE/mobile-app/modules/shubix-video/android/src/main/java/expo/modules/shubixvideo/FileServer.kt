@@ -182,12 +182,14 @@ class FileServer(private val context: Context, private val roots: List<File>, pr
         val fps = url.getQueryParameter("fps")?.toFloatOrNull() ?: 30f; val rate = url.getQueryParameter("b")?.toIntOrNull() ?: 6_000_000
         // a key frame every `gop` seconds: 0.5 for an edit copy, 0.25 for the editor's small preview copy (not `k`: the key)
         val gop = (url.getQueryParameter("gop")?.toFloatOrNull() ?: 0.5f).coerceIn(0.1f, 2f)
+        // a moment of it only (Several Reels): from `a` to `z` seconds
+        val clipA = url.getQueryParameter("a")?.toDoubleOrNull() ?: -1.0; val clipZ = url.getQueryParameter("z")?.toDoubleOrNull() ?: -1.0
         if (!f.isFile || !inside(f) || w !in 2..3840 || h !in 2..3840) return@use reply(out, 404, "Not Found", emptyMap(), null)
         // the same clip at the same size is made once
-        val to = File(outDir.apply { mkdirs() }, "copy-${(f.path + f.length() + f.lastModified() + w + h + fps + rate + (if (gop == 0.5f) "" else "g$gop")).hashCode().toUInt()}.mp4")
+        val to = File(outDir.apply { mkdirs() }, "copy-${(f.path + f.length() + f.lastModified() + w + h + fps + rate + (if (gop == 0.5f) "" else "g$gop") + (if (clipZ > clipA && clipA >= 0) "c$clipA-$clipZ" else "")).hashCode().toUInt()}.mp4")
         copies.acquire()   // the phone's hardware encoder: one copy at a time; the others wait for their turn
         try {
-          if (!to.isFile || to.length() == 0L) makeEditCopy(context, f, to, w, h, fps, rate, gop)
+          if (!to.isFile || to.length() == 0L) makeEditCopy(context, f, to, w, h, fps, rate, gop, clipA, clipZ)
           reply(out, 200, "OK", mapOf("Content-Type" to "application/json"), "{\"path\":${org.json.JSONObject.quote(to.absolutePath)}}".toByteArray())
         } catch (e: Exception) { reply(out, 422, "Unreadable", mapOf("Content-Type" to "text/plain"), (e.message ?: "no copy").toByteArray()) }
         finally { copies.release() }
@@ -203,6 +205,16 @@ class FileServer(private val context: Context, private val roots: List<File>, pr
           reply(out, 200, "OK", mapOf("Content-Type" to "application/json"), "{\"path\":${org.json.JSONObject.quote(to.absolutePath)}}".toByteArray())
         } catch (e: Throwable) { reply(out, 422, "Unreadable", mapOf("Content-Type" to "text/plain"), (e.message ?: "no photo").toByteArray()) }
         finally { copies.release() }
+      }
+      // a part of a video's voice as the transcriber's WAV (Several Reels: a long video heard part by part)
+      url.path == "/voice16" && method == "GET" -> {
+        val f = File(url.getQueryParameter("p") ?: "")
+        val a = url.getQueryParameter("a")?.toDoubleOrNull() ?: 0.0; val z = url.getQueryParameter("z")?.toDoubleOrNull() ?: (a + 170.0)
+        if (!f.isFile || !inside(f) || z <= a || z - a > 200) return@use reply(out, 404, "Not Found", emptyMap(), null)
+        if (!decoders.tryAcquire(30, TimeUnit.SECONDS)) return@use reply(out, 503, "Busy", emptyMap(), null)
+        try { reply(out, 200, "OK", mapOf("Content-Type" to "audio/wav"), readVoice16(f, a, z)) }
+        catch (e: Exception) { reply(out, 422, "Unreadable", emptyMap(), null) }
+        finally { decoders.release() }
       }
       url.path == "/sound" && method == "GET" -> {
         val f = File(url.getQueryParameter("p") ?: "")

@@ -38,13 +38,30 @@ export interface StudioSnapshot {
   /** Making your Reel: from Make until the Reel opens (flow.ts data-fhold); each step's state (the studio-task events),
    * the line on what Shubix AI uses (data-fcredit), and the popup's own buttons (tasks.ts: Stop, Discard Reel, Retry…) */
   making: { on: boolean; tasks: Record<string, TaskState>; credit: string; left: string; acts: { label: string; off: boolean }[] };
+  /** Make was pressed while Shubix still reads the clips or makes its first cut (flow.ts wantGen / checking: #fgen
+   * aria-busy): it goes on by itself, so the button says so (it looked ignored, QA 2026-12-14) */
+  waiting: boolean;
   /** Shubix AI: on for this account, what a Reel costs, the balance (null: not known yet) */
   ai: { on: boolean; cost: number; chat: number; balance: number | null };
+  /** a Beat (or Photo) Reel, or Match a Reel's Style (/create/copy) */
+  kind: "beat" | "copy" | "talk";
+  /** a Talking Reel: the studio's flow has started (it names the kind "talk"; the page's first paint says "talking"), and the
+   * video from Vlog / Talking video is still being handed over (flow.ts .fhandoff) */
+  talk: { started: boolean; handoff: boolean };
+  /** Match a Reel's Style: the Reel to match, as the studio read it (engine.ts __studio.copy); its song taken from it
+   * (flow.ts) or the creator's own (.pickown) */
+  copy: CopyState;
+}
+export type CopyMatch = { total: number; rhythm: number; transitions: number; moves: number; look: number | null };
+export interface CopyState {
+  reading: boolean; failed: boolean; p: number; what: string; url: string; name: string; dur: number; shots: number; bpm: number;
+  onBeat: number; sound: boolean; rows: [string, string][]; texts: { text: string; t0: number; t1: number }[] | null; stickers: number;
+  textsBusy: boolean; textsLater: boolean; words: boolean; match: CopyMatch | null; own: boolean;
 }
 
-type Studio = { aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; len: number; auto: boolean; whole: number }; part?: { drops: number[] }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
+type Studio = { copy?: { now: Omit<CopyState, "own"> }; aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; asked?: number; len: number; auto: boolean; whole: number }; part?: { drops: number[] }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
 
-const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null } };
+const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, waiting: false, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null }, kind: "beat", talk: { started: false, handoff: false }, copy: { reading: false, failed: false, p: 0, what: "", url: "", name: "", dur: 0, shots: 0, bpm: 0, onBeat: 0, sound: false, rows: [], texts: null, stickers: 0, textsBusy: false, textsLater: false, words: true, match: null, own: false } };
 
 export function createStudioStore(root: HTMLElement) {
   const $ = (id: string) => root.querySelector<HTMLElement>("#" + id);
@@ -72,14 +89,19 @@ export function createStudioStore(root: HTMLElement) {
     const name = st?.songName ?? "";
     return {
       // a Beat Reel, or the same flow with photos (the Photos tab makes it a Photo Reel: flow.ts #ftabs)
-      on: root.classList.contains("fopen") && (root.dataset.fkind === "music" || root.dataset.fkind === "photo"),
+      on: root.classList.contains("fopen") && (root.dataset.fkind === "music" || root.dataset.fkind === "photo" || root.dataset.fkind === "copy" || root.dataset.fkind === "talk" || root.dataset.fkind === "talking"),
+      kind: root.dataset.fkind === "copy" ? "copy" : root.dataset.fkind === "talk" || root.dataset.fkind === "talking" ? "talk" : "beat",
+      talk: { started: root.dataset.fkind === "talk", handoff: root.classList.contains("fhandoff") },
+      copy: root.dataset.fkind === "copy" && st?.copy ? { ...st.copy.now, own: root.classList.contains("pickown") } : EMPTY.copy,
       step: flowStep(),
       song: busy ? "reading" : name ? "ready" : "none",
       songName: name,
       bpm: text("mbpm") && String(Math.round(Number(text("mbpm"))) || text("mbpm")),   // 128, not 128.0 (as the design)
       songLength: text("mdur").replace(/\.\d+/g, ""),   // 1:12, not 1:12.00 (also "0:19 of 0:30")
       beats: text("mbeatcount"),
-      partStart: st?.section?.start ?? 0,
+      // the start asked for (Start - / +, a drag) shows at once: the part's beats are read after it, seconds on a slow
+      // phone, and Start said 0:00 all that time (QA 2026-12-14)
+      partStart: (st?.section && !st.section.auto && st.section.len < st.section.whole - 0.3 ? st.section.asked ?? st.section.start : st?.section?.start) ?? 0,
       partLen: st?.section?.len ?? 0,
       whole: st?.section?.whole ?? 0,
       drop: name ? (st?.part?.drops?.[0] ?? null) : null,
@@ -87,6 +109,7 @@ export function createStudioStore(root: HTMLElement) {
       custom: Number(root.querySelector<HTMLInputElement>("#slenc")?.value) || 45,
       auto: root.querySelector<HTMLInputElement>("#fitclips")?.checked ?? true,
       clips: summarizeClips(lines),
+      waiting: $("fgen")?.getAttribute("aria-busy") === "true",
       media: (root.querySelector<HTMLElement>('#ftabs [aria-pressed="true"]')?.dataset.ft as StudioSnapshot["media"]) || "videos",
       making: (() => {
         const on = root.dataset.fhold === "1";
@@ -117,14 +140,18 @@ export function createStudioStore(root: HTMLElement) {
     watch.observe(root, { attributes: true, attributeFilter: ["class", "data-fstep", "data-fkind", "data-fsec", "data-fhold", "data-fcredit"] });
     const clips = $("clips"); if (clips) watch.observe(clips, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     const pick = $("mpick"); if (pick) watch.observe(pick, { attributes: true, attributeFilter: ["class"] });
+    const gen = $("fgen"); if (gen) watch.observe(gen, { attributes: true, attributeFilter: ["aria-busy"] });
     for (const id of ["seq", "ftabs", "slen", "htext"]) { const el = $(id); if (el) watch.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] }); }
     const box = root.querySelector(":scope > [data-tasks]"); if (box) watch.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "hidden"], characterData: true });
-    for (const id of ["mbpm", "mdur", "mbeatcount"]) { const el = $(id); if (el) watch.observe(el, { childList: true, characterData: true, subtree: true }); }
+    for (const id of ["mbpm", "mdur", "mbeatcount", "refinfo", "fstym"]) { const el = $(id); if (el) watch.observe(el, { childList: true, characterData: true, subtree: true }); }
   };
   const onTask = (e: Event) => {
     const d = (e as CustomEvent<{ id: string; state: string; p: number | null; detail?: string }>).detail;
     if (d?.id) {
       const t = tasks[d.id] ?? { run: false, done: false, p: null, detail: "" };
+      // never back while the Reel is made: a step done stays done (Shubix AI checks the beats again while it plans, and the
+      // Making screen went from ✓ and 100% back to 75%, QA 2026-12-14); a new Make starts its steps again (held, above)
+      if (t.done && root.dataset.fhold === "1" && d.state !== "done") { soon(); return; }
       if (d.state === "start" || d.state === "progress") Object.assign(t, { run: true, done: false, p: d.p ?? t.p, detail: withoutFileNames(d.detail ?? ""), at: d.state === "start" || !t.run ? Date.now() : t.at });   // (never a file name on screen)
       else if (d.state === "done") Object.assign(t, { run: false, done: true, p: 1, detail: "" });
       else Object.assign(t, { run: false, detail: "" });

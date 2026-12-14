@@ -270,10 +270,10 @@ describe("Ads and the store links", () => {
     expect(await (await GET()).text()).toBe("google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n");
     // the phone app: AdMob ad units, checked, and /app-ads.txt from their publisher id
     const app = await import("../../src/routes/app-ads.txt/route");
-    expect(await (await app.GET()).text()).toBe("google.com, pub-5459735473283681, DIRECT, f08c47fec0942fa0\n"); // the built-in units
+    expect(await (await app.GET()).text()).toBe("google.com, pub-2674245962230934, DIRECT, f08c47fec0942fa0\n"); // the built-in units
     await expect(A.setAds({ admob: { android: "ca-app-pub-123/1" } as never })).rejects.toThrow(/AdMob/);
     await A.setAds({ admob: { android: "ca-app-pub-9876543210987654/1234567890" } as never });
-    expect((await A.getAds()).admob).toMatchObject({ android: "ca-app-pub-9876543210987654/1234567890", ios: "", rewarded: "ca-app-pub-5459735473283681/5578697445", rewardCredits: 2 });
+    expect((await A.getAds()).admob).toMatchObject({ android: "ca-app-pub-9876543210987654/1234567890", ios: "", rewarded: "ca-app-pub-2674245962230934/9903104150", rewardCredits: 2 });
     expect(await (await app.GET()).text()).toBe("google.com, pub-9876543210987654, DIRECT, f08c47fec0942fa0\n");
   });
   it("gives rewarded-ad credits only for AdMob's signed call, once per transaction, up to the daily number", async () => {

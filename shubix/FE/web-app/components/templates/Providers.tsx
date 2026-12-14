@@ -3,6 +3,7 @@
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/molecules/Toaster";
 import { ConfirmHost } from "@/components/molecules/ConfirmDialog";
+import { CreateHost } from "@/components/molecules/CreateSheet";
 import { errorMessage } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { useEffect, useState } from "react";
@@ -23,5 +24,5 @@ export function makeQueryClient() {
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(makeQueryClient);
   useEffect(() => startPwa(), []); // the installable app: service worker and install offer
-  return <QueryClientProvider client={client}>{children}<Toaster /><ConfirmHost /></QueryClientProvider>;
+  return <QueryClientProvider client={client}>{children}<Toaster /><ConfirmHost /><CreateHost /></QueryClientProvider>;
 }
