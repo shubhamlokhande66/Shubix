@@ -24,6 +24,8 @@ if (typeof location !== "undefined" && /^\/create\/(music|photo)\b/.test(locatio
 const BeatSync = lazy(() => loadBeat().then((m) => ({ default: m.BeatSync })));
 import { OpeningScreen } from "@/components/beat/OpeningScreen";
 import { Spinner } from "@/components/atoms/Spinner";
+// Story Maker in the new design (the Story Maker canvas, 2026-12-14): its own screens over the studio, which makes the video
+const StoryMaker = lazy(() => import("@/components/story/StoryMaker").then((m) => ({ default: m.StoryMaker })));
 const NewEditor = lazy(() => import("@/components/editor/NewEditor").then((m) => ({ default: m.NewEditor })));
 
 /**
@@ -54,7 +56,7 @@ function loadScript(src: string): Promise<void> {
 /** `manual`: a Manual edit's clips being put in (from=manual): the opening page with its own steps.
  * `opening`: a saved Reel is opened (?p=…): "Opening your Reel…" from the server's first paint, not a blank page while
  * the studio's code loads (Back from Pricing showed nothing for 2-3 s, 2026-11-28); the studio takes it off when it is open. */
-export function FastStudio({ kind, engine = false, opening = false, manual = false }: { kind?: "music" | "talking" | "photo" | "copy"; engine?: boolean; opening?: boolean; manual?: boolean } = {}) {
+export function FastStudio({ kind, engine = false, opening = false, manual = false, story = false }: { kind?: "music" | "talking" | "photo" | "copy"; engine?: boolean; opening?: boolean; manual?: boolean; story?: boolean } = {}) {
   const root = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [beatRoot, setBeatRoot] = useState<HTMLDivElement | null>(null);
@@ -63,7 +65,9 @@ export function FastStudio({ kind, engine = false, opening = false, manual = fal
   // shown again only if the new ones could not load (the old switch ?beat=old is gone)
   // /editor (a Reel opened from My Reels, or after Making): the new screens too, so Back / Leave from the editor goes to
   // the new Your clips / Your song, not the old flow under them (they draw only for a Beat or Photo Reel, 2026-12-12)
-  const beatMount = beatPage || (!kind && !engine);
+  const beatMount = beatPage || (!kind && !engine && !story);
+  const [storyRoot, setStoryRoot] = useState<HTMLDivElement | null>(null);
+  useEffect(() => { if (story && root.current) setStoryRoot(root.current); }, [story]);
   useEffect(() => {
     if (!beatMount) return;
     const el = root.current;
@@ -207,6 +211,8 @@ export function FastStudio({ kind, engine = false, opening = false, manual = fal
       {failed && <ErrorBanner title={text("studio.failed")} message={failed} onRetry={() => location.reload()} />}
       {beatRoot && <Suspense fallback={null}><BeatSync root={beatRoot} /></Suspense>}
       {edRoot && <Suspense fallback={null}><NewEditor root={edRoot} /></Suspense>}
+      {storyRoot && <Suspense fallback={<div className="fixed inset-0 z-[70] grid place-items-center bg-background" aria-busy="true"><Spinner size="lg" /></div>}><StoryMaker root={storyRoot} /></Suspense>}
+      {story && !storyRoot && <div className="fixed inset-0 z-[70] grid place-items-center bg-background" aria-busy="true"><Spinner size="lg" /></div>}
       {!engine && <OpeningScreen rootRef={root} initial={opening} manual={manual} />}
       {/* the Beat Reel screens' code on its way (the old flow is hidden meanwhile): the app's loader, not a blank page */}
       {beatPage && !beatRoot && <div className="fixed inset-0 z-[70] grid place-items-center bg-background" aria-busy="true"><Spinner size="lg" /></div>}

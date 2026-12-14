@@ -354,7 +354,8 @@ export function initAuto(root: HTMLElement): () => void {
   $("aotext").addEventListener("input", ready, sig);
   $("aomfile").addEventListener("change", (e) => { const f = (e.target as HTMLInputElement).files?.[0]; (e.target as HTMLInputElement).value = ""; if (!f) return; songFile = f; $("aosong").textContent = f.name; }, sig);
   $("aogo").addEventListener("click", () => void run(), sig);
-  $("storykind").addEventListener("click", () => pickMode("story"), sig);
-  if (location.pathname === "/create/story") setTimeout(() => pickMode("story"), 0); // Story Maker's own address
+  // Story Maker has its own page in the new design (components/story/StoryMaker.tsx, 2026-12-14)
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- plain DOM code: Story Maker is a full load
+  $("storykind").addEventListener("click", () => { location.href = "/create/story"; }, sig);
   return () => { ac.abort(); ov.remove(); if (url) URL.revokeObjectURL(url); };
 }
