@@ -677,6 +677,7 @@ export default function EditorScreen() {
   }
 
   // a Shubix song (Add music → Shubix songs): downloaded once, then the Reel's song, as one picked from the phone
+  const [shotPicks, setShotPicks] = useState<Record<string, string>>({});
   const [library, setLibrary] = useState<{ id: string; name: string; artist: string }[] | null>(null), [soundTab, setSoundTab] = useState("fx"), [photoTab, setPhotoTab] = useState("size");
   // a new song (boards Phone-7 / Desk-11): the cuts move onto its beats, or the shots keep their lengths
   const recutAsk = async () => !clips.length || (await askAction({ title: words("Cut your shots on the new beats?"), body: words("Shubix can move every cut onto the beats of the new song. Your text, photos and sounds stay."), ok: words("Cut on the new beats"), cancel: words("Keep my cuts") })) === 0;
@@ -721,6 +722,10 @@ export default function EditorScreen() {
   }
   const Seg = ({ k, items, box, attr, here }: { k: "mode" | "look" | "tstyle" | "csnd" | "bg"; items: string[][]; box: string; attr: string; here?: (v: string) => Partial<ReelProject> }) =>
     <Segmented small value={String(p?.settings?.[k] ?? items[0][0])} onChange={(v) => void choose(k, v, box, attr, here && (() => here(v)))} options={items.map(([value, label]) => ({ value, label: words(label) }))} />;
+  // the shot tools' choices, kept per shot while the editor is open (the gold one); a line of help; Apply to all shots
+  const pk = (t: string) => shotPicks[`${t}:${selected}`], setPk = (t: string, v: string) => setShotPicks((o) => ({ ...o, [`${t}:${selected}`]: v }));
+  const Hint = ({ children }: { children: string }) => <Text className="text-[12px] leading-[17px] text-muted">{words(children)}</Text>;
+  const AllShots = ({ onPress }: { onPress: () => void }) => <Pressable onPress={onPress} accessibilityRole="button" className="self-center py-1"><Text className="text-[12.5px] font-bold text-muted">{words("Apply to all shots")}</Text></Pressable>;
   const Label = ({ children }: { children: string }) => <Text className="text-[11px] font-bold uppercase tracking-[1px] text-muted">{words(children)}</Text>;
   const touch = p?.settings?.touch ?? true;
 
@@ -1172,27 +1177,48 @@ export default function EditorScreen() {
           "Matte film": { con: -0.12, sat: -0.16, sh: 0.18, vig: 0.22 },
         }; void studioPatch(values[v]);
       }} /></View>;
-      case "curve": return <Choices items={["Montage", "Hero moment", "Bullet", "Smooth", "Reset curve"]} onPick={(v) => {
-        const curves: Record<string, { a: number; b: number; c: number; d: number; e: number }> = {
-          Montage: { a: 1.8, b: 2.4, c: 1, d: 2.4, e: 1.8 }, "Hero moment": { a: 1.8, b: 1.2, c: 0.45, d: 0.7, e: 1.8 },
-          Bullet: { a: 0.45, b: 0.8, c: 2.8, d: 2.2, e: 1.4 }, Smooth: { a: 0.85, b: 0.95, c: 1, d: 1.05, e: 1.15 },
-          "Reset curve": { a: 1, b: 1, c: 1, d: 1, e: 1 },
-        }; void studioPatch({ curve: curves[v] });
-      }} />;
-      case "kf": return <View className="gap-2"><Choices items={["Add keyframe here", "Remove this keyframe", "Remove all keyframes"]} onPick={(v) => void studioPatch({ kxOp: v.startsWith("Add") ? "add" : v.startsWith("Remove this") ? "del" : "clear" })} />
-        <Text className="text-[12px] leading-[17px] text-muted">{words("Saves the shot's colour, volume, zoom, framing and mask here. Move the playhead, change Adjust, Volume, Crop or Mask, and the shot glides between the keys.")}</Text></View>;
-      case "smooth": return <Choices items={["Off", "Light", "Smooth", "Smoothest"]} onPick={(v) => void studioPatch({ smooth: ({ Off: 0, Light: 0.4, Smooth: 0.75, Smoothest: 1 } as Record<string, number>)[v] })} />;
-      case "stab": return <Choices items={["Off", "Light", "Balanced", "Strong"]} onPick={(v) => void studioPatch({ stab: ({ Off: 0, Light: 0.25, Balanced: 0.55, Strong: 0.85 } as Record<string, number>)[v] })} />;
-      case "beauty": return <Choices items={["Off", "Natural", "Soft", "Smooth"]} onPick={(v) => void studioPatch({ beauty: ({ Off: 0, Natural: 0.2, Soft: 0.45, Smooth: 0.7 } as Record<string, number>)[v] })} />;
-      case "fade": return <Choices items={["No fade", "Fade in", "Fade out", "Fade both", "Fade both, every shot"]} onPick={(v) => {
-        const values: Record<string, Record<string, number>> = { "No fade": { fin: 0, fout: 0 }, "Fade in": { fin: 0.5, fout: 0 }, "Fade out": { fin: 0, fout: 0.6 }, "Fade both": { fin: 0.5, fout: 0.6 }, "Fade both, every shot": { fin: 0.3, fout: 0.3 } };
-        void studioPatch(v.endsWith("every shot") ? { ...values[v], all: true } : values[v]);
-      }} />;
-      case "mosaic": return <Choices items={["Add mosaic region", "Remove mosaic", "Blur centre region"]} onPick={(v) => void studioPatch({ mz: v === "Remove mosaic" ? null : { x: v === "Blur centre region" ? 0.32 : 0.3, y: 0.25, w: 0.4, h: 0.25, s: 0.035 } })} />;
-      case "lens": return <Choices items={["Add magnifier", "Remove magnifier", "Zoom 1.5×", "Zoom 2×", "Zoom 3×"]} onPick={(v) => {
-        if (v === "Remove magnifier") return void studioPatch({ mg: null });
-        void studioPatch({ mg: { x: 0.5, y: 0.45, r: 0.18, z: v === "Zoom 1.5×" ? 1.5 : v === "Zoom 2×" ? 2 : v === "Zoom 3×" ? 3 : 2 } });
-      }} />;
+      // boards BS-Phone 12 (the shot tools in All tools): ready-made curves as tiles, Apply to all shots
+      case "curve": { const C: Record<string, { a: number; b: number; c: number; d: number; e: number }> = {
+          None: { a: 1, b: 1, c: 1, d: 1, e: 1 }, Montage: { a: 1.8, b: 2.4, c: 1, d: 2.4, e: 1.8 }, "Hero moment": { a: 1.8, b: 1.2, c: 0.45, d: 0.7, e: 1.8 },
+          Bullet: { a: 0.45, b: 0.8, c: 2.8, d: 2.2, e: 1.4 }, Smooth: { a: 0.85, b: 0.95, c: 1, d: 1.05, e: 1.15 } };
+        const TOP: Record<string, string> = { None: "", Montage: "⇅", "Hero moment": "◡", Bullet: "◠", Smooth: "～" }, cur = pk("curve");
+        return <View className="gap-2.5"><Hint>A speed that changes inside the shot: fast, slow at its best moment, fast again.</Hint>
+          <Tiles items={Object.keys(C).map((n) => ({ k: n, label: n, top: TOP[n], none: n === "None" }))} on={cur} onPick={(v) => { setPk("curve", v); void studioPatch({ curve: C[v] }); }} />
+          {cur && <AllShots onPress={() => void studioPatch({ curve: C[cur], all: true })} />}</View>; }
+      case "kf": return <View className="gap-2.5"><Hint>Pause where the change starts and add a keyframe; move the playhead, change the shot (Adjust, Volume, Crop, Mask) and add another. The shot glides between them.</Hint>
+        <GoldButton title="◆ Add keyframe" onPress={() => void studioPatch({ kxOp: "add" })} />
+        <View className="flex-row justify-center gap-5">
+          <Pressable onPress={() => void studioPatch({ kxOp: "del" })} accessibilityRole="button" className="py-1"><Text className="text-[12.5px] font-bold text-muted">{words("Delete ◆")}</Text></Pressable>
+          <Pressable onPress={() => void studioPatch({ kxOp: "clear" })} accessibilityRole="button" className="py-1"><Text className="text-[12.5px] font-bold text-muted">{words("Clear all")}</Text></Pressable>
+        </View></View>;
+      case "smooth": { const V: Record<string, number> = { Off: 0, Light: 0.4, Smooth: 0.75, Smoothest: 1 }, cur = pk("smooth");
+        return <View className="gap-2.5"><Hint>Makes new frames between the real ones, so a slowed shot plays smooth, not in jumps.</Hint>
+          <Segmented small value={cur ?? ""} onChange={(v) => { setPk("smooth", v); void studioPatch({ smooth: V[v] }); }} options={Object.keys(V).map((v) => ({ value: v, label: words(v) }))} />
+          {cur && <AllShots onPress={() => void studioPatch({ smooth: V[cur], all: true })} />}</View>; }
+      case "stab": { const V: Record<string, number> = { Off: 0, Light: 0.25, Balanced: 0.55, Strong: 0.85 }, cur = pk("stab");
+        return <View className="gap-2.5"><Hint>Takes the shake out of a shot filmed by hand. Stronger crops a little more.</Hint>
+          <Segmented small value={cur ?? ""} onChange={(v) => { setPk("stab", v); void studioPatch({ stab: V[v] }); }} options={Object.keys(V).map((v) => ({ value: v, label: words(v) }))} />
+          {cur && <AllShots onPress={() => void studioPatch({ stab: V[cur], all: true })} />}</View>; }
+      case "beauty": { const V: Record<string, number> = { Off: 0, Natural: 0.2, Soft: 0.45, Smooth: 0.7 }, cur = pk("beauty");
+        return <View className="gap-2.5"><Hint>Smooth skin and brighter faces, only where Shubix finds a face.</Hint>
+          <Segmented small value={cur ?? ""} onChange={(v) => { setPk("beauty", v); void studioPatch({ beauty: V[v] }); }} options={Object.keys(V).map((v) => ({ value: v, label: words(v) }))} />
+          <Slider key={`b${selected}${cur}`} label={words("Strength")} value={V[cur ?? "Natural"]} min={0} max={1} step={0.05} format={(n) => `${Math.round(n * 100)}%`} onDone={(n) => void studioPatch({ beauty: n })} />
+          {cur && <AllShots onPress={() => void studioPatch({ beauty: V[cur], all: true })} />}</View>; }
+      case "fade": { const cur = pk("fade") ?? "Both", len = Number(pk("fadelen") ?? 0.5);
+        const at = (k: string, l: number) => ({ fin: k === "Fade in" || k === "Both" ? l : 0, fout: k === "Fade out" || k === "Both" ? l : 0 });
+        return <View className="gap-2.5">
+          <Tiles items={["No fade", "Fade in", "Fade out", "Both"].map((n) => ({ k: n, label: n, top: ({ "No fade": "", "Fade in": "◢", "Fade out": "◣", Both: "◆" } as Record<string, string>)[n], none: n === "No fade" }))} on={pk("fade")} onPick={(v) => { setPk("fade", v); void studioPatch(at(v, len)); }} />
+          <Slider key={`f${selected}`} label={words("Length")} value={len} min={0.1} max={1} step={0.05} format={(n) => `${n.toFixed(2)} s`} onDone={(n) => { setPk("fadelen", String(n)); void studioPatch(at(cur, n)); }} />
+          <AllShots onPress={() => void studioPatch({ ...at(cur, len), all: true })} /></View>; }
+      case "mosaic": { const size = Number(pk("mzsize") ?? 0.4), mz = (w: number) => ({ x: 0.5 - w / 2, y: 0.25, w, h: w * 0.62, s: 0.035 });
+        return <View className="gap-2.5"><Hint>Hide a face, a number plate or a logo in small squares.</Hint>
+          <Tiles items={[{ k: "none", label: "None", none: true }, { k: "px", label: "Squares", img: shotPic, top: "▦" }]} on={pk("mosaic")} onPick={(v) => { setPk("mosaic", v); void studioPatch({ mz: v === "none" ? null : mz(size) }); }} />
+          {pk("mosaic") === "px" && <Slider key={`m${selected}`} label={words("Size")} value={size} min={0.15} max={0.9} step={0.05} format={(n) => `${Math.round(n * 100)}%`} onDone={(n) => { setPk("mzsize", String(n)); void studioPatch({ mz: mz(n) }); }} />}</View>; }
+      case "lens": { const Z: Record<string, number> = { Off: 0, "1.5×": 1.5, "2×": 2, "3×": 3 }, cur = pk("lens"), r = Number(pk("lensr") ?? 0.18);
+        const mg = (z: number, rr: number) => ({ mg: z ? { x: 0.5, y: 0.45, r: rr, z } : null });
+        return <View className="gap-2.5"><Hint>A round lens that zooms into one part of the picture.</Hint>
+          <Segmented small value={cur ?? ""} onChange={(v) => { setPk("lens", v); void studioPatch(mg(Z[v], r)); }} options={Object.keys(Z).map((v) => ({ value: v, label: words(v) }))} />
+          {cur && cur !== "Off" && <Slider key={`l${selected}`} label={words("Size")} value={r} min={0.08} max={0.35} step={0.01} format={(n) => `${Math.round(n * 100)}%`} onDone={(n) => { setPk("lensr", String(n)); void studioPatch(mg(Z[cur], n)); }} />}</View>; }
       // a mask on the shot (the website's Clip tools -> Mask): the shot shows inside the shape, black around it
       case "mask": return <View className="gap-2">{p.studio && <FineTune key={`m${selected}`} fields={MASK_FINE} patch={studioPatch} />}<Choices items={["Circle", "Rectangle", "Heart", "Star", "Split", "Filmstrip", "Invert", "Remove mask"]} onPick={(v) => {
         if (v === "Remove mask") return void studioPatch({ mk: null });
@@ -1201,11 +1227,11 @@ export default function EditorScreen() {
         void studioPatch({ mk: { s, x: 0.5, y: 0.5, w: 0.7, h: s === "film" ? 0.5 : 0.7, a: 0, f: 0.04, inv: false, c: "#000000" } });
       }} /></View>;
       // green screen on the shot (the website's Clip tools -> Chroma key): the colour goes, black shows behind
-      case "chroma": return <Choices items={["Green screen", "Blue screen", "Stronger", "Softer", "Remove chroma key"]} onPick={(v) => void (async () => {
-        if (v === "Remove chroma key") return void studioPatch({ ck: null });
-        const c = await engine.tool("shotCs").catch(() => null) as { ck?: { c: string; tol: number; bg: string } | null } | null, ck = c?.ck ?? { c: "#00FF00", tol: 0.35, bg: "#000000" };
-        void studioPatch({ ck: v === "Green screen" ? { ...ck, c: "#00FF00" } : v === "Blue screen" ? { ...ck, c: "#0000FF" } : { ...ck, tol: Math.max(0.05, Math.min(0.9, ck.tol + (v === "Stronger" ? 0.1 : -0.1))) } });
-      })()} />;
+      case "chroma": { const cur = pk("chroma"), tol = Number(pk("cktol") ?? 0.35), C: Record<string, string> = { Green: "#00FF00", Blue: "#0000FF" };
+        const ck = (k: string | undefined, t: number) => ({ ck: !k || k === "Off" ? null : { c: C[k], tol: t, bg: "#000000" } });
+        return <View className="gap-2.5"><Hint>Takes out a green or blue screen behind the person.</Hint>
+          <Tiles items={[{ k: "Off", label: "Off", none: true }, { k: "Green", label: "Green", top: "●", topStyle: { color: "#1fbf4a" } }, { k: "Blue", label: "Blue", top: "●", topStyle: { color: "#2f6cf0" } }]} on={cur} onPick={(v) => { setPk("chroma", v); void studioPatch(ck(v, tol)); }} />
+          {cur && cur !== "Off" && <Slider key={`c${selected}`} label={words("Strength")} value={tol} min={0.05} max={0.9} step={0.05} format={(n) => `${Math.round(n * 100)}%`} onDone={(n) => { setPk("cktol", String(n)); void studioPatch(ck(cur, n)); }} />}</View>; }
       // Curves and HSL (the website's Clip tools): ready-made curves, and one colour band at a time
       case "curves": return <View className="gap-2">{p.studio && <FineTune key={`c${selected}`} fields={CURVE_FINE} patch={studioPatch} />}<Choices items={["More contrast", "Faded film", "Brighter mids", "Moody", "Cross process", "Reset curves"]} onPick={(v) => void studioPatch({ cv: ({
         "More contrast": { m: [0, 0.18, 0.5, 0.82, 1] }, "Faded film": { m: [0.1, 0.3, 0.52, 0.76, 0.94] }, "Brighter mids": { m: [0, 0.32, 0.6, 0.83, 1] },
@@ -1216,10 +1242,12 @@ export default function EditorScreen() {
         "Only red in colour": { orange: [0, -1, 0], yellow: [0, -1, 0], green: [0, -1, 0], aqua: [0, -1, 0], blue: [0, -1, 0], purple: [0, -1, 0], magenta: [0, -0.6, 0] },
         "Teal & orange": { green: [0.35, -0.2, 0], aqua: [0.1, 0.3, 0], blue: [-0.15, 0.2, -0.1], orange: [0, 0.3, 0.05], yellow: [-0.2, 0.1, 0] },
       } as Record<string, unknown>)[v] ?? null })} /></View>;
-      case "border": return <Choices items={["No border", "Fine white", "Gold frame", "Soft frame"]} onPick={(v) => {
-        if (v === "No border") return void studioPatch({ fit: false, bd: 0 });
-        void studioPatch({ fit: true, bd: v === "Fine white" ? 0.035 : 0.08, bdc: v === "Gold frame" ? "#d4b07a" : v === "Soft frame" ? "#f3ede3" : "#ffffff" });
-      }} />;
+      case "border": { const B: Record<string, string> = { "Fine white": "#ffffff", "Gold frame": "#d4b07a", "Soft frame": "#f3ede3" }, cur = pk("border"), w = Number(pk("bdw") ?? 0.05);
+        const bd = (k: string | undefined, ww: number) => !k || k === "None" ? { fit: false, bd: 0 } : { fit: true, bd: ww, bdc: B[k] };
+        return <View className="gap-2.5">
+          <Tiles items={["None", ...Object.keys(B)].map((n) => ({ k: n, label: n, none: n === "None", top: n === "None" ? "" : "▢", topStyle: { color: B[n] } }))} on={cur} onPick={(v) => { setPk("border", v); void studioPatch(bd(v, w)); }} />
+          {cur && cur !== "None" && <Slider key={`d${selected}`} label={words("Width")} value={w} min={0.01} max={0.15} step={0.005} format={(n) => `${Math.round(n * 100)}%`} onDone={(n) => { setPk("bdw", String(n)); void studioPatch(bd(cur, n)); }} />}
+          {cur && <AllShots onPress={() => void studioPatch({ ...bd(cur, w), all: true })} />}</View>; }
       case "extract": return <Button full icon="music" title={words("Extract clip audio")} onPress={() => void (async () => {
         try { await engine.tool("seek", { time: now }); await engine.tool("shotExtract"); tell(words("Audio extracted"), "success"); }
         catch (e) { tell(errorMessage(e), "danger"); }
