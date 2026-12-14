@@ -298,6 +298,9 @@ function dropFiles(root: HTMLElement, files: File[]) {
 
 function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElement; s: StudioSnapshot; how: MakeHow; setHow: (h: MakeHow) => void; chat: boolean; setChat: (p: ChatPlace | null) => void }) {
   const has = s.clips.total > 0;
+  // photos are made ready (turned, made smaller) before their cards come: ~10 s for a few on a computer with nothing on
+  // screen, so they looked not taken (QA 2026-12-14)
+  const prep = !has && !!(s.making.tasks.photos?.run || s.making.tasks.clips?.run);
   const [drag, setDrag] = useState(0);
   const tab = s.media;   // (the studio's own tab: Photos makes it a Photo Reel, the same screens)
   const pickTab = (t: typeof tab) => { if (t !== tab) press(root, `#ftabs [data-ft="${t}"]`); };
@@ -342,7 +345,7 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
         {drag > 0 && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-[inherit] bg-black/55 text-[17px] font-extrabold text-accent">Drop to add {plural(drag, tab === "photos" ? "photo" : "video")}</div>}
         <Live root={root} id="clips" className={X.CLIP_CARDS} />
         <button type="button" className={X.ADDCLIP(has)} onClick={() => press(root, "#addv")}>
-          {has ? what.more : <><span className={X.ADDIC}>+</span><b className={X.ADD_B}>{what.add}</b><small className={X.ADD_SMALL}><span className="max-lg:hidden">Drag your {tab === "photos" ? "photos" : "videos"} here or browse your computer. </span>Pick them in the order they should play.</small><span className={X.TAG}>{tab === "photos" ? "✦ Shubix AI moves each photo on the beat" : "✦ Shubix AI finds the best moment in each"}</span></>}
+          {has ? what.more : prep ? <><span className={X.ADDIC + " animate-pulse"}>✦</span><b className={X.ADD_B}>{tab === "photos" ? "Preparing your photos…" : "Reading your clips…"}</b><small className={X.ADD_SMALL}>They show here in a moment.</small></> : <><span className={X.ADDIC}>+</span><b className={X.ADD_B}>{what.add}</b><small className={X.ADD_SMALL}><span className="max-lg:hidden">Drag your {tab === "photos" ? "photos" : "videos"} here or browse your computer. </span>Pick them in the order they should play.</small><span className={X.TAG}>{tab === "photos" ? "✦ Shubix AI moves each photo on the beat" : "✦ Shubix AI finds the best moment in each"}</span></>}
         </button>
       </div>
       {has && s.clips.total > 1 && <p className={X.MUTED_SM}>{s.clips.ready} of {s.clips.total} read{s.partLen > 0 ? ` · Reel of about ${Math.round(s.partLen)} s` : ""}{s.clips.bad ? ` · ${s.clips.bad} can't read` : ""}</p>}
