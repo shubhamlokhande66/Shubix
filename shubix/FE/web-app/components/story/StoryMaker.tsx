@@ -407,7 +407,12 @@ export function StoryMaker({ root }: { root: HTMLElement }) {
   );
   const readyActs = (
     <div className="grid gap-2 lg:grid-cols-3">
-      <button type="button" className={X.BTN("gold", "lg")} onClick={() => S()?.saveLast()}>Export</button>
+      <button type="button" className={X.BTN("gold", "lg")} onClick={() => {
+        // the export screen as for every Reel (Format, quality, then save): the studio's own Export, over its editor; "‹ Your story
+        // Reel" comes back here. It saved the file at once before, with no export screen (QA 2026-12-14)
+        setView(null);
+        setTimeout(() => { const b = root.querySelector<HTMLButtonElement>("#topexport"); if (b && !b.disabled) b.click(); else S()?.saveLast(); }, 120);
+      }}>Export</button>
       <button type="button" className={X.BTN("ghost", "lg")} onClick={() => setView(null)}>✎ Edit</button>
       <button type="button" className={X.BTN("ghost", "lg")} onClick={() => location.reload()}>Make another</button>
     </div>
