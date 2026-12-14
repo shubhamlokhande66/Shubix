@@ -396,6 +396,9 @@ function MakingScreen({ root, s, how, copy, talk }: { root: HTMLElement; s: Stud
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const pct = makingPercent(steps.map(([id]) => id), m.tasks, now), left = m.left || makingLeft((now - began) / 1000, pct);
   const running = steps.reduce((at, [id], i) => (m.tasks[id]?.run ? i : at), -1);
+  // between two steps nothing says it runs, the work goes on all the same: the next step spins, never a still empty circle
+  // (owner, 2026-12-14: "Cutting the pauses" stood still for 12 s after Hearing every word)
+  const next = running >= 0 ? -1 : steps.findIndex(([id]) => !m.tasks[id]?.done);
   const [tip, setTip] = useState(0);
   useEffect(() => { const t = setInterval(() => setTip((n) => (n + 1) % TIPS.length), 4500); return () => clearInterval(t); }, [TIPS.length]);
   const actBtn = (i: number) => press(root, `:scope > [data-tasks] [data-acts] button:nth-child(${i + 1})`);
@@ -433,11 +436,11 @@ function MakingScreen({ root, s, how, copy, talk }: { root: HTMLElement; s: Stud
       </div>
       <ol className={X.STAGES} aria-label="Steps">
         {steps.map(([id, words], i) => {
-          const t = m.tasks[id], ok = !!t?.done || (!t?.run && i < running), now = !!t?.run && !ok, st = ok ? "ok" : now ? "now" : "wt";
+          const t = m.tasks[id], ok = !!t?.done || (!t?.run && i < running), now = (!!t?.run || i === next) && !ok, st = ok ? "ok" : now ? "now" : "wt";
           return (
             <li key={id} className={X.STAGE(st)}>
               <span className={X.STAGE_MK(st)} aria-hidden="true">{ok ? "✓" : ""}</span>
-              {now ? <div className={X.STNOW}><b>{words}</b>{id === "ai" && how === "ai" && <small className={X.STNOW_SMALL + " " + X.GOLD}>Credits are used from here</small>}{t.detail && <small className={X.STNOW_SMALL}>{t.detail}</small>}{t.p !== null && <span className={X.STNOW_BAR}><i className={X.STNOW_FILL} style={{ width: `${Math.round((t.p ?? 0) * 100)}%` }} /></span>}</div> : <span>{words}{id === "ai" && how === "ai" && !ok && <small className={X.STNOW_SMALL + " block"}>Credits are used from here</small>}</span>}
+              {now ? <div className={X.STNOW}><b>{words}</b>{id === "ai" && how === "ai" && <small className={X.STNOW_SMALL + " " + X.GOLD}>Credits are used from here</small>}{t?.detail && <small className={X.STNOW_SMALL}>{t.detail}</small>}{t && t.p !== null && <span className={X.STNOW_BAR}><i className={X.STNOW_FILL} style={{ width: `${Math.round((t.p ?? 0) * 100)}%` }} /></span>}</div> : <span>{words}{id === "ai" && how === "ai" && !ok && <small className={X.STNOW_SMALL + " block"}>Credits are used from here</small>}</span>}
             </li>
           );
         })}
