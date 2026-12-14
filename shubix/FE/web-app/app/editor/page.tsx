@@ -14,7 +14,7 @@ export default async function EditorPage({ searchParams }: { searchParams: Promi
   const templateId = !id && typeof q.tpl === "string" ? q.tpl : "";
   const liveSession = q.session === "1";
   // Manual edit (from=manual): its loader from the first paint too, never a blank page while the clips go in
-  if (id || liveSession) return <FastStudio opening={!!id || q.from === "manual"} />;
+  if (id || liveSession) return <FastStudio opening={!!id || q.from === "manual"} manual={q.from === "manual"} />;
   if (templateId) return <PlanGate item="page:templates"><TemplateGate id={templateId}><FastStudio /></TemplateGate></PlanGate>;
   return <EditorPreview />;
 }

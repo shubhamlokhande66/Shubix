@@ -22,6 +22,8 @@ let beatChunk: Promise<typeof import("@/components/beat/BeatSync")> | null = nul
 const loadBeat = () => (beatChunk ??= import("@/components/beat/BeatSync"));
 if (typeof location !== "undefined" && /^\/create\/(music|photo)\b/.test(location.pathname)) void loadBeat().catch(() => {});
 const BeatSync = lazy(() => loadBeat().then((m) => ({ default: m.BeatSync })));
+import { OpeningScreen } from "@/components/beat/OpeningScreen";
+import { Spinner } from "@/components/atoms/Spinner";
 const NewEditor = lazy(() => import("@/components/editor/NewEditor").then((m) => ({ default: m.NewEditor })));
 
 /**
@@ -49,9 +51,10 @@ function loadScript(src: string): Promise<void> {
 /** `kind`: the Create flow's page (/create/music|talking|photo|copy) is drawn in its flow from the very first paint, so the
  * studio's home never shows before it (components/studio/flow.ts takes over once the studio has started). */
 /** `engine`: the phone app's hidden engine page (app/engine): the phone works the studio through components/studio/bridge.ts. */
-/** `opening`: a saved Reel is opened (?p=…): "Opening your Reel…" from the server's first paint, not a blank page while
+/** `manual`: a Manual edit's clips being put in (from=manual): the opening page with its own steps.
+ * `opening`: a saved Reel is opened (?p=…): "Opening your Reel…" from the server's first paint, not a blank page while
  * the studio's code loads (Back from Pricing showed nothing for 2-3 s, 2026-11-28); the studio takes it off when it is open. */
-export function FastStudio({ kind, engine = false, opening = false }: { kind?: "music" | "talking" | "photo" | "copy"; engine?: boolean; opening?: boolean } = {}) {
+export function FastStudio({ kind, engine = false, opening = false, manual = false }: { kind?: "music" | "talking" | "photo" | "copy"; engine?: boolean; opening?: boolean; manual?: boolean } = {}) {
   const root = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [beatRoot, setBeatRoot] = useState<HTMLDivElement | null>(null);
@@ -165,9 +168,9 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
           let clips = await media.takeForStudio();
           const st = (root.current as unknown as { __studio?: { manualRun?: (f: File[]) => Promise<number> } } | null)?.__studio;
           if (!clips.length || !st?.manualRun) { toast("error", text("manual.lost")); location.replace("/create/manual"); return; }
-          // the loader that is on from the first paint (opening) says what happens; off once the editor is there
-          const say = (h: string, sub: string) => { const H = root.current?.querySelector("#openh"), P = root.current?.querySelector("#openstep"); if (H) H.textContent = h; if (P) P.textContent = sub; };
-          say(text("manual.title"), text("manual.putting"));
+          // the Opening page (OpeningScreen, its Manual edit steps) follows: reading the clips, then the timeline
+          const step = (s: string) => root.current?.dispatchEvent(new CustomEvent("open-progress", { detail: { step: s } }));
+          step("clips");
           try {
             const { photoClip, photosUnread } = await import("@/components/studio/steps"), out: File[] = [], bad: File[] = [];
             for (const f of clips) { if (/^image\//.test(f.type)) { try { out.push(await photoClip(f)); } catch { bad.push(f); } } else out.push(f); }
@@ -200,6 +203,9 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
       {failed && <ErrorBanner title={text("studio.failed")} message={failed} onRetry={() => location.reload()} />}
       {beatRoot && <Suspense fallback={null}><BeatSync root={beatRoot} /></Suspense>}
       {edRoot && <Suspense fallback={null}><NewEditor root={edRoot} /></Suspense>}
+      {!engine && <OpeningScreen rootRef={root} initial={opening} manual={manual} />}
+      {/* the Beat Reel screens' code on its way (the old flow is hidden meanwhile): the app's loader, not a blank page */}
+      {beatPage && !beatRoot && <div className="fixed inset-0 z-[70] grid place-items-center bg-background" aria-busy="true"><Spinner size="lg" /></div>}
       <div ref={root} className={(kind ? "brs fopen" : "brs") + (opening ? " opening" : "") + (beatPage ? " bnew-wait" : "")} data-fstep={kind ? "intro" : undefined} data-fkind={kind} dangerouslySetInnerHTML={{ __html: STUDIO_HTML }} />
     </>
   );

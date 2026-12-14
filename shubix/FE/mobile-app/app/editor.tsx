@@ -27,6 +27,7 @@ import { STICKERS as SHAPES } from "@mobile/core/lib/stickers";
 import { SFX_REC } from "@mobile/core/lib/sfx-recorded";
 import Svg, { Path } from "react-native-svg";
 import { FirstTips } from "../components/organisms/FirstTips";
+import { OpeningScreen } from "../components/organisms/OpeningScreen";
 import { KeepAsk, ReadyPanel } from "../components/organisms/EditorParts";
 import { Choices, DOCK, LeaveAsk, SwitchRow, Tabs, Tiles, useShotPicture, MoreTools, PHONE_SHOT, ShotMenu, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
 
@@ -73,7 +74,7 @@ const CANVAS_COLS = [["#000000", "Black"], ["#FFFFFF", "White"], ["#E85D75", "Pi
  * point of a list, e.g. a curve); the shot's values are read from the studio, each slider sends its value when let go */
 /** the editor's one player: the Reel on the phone's own video engine (modules/shubix-video, Media3), the export's
  * picture, playing, paused or on a scrubbed frame. Its time moves the playhead; a playhead moved by hand moves it. */
-function ReelPlayer({ p, look, layers, now, playing, sound, onTime, onEnd, onError }: { p: ReelProject; look?: unknown; layers: { native?: unknown }[]; now: number; playing: boolean; sound: boolean; onTime: (t: number) => void; onEnd: () => void; onError: (why: string | null) => void }) {
+function ReelPlayer({ p, look, layers, now, playing, sound, onTime, onEnd, onError, onLoaded }: { onLoaded?: () => void; p: ReelProject; look?: unknown; layers: { native?: unknown }[]; now: number; playing: boolean; sound: boolean; onTime: (t: number) => void; onEnd: () => void; onError: (why: string | null) => void }) {
   const ref = useRef<PreviewRef>(null), told = useRef(now), nowRef = useRef(now); nowRef.current = now;
   // a slowed shot's smooth copy made behind (Smooth slow-mo): the Reel is loaded again with it
   const [smoothN, setSmoothN] = useState(0);
@@ -81,12 +82,13 @@ function ReelPlayer({ p, look, layers, now, playing, sound, onTime, onEnd, onErr
   const [loaded, setLoaded] = useState(false), spec = useMemo(() => previewSpec(p, layers, look), [p, layers, look, smoothN]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!spec) return;
-    const t = setTimeout(() => { const v = ref.current; if (!v) return; onError(null); told.current = nowRef.current; v.load(spec, nowRef.current).then(() => setLoaded(true)).catch((e) => onError(errorMessage(e))); }, loaded ? 250 : 0);
+    const t = setTimeout(() => { const v = ref.current; if (!v) return; onError(null); told.current = nowRef.current; v.load(spec, nowRef.current).then(() => { setLoaded(true); onLoaded?.(); }).catch((e) => onError(errorMessage(e))); }, loaded ? 250 : 0);
     return () => clearTimeout(t);
   }, [spec]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (loaded) void (playing ? ref.current?.play() : ref.current?.pause())?.catch((e) => onError(errorMessage(e))); }, [playing, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (loaded) void ref.current?.setMuted(!sound).catch(() => {}); }, [sound, loaded]);
   useEffect(() => { if (loaded && Math.abs(now - told.current) > 0.25) { told.current = now; void ref.current?.seek(now).catch(() => {}); } }, [now, loaded]);
+  useEffect(() => { if (!ShubixPreviewView || !spec) onLoaded?.(); }, [spec]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ShubixPreviewView) return null;
   return <ShubixPreviewView ref={ref} style={{ flex: 1 }} onTime={(e) => { if (e.nativeEvent.playing) { told.current = e.nativeEvent.time; onTime(e.nativeEvent.time); } }} onEnded={onEnd} onError={(e) => onError(e.nativeEvent.message)} />;
 }
@@ -200,6 +202,9 @@ export default function EditorScreen() {
   const [p, setP] = useState<ReelProject | null>(null), [selected, setSelected] = useState(0), [playing, setPlaying] = useState(false), [local, setLocal] = useState(0);
   const [mixing, setMixing] = useState(false);
   const [playError, setPlayError] = useState<string | null>(null);
+  // the Opening your Reel page (OpeningScreen) until the preview has the Reel the first time; at most 90 s (never for ever)
+  const [opened, setOpened] = useState(false), [openTry, setOpenTry] = useState(0);
+  useEffect(() => { const t = setTimeout(() => setOpened(true), 90_000); return () => clearTimeout(t); }, [openTry]);
   const [aiPlan, setAiPlan] = useState<AiPlan | null | undefined>(undefined);
   const [exporting, setExporting] = useState<ReelProject | null>(null), [sound, setSound] = useState(true), [saved, setSaved] = useState(true), [tool, setTool] = useState<{ key: string; name: string } | null>(null), [allTools, setAllTools] = useState(false), [chatBusy, setChatBusy] = useState(false), [chatStatus, setChatStatus] = useState(""), [review, setReview] = useState(false), [planLocked, setPlanLocked] = useState<string[]>([]), [draft, setDraft] = useState("");
   const [studioLayers, setStudioLayers] = useState<Array<{ index: number; id: number; t0: number; t1: number; x: number; y: number; scale: number; opacity: number; rotation: number; mask: string; blend: string; follow: string; followOffsetX: number; followOffsetY: number; maskWidth: number; maskHeight: number; maskThreshold: number; maskFeather: number; maskAngle: number; maskInverted: boolean; chromaKey: boolean; chromaColor: string; chromaTolerance: number; native?: unknown }>>([]), [studioLayerIndex, setStudioLayerIndex] = useState(0);
@@ -207,7 +212,8 @@ export default function EditorScreen() {
   const [ttsVoices, setTtsVoices] = useState<Array<{ key: string; label: string }>>([]), [ttsVoice, setTtsVoice] = useState(""), [voiceDraft, setVoiceDraft] = useState("");
   const [captionSettings, setCaptionSettings] = useState({ enabled: false, language: "", translation: "", style: "pop" });
   const undo = useRef<ReelProject[]>([]), redo = useRef<ReelProject[]>([]), keyframeClipboard = useRef<NonNullable<ProjectClip["keyframes"]>>([]);
-  useEffect(() => { void getProject(id).then((x) => { if (x) setP(x); else { tell(words("This draft is no longer on this phone."), "danger"); if (router.canGoBack()) router.back(); else router.replace("/reels"); } }); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [gone, setGone] = useState(false);
+  useEffect(() => { void getProject(id).then((x) => { if (x) setP(x); else setGone(true); }); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (tool?.key !== "voice" || !p?.studio || !engine.holds(p.id)) return;
     void engine.tool("ttsVoices").then((r) => {
@@ -1207,7 +1213,7 @@ export default function EditorScreen() {
     return null;
   }
 
-  if (!p) return <View className="flex-1 bg-background" />;
+  if (!p) return <OpeningScreen at="find" failed={gone} />;
   const aspect = ASPECT[p.settings?.aspect ?? "9:16"];
   // Undo (the button, and Undo under an Ask Shubix change): the studio's own history for a Reel it holds, else the phone's
   const redoNow = async () => {
@@ -1317,7 +1323,7 @@ export default function EditorScreen() {
       {!tool && !ready && <StudioBar title={p.rv?.open ? `${p.title} · ${words("✎ My edit")}` : p.title} onBack={leaveAsk} onExport={startExport} />}
       {/* the picture, as big as the space allows; the play row; then a tool opened (✕ / ✓) or the timeline and the tools */}
       <View style={tool || ready ? { flex: 1, minHeight: 0 } : { height: "50%" }} className="justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
-          <Preview look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} /></Preview>
+          <Preview look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} onLoaded={() => setOpened(true)} /></Preview>
       </View>
       {ready && p.rv ? <ReadyPanel two={!!p.rv.mine} on={p.rv.on} dur={total} shots={clips.length} onShow={showVersion} onExport={startExport} onEdit={() => editCopy()} onChat={() => editCopy(true)} /> : <>
       <Transport onCover={() => void saveCover()} canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
@@ -1358,6 +1364,7 @@ export default function EditorScreen() {
       )}
       <KeepAsk open={keeping} onStay={() => setKeeping(false)} onKeep={keepEdit} onThrow={throwEdit} />
       <LeaveAsk open={leaving} onStay={() => setLeaving(false)} onLeave={() => { setLeaving(false); back(); }} />
+      {!opened && <OpeningScreen at="clips" name={p.title} clips={p.clips.length} seconds={projectDuration(p.clips)} failed={!!playError} onRetry={() => { setPlayError(null); setOpenTry((n) => n + 1); setP((o) => (o ? { ...o } : o)); }} />}
     </View>
   );
 }

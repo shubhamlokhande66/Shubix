@@ -1204,17 +1204,16 @@
 
 /* a saved Reel opening: a loader where the editor will be (never a blank page); if it cannot open, why and the way back */
 .brs .openload{display:none}
-.brs.opening .openload,.brs.openfail .openload{display:grid;justify-items:center;align-content:center;gap:10px;min-height:60vh;padding:40px 20px;text-align:center}
+/* a saved Reel opening, or not opened: the Opening your Reel page (components/beat/OpeningScreen.tsx) over all; the
+ * studio's own popup (reading the clips) is on that page, not over it */
+.brs.opening > [data-tasks]{display:none!important}
 .brs .openload b{font:600 19px var(--display,var(--body));color:var(--ink)}
 .brs .openload small{font-size:13.5px;color:var(--muted);max-width:420px}
 .brs .openload #openback{display:none;margin-top:6px}
-.brs.openfail .openspin{display:none}
 /* back from Pricing: the whole screen says the Reel is coming back until Make Reel's popup opens (2-3 s of a page that
    looked done and could be clicked, 2026-11-28) */
 .brs.askwait .openload{display:grid;justify-items:center;align-content:center;gap:10px;position:fixed;inset:0;z-index:80;min-height:0;padding:40px 20px;text-align:center;
   background:color-mix(in srgb,var(--paper,var(--bg,#fff)) 88%,transparent);backdrop-filter:blur(6px)}
-.brs.openfail .openload #openback{display:inline-flex}
-.brs.openfail .openload small{color:var(--ink)}
 
 /* the shot's Transition / Effect / Speed in the computer's left panel (views.ts placeSheet: .docked) */
 
@@ -1971,24 +1970,15 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 .brs .ptabs button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 13%,var(--surface));border-color:color-mix(in srgb,var(--accent) 32%,var(--line));color:var(--accent-hover)}
 .brs .panel.on{animation:studio-panel-in .22s ease-out both}
 .brs .feditbar #fedit{min-height:50px;border-radius:14px;font-size:14.5px;box-shadow:0 14px 28px -18px var(--brand-glow),0 1px 0 rgba(255,255,255,.12) inset}
-.brs.openfail .openload{width:min(calc(100% - 32px),560px);min-height:unset;margin:clamp(28px,7vh,72px) auto;padding:clamp(26px,5vw,44px);border:1px solid color-mix(in srgb,var(--accent) 24%,var(--line));border-radius:26px;
-  background:linear-gradient(145deg,color-mix(in srgb,var(--surface) 96%,var(--accent)),var(--surface));box-shadow:0 30px 80px -48px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.65) inset;animation:studio-panel-in .32s ease-out both}
-.brs.openfail .openload::before{content:"♫";display:grid;place-items:center;width:54px;height:54px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:18px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent);font:600 24px var(--display);box-shadow:0 10px 28px -20px var(--brand-glow)}
-.brs.openfail .openload b{font-size:21px;letter-spacing:-.025em}
-.brs.openfail .openload small{line-height:1.65}
-.brs.openfail .openload #openback{min-height:44px;margin-top:8px;padding:0 18px;border:0;border-radius:12px;background:var(--gold-gradient);color:var(--on-accent);font-weight:700;box-shadow:0 12px 26px -16px var(--brand-glow);transition:transform .18s ease,filter .18s ease}
-.brs.openfail .openload #openback:hover{transform:translateY(-1px);filter:brightness(1.06)}
 @keyframes studio-panel-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media (max-width:599px){
   .brs .wrap{padding-left:12px;padding-right:12px;gap:12px}
   .brs .stage{padding:10px;border-radius:19px}
   .brs .step{padding:14px;border-radius:17px}
-  .brs.openfail .openload{width:calc(100% - 24px);margin:24px auto;padding:26px 20px;border-radius:22px}
-  .brs .openfail .openload b{font-size:19px}
 }
 @media (prefers-reduced-motion:reduce){
-  .brs .panel.on,.brs.openfail .openload{animation:none}
-  .brs .step:not(.locked):hover,.brs.openfail .openload #openback:hover{transform:none}
+  .brs .panel.on{animation:none}
+  .brs .step:not(.locked):hover{transform:none}
 }
 
 /* ==================== Modern Reactor UI Design System for FastStudio ==================== */

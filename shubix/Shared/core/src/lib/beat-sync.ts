@@ -155,6 +155,15 @@ export const MAKING_TIPS = [
   ["Post with the song as its own sound.", "Export \"Without the song\", then add the song in Instagram."],
   ["Want a shorter Reel?", "On Your song, switch Auto off and pick 15 s or 30 s."],
 ] as const;
+/** Opening a saved Reel from My Reels (boards BS-Phone 10 / BS-Desk 17): a page as Crafting your Reel, not a popup */
+export const OPEN_STEPS = [["find", "Finding your clips on this device"], ["song", "Reading your song"], ["clips", "Getting your clips ready"], ["edit", "Putting your edit back"]] as const;
+/** a Manual edit Reel being put on the timeline */
+export const OPEN_STEPS_MANUAL = [["clips", "Reading your clips"], ["edit", "Putting them on the timeline"]] as const;
+export const OPEN_TIPS = [
+  ["Your edit is safe.", "It opens exactly as you left it: shots, texts, music."],
+  ["Big clips open faster next time.", "Shubix keeps their smooth copies on this device."],
+  ["Change it in your words.", "In the editor, chat with Shubix AI: \"make it faster\"."],
+] as const;
 /** how far the whole Reel is, 0 to 100: each step counts the same, the one running by its own share. A step before the
  * one running is behind us, even when it was not needed (a song read before has no "done"); a running step that cannot
  * say how far it is (Checking every beat, Shubix AI) creeps on with its time (`at`, when it started; `now`), else counts

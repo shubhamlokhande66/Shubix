@@ -9632,7 +9632,7 @@ function manualEdit(){
 }
 async function manualRun(clipFiles){
   manual = true; story = null; setKind('music');
-  addVideos(clipFiles); await addQueue;
+  addVideos(clipFiles); await addQueue; root.dispatchEvent(new CustomEvent('open-progress', { detail: { step: 'edit' } }));
   const total = Math.min(MANUAL_MAX, sources.reduce((a, s) => a + (s.removed ? 0 : s.dur || 0), 0));
   if(!(total > 0.1)){ manual = false; throw new Error('These clips could not be read. Try other clips.'); }
   au = { ...au, clip: 'all', mvol: 1 }; auUI();
@@ -9965,11 +9965,13 @@ const press = (seg, attr, val) => { const b = $(seg).querySelector(`[data-${attr
 async function openProject(id){
   // "Opening your Reel…" over the page until the edit is back (flow.ts shows it from the first paint); its line follows say()
   restoring = true; root.classList.add('opening'); const say = t => { $('psaved').textContent = t; $('openstep').textContent = t.replace(/…$/, ''); };
-  let expectedClips = 0, savedMade = true;
+  // the Opening your Reel page (components/beat/OpeningScreen.tsx) follows these: the step, the Reel's name, clips, length
+  const prog = (step, more) => root.dispatchEvent(new CustomEvent('open-progress', { detail: { step, ...more } }));
+  let expectedClips = 0, savedMade = true, backOut = false;
   try{
-    const p = await idb('meta', 'readonly', s => s.get(id)); if(!p){ say('That Reel is no longer on this phone.'); return; }
+    const p = await idb('meta', 'readonly', s => s.get(id)); if(!p){ say('That Reel is no longer on this phone.'); root.classList.add('openfail'); return; }
     const st = p.state; expectedClips = (st.clips || []).length; savedMade = st.made !== false; const getF = async (fp, name) => { const b = fp ? await idb('files', 'readonly', s => s.get('f:' + fp)) : null; return b ? new File([b], name || b.name || 'file', { type: b.type, lastModified: +fp.split('|').pop() || Date.now() }) : null; };
-    say('Opening "' + p.name + '"…'); proj = { id: p.id, created: p.created, made: savedMade && !!(st.edit && st.edit.length) };
+    say('Opening "' + p.name + '"…'); prog('find', { name: p.name || '', n: expectedClips, dur: p.dur || 0 }); proj = { id: p.id, created: p.created, made: savedMade && !!(st.edit && st.edit.length) };
     reelTitle = (st.settings && st.settings.title) || p.name || '';
     const S = st.settings || {};
     keepSaved = st.kind !== 'talk' && !!(st.edit && st.edit.length);   // no plan / rebuild while it opens: its own edit comes back
@@ -9997,10 +9999,22 @@ async function openProject(id){
       [...$('slen').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === (!sec.len ? '0' : [15,30,60].includes(sec.len) ? String(sec.len) : 'c'))));
       if(sec.len && ![15,30,60].includes(sec.len)){ $('slenc').value = sec.len; $('slencw').hidden = false; } $('sauto').hidden = !sec.len; $('lenhint').hidden = !sec.len; $('mwave').classList.toggle('drag', !!sec.len); }
     aiRestoreSaved(st.ai, savedMade && !!(st.edit && st.edit.length));
-    const clips = []; for(const c of st.clips || []){ const f = await getF(c.fp, c.name); if(f) clips.push(f); }
+    const slots = []; for(const [i, c] of (st.clips || []).entries()){ prog('find', { i: i + 1, n: expectedClips }); slots.push(await getF(c.fp, c.name)); }
+    // clips no longer on this phone: the page asks (Add them again: they go back in their places; Open without them;
+    // Back to My Reels). With no page to ask (the phone app's engine): opened without them
+    const gone = slots.filter(f => !f).length;
+    if(gone && slots.length > gone){
+      const ans = await new Promise(res => { const ev = new CustomEvent('open-ask', { cancelable: true, detail: { n: gone, res } }); root.dispatchEvent(ev); if(!ev.defaultPrevented) res(null); });
+      if(ans === 'back'){ backOut = leavingOk = true; location.assign('/reels'); return; }
+      if(Array.isArray(ans)){ let k = 0; slots.forEach((f, i) => { if(!f && k < ans.length) slots[i] = ans[k++]; }); }
+    }
+    const clips = slots.filter(Boolean);
+    prog('song');
     const sf = st.song ? await getF(st.song.fp, st.song.name) : null;
     if(sf){ let cs = null; try{ cs = await idb('songs', 'readonly', s => s.get(st.song.fp)); }catch(e){} await loadMusic(sf, cs && cs.r ? { r: cs.r, aiDone: cs.aiDone, parts: cs.v === songAnaVer() ? cs.parts : null } : null); }
+    prog('clips');
     if(clips.length){ addVideos(clips, true); await addQueue; }
+    prog('edit');
     if(st.kind !== 'talk' && st.edit && st.edit.length && clips.length === (st.clips || []).length && restoreEdit(st.edit)){ keepSaved = true;
       // the editor opens on it, as after making a Reel (the step, Play / Change Reel / Export)
       $('s3').classList.remove('locked'); $('s3').classList.add('done'); $('s3st').textContent = edit.length + ' shots · ' + fmt(buf ? buf.duration : 0);
@@ -10019,7 +10033,8 @@ async function openProject(id){
   // (decided = made: a draft never made asks again on Make Reel, Free edit or Shubix AI)
   finally{ if(keepSaved && edit.length && savedMade) aiDoneSig = inputSig(); lastSig = JSON.stringify(stateOf()); restoring = false; root.classList.remove('opening');
     // nothing to show (gone, or its files are not on this phone): say so, not a blank page
-    if(!edit.length && !sources.length && expectedClips){ root.classList.add('openfail'); $('openh').textContent = 'This Reel could not be opened'; }
+    if(backOut){ /* on its way to My Reels */ }
+    else if(!edit.length && !sources.length && expectedClips){ root.classList.add('openfail'); $('openh').textContent = 'This Reel could not be opened'; }
     // a Reel left in the Create steps (a song, no clips yet; or its clips, never made: Pricing was opened from Make Reel to buy
     // credits): not an empty editor, but its steps again, where it was left. Make Reel there asks Shubix AI or the Free edit
     // again, with the credits now on the account (a draft opened from Home or My Reels is /editor?p=…)
