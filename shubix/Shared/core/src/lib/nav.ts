@@ -19,7 +19,7 @@ export const GROUPS: NavGroup[] = [
       // one entry for talking videos: up to 3 minutes -> one Reel at once; longer -> its best moments (ClipsFinder)
       { href: "/create/vlog", label: "Vlog / Talking video", tk: "nav.vlog", icon: "mic" },
       { href: "/create/photo", label: "Photo Reel", tk: "nav.photo", icon: "image", fullLoad: true },
-      // Story Maker (components/studio/auto.ts; on its plan, page:story): on the website only, the app has none yet
+      // Story Maker (the app's app/create/story.tsx, the website's components/story/StoryMaker.tsx; on its plan, page:story)
       { href: "/create/story", label: "Story Maker", tk: "nav.story", icon: "book", fullLoad: true },
       { href: "/create/copy", label: "Match a Reel's Style", tk: "nav.copy", icon: "copy", fullLoad: true },
       { href: "/reels", label: "My Reels", tk: "nav.reels", icon: "reels" },

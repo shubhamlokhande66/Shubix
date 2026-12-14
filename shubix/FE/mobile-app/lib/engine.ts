@@ -11,7 +11,7 @@ import { API_URL } from "./session";
 import { fitShot } from "./shotFit";
 import { fetch as nativeFetch } from "expo/fetch";
 import { File } from "expo-file-system";
-import { createNativeEngine } from "./nativeEngine";
+import { createNativeEngine, pcmOf } from "./nativeEngine";
 
 /** The phone's own engine makes its Reels: the brain in the app's own JS (lib/nativeEngine.ts, engine/brain), with the
  * phone's code doing the heavy work through the app's little server (modules/shubix-video FileServer.kt). It does not
@@ -125,6 +125,8 @@ export const engine = {
     call<{ duration: number; shots: number; parts: number; retakes: number; mute: number; captions: boolean; done?: TalkDone | null; caps?: CapLine[] }>("talk", o),
   /** the caption lines as the phone's renderer draws them (kept in the Reel as settings.caps) */
   caps: () => call<CapLine[]>("caps").catch(() => [] as CapLine[]),
+  /** Story Maker: the scenes laid on the narration (loaded as the song), the story's words as captions */
+  story: (o: { scenes: { a: number; b: number; text: string }[]; words: { text: string; start: number; end: number }[]; dur: number; per: number; captions: boolean }) => call<EngineReel>("story", o),
   /** a Talking Reel's sound (its voice and the song under it) as a WAV file on the phone; null: not a Talking Reel */
   talkMix: (name: string) => call<{ path: string | null }>("talkMix", { name }).then((r) => r.path),
   /** once the Reel is made: its shots (`id`: the phone's draft, which the studio now holds) */
@@ -331,7 +333,7 @@ const PART_SECONDS = 170;
 class MomentError extends Error { constructor(msg: string, public status = 0) { super(msg); } }
 export const momentStatus = (e: unknown) => (e instanceof MomentError ? e.status : 0);
 const heard = new Map<string, Word[]>();   // a video's words per language: a new length or number does not read it again
-async function serverCall(path: string, init: { method: string; headers: Record<string, string>; body: unknown }, signal?: AbortSignal) {
+export async function serverCall(path: string, init: { method: string; headers: Record<string, string>; body: unknown }, signal?: AbortSignal) {
   if (!files) throw new MomentError("Making Reels needs the Shubix app (not Expo Go).");
   const token = await tokenStore.get();
   for (let n = 1; ; n++) {
@@ -391,4 +393,13 @@ export async function cutMoment(uri: string, m: { start: number; end: number }) 
     const p = (await res.json() as { path: string }).path;
     return { uri: p.startsWith("file://") ? p : `file://${p}`, w, h, seconds: m.end - m.start };
   } finally { keepAwake(false); }
+}
+
+/** a file's sound, one channel (Story Maker's song under the narration), read by the phone */
+export async function readMono(uri: string) {
+  if (!files) throw new Error("Making Reels needs the Shubix app (not Expo Go).");
+  const res = await nativeFetch(`http://127.0.0.1:${files.port}/sound?k=${files.key}&p=${encodeURIComponent(pathOf(uri))}&mono=1`) as unknown as Response;
+  if (!res.ok) throw new Error("This song has no sound we can read. Try an MP3, M4A or WAV.");
+  const p = pcmOf(await res.arrayBuffer());
+  return { mono: p.mono, sr: p.sampleRate };
 }

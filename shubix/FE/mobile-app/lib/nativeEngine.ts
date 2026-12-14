@@ -717,7 +717,7 @@ export function createNativeEngine(io: NativeIo) {
       if (host.ES.aiDown) throw new Error("Our team is working on it. Please try again in a little while. No credits were used.");
       return { went: went && stops === g };
     },
-    newReel: () => { host.brain.newReel?.(); host.ES.regenOk = true; host.ES.chatUsed = 0; host.ES.reelId = ""; host.ES.aiReel = ""; host.ES.gateNo = ""; host.ES.director = null; return { ok: true }; },
+    newReel: () => { host.brain.newReel?.(); host.ES.story = null; host.ES.regenOk = true; host.ES.chatUsed = 0; host.ES.reelId = ""; host.ES.aiReel = ""; host.ES.gateNo = ""; host.ES.director = null; return { ok: true }; },
     keptOldReel: () => ({ ok: true }),
     // the plan shot by shot, as the website's Shubix AI report (planData): the clip and what is in it, its transition,
     // effect, speed and keyframes (it was sent with no lines, so Ask Shubix showed only the story)
@@ -798,6 +798,16 @@ export function createNativeEngine(io: NativeIo) {
     captions: (a) => host.setCaptions(!!a.enabled, a.language === undefined ? undefined : String(a.language), a.translation === undefined ? undefined : String(a.translation)),
     // the creator's own style: one style for every line (Shubix AI's design off, as the website's style buttons)
     captionStyle: (a) => { host.ES.textStyle = String(a.style || "pop"); host.ES.capAi = false; return { style: host.ES.textStyle }; },
+    /** Story Maker: the narration is the Reel's sound (loaded as its song), the pictures its clips; the scenes lay them
+     * on it (brain reel.ts storyEdit) and the story's own words are its captions, timed as they are spoken */
+    story: (a) => {
+      const ES = host.ES, scenes = (a.scenes as { a: number; b: number; text: string }[]) ?? [];
+      ES.story = { scenes, dur: Number(a.dur) || 0, per: Number(a.per) || 0, cards: false };
+      ES.capsOn = a.captions !== false;
+      if (ES.capsOn) { ES.capAll = { from: 0, words: (a.words as unknown[]) ?? [] }; host.brain.shiftCaptions(); }
+      host.makeReel();
+      return { work: work(), state: state() };
+    },
     /** the caption lines as the phone's renderer draws them (settings.caps of the Reel) */
     caps: () => host.brain.capsOut(),
     template: (a) => { host.ES.pos = Math.max(0, Number(a.time) || 0); return { ok: host.addTemplate(String(a.key), undefined, host.ES.pos, undefined, false) > 0, state: state() }; },
