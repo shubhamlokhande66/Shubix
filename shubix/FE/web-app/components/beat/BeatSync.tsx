@@ -303,8 +303,9 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat }: { root: HTMLElemen
   const pickTab = (t: typeof tab) => { if (t !== tab) press(root, `#ftabs [data-ft="${t}"]`); };
   const what = tab === "photos" ? { add: "Add your photos", more: "+ Add more" } : tab === "mix" ? { add: "Add your videos and photos", more: "+ Add more" } : { add: "Add your videos", more: "+ Add more" };
   const cost = s.ai.cost, balance = s.ai.balance ?? 0;
-  const make = <button type="button" className={X.BTN(has ? "gold" : "off", "lg")} disabled={!has} onClick={() => { root.dataset.how = how; press(root, "#fgen"); }}>{has ? makeButton(how) : "Make my Reel"}</button>;
-  const under = <p className={X.UNDER}>{!has ? "Add your clips first" : how === "ai" && !cost ? "In your plan · a failed Reel costs nothing" : makeLine(how, cost, balance)}</p>;
+  const wait = has && s.waiting;
+  const make = <button type="button" className={X.BTN(has ? "gold" : "off", "lg")} disabled={!has || wait} aria-busy={wait} onClick={() => { root.dataset.how = how; press(root, "#fgen"); }}>{wait ? "✦ Getting your Reel ready…" : has ? makeButton(how) : "Make my Reel"}</button>;
+  const under = <p className={X.UNDER}>{!has ? "Add your clips first" : wait ? "Shubix is finishing your clips. Your Reel starts by itself." : how === "ai" && !cost ? "In your plan · a failed Reel costs nothing" : makeLine(how, cost, balance)}</p>;
   const ai = has
     ? <AiStrip title={s.clips.reading ? "Shubix AI is reading your clips" : "Shubix AI read your clips"} sub={s.clips.reading ? `Best moments found in ${s.clips.ready} of ${s.clips.total}` : `Best moments found in ${s.clips.ready === s.clips.total ? "all " : `${s.clips.ready} of `}${plural(s.clips.total, "clip")}`} chat={() => setChat("clips")} />
     : <AiStrip title="Shubix AI reads every clip" sub="It finds the best moments as soon as you add them. 5 or more clips works well." />;

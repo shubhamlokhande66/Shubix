@@ -38,13 +38,16 @@ export interface StudioSnapshot {
   /** Making your Reel: from Make until the Reel opens (flow.ts data-fhold); each step's state (the studio-task events),
    * the line on what Shubix AI uses (data-fcredit), and the popup's own buttons (tasks.ts: Stop, Discard Reel, Retry…) */
   making: { on: boolean; tasks: Record<string, TaskState>; credit: string; left: string; acts: { label: string; off: boolean }[] };
+  /** Make was pressed while Shubix still reads the clips or makes its first cut (flow.ts wantGen / checking: #fgen
+   * aria-busy): it goes on by itself, so the button says so (it looked ignored, QA 2026-12-14) */
+  waiting: boolean;
   /** Shubix AI: on for this account, what a Reel costs, the balance (null: not known yet) */
   ai: { on: boolean; cost: number; chat: number; balance: number | null };
 }
 
 type Studio = { aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; len: number; auto: boolean; whole: number }; part?: { drops: number[] }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
 
-const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null } };
+const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, waiting: false, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null } };
 
 export function createStudioStore(root: HTMLElement) {
   const $ = (id: string) => root.querySelector<HTMLElement>("#" + id);
@@ -87,6 +90,7 @@ export function createStudioStore(root: HTMLElement) {
       custom: Number(root.querySelector<HTMLInputElement>("#slenc")?.value) || 45,
       auto: root.querySelector<HTMLInputElement>("#fitclips")?.checked ?? true,
       clips: summarizeClips(lines),
+      waiting: $("fgen")?.getAttribute("aria-busy") === "true",
       media: (root.querySelector<HTMLElement>('#ftabs [aria-pressed="true"]')?.dataset.ft as StudioSnapshot["media"]) || "videos",
       making: (() => {
         const on = root.dataset.fhold === "1";
@@ -117,6 +121,7 @@ export function createStudioStore(root: HTMLElement) {
     watch.observe(root, { attributes: true, attributeFilter: ["class", "data-fstep", "data-fkind", "data-fsec", "data-fhold", "data-fcredit"] });
     const clips = $("clips"); if (clips) watch.observe(clips, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     const pick = $("mpick"); if (pick) watch.observe(pick, { attributes: true, attributeFilter: ["class"] });
+    const gen = $("fgen"); if (gen) watch.observe(gen, { attributes: true, attributeFilter: ["aria-busy"] });
     for (const id of ["seq", "ftabs", "slen", "htext"]) { const el = $(id); if (el) watch.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] }); }
     const box = root.querySelector(":scope > [data-tasks]"); if (box) watch.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "hidden"], characterData: true });
     for (const id of ["mbpm", "mdur", "mbeatcount"]) { const el = $(id); if (el) watch.observe(el, { childList: true, characterData: true, subtree: true }); }

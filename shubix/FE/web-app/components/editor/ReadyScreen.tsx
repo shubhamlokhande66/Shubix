@@ -46,6 +46,8 @@ function useFit(root: HTMLElement) {
 export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) {
   const [box, fit] = useFit(root);
   const st = rvOf(root), info = st?.rv, mine = s.rv.on === "mine";
+  // a Free edit is Shubix's quick cut on the beat, not Shubix AI's (it said "Made by Shubix AI": QA 2026-12-14)
+  const by = root.dataset.how === "free" ? "Shubix" : "Shubix AI";
   // it plays by itself once, when its first picture is there
   const auto = useRef(false);
   useEffect(() => {
@@ -68,12 +70,12 @@ export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) 
         <b className="min-w-0 flex-1 truncate font-display text-[17px] font-extrabold lg:text-[18px]">Your Reel is ready</b>
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-3 pt-1 lg:flex-row lg:items-center lg:justify-center lg:gap-14 lg:px-[6vw] lg:py-8">
-        {s.rv.two && <Versions on={s.rv.on} show={show} className="lg:hidden" />}
+        {s.rv.two && <Versions on={s.rv.on} show={show} by={by} className="lg:hidden" />}
         <div ref={box} className="relative flex min-h-0 flex-1 items-center justify-center lg:h-full lg:max-w-[46%]">
           <div className="relative overflow-hidden rounded-[18px] shadow-[0_0_0_2px_rgba(235,198,110,.55),0_18px_50px_rgba(0,0,0,.45)]" style={fit ? { width: fit[0], height: fit[1] } : { height: "100%", aspectRatio: "9 / 16" }}>
             <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
               add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-none !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_canvas#out]:!shadow-none !shadow-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
-            <span className="pointer-events-none absolute left-2 top-2 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{mine ? "✎ My edit" : "✦ Shubix AI"}</span>
+            <span className="pointer-events-none absolute left-2 top-2 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{mine ? "✎ My edit" : `✦ ${by}`}</span>
             <PreviewNote loading={s.loading} />
             <button type="button" aria-label={s.playing ? "Pause" : "Play"} disabled={s.loading} onClick={() => press(root, "#play")}
               className={`absolute inset-0 z-[3] grid place-items-center transition ${s.playing ? "opacity-0 hover:opacity-100" : ""}`}>
@@ -84,12 +86,12 @@ export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) 
           </div>
         </div>
         <div className="grid flex-none gap-2.5 lg:w-[480px] lg:gap-4">
-          {s.rv.two && <Versions on={s.rv.on} show={show} className="max-lg:hidden" />}
-          <span className="hidden justify-self-start rounded-full bg-accent/15 px-2.5 py-1 text-[11.5px] font-extrabold text-accent lg:inline-block">{mine ? "✎ Edited by you" : "✦ Made by Shubix AI"}</span>
+          {s.rv.two && <Versions on={s.rv.on} show={show} by={by} className="max-lg:hidden" />}
+          <span className="hidden justify-self-start rounded-full bg-accent/15 px-2.5 py-1 text-[11.5px] font-extrabold text-accent lg:inline-block">{mine ? "✎ Edited by you" : by === "Shubix" ? "✦ Free edit by Shubix" : "✦ Made by Shubix AI"}</span>
           <div className="grid gap-0.5 text-center lg:text-left">
-            <h2 className="m-0 font-display text-[21px] font-extrabold lg:text-[38px] lg:leading-[1.05]">{s.rv.two ? (mine ? "My edit" : "Shubix AI") : "Your Reel is ready"}</h2>
+            <h2 className="m-0 font-display text-[21px] font-extrabold lg:text-[38px] lg:leading-[1.05]">{s.rv.two ? (mine ? "My edit" : by) : "Your Reel is ready"}</h2>
             <p className="m-0 text-[12.5px] text-muted lg:text-[15px]">
-              {mmss(info?.dur ?? 0)} · {info?.shots ?? 0} shots on the beat · {mine ? "Shubix AI's Reel is kept too" : s.rv.two ? "as Shubix AI made it" : "made by Shubix AI"}
+              {mmss(info?.dur ?? 0)} · {info?.shots ?? 0} shots on the beat · {mine ? `${by}'s Reel is kept too` : s.rv.two ? `as ${by} made it` : by === "Shubix" ? "a free edit by Shubix" : "made by Shubix AI"}
             </p>
           </div>
           <div className="grid gap-2 lg:grid-cols-2">
@@ -110,11 +112,11 @@ export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) 
   );
 }
 
-function Versions({ on, show, className = "" }: { on: "ai" | "mine"; show: (w: "ai" | "mine") => void; className?: string }) {
+function Versions({ on, show, by, className = "" }: { on: "ai" | "mine"; show: (w: "ai" | "mine") => void; by: string; className?: string }) {
   const b = "flex h-10 flex-1 items-center justify-center rounded-[11px] text-[13px] font-extrabold opacity-70 aria-pressed:bg-accent/18 aria-pressed:text-accent aria-pressed:opacity-100 aria-pressed:shadow-[inset_0_0_0_1px_rgba(235,198,110,.55)]";
   return (
     <div role="group" aria-label="Version" className={`flex flex-none gap-1.5 rounded-[14px] bg-foreground/6 p-1 ${className}`}>
-      <button type="button" aria-pressed={on === "ai"} onClick={() => show("ai")} className={b}>✦ Shubix AI</button>
+      <button type="button" aria-pressed={on === "ai"} onClick={() => show("ai")} className={b}>✦ {by}</button>
       <button type="button" aria-pressed={on === "mine"} onClick={() => show("mine")} className={b}>✎ My edit</button>
     </div>
   );
