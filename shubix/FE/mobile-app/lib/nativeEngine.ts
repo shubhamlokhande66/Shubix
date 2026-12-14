@@ -796,7 +796,10 @@ export function createNativeEngine(io: NativeIo) {
     ttsAdd: (a) => host.addTtsAtPlayhead(String(a.text || ""), String(a.voice || "")),
     ttsClear: () => ({ ok: host.brain.clearTts() }),
     captions: (a) => host.setCaptions(!!a.enabled, a.language === undefined ? undefined : String(a.language), a.translation === undefined ? undefined : String(a.translation)),
-    captionStyle: (a) => { host.ES.textStyle = String(a.style || "pop"); return { style: host.ES.textStyle }; },
+    // the creator's own style: one style for every line (Shubix AI's design off, as the website's style buttons)
+    captionStyle: (a) => { host.ES.textStyle = String(a.style || "pop"); host.ES.capAi = false; return { style: host.ES.textStyle }; },
+    /** the caption lines as the phone's renderer draws them (settings.caps of the Reel) */
+    caps: () => host.brain.capsOut(),
     template: (a) => { host.ES.pos = Math.max(0, Number(a.time) || 0); return { ok: host.addTemplate(String(a.key), undefined, host.ES.pos, undefined, false) > 0, state: state() }; },
     shotReverse: async () => ({ ok: await host.brain.shotReverse(), state: state() }),
     shotExtract: async () => { const e = host.ES.edit[host.brain.segAt(host.ES.pos)], s = e && host.ES.sources[e.src]; if (!s) return { ok: false }; await song({ path: s.path, name: s.name }); return { ok: true }; },
@@ -839,13 +842,22 @@ export function createNativeEngine(io: NativeIo) {
       const lang = a.lang === undefined ? undefined : String(a.lang);
       if ((a.captions !== false || a.words) && !ES.capsOn) await host.setCaptions(true, lang, undefined).catch(() => { ES.capsOn = false; });
       if (a.captions === false && ES.capsOn) await host.setCaptions(false, undefined, undefined);
+      // Shubix AI designs the captions line by line (the website's planCaptionsSoon), with the creator's script; on a plan
+      // without it, or when it fails, the captions keep one style and the Reel is still made
+      ES.capAi = a.aiCaps !== false;
+      if (ES.capAi && ES.capsOn && Array.isArray(ES.capLines) && (ES.capLines as unknown[]).length) {
+        io.task?.("start", "caps", "Shubix AI writing your captions", "Each line its place, colour and key words", "ai");
+        const why = await host.brain.planCaptions(typeof a.script === "string" ? a.script : "").catch(() => "failed");
+        if (!why) io.task?.("done", "caps", "Captions designed by Shubix AI");
+        else io.task?.("fail", "caps", why === "plan" ? "Shubix AI captions are part of the Editor and Pro plans, or use credits" : "Not this time: the captions keep one style");
+      }
       // an AI dub chosen before the Reel was made: a failed dub keeps the person's own voice, the Reel is still made
       if (a.dub) await dubTalk(String(a.dub)).catch((e) => io.task?.("fail", "dub", safeMessage(e instanceof Error ? e.message : "", "The dub could not be made")));
       const t = ES.talk as { parts: unknown[]; retakes: number; mute: number } | null;
       const st = ES.talkStat as { total: number; talk: number; cut: number; retakes: number; kept: [number, number][] } | undefined;
       const lines = Array.isArray(ES.capLines) && ES.capsOn ? (ES.capLines as unknown[]).length : 0;
       return { duration: ES.buf?.duration ?? 0, shots: ES.edit.length, parts: t?.parts.length ?? 0, retakes: t?.retakes ?? 0, mute: t?.mute ?? 0, captions: !!ES.capsOn,
-        done: st ? { ...st, lines, lang: "" } : null };
+        done: st ? { ...st, lines, lang: "" } : null, caps: host.brain.capsOut() };
     },
     /** a Talking Reel's sound (the voice and the song under it) as a WAV on the phone: the Reel's own sound in the editor */
     talkMix: async (a) => {

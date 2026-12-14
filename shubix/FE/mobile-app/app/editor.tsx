@@ -492,11 +492,14 @@ export default function EditorScreen() {
       setVoiceDraft(""); tell(words("Voice track added at the playhead"), "success");
     } catch (e) { tell(errorMessage(e), "danger"); }
   };
+  // the caption lines as the player and the export draw them (settings.caps), read again after any caption change
+  const syncCaps = async () => { const caps = await engine.caps(); setP((o) => o ? { ...o, settings: { ...o.settings, caps } } : o); };
   const setStudioCaptions = async (enabled: boolean, language = captionSettings.language, translation = captionSettings.translation) => {
     if (!p || !p.studio || !engine.holds(p.id)) return tell(words("Caption tools need a Reel made by Shubix Studio."), "info");
     try {
       const result = await engine.tool("captions", { enabled, language, translation });
       setCaptionSettings((old) => ({ ...old, enabled, language, translation, ...(result && typeof result === "object" && "language" in result ? { language: String(result.language ?? language), translation: String(result.translation ?? translation) } : {}) }));
+      await syncCaps();
       tell(words(enabled ? "Captions updated" : "Captions turned off"), "success");
     } catch (e) { tell(errorMessage(e), "danger"); }
   };
@@ -973,7 +976,7 @@ export default function EditorScreen() {
         {/* board 33: Auto captions, the caption styles, the language */}
         <SwitchRow title="Auto captions" sub="From the voice in your clips" on={captionSettings.enabled} onToggle={() => void setStudioCaptions(!captionSettings.enabled)} />
         <Tiles items={[["pop", "Word pop", "WOW"], ["clean", "Clean", "Aa"], ["box", "Box", "Aa"], ["karaoke", "Karaoke", "la la"], ["bold", "Bold", "GO"]].map(([k, n, t]) => ({ k, label: n, top: t }))} on={captionSettings.style} onPick={(style) => {
-          setCaptionSettings((old) => ({ ...old, style })); void engine.tool("captionStyle", { style }).catch((e) => tell(errorMessage(e), "danger"));
+          setCaptionSettings((old) => ({ ...old, style })); void engine.tool("captionStyle", { style }).then(syncCaps).catch((e) => tell(errorMessage(e), "danger"));
         }} />
         <Label>Spoken language</Label>
         <Choices items={["Detect automatically", "Hindi", "Marathi", "English", "Gujarati", "Punjabi", "Bengali", "Tamil", "Telugu"]} on={captionSettings.language ? ({ hi: "Hindi", mr: "Marathi", en: "English", gu: "Gujarati", pa: "Punjabi", bn: "Bengali", ta: "Tamil", te: "Telugu" } as Record<string, string>)[captionSettings.language] : "Detect automatically"} onPick={(v) => {

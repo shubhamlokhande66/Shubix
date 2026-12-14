@@ -10,7 +10,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
 import { Button, Gold, Icon, askAction, chooseAction, confirmAction, tasks, tell, useColors } from "@mobile/ui-mobile";
 import { MATCH_NOTE, MATCH_POPUPS, MATCH_START } from "@mobile/core/lib/match-style";
-import { TALK_START, type TalkDone } from "@mobile/core/lib/talk-style";
+import { TALK_START, type CapLine, type TalkDone } from "@mobile/core/lib/talk-style";
 import { CAP_LANG_NAMES, TalkHearing, TalkReel, TalkStart } from "../../components/organisms/TalkStyle";
 import { MatchReading, MatchStart, RefBar, ShotsStrip, StyleFound, useRefProgress, type RefInfo } from "../../components/organisms/MatchStyle";
 import { clock } from "@mobile/utils";
@@ -359,7 +359,7 @@ function CreateFlowScreen() {
     await askNotify(); // first Reel only: may we tell you when it's ready (it can finish while you're away)
     // the one popup from here on, and the screen stays on
     tasks.quiet(false); keepAwake(true, words("Shubix is making your Reel"));
-    try { await makeReel(); } finally { keepAwake(false); tasks.note(""); if (onScreen.current) tasks.quiet(true); }
+    try { await makeReel(); } finally { keepAwake(false); tasks.note(""); tasks.mode(""); if (onScreen.current) tasks.quiet(true); }
   }
   async function makeReel() {
     // a Reel was made here: nothing changed, the same Reel; changed, a new Reel is asked for (it costs credits), or the old one stays
@@ -425,16 +425,19 @@ function CreateFlowScreen() {
       return list.map((c, i) => { const f = pv[names[i]]; return f && c.kind === "video" ? { ...c, preview: f.startsWith("file://") ? f : `file://${f}` } : c; });
     };
     const id = draft.current, { sources: read0 } = read.current!, style = styleNow(), { music: heardMusic, start: at, length: long } = now.current;
-    let clips = read.current!.clips, studio = false, talkAudio: string | undefined, talkDone: TalkDone | undefined;
+    let clips = read.current!.clips, studio = false, talkAudio: string | undefined, talkDone: TalkDone | undefined, caps: CapLine[] = [];
     try {
       if (engineOn && talking) {
         // a Talking Reel, as the website makes it: the voice with its pauses cut (Pauses), the song quietly under it
         // (Music under voice), captions of what is said, the video as it was filmed; its sound is the Reel's own
         stage.current = "ai"; making.current = true; setStep("analyse"); tasks.unlock();
-        tasks.start("flow", "ai", words("Shubix at work"), words("Getting your Reel ready…"));
+        // Making your Talking Reel (the website's talking Making screen): its own title, line and steps
+        tasks.mode("talk"); tasks.start("flow", "ai", words("Making your Talking Reel"), words("Hearing every word"));
         await engine.choose({ aspect: settings.aspect });
         if (again) await engine.newReel();
-        const said = await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0, captions: settings.captions !== false, lang: settings.capLang ?? "", words: !!settings.broll, dub: settings.dub ?? "" });
+        const said = await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0, captions: settings.captions !== false, lang: settings.capLang ?? "", words: !!settings.broll, dub: settings.dub ?? "",
+          aiCaps: settings.aiCaps !== false, script: settings.script ?? "" });
+        caps = said.caps ?? [];   // the captions as the phone draws them (Shubix AI's design in them)
         // what Shubix did to the talk, for Your Reel is ready (board TV-Phone 7)
         if (said.done) talkDone = { ...said.done, lang: CAP_LANG_NAMES[settings.capLang ?? ""] ?? "" };
         spent.current = !!price?.on; const went = await engine.ai(); spent.current = false;
@@ -458,7 +461,7 @@ function CreateFlowScreen() {
       const audioUri = talkAudio ?? (song ? await keepPickedFile(id, song.uri, `${song.name}.m4a`) : undefined);
       const when = new Date().toISOString();
       await saveProject({ id, title: words(KINDS[kind].title), kind, clips, audioUri, audioName: talkAudio ? words("Your voice") : song?.name, overlays: [], ...(heardMusic && !talkAudio ? { music: heardMusic } : {}), studio, createdAt: when, updatedAt: when, status: "draft",
-        ...(params.templateId ? { templateId: params.templateId } : {}), settings: { start: talkAudio ? 0 : at, length: long, ...settings, ...(wish ? { wish } : {}), ...(talkDone ? { talkDone } : {}) } });
+        ...(params.templateId ? { templateId: params.templateId } : {}), settings: { start: talkAudio ? 0 : at, length: long, ...settings, ...(wish ? { wish } : {}), ...(talkDone ? { talkDone } : {}), ...(caps.length ? { caps } : {}) } });
       if (old && old.id !== id) { await removeProject(old.id); forgetKeptFiles(old.id); }
       madeReel.current = { id, sig: `${keyOf(media)};${song?.uri ?? ""};${at};${long}`, media, song, start: at, length: long, kept: kept.current };
       void AsyncStorage.removeItem(DRAFT);

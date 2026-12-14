@@ -74,3 +74,7 @@ export const TALK_POPUPS = {
   fewWords: "Only a few words were heard. Captions may miss some: add your script to fix them.",
   notMade: "Your Reel couldn't be made from this video. Try another video where you talk.",
 } as const;
+
+/** a caption line as the Android renderer draws it (the website draws them in engine.ts drawLine): from a to b on the
+ * Reel, y its height (0..1), st its style, ac / bx its colours, sh the shape on its key words, sz its size, its words */
+export type CapLine = { a: number; b: number; y: number; st: string; ac?: string; bx?: string; sh?: string; sz?: string; words: { t: string; s: number; e: number; k?: boolean }[] };

@@ -2,7 +2,8 @@
  * Start, Hearing your video, Your Reel (every choice made before making) and What Shubix did on Your Reel is ready. The
  * website draws the same (web-app components/organisms/ClipsFinder.tsx), with the same words (Shared core
  * lib/talk-style.ts). The work is the engine's own Talking Reel (nativeEngine.ts talk). */
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useStudioText } from "@mobile/hooks";
@@ -86,7 +87,8 @@ export const CAP_LANG_NAMES: Record<string, string> = Object.fromEntries(CAP_LAN
 /** Your Reel (board TV-Phone 3): the video's bar, then every choice before making: captions, the language spoken,
  * pictures for what is said, AI dub */
 export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAnother }: { uri: string; name: string; seconds: number; clips: number; settings: ClipSettings; onSettings: (s: Partial<ClipSettings>) => void; onAnother: () => void }) {
-  const words = useStudioText(), look = useColors();
+  const words = useStudioText(), look = useColors(), [scriptOpen, setScriptOpen] = useState(false);
+  const capsOn = settings.captions !== false, script = settings.script ?? "";
   const opt = (icon: string, [title, hint]: readonly [string, string], right: React.ReactNode, credits = false, first = false) => (
     <View className={`flex-row items-center gap-2.5 py-2.5 ${first ? "" : "border-t border-foreground/10"}`}>
       <View className="h-8 w-8 items-center justify-center rounded-[10px] bg-accent/15"><Text className="text-[14px] font-extrabold text-accent">{icon}</Text></View>
@@ -117,6 +119,18 @@ export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAn
       <View className="rounded-2xl border border-foreground/10 bg-surface px-3.5">
         <View className="flex-row items-baseline gap-2 pt-2.5 pb-0.5"><Text className="flex-1 text-[15px] font-extrabold text-foreground">{words("Your Reel")}</Text><Text className="text-[11px] text-muted">{words("Change any of it later")}</Text></View>
         {opt("Aa", TALK_OPTIONS.captions, <Switch value={settings.captions !== false} onValueChange={(captions) => onSettings({ captions })} trackColor={{ true: look.accent }} />, false, true)}
+        {capsOn && opt("✦", TALK_OPTIONS.aiCaps, <Switch value={settings.aiCaps !== false} onValueChange={(aiCaps) => onSettings({ aiCaps })} trackColor={{ true: look.accent }} />, settings.aiCaps !== false)}
+        {capsOn && opt("✎", TALK_OPTIONS.script,
+          <Pressable onPress={() => setScriptOpen((o) => !o)} accessibilityRole="button" className="rounded-full border border-foreground/15 px-3 py-1.5">
+            <Text className="text-[12px] font-bold text-accent">{words(scriptOpen ? "Done" : script.trim() ? "Edit" : "+ Add")}</Text>
+          </Pressable>)}
+        {capsOn && scriptOpen && (
+          <View className="pb-2.5 pl-[42px]">
+            {/* the words as written: Shubix AI spells the captions so (names, numbers, brand words) */}
+            <TextInput value={script} onChangeText={(v) => onSettings({ script: v.slice(0, 6000) })} multiline accessibilityLabel={words("Your script")} placeholder={words("Paste what you say in the video")}
+              placeholderTextColor={look.muted} className="min-h-[96px] rounded-xl border border-foreground/15 px-3 py-2 text-[13px] text-foreground" style={{ textAlignVertical: "top" }} />
+          </View>
+        )}
         {opt("🎙", TALK_OPTIONS.lang, null)}
         {chips(CAP_LANGS, settings.capLang ?? "", (capLang) => onSettings({ capLang }))}
         {opt("▦", TALK_OPTIONS.broll, <Switch value={!!settings.broll} onValueChange={(broll) => onSettings({ broll })} trackColor={{ true: look.accent }} />, true)}

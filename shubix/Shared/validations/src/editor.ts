@@ -36,7 +36,11 @@ export const projectSchema = z.object({
     // the studio's choices in the editor's tools (as the website's): style, filter, Shubix touch-ups, hook, text style, the clips' sound, background
     mode: z.string(), look: z.string(), touch: z.boolean(), hook: z.string().max(40), tstyle: z.string(), csnd: z.string(), bg: z.string(), musicVolume: z.number().min(0).max(1), musicFadeIn: z.number().min(0).max(10), musicFadeOut: z.number().min(0).max(10), musicDucking: z.boolean(), musicDuckLevel: z.number().min(0.1).max(1),
     // a Talking Reel: what Shubix did to the talk (Your Reel is ready, the Vlog / Talking video design 2026-12-14)
-    talkDone: z.object({ total: z.number(), talk: z.number(), cut: z.number(), kept: z.array(z.tuple([z.number(), z.number()])).max(2000), lines: z.number(), lang: z.string(), retakes: z.number() }) }).partial().optional(),
+    talkDone: z.object({ total: z.number(), talk: z.number(), cut: z.number(), kept: z.array(z.tuple([z.number(), z.number()])).max(2000), lines: z.number(), lang: z.string(), retakes: z.number() }),
+    /** the captions as the Android renderer draws them (one a line: its words and times, its design by Shubix AI) */
+    caps: z.array(z.object({ a: z.number(), b: z.number(), y: z.number(), st: z.string().max(20), ac: z.string().max(40).optional(), bx: z.string().max(40).optional(),
+      sh: z.string().max(20).optional(), sz: z.string().max(4).optional(),
+      words: z.array(z.object({ t: z.string().max(80), s: z.number(), e: z.number(), k: z.boolean().optional() })).max(60) })).max(400) }).partial().optional(),
 });
 export type ProjectClip = z.infer<typeof clipSchema>;
 export type ReelProject = z.infer<typeof projectSchema>;

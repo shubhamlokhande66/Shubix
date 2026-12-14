@@ -863,6 +863,59 @@ function drawCaptions(t){
     EH.drawWord(EH.og, w, fs, ES.textStyle, state, a, sc);
   });
 }
+/* Shubix AI designs a Talking Reel's captions (POST /api/studio/captions/plan, as the website's planCaptionsSoon): each
+   line its place (upper / middle / lower, never on the face), style (pop, karaoke, box, clean, kinetic, sentence), key
+   words with a shape (highlight, underline, circle, pill), size and emoji, the Reel its colours; with the creator's script
+   the words heard wrong are spelled as written. Found by the line's time. ES.capAi false: every line one style. */
+const bareWord = s2 => String(s2).toLowerCase().replace(/[.,!?।"'“”‘’:;()]/g, '');
+function designAt(line){
+  if(ES.capAi === false || !ES.capPlan || ES.kind !== 'talk' || !line) return null;
+  const mid = (line.a + line.b)/2; return ES.capPlan.lines.find(d => mid >= d.a && mid < d.b) || null;
+}
+function faceZone(t){ const fy = faceYOnScreen(t); return fy === null ? 'none' : fy < 0.4 ? 'upper' : fy < 0.62 ? 'middle' : 'lower'; }
+function capPlanText(){
+  if(!ES.capPlan || !ES.capLines) return;
+  for(const L of ES.capLines){
+    const d = designAt(L); if(!d || !d.text) continue;
+    const now = L.words.map(w => w.text).join(' '); if(now !== d.orig || d.text === d.orig) continue;
+    const ws = d.text.split(/\s+/).filter(Boolean); if(!ws.length) continue;
+    const a = L.words[0].start, b = L.words[L.words.length-1].end, tot = ws.reduce((q, w) => q + [...w].length + 1, 0); let at = a;
+    L.words = ws.map(w => { const dur = (b - a)*([...w].length + 1)/tot, o = { text: w, start: at, end: at + dur*0.92 }; at += dur; return o; });
+  }
+}
+/** asks once per set of words (and script); resolves to '' when designed, else why not (the captions keep one style) */
+async function planCaptions(script = ''){
+  if(ES.kind !== 'talk' || !ES.talk || ES.capAi === false || !ES.capsOn || !ES.capLines || !ES.capLines.length) return 'off';
+  script = String(script || '').slice(0, 6000);
+  const key = ES.capLines.map(l => l.words.map(w => w.text).join(' ')).join('|').length + '|' + ES.capLines.length + '|' + script.length;
+  if(ES.capPlan && ES.capPlanKey === key) return '';
+  const lines = ES.capLines.slice(0, 150);
+  const r = await EH.apiFetch('/api/studio/captions/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lang: ES.capLang || '', script, lines: lines.map((l, i) => ({ i, text: l.words.map(w => w.text).join(' ').slice(0, 200), face: faceZone((l.a + l.b)/2) })) }) });
+  const res = await r.json().catch(() => ({}));
+  if(!r.ok) return r.status === 402 || r.status === 403 ? 'plan' : 'failed';
+  ES.capPlan = { look: res.look || {}, lines: (res.lines || []).filter(d => lines[d.i]).map(d => ({ ...d, orig: lines[d.i].words.map(w => w.text).join(' '), a: lines[d.i].a, b: lines[d.i].b })) };
+  ES.capPlanKey = key; capPlanText();
+  return '';
+}
+/** the captions as the phone's renderer draws them (StudioTexts.kt drawCap, the website's drawLine): one entry a line,
+ * its words and their times, its key words, its design, and its height on the Reel (away from the face, as drawLine) */
+function capsOut(){
+  if(!ES.capsOn || !Array.isArray(ES.capLines) || !ES.capLines.length) return [];
+  const W = EH.out ? EH.out.width : 1080, H = EH.out ? EH.out.height : 1920, look = ES.capPlan && ES.capPlan.look || {};
+  return ES.capLines.slice(0, 400).map(line => {
+    const d = designAt(line), t = (line.a + line.b)/2, hookUp = ES.hookText && line.a < 2.6, fy = faceYOnScreen(t);
+    let y = H>W ? 0.70 : 0.78;
+    if(d){ const Y = { upper: H>W ? 0.30 : 0.26, middle: 0.5, lower: H>W ? 0.70 : 0.78 }, ok = q => !(fy !== null && Math.abs(fy - Y[q]) < 0.17) && !(hookUp && q === 'upper');
+      y = Y[[d.place, 'lower', 'upper', 'middle'].find(ok) || d.place] || y; }
+    else if(fy !== null && fy > 0.52 && fy < 0.86 && !hookUp) y = H>W ? 0.36 : 0.3;
+    const keys = d && Array.isArray(d.keys) ? new Set(d.keys.map(bareWord)) : null; let emo = d ? d.emoji || '' : '';
+    const words = line.words.slice(0, 60).map(w => { const key = keys ? keys.has(bareWord(w.text)) : !!w.key, e2 = keys ? (key && emo ? emo : '') : (w.key ? w.emoji || '' : ''); if(keys && key) emo = '';
+      return { t: e2 ? w.text + ' ' + e2 : String(w.text), s: +(+w.start).toFixed(3), e: +(+w.end).toFixed(3), k: key }; });
+    return { a: +line.a.toFixed(3), b: +line.b.toFixed(3), y: +y.toFixed(3), words, st: d ? d.style || ES.textStyle || 'pop' : ES.textStyle || 'pop',
+      ac: (d && look.accent) || ES.ACCENT || '#FFD54A', ...(d && look.box ? { bx: look.box } : {}), ...(d && d.shape && d.shape !== 'none' ? { sh: d.shape } : {}), ...(d && d.size && d.size !== 'm' ? { sz: d.size } : {}) };
+  });
+}
 function drawText(t){ drawHook(t); drawCaptions(t); drawOverlays(t); if((ES.exporting || ES.recording) && !ES.wmOff) EH.drawWatermark(); }
 // the AI's whole answer for this Reel: the cuts are in `director`; its texts and other steps are put on here
 async function aiApply(d){ if(!d) return; ES.layers = ES.layers.filter(L => L.aiIntent !== 'ai' || !(d.actions || []).some(a => a.do === 'layer')); EH.aiTexts(d.texts);
@@ -914,7 +967,7 @@ function shiftCaptions(){
   if(!ES.capAll) return;
   const a = (ES.vo && ES.kind !== 'talk') ? 0 : ES.secStart - ES.capAll.from, L = ES.buf.duration;
   ES.capWords = ES.capAll.words.filter(w => w.end > a + 0.05 && w.start < a + L - 0.05).map(w => ({ ...w, start: Math.max(0, w.start - a), end: Math.min(L, w.end - a) }));
-  ES.capLines = buildCapLines(ES.capWords); EH.markKeyWords(ES.capLines); EH.redraw(); if(ES.trTo) EH.translateSoon();
+  ES.capLines = buildCapLines(ES.capWords); capPlanText(); EH.markKeyWords(ES.capLines); EH.redraw(); if(ES.trTo) EH.translateSoon();
 }
 // the picture's size on the display (turned a quarter: width and height swap) and its scale (fill or fit)
 function csGeom(e, scale, l){
@@ -1276,5 +1329,5 @@ async function forgetSong(fp, quiet){
   if(!used) await idb('files', 'readwrite', s => s.delete('f:' + fp));
   if(!quiet) EH.listRecent();
 }
-  return { smoothLive, smoothSlowShots, addMark, delMark, clearMarks, stopPart, checkBeatsWithAi, scanGet, scanPut, keptSweep, editCopyFailNote, styleEdit, aiDone, dirArrived, applyChatVisualIntent, chatDone, chatFail, chatLocal, slowWish, applyDirectorStyle, dirRequest, directorMaybe, paceMaybe, account, makeEdit, showShot, changed, shotOp, shotReorder, shotCs, shotSet, shotSlip, shotTrim, shotRoll, shotRipple, histTick, histRebase, histGo, snapRestore, remixNow, lazyPlayer, layerAdd, subjectPop, photoBoxes, brandFinish, finishSet, finishOn, layoutLayer, lySelect, lyDelete, lySet, drawHook, facePosOnScreen, faceYOnScreen, clearTexts, drawCaptions, drawText, aiApply, drawOverlays, kfNow, kfTarget, kfLocal, kfAtHead, kfSeek, kfSet, segRegion, maskNow, maskSoon, shiftCaptions, csGeom, layerOf, shotReverse, lensOf, shapeAt, exportSound, autoExport, cutFramesOf, zoomBetween, frameCuts, renderedLook, copyLook, ttsMake, clearTts, ensureMix, sfxAdd, applyVo, autoTools, speechScan, autoSound, cleanVo, placeTemplateTexts, nextUntitled, idb, putFile, restoreEdit, forgetSong };
+  return { planCaptions, capsOut, designAt, smoothLive, smoothSlowShots, addMark, delMark, clearMarks, stopPart, checkBeatsWithAi, scanGet, scanPut, keptSweep, editCopyFailNote, styleEdit, aiDone, dirArrived, applyChatVisualIntent, chatDone, chatFail, chatLocal, slowWish, applyDirectorStyle, dirRequest, directorMaybe, paceMaybe, account, makeEdit, showShot, changed, shotOp, shotReorder, shotCs, shotSet, shotSlip, shotTrim, shotRoll, shotRipple, histTick, histRebase, histGo, snapRestore, remixNow, lazyPlayer, layerAdd, subjectPop, photoBoxes, brandFinish, finishSet, finishOn, layoutLayer, lySelect, lyDelete, lySet, drawHook, facePosOnScreen, faceYOnScreen, clearTexts, drawCaptions, drawText, aiApply, drawOverlays, kfNow, kfTarget, kfLocal, kfAtHead, kfSeek, kfSet, segRegion, maskNow, maskSoon, shiftCaptions, csGeom, layerOf, shotReverse, lensOf, shapeAt, exportSound, autoExport, cutFramesOf, zoomBetween, frameCuts, renderedLook, copyLook, ttsMake, clearTts, ensureMix, sfxAdd, applyVo, autoTools, speechScan, autoSound, cleanVo, placeTemplateTexts, nextUntitled, idb, putFile, restoreEdit, forgetSong };
 }

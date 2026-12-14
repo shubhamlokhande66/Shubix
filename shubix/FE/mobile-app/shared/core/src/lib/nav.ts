@@ -19,7 +19,7 @@ export const GROUPS: NavGroup[] = [
       { href: "/create/talking", label: "Talking Reel", tk: "nav.talking", icon: "mic", fullLoad: true },
       { href: "/create/photo", label: "Photo Reel", tk: "nav.photo", icon: "image", fullLoad: true },
       { href: "/create/copy", label: "Match a Reel's Style", tk: "nav.copy", icon: "copy", fullLoad: true },
-      { href: "/create/story", label: "Story Maker", tk: "nav.story", icon: "book", fullLoad: true },
+      // (no Story Maker: the app has none yet, /create/story opened a Beat Reel; the website's menu has it, 2026-12-14)
       { href: "/reels", label: "My Reels", tk: "nav.reels", icon: "reels" },
     ],
   },

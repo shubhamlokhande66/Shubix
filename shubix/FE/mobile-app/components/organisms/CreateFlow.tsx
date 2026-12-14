@@ -342,7 +342,9 @@ export type Aspect = "9:16" | "4:5" | "1:1" | "16:9" | "3:4" | "4:3" | "2:1" | "
 export type TalkPace = "tight" | "natural" | "relaxed" | "off";
 export type ClipSettings = { order: ClipOrder; aspect: Aspect; pace: TalkPace; under: string; fit: boolean; text?: "auto" | "none";
   /** a Talking Reel's choices before it is made (the website's Vlog page): captions, the language spoken, pictures for what is said */
-  captions?: boolean; capLang?: string; broll?: boolean; dub?: string };
+  captions?: boolean; capLang?: string; broll?: boolean; dub?: string;
+  /** Shubix AI designs the captions line by line (off: one style), and the creator's script for spelling them */
+  aiCaps?: boolean; script?: string };
 /** AI dub: the talk said again in another language by an AI voice (the website's list, engine/brain/dub.ts) */
 const DUBS = [["", "Off"], ["hi", "Hindi"], ["mr", "Marathi"], ["en", "English"], ["hinglish", "Hinglish"], ["gu", "Gujarati"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"], ["pa", "Punjabi"]] as const;
 /** the language spoken (the website's Captions language): "" lets the server hear it */
