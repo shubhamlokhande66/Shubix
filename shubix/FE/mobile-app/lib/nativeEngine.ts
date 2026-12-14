@@ -4,7 +4,7 @@ import { createHost, soundOf } from "../engine/brain/host";
 import { TR_DUR } from "@mobile/core/lib/shaders";
 import initial from "../engine/brain/initial-state.json";
 import { goodSecs, limitStereo, seqFoot, srcPos, windowStats } from "../engine/brain/pure";
-import { bestMoment, checkExportedReel, clipAdvice, instaCardStart, lookStats, lookStep, onsetCurve, reactionsOf, readReel, stillEnd, type ExportExpect, type Pic } from "@mobile/video-engine";
+import { bestMoment, checkExportedReel, clipAdvice, instaCardStart, lookStats, lookStep, onsetCurve, reactionsOf, readReel, refStyleRows, stillEnd, type ExportExpect, type Pic } from "@mobile/video-engine";
 import { describeCut, soundMap } from "../engine/components/studio/soundmap";
 import { TTS_VOICES, voiceLanguage } from "../engine/lib/tts/voices";
 import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, resample } from "../engine/brain/dub";
@@ -454,6 +454,16 @@ export function createNativeEngine(io: NativeIo) {
       if (!ES.capsOn) void host.setCaptions(true, undefined, undefined).catch(() => { ES.capsOn = false; }); }
     ES.ovSel = -1;
   }
+  /** Match a Reel's new screens (components/organisms/MatchStyle.tsx): what was read of the Reel, its texts (once Shubix AI
+   * read them), and how close the Reel made came (the website's __studio.copy) */
+  let refLookBusy = false;
+  function refSummary() {
+    const ES = host.ES, R = ES.refProfile && !ES.refProfile.learned ? ES.refProfile : null, D = R?.design;
+    let match = null; try { match = R && ES.mode === "copy" && !R.silent ? host.brain.copyMatch() : null; } catch { match = null; }
+    return { dur: R ? R.dur : 0, onBeat: R ? R.onBeat || 0 : 0, sound: !!R?.audio, rows: R ? refStyleRows(R) : [],
+      texts: D ? (D.texts || []).map((x: { text?: string; t0: number; t1: number }) => ({ text: x.text || "", t0: x.t0, t1: x.t1 })) : null,
+      stickers: D ? (D.stickers || []).length : 0, textsBusy: refLookBusy, words: ES.refWords !== false, match };
+  }
   /** Copy a Reel: the Reel picked is read as the website reads it (video-engine refReader.ts): its cuts and what kind each
    * is, its shots, moves, speeds and look, on its own music's beats. The Reel made next copies its format, never its words. */
   async function ref(a: Args) {
@@ -493,8 +503,8 @@ export function createNativeEngine(io: NativeIo) {
       if (V.GRADES) V.GRADES.copy = { con: 1, sat: 1, bri: 1, warm: 0, teal: 0, mono: read.look && read.look.sat < 0.05 ? 1 : 0, lift: 0, vig: 0, grain: 0 };
       ES.copyLookKey = ""; ES.copyLookScore = null; ES.look = "copy"; ES.mode = "copy";
       io.task?.("done", "ref", "Reel read");
-      refLook = readRefLook(path, ES.refProfile);   // its texts and stickers, while the clips are added
-      return { cuts: read.cuts.length, shots: read.moments.length, bpm: Math.round(read.bpm), trans: read.trans };
+      refLookBusy = !!ES.aiOn; refLook = readRefLook(path, ES.refProfile).finally(() => { refLookBusy = false; });   // its texts and stickers, while the clips are added
+      return { cuts: read.cuts.length, shots: read.moments.length, bpm: Math.round(read.bpm), trans: read.trans, ...refSummary() };
     } catch (e) { io.task?.(stops !== g ? "clear" : "fail", "ref", safeMessage(e instanceof Error ? e.message : "", "We could not read that Reel. Please try another video.")); throw e; }
   }
   const facts = () => { const r = host.ES.song.r as { period: number; beats: number[]; beatAccents?: { t: number; strength: number; level: string }[]; drumHits?: { t: number; band: string; strength: number }[]; cutType: string[] }, n = (k: string) => r.cutType.filter((t) => t === k).length; return { duration: host.ES.buf.duration, bpm: Math.round(60 / r.period), beats: r.beats.length, beatTimes: r.beats, beatAccents: r.beatAccents || [], drumHits: r.drumHits || [], drops: n("drop"), breaks: n("break") }; };
@@ -724,6 +734,7 @@ export function createNativeEngine(io: NativeIo) {
     shotStyle: (a) => { const i = host.brain.segAt(host.ES.pos), e = host.ES.edit[i]; if (!e) throw new Error("There is no selected shot"); if (a.kind === "transition") e.tr = String(a.value); else if (a.kind === "effect") e.efx = String(a.value); return { ok: true, state: state() }; },
     look: () => host.lookGrade(),
     refWords: (a) => { host.ES.refWords = !!a.on; return { ok: true }; },
+    refNow: () => refSummary(),
     smoothSlow: (a) => { host.ES.smoothAuto = !!a.on; if (host.ES.edit?.length && host.brain?.smoothSlowShots) host.brain.smoothSlowShots(); return { ok: true }; },
     exportOptions: async (a) => {
       const base = host.exportOptions(a) as Args, u = await myReelsRoom();

@@ -97,6 +97,9 @@ export function textsOf(list: unknown): ReelProject["overlays"] | undefined {
 }
 const pathOf = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\//, ""));
 
+/** Match a Reel's Style: the Reel to match as read (nativeEngine.ts refSummary, the website's __studio.copy) */
+export type RefMatch = { total: number; rhythm: number; transitions: number; moves: number; look: number | null };
+export interface RefNow { dur: number; onBeat: number; sound: boolean; rows: [string, string][]; texts: { text: string; t0: number; t1: number }[] | null; stickers: number; textsBusy: boolean; words: boolean; match: RefMatch | null }
 export const engine = {
   /** the song: the website analyses it (beats, drops, breaks) and checks its beats */
   /** keepCuts: a new song in the editor, "Keep my cuts" (boards Phone-7 / Desk-11): the shots keep their lengths */
@@ -105,7 +108,9 @@ export const engine = {
   /** Copy a Reel's "Copy its texts": on, its texts with their words; off, none of them */
   refWords: (on: boolean) => call("refWords", { on }).catch(() => undefined),
   smoothSlow: (on: boolean) => call("smoothSlow", { on }).catch(() => undefined),
-  ref: (uri: string, name: string) => call<{ cuts: number; shots: number; bpm: number; trans: Record<string, number> }>("ref", { path: pathOf(uri), name }),
+  ref: (uri: string, name: string) => call<{ cuts: number; shots: number; bpm: number; trans: Record<string, number> } & RefNow>("ref", { path: pathOf(uri), name }),
+  /** Match a Reel: what was read of it, its texts once read, the match of the Reel made (null: none yet) */
+  refNow: () => call<RefNow>("refNow", {}),
   /** the Reel's choices, as the website's buttons: length (0 = the whole song), clip order, format, style */
   choose: (c: { length?: number; order?: "mix" | "order"; text?: "auto" | "none"; aspect?: string; mode?: "auto" | "smooth" | "fast"; template?: string }) => call<{ start: number }>("choose", c),
   /** the song's part moved on the waves: the Reel uses the song from `start` */
@@ -287,7 +292,16 @@ const shown = new Set<string>(); // the studio's cards on screen now (cleared wh
  * clips" popup over a Reel opened from My Reels (QA 2026-12-14). The AI's and the export's cards still show. */
 let readQuiet = false;
 export function quietReading(on: boolean) { readQuiet = on; }
+/** Match a Reel's own screens follow the Reel's reading (its "ref" task) and show it themselves: no task popup for it */
+type RefTask = { id: string; state: string; p: number | null; detail: string };
+const refWatch = new Set<(t: RefTask) => void>();
+export function watchRef(cb: (t: RefTask) => void) { refWatch.add(cb); return () => { refWatch.delete(cb); }; }
 function onTask(t: TaskEvent) {
+  if ((t.id === "ref" || t.id === "reflook") && refWatch.size) {
+    refWatch.forEach((f) => f({ id: t.id, state: t.state, p: t.p ?? null, detail: t.detail ?? t.title ?? "" }));
+    if (shown.delete(t.id)) tasks.clear(t.id);
+    return;
+  }
   if (readQuiet && (t.kind === "clips" || t.kind === "music" || t.id === "clips" || t.id === "song")) { if (shown.delete(t.id)) tasks.clear(t.id); return; }
   if (t.state === "start" || t.state === "progress") shown.add(t.id); else shown.delete(t.id);
   if (t.state === "start") tasks.start(t.id, t.kind ?? "ai", t.title ?? "", t.detail ?? "");

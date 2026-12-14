@@ -20,6 +20,26 @@ export const REF_KINDS: Record<string, string> = { hard: "hard cuts", dissolve: 
   // known by their look (refCopy.ts REF_TRX), the studio's own by these names: learned and copied like the others (2026-11-28)
   burn: "light leaks", zoomblur: "zoom blurs", doors: "curtain reveals", wave: "wave warps", flashblur: "flash blurs", stretch: "stretch smears", zoomout: "zoom outs", slideleft: "slides left", slideright: "slides right", panels: "panel builds", hpanels: "row builds", vpanels: "column builds" };
 
+/** a Reel's style as read, in words (Match a Reel's "Style found": the website and the Android app show the same rows) */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function refStyleRows(R: any): [string, string][] {
+  const L = R.look || {}, colour: string[] = [];
+  if(L.sat < 0.05) colour.push('Black & white'); else { if(L.warm > 0.07) colour.push('Warm'); else if(L.warm < -0.05) colour.push('Cool'); if(L.sat > 0.42) colour.push('saturated'); else if(L.sat < 0.22) colour.push('muted'); }
+  if(L.std > 0.25) colour.push('high contrast'); if(L.grain > 0.01) colour.push('film grain');
+  const tr = Object.entries((R.trans || {}) as Record<string, number>).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => REF_KINDS[k]).filter(Boolean);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const M: any[] = R.moments || [], ramps = M.filter(m => m.spd && m.spd.length).length, frz = M.filter(m => m.frz).length;
+  const cuts = (R.cuts || []).length;
+  return [
+    ['Cuts', cuts + (R.onBeat ? ' · ' + Math.round(R.onBeat*100) + '% on the beat' : '')],
+    ['Pace', R.medianBeats ? 'A cut every ' + R.medianBeats + ' beat' + (R.medianBeats === 1 ? '' : 's') : 'A cut every ' + (R.medianSec || 0).toFixed(1) + ' s'],
+    ['Moves', R.zoomShare > 0.15 ? 'Zooms in ' + Math.round(R.zoomShare*100) + '% of shots' : 'Few camera moves'],
+    ['Transitions', tr.length ? tr.join(', ') : 'Hard cuts'],
+    ['Speed', ramps || frz ? [ramps ? 'Speed ramps in ' + ramps + ' shot' + (ramps > 1 ? 's' : '') : '', frz ? frz + ' freeze' + (frz > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : 'Normal speed'],
+    ['Colour', colour.length ? colour.join(', ') : 'Natural'],
+  ];
+}
+
 // colour statistics of a w x h frame's pixels, plus a 96 x 96 crop at full size for grain
 export function lookStats(d: ArrayLike<number>, w: number, h: number, cd?: ArrayLike<number> | null): Look {
   const n = w*h, L = new Float32Array(n);

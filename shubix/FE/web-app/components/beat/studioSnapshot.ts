@@ -43,11 +43,22 @@ export interface StudioSnapshot {
   waiting: boolean;
   /** Shubix AI: on for this account, what a Reel costs, the balance (null: not known yet) */
   ai: { on: boolean; cost: number; chat: number; balance: number | null };
+  /** a Beat (or Photo) Reel, or Match a Reel's Style (/create/copy) */
+  kind: "beat" | "copy";
+  /** Match a Reel's Style: the Reel to match, as the studio read it (engine.ts __studio.copy); its song taken from it
+   * (flow.ts) or the creator's own (.pickown) */
+  copy: CopyState;
+}
+export type CopyMatch = { total: number; rhythm: number; transitions: number; moves: number; look: number | null };
+export interface CopyState {
+  reading: boolean; failed: boolean; p: number; what: string; url: string; name: string; dur: number; shots: number; bpm: number;
+  onBeat: number; sound: boolean; rows: [string, string][]; texts: { text: string; t0: number; t1: number }[] | null; stickers: number;
+  textsBusy: boolean; words: boolean; match: CopyMatch | null; own: boolean;
 }
 
-type Studio = { aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; asked?: number; len: number; auto: boolean; whole: number }; part?: { drops: number[] }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
+type Studio = { copy?: { now: Omit<CopyState, "own"> }; aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; asked?: number; len: number; auto: boolean; whole: number }; part?: { drops: number[] }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
 
-const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, waiting: false, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null } };
+const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, waiting: false, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null }, kind: "beat", copy: { reading: false, failed: false, p: 0, what: "", url: "", name: "", dur: 0, shots: 0, bpm: 0, onBeat: 0, sound: false, rows: [], texts: null, stickers: 0, textsBusy: false, words: true, match: null, own: false } };
 
 export function createStudioStore(root: HTMLElement) {
   const $ = (id: string) => root.querySelector<HTMLElement>("#" + id);
@@ -75,7 +86,9 @@ export function createStudioStore(root: HTMLElement) {
     const name = st?.songName ?? "";
     return {
       // a Beat Reel, or the same flow with photos (the Photos tab makes it a Photo Reel: flow.ts #ftabs)
-      on: root.classList.contains("fopen") && (root.dataset.fkind === "music" || root.dataset.fkind === "photo"),
+      on: root.classList.contains("fopen") && (root.dataset.fkind === "music" || root.dataset.fkind === "photo" || root.dataset.fkind === "copy"),
+      kind: root.dataset.fkind === "copy" ? "copy" : "beat",
+      copy: root.dataset.fkind === "copy" && st?.copy ? { ...st.copy.now, own: root.classList.contains("pickown") } : EMPTY.copy,
       step: flowStep(),
       song: busy ? "reading" : name ? "ready" : "none",
       songName: name,
@@ -126,7 +139,7 @@ export function createStudioStore(root: HTMLElement) {
     const gen = $("fgen"); if (gen) watch.observe(gen, { attributes: true, attributeFilter: ["aria-busy"] });
     for (const id of ["seq", "ftabs", "slen", "htext"]) { const el = $(id); if (el) watch.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] }); }
     const box = root.querySelector(":scope > [data-tasks]"); if (box) watch.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "hidden"], characterData: true });
-    for (const id of ["mbpm", "mdur", "mbeatcount"]) { const el = $(id); if (el) watch.observe(el, { childList: true, characterData: true, subtree: true }); }
+    for (const id of ["mbpm", "mdur", "mbeatcount", "refinfo", "fstym"]) { const el = $(id); if (el) watch.observe(el, { childList: true, characterData: true, subtree: true }); }
   };
   const onTask = (e: Event) => {
     const d = (e as CustomEvent<{ id: string; state: string; p: number | null; detail?: string }>).detail;

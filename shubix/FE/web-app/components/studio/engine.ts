@@ -36,7 +36,7 @@ import { DEFAULT_TEMPLATES, liveTemplates, edgeAt } from '@shubix/core/lib/studi
 import { songAnalysis } from '@shubix/core/engine/studio/song';
 import { soundMap, describeCut, sectionsOf, repace } from './soundmap';
 import { shapeInside, SHAPE_REACH } from './refread';
-import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS } from '@shubix/video-engine';
+import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS, refStyleRows } from '@shubix/video-engine';
 import { onsetCurve, alignInSong, refineAlign } from './songAlign';
 import { Button, Chip } from "./ui";
 import { blobTarget, reserveHead } from '../../lib/blobTarget';
@@ -272,6 +272,7 @@ function snap(t, w){
 /* =============== STEP 1: MUSIC =============== */
 let plan = [], basePlan = [], normGain = 1, mode = 'auto', musicToken = 0, editGen = 0;
 let keepCutsOnce = false;   // "Keep my cuts" after a new song in the editor: the next section leaves the edit as it is
+let refUrl = '', refStage = { p: 0, what: '' }, refFailed = false;   // the Reel to match: its picture (for the new design's screens), how far its reading is, not readable
 let refReading = false, refRun = 0, refJob = Promise.resolve(), refWaiters = [];   // a Reel to copy is being read: the AI waits for it (its pace and plan are for the copy)
 // Copy a Reel: clips added while the Reel to copy is read wait for it (one heavy job at a time on a phone), and no Reel is
 // made meanwhile (it would be an ordinary Reel, replaced moments later by the copy)
@@ -8844,20 +8845,11 @@ function copyMatch(){
 }
 // the create flow's "Style found" panel (markup.ts #fstyle): the Reel's cuts, pace, moves, transitions and look as read,
 // and, once the Reel is made, how close it came (copyMatch). Hidden for a learned style (not a Reel picked here).
+const styleRows = R => refStyleRows(R);   // (video-engine refReader.ts: the Android app shows the same rows)
 function showStyleFound(){
   const box = $('fstyle'), R = refProfile; if(!box) return;
   if(!R || R.learned || !R.cuts){ box.hidden = true; return; }
-  const L = R.look || {}, colour = [];
-  if(L.sat < 0.05) colour.push('Black & white'); else { if(L.warm > 0.07) colour.push('Warm'); else if(L.warm < -0.05) colour.push('Cool'); if(L.sat > 0.42) colour.push('saturated'); else if(L.sat < 0.22) colour.push('muted'); }
-  if(L.std > 0.25) colour.push('high contrast'); if(L.grain > 0.01) colour.push('film grain');
-  const tr = Object.entries(R.trans || {}).sort((a,b)=>b[1]-a[1]).slice(0, 2).map(([k])=>REF_KINDS[k]).filter(Boolean);
-  const rows = [
-    ['Cuts', R.cuts.length + (R.onBeat ? ' · ' + Math.round(R.onBeat*100) + '% on the beat' : '')],
-    ['Pace', R.medianBeats ? 'A cut every ' + R.medianBeats + ' beat' + (R.medianBeats === 1 ? '' : 's') : 'A cut every ' + (R.medianSec || 0).toFixed(1) + ' s'],
-    ['Moves', R.zoomShare > 0.15 ? 'Zooms in ' + Math.round(R.zoomShare*100) + '% of shots' : 'Few camera moves'],
-    ['Transitions', tr.length ? tr.join(', ') : 'Hard cuts'],
-    ['Colour', colour.length ? colour.join(', ') : 'Natural'],
-  ];
+  const rows = styleRows(R).filter(r => r[0] !== 'Speed');
   const dl = $('fstyrows'); dl.textContent = '';
   for(const [k, v] of rows){ const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; d.append(dt, dd); dl.append(d); }
   const m = copyMatch(); $('fstym').textContent = m ? m.total + '% match' : 'Read ✓';
@@ -8920,6 +8912,7 @@ async function copyLook(){
 }
 $('reffile').addEventListener('change', async e=>{
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return;
+  if(refUrl) URL.revokeObjectURL(refUrl); refUrl = URL.createObjectURL(f); refStage = { p: 0, what: '' }; refFailed = false;   // (the new design's screens play it and say how far the reading is)
   $('refbox').hidden = false; $('refinfo').textContent = 'Reading the Reel…';
   const run = ++refRun;   // another Reel picked while this one is read: that one counts, read after it (one heavy job at a time)
   const before = refJob; let jobDone = () => {}; refJob = new Promise(r => { jobDone = r; });
@@ -8928,7 +8921,7 @@ $('reffile').addEventListener('change', async e=>{
   mirror.observe($('refinfo'), { childList: true, characterData: true, subtree: true });
   try{
     await before; if(run !== refRun) return;
-    const read = await analyzeReference(f, (p, what)=>{ if(run === refRun) $('refinfo').textContent = 'Reading the Reel: ' + what + ' ' + Math.round(p*100) + '%'; });
+    const read = await analyzeReference(f, (p, what)=>{ if(run === refRun){ refStage = { p, what }; $('refinfo').textContent = 'Reading the Reel: ' + what + ' ' + Math.round(p*100) + '%'; } });
     if(run !== refRun) return;
     refProfile = read;
     $('refinfo').textContent = '“' + f.name + '”: ' + describeRef(refProfile); showStyleFound(); $('stsaverow').hidden = false; $('ststat').textContent = ''; learnedKind = '';
@@ -8939,7 +8932,7 @@ $('reffile').addEventListener('change', async e=>{
     setMode('copy');
     refLookRun(f, refProfile);   // its texts, stickers, captions, background: the AI reads them (when it is on)
     refBoxesSoon(refProfile);   // its photo boxes, on the new Reel's long shots
-  }catch(err){ console.warn('reference not read:', err); if(run !== refRun) return; $('refinfo').textContent = 'We could not read that Reel. Please try another video.'; notify('We could not read that Reel. Please try another video.', 'err'); }
+  }catch(err){ console.warn('reference not read:', err); if(run !== refRun) return; refFailed = true; $('refinfo').textContent = 'We could not read that Reel. Please try another video.'; notify('We could not read that Reel. Please try another video.', 'err'); }
   finally{ jobDone(); mirror.disconnect(); if(run !== refRun) return; refReading = false; root.classList.remove('refread'); refWaiters.splice(0).forEach(r => r());
     // the same song as the Reel's, given as its own file: its part is cut again at the Reel's place (useSection makes the edit)
     if(song && song.r && sec.auto && refAlign()) void useSection(); else if(buf && sources.length && !recording) makeEdit(); }   // now the AI may plan (the copy, or the Reel as it is)
@@ -10231,6 +10224,15 @@ root.__studio.part = {
     for(let i = 0; i < n; i++){ let m = 0; const a = i * step, b = Math.min(d.length, a + step); for(let j = a; j < b; j += 16){ const v = Math.abs(d[j]); if(v > m) m = v; } out[i] = m; if(m > top) top = m; }
     song.peaks = out.map(v => v / top); song.peaksN = n; return song.peaks; },
   get drops(){ if(!song || !song.r) return []; const r = song.r, pt = partsOfSong(); return pt && pt.length ? pt.filter(x => x.ty === 'drop').map(x => x.t) : (r.cuts || []).filter((c, k) => r.cutType[k] === 'drop'); },
+};
+// the Reel to match, for the new design's Match a Reel screens (components/beat/MatchStyle.tsx): what was read and how far
+root.__studio.copy = {
+  get now(){ const R = refProfile && !refProfile.learned ? refProfile : null, D = R && R.design, m = R ? copyMatch() : null;
+    return { reading: refReading, failed: refFailed && !refReading, p: refStage.p, what: refStage.what, url: refUrl, name: R ? R.name.replace(/\.[^.]+$/, '') : '',
+      dur: R ? R.dur : 0, shots: R ? R.cuts.length + 1 : 0, bpm: R && R.bpm ? Math.round(R.bpm) : 0, onBeat: R ? R.onBeat || 0 : 0, sound: !!(R && R.audio),
+      rows: R ? styleRows(R) : [], texts: D ? (D.texts || []).map(x => ({ text: x.text || "", t0: x.t0, t1: x.t1 })) : null,
+      stickers: D ? (D.stickers || []).length : 0, textsBusy: refLookBusy, words: refWordsOn(),
+      match: m && !silentStyle() ? m : null }; },
 };
 root.__studio.stopPreview = () => { if(!recording && !exporting && !exportBusy && (playing || starting)) stopAll(); };
 // another page of the website (a link, Back): nothing of the Reel goes on playing there

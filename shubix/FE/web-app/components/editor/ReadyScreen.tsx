@@ -4,6 +4,34 @@
  * versions, ✦ Shubix AI and ✎ My edit, each watched and exported from here. Phones and computers. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Live, press, rvOf, studioOf, type EditorState } from "./studioLink";
+import { LOW_MATCH, MATCH_PARTS, lowMatchWhy, matchLine } from "@shubix/core/lib/match-style";
+
+type Match = { total: number; rhythm: number; transitions: number; moves: number; look: number | null };
+/** Match a Reel's Style: the Reel matched and how close the new one came (engine.ts __studio.copy), read now and then
+ * (the look's score comes a moment after the Reel) */
+function useMatch(root: HTMLElement) {
+  const get = () => { const c = (root as unknown as { __studio?: { copy?: { now: { match: Match | null; url: string } } } }).__studio?.copy?.now; return c && c.match ? { m: c.match, url: c.url } : null; };
+  const [m, setM] = useState(get);
+  useEffect(() => { const t = setInterval(() => setM((o) => { const n = get(); return JSON.stringify(n) === JSON.stringify(o) ? o : n; }), 1000); return () => clearInterval(t); }, [root]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return m;
+}
+
+/** Original beside Yours, the match and its parts (board MR-8) */
+function MatchCard({ url, m }: { url: string; m: Match }) {
+  return (
+    <div className="grid gap-2 rounded-[14px] border border-accent/35 bg-accent/8 p-2.5">
+      <div className="flex items-center gap-2.5">
+        {url && <div className="relative w-[46px] flex-none overflow-hidden rounded-[8px] bg-black shadow-[0_0_0_1.5px_rgba(235,198,110,.55)] aspect-[9/16]"><video src={url} muted loop playsInline autoPlay className="size-full object-cover" /><span className="absolute inset-x-0 bottom-0 bg-black/60 text-center text-[8px] font-extrabold text-white">Original</span></div>}
+        <div className="min-w-0 flex-1"><b className="block text-[15px] font-extrabold text-accent">{matchLine(m.total)}</b><small className="block text-[11.5px] text-muted">{m.total < LOW_MATCH ? lowMatchWhy(m) : "Its cuts, moves and look, on your clips."}</small></div>
+      </div>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+        {MATCH_PARTS.map(([k, name]) => { const v = k === "look" ? m.look : m[k]; return v === null ? null : (
+          <div key={k} className="grid gap-0.5 text-[11px]"><span className="flex justify-between"><span className="text-muted">{name}</span><b>{v}%</b></span><span className="h-1 overflow-hidden rounded-full bg-foreground/10"><i className="block h-full rounded-full bg-gold" style={{ width: `${v}%` }} /></span></div>
+        ); })}
+      </div>
+    </div>
+  );
+}
 
 /** over the picture: "Preview loading…" while its picture is not there yet (Play waits), then "Ready · tap Play" for 2 s,
  * so a slow clip never looks broken (owner, 2026-12-12) */
@@ -47,6 +75,7 @@ function useFit(root: HTMLElement) {
 export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) {
   const [box, fit] = useFit(root);
   const st = rvOf(root), info = st?.rv, mine = s.rv.on === "mine";
+  const match = useMatch(root);
   // a Free edit is Shubix's quick cut on the beat, not Shubix AI's (it said "Made by Shubix AI": QA 2026-12-14)
   const by = root.dataset.how === "free" ? "Shubix" : "Shubix AI";
   // it plays by itself once, when its first picture is there
@@ -102,6 +131,7 @@ export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) 
           <p className="m-0 text-center text-[11.5px] text-muted lg:text-left lg:text-[12.5px]">
             {!s.rv.two ? "Editing makes your own copy. Shubix's Reel stays as it is." : mine ? "Both versions are kept. Pick one above to watch or export it." : "Keeping a new edit replaces My edit. Shubix's Reel stays as it is."}
           </p>
+          {match && !mine && <MatchCard url={match.url} m={match.m} />}
           <div className="flex items-center gap-2.5 rounded-[14px] border border-accent/35 bg-accent/8 p-2.5">
             <span className="grid size-8 flex-none place-items-center rounded-[10px] bg-gold text-[14px] font-extrabold text-[#1a1405]">✦</span>
             <div className="min-w-0 flex-1"><b className="block text-[13px]">Want something changed?</b><small className="block text-[11.5px] text-muted">Tell Shubix AI in your words: &quot;slow the sunset&quot;</small></div>
