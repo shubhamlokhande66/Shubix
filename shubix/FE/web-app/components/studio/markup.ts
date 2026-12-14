@@ -186,7 +186,6 @@ export const STUDIO_HTML = `
     <div class="${stepHead}"><span class="${stepNumber}">1</span><h2 class="${stepTitle}">What are we making?</h2><span class="ml-auto text-[12.5px] text-muted" id="s0st">Choose one to start</span></div>
     <div class="sbody">
     <div class="makegrid">
-      <button type="button" class="kindx storycard" id="storykind">${IC.text}<span><b>Story → Reel</b><small>Write it; Shubix narrates it, shows it scene by scene, adds captions</small></span></button>
       <div class="kinds" id="kind" role="group" aria-label="Kind of Reel">
         <button data-k="music" aria-pressed="false">${IC.music}<span><b>Beat Reel</b><small>Cuts land on every beat</small></span></button>
         <button data-k="talk" aria-pressed="false">${IC.voice}<span><b>Talking Reel</b><small>Pauses cut, captions added</small></span></button>

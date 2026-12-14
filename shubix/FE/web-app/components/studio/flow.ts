@@ -383,12 +383,12 @@ export function initFlow(root: HTMLElement): () => void {
     if (wasRevealed && !revealed) live()?.stopPreview?.();
     wasRevealed = revealed;
     live()?.guard?.(!revealed);   // the popup's Cancel, while the Reel is being made
-    const on = (chosen() || !!urlKind()) && !revealed && !has("autoing");
+    const on = (chosen() || !!urlKind()) && !revealed;
     setClass(root, "fopen", on);
     setFlag($("fhead"), "hidden", !on);
     // phones, once the Reel is made: "Your Reel is Ready!" (the editor under the flow's head, step 4), and its
     // tools as "Edit Options" (screens 6 and 7 of the design)
-    const post = !on && revealed && made() && !has("autoing") && phone();
+    const post = !on && revealed && made() && phone();
     setClass(root, "fpost", post);
     if (post) {
       setText($("fptitle"), root.dataset.tool ? "Edit Options" : "");

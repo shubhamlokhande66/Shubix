@@ -5,7 +5,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { STUDIO_HTML } from "@/components/studio/markup";
 import { initViews } from "@/components/studio/views";
 import { initSteps } from "@/components/studio/steps";
-import { initAuto } from "@/components/studio/auto";
 import { initFlow } from "@/components/studio/flow";
 import { useAdmin, useTexts, useText } from "@/hooks/useApi";
 import { STUDIO_KEYS } from "@shubix/core/lib/texts-all";
@@ -107,7 +106,6 @@ export function FastStudio({ kind, engine = false, opening = false, manual = fal
     const el = root.current!;
     const v = initViews(el, () => {});
     const stopSteps = initSteps(el);
-    const stopAuto = initAuto(el);   // Story -> Reel: the page shows the progress, then the video
     const stopFlow = initFlow(el);   // Music / Talking / Photo Reel: the Create flow (steps, preview, Generate)
     (async () => {
       try {
@@ -201,7 +199,7 @@ export function FastStudio({ kind, engine = false, opening = false, manual = fal
     return () => {
       cancelled = true;
       v.cleanup();
-      stopSteps(); stopAuto(); stopFlow();
+      stopSteps(); stopFlow();
       cleanup?.();
     };
   }, [engine]);

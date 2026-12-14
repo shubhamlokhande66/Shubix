@@ -189,7 +189,6 @@
 .brs:not(.talkmode) .talkonly{display:none}
 .brs.talkmode .musiconly{display:none}
 .brs #aogo{width:100%}
-.brs.autoing [data-tasks],.brs.autoing .toasts{display:none}   /* Auto Reel: its own progress only */
 .brs .aitog{display:flex;gap:8px;align-items:flex-start;margin-bottom:12px;font-size:13px;color:var(--muted)}
 
 .brs .lyitem{display:grid;text-align:left;gap:2px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:13px var(--body)}
@@ -323,173 +322,16 @@
 .brs .xsh-size{margin:4px 0;font-size:13.5px;color:var(--muted)}
 .brs .xsh-note{margin:-2px 0 0;font-size:12.5px;color:var(--muted);text-align:center}
 @media (min-width:600px){ .brs .xsheet{place-items:center} .brs .xsh{border-radius:22px} }
-
-/* ---- Story -> Reel (components/studio/auto.ts): a page inside the app, like every other page (the app's
-   header, menu and footer stay); the studio's own content steps aside while it is open ---- */
-/* (kept rendered, just out of sight: the engine still reads sizes and draws its frames) */
-.brs.autoing{background:transparent !important;border-color:transparent !important;box-shadow:none !important;padding-left:0;padding-right:0}
-.brs.autoing > :not(.autoov){position:fixed !important;left:-200vw !important;top:0 !important;width:100vw !important;opacity:0 !important;pointer-events:none !important}
 /* Story Maker (components/story/StoryMaker.tsx): everything of the studio but its screens is moved off screen (the editor that opens once the story is made, the work popup), as Auto Reel does above */
 .brs.smxing > :not(.smx){position:fixed !important;left:-200vw !important;top:0 !important;width:100vw !important;opacity:0 !important;pointer-events:none !important}
 .brs.smxing [data-tasks],.brs.smxing .toasts{display:none}
-.brs .autoov{display:block;padding:4px 0 24px}
-.brs .autoov > div{width:min(560px,100%);margin:0 auto;display:grid;gap:14px}
-.brs .aoback{justify-self:start;display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--muted);font:600 14px var(--body);padding:6px 0;cursor:pointer}
-.brs .aoback[hidden]{display:none}
-.brs .aoback svg{width:18px;height:18px}
-.brs .aohead{display:grid;gap:6px}
-.brs .autoov h1{margin:0;font:600 clamp(24px,5vw,28px)/1.15 var(--display);letter-spacing:-.02em;color:var(--ink)}
-.brs .autoov h2{margin:0;font:600 18px/1.25 var(--display);color:var(--ink)}
-.brs .autoov .sub{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
-.brs .aolabel{font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.brs .aostory{gap:8px}
-.brs .aostory textarea{width:100%;border-radius:14px;border:1px solid var(--line);background:var(--background);color:var(--ink);font:15px var(--body);padding:12px;resize:vertical}
-.brs .aostory select{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--background);color:var(--ink);font:14px var(--body);padding:0 10px}
-/* Story Maker: the story on the left, its pictures and voice on the right (one column on phones) */
-.brs .autoov > .aopick.aowide{width:min(980px,100%)}
-.brs .aostory{display:grid;gap:14px}
-.brs .aostory:not([hidden]){display:grid}
-.brs .aocol{display:grid;gap:14px;align-content:start;min-width:0}
-.brs .aorow{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.brs .aocount{font:600 12px var(--body);color:var(--muted);background:var(--chip);border-radius:8px;padding:3px 9px;font-variant-numeric:tabular-nums}
-.brs .aolabel{display:inline-flex;align-items:center;gap:6px}
-.brs .aolabel svg{width:15px;height:15px;color:var(--accent)}
-.brs .aowrite textarea{min-height:190px;line-height:1.55}
-.brs .aowrite textarea:focus,.brs .aostory select:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:1px;border-color:var(--accent)}
-.brs .aoex{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
-.brs .aochip{border:1px solid var(--line);background:var(--background);color:var(--ink);border-radius:10px;padding:6px 12px;font:600 12.5px var(--body);cursor:pointer;transition:border-color .15s,background .15s}
-.brs .aochip:hover{border-color:var(--accent)}
-.brs .aochip em{font:600 10px var(--body);font-style:normal;color:var(--accent);margin-left:2px}
-.brs .aochip[aria-checked=true]{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:var(--accent);color:var(--accent)}
-.brs .aochip:disabled{opacity:.45;cursor:not-allowed}
-.brs .aostyles{display:flex;flex-wrap:wrap;gap:6px}
-.brs .aohint{margin:0;font-size:12.5px;color:var(--muted)}
-.brs .aopics{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;width:100%}
-.brs .aopic{aspect-ratio:9/16;border-radius:10px;background:var(--chip) center/cover no-repeat;border:1px solid var(--line);display:grid;place-items:end start;padding:4px;transition:opacity .3s}
-.brs .aopic b{font:600 10px var(--body);color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:1px 5px}
-.brs .aopic:not(.ok):not(.same){animation:aopulse 1.2s ease-in-out infinite}
-.brs .aopic.same{opacity:.5}
-@keyframes aopulse{50%{opacity:.5}}
-/* Story Maker's look: Pictures or Text & shapes, each with a small drawing of what it makes */
-.brs .aolooks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.brs .aolook{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto auto;column-gap:10px;row-gap:2px;align-items:center;text-align:left;padding:10px;border-radius:14px;border:1px solid var(--line);background:var(--background);color:var(--ink);cursor:pointer;font:13px var(--body);transition:border-color .15s,background .15s}
-.brs .aolook:hover{border-color:var(--accent)}
-.brs .aolook[aria-checked=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:0 0 0 1px var(--accent) inset}
-.brs .aolook b{font:700 14px var(--body)}
-.brs .aolook small{grid-column:2;color:var(--muted);font-size:11.5px;line-height:1.35}
-.brs .aolookart{grid-row:span 2;width:44px;height:72px;border-radius:9px;overflow:hidden;position:relative;display:grid}
-.brs .aolookpic{grid-template-rows:repeat(3,1fr);gap:2px}
-.brs .aolookpic i{background:linear-gradient(135deg,#f6a35c,#b5487a)}
-.brs .aolookpic i:nth-child(2){background:linear-gradient(135deg,#4aa3c9,#1d3c6e)}
-.brs .aolookpic i:nth-child(3){background:linear-gradient(135deg,#6cc58a,#2f6b47)}
-.brs .aolooktx{background:radial-gradient(circle at 40% 30%,#5b2bb0,#120a33 75%);place-items:center;align-content:center;gap:5px}
-.brs .aolooktx i{font:800 13px var(--display,var(--body));font-style:normal;color:#141414;background:#c4b5fd;border-radius:4px;padding:0 4px}
-.brs .aolooktx em{width:26px;height:6px;border-radius:9px;background:#8b5cf6}
-.brs .aolooktx u{width:8px;height:8px;border-radius:50%;background:#ffd60a}
-@media (prefers-reduced-motion:no-preference){.brs .aolook[aria-checked=true] .aolooktx i{animation:aolookpop 1.6s ease-in-out infinite}}
-@keyframes aolookpop{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
-.brs .aoprice{margin:0;font:600 12.5px var(--body);color:var(--ink);background:var(--chip);border-radius:10px;padding:8px 12px}
 .brs select:disabled{opacity:.6}
-@media (prefers-reduced-motion:reduce){.brs .aopic{animation:none !important}}
-@media (min-width:900px){
-  .brs .aopick.aowide > .aostory{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);column-gap:22px}
-  .brs .aopick.aowide .aowrite textarea{min-height:300px}
-}
-.brs .aobig{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:14px var(--body);box-shadow:var(--shadow);transition:border-color .15s}
-.brs .aobig:hover,.brs .aobig:focus-visible{border-color:var(--accent)}
-.brs .aoic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff}
-.brs .aoic1{background:var(--gold-gradient)}.brs .aoic2{background:linear-gradient(135deg,#7187a1,#33445a)}
-.brs .aotx{flex:1;min-width:0;display:grid;gap:3px}
-.brs .aotx b{font:600 15px var(--body)}
-.brs .aotx b em{font:600 11px var(--body);font-style:normal;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:2px}
-.brs .aotx > span{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.brs .aochev{color:var(--muted);flex:none}
-.brs .aonote{display:flex;align-items:center;gap:8px;margin:0;color:var(--muted);font-size:13px}
-.brs .aonote svg{color:var(--accent);flex:none;width:18px;height:18px}
-.brs .aogo{width:100%;justify-content:center;min-height:52px;font-size:16px;background:var(--gold-gradient);color:var(--on-accent)}
-.brs .aogo:disabled{cursor:not-allowed;filter:grayscale(.75);color:var(--muted)}
 .brs .aoring{position:relative;width:150px;height:150px;display:grid;place-items:center}
 .brs .aoring svg{position:absolute;inset:0;transform:rotate(-90deg)}
 .brs .aoring circle{fill:none;stroke-width:8}
 .brs .aoring .bg{stroke:var(--line)}
 .brs .aoring .fg{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .4s}
 .brs .aoring b{font:500 34px var(--display);color:var(--ink)}
-@keyframes aospin{to{transform:rotate(360deg)}}
-/* making the Reel: a 9:16 poster (the pictures as they arrive, or a soft glow) with the ring, the steps beside it */
-.brs .autoov > .aorun{width:min(920px,100%);gap:22px;justify-items:center;padding:8px 0 20px}
-.brs .aoposter{position:relative;width:min(300px,62vw);aspect-ratio:9/16;border-radius:24px;overflow:hidden;display:grid;place-items:center;isolation:isolate;
-  background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 28%,#29251b),#111110 70%);box-shadow:0 30px 60px -30px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,255,255,.08)}
-.brs .aoposterimg{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transform:scale(1.02);z-index:-2}
-.brs .aoposterimg.on{opacity:1;animation:aokb 7s ease-out forwards;transition:opacity .6s}
-.brs .aoglow{position:absolute;inset:0;z-index:-1;background:radial-gradient(60% 40% at 50% 50%,rgba(17,17,16,.25),rgba(17,17,16,.7)),linear-gradient(transparent 55%,rgba(0,0,0,.55))}
-.brs .aoposterimg:not(.on) + .aoglow{background:radial-gradient(50% 35% at 50% 45%,color-mix(in srgb,var(--accent) 45%,transparent),transparent 70%);animation:aobreath 3s ease-in-out infinite}
-@keyframes aokb{to{transform:scale(1.12)}}
-@keyframes aobreath{50%{opacity:.55}}
-.brs .aorun .aoring{width:132px;height:132px;border-radius:50%;background:rgba(10,8,20,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.brs .aorun .aoring circle{stroke-width:7}
-.brs .aorun .aoring .bg{stroke:rgba(255,255,255,.16)}
-.brs .aorun .aoring .fg{stroke:url(#aograd);filter:drop-shadow(0 0 6px rgba(192,132,252,.7))}
-.brs .aorun .aoring b{font:600 28px var(--display);color:#fff;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.brs .aoinfo{display:grid;gap:12px;width:100%;max-width:440px;align-content:start}
-.brs .aoeyebrow{display:inline-flex;align-items:center;gap:6px;font:600 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
-.brs .aoeyebrow svg{width:15px;height:15px}
-.brs .aorun h2{min-height:1.25em}
-.brs .aobar{height:6px;border-radius:999px;background:var(--chip);overflow:hidden}
-.brs .aobar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--gold-gradient);transition:width .4s}
-.brs .aolist{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:0;text-align:left;width:100%}
-.brs .aolist li{position:relative;display:flex;align-items:center;gap:12px;padding:8px 0;color:var(--muted);font-size:13.5px}
-.brs .aolist li:not(:last-child)::after{content:"";position:absolute;left:8px;top:30px;bottom:-6px;width:2px;border-radius:2px;background:var(--line)}
-.brs .aolist li.ok:not(:last-child)::after{background:var(--accent)}
-.brs .aolist li::before{content:"";flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);box-sizing:border-box;background:var(--surface)}
-.brs .aolist li.now{color:var(--ink);font-weight:600}
-.brs .aolist li.now::before{border-color:var(--accent);border-right-color:transparent;animation:aospin .8s linear infinite}
-.brs .aolist li.ok{color:var(--ink)}
-.brs .aolist li.ok::before{border:0;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/12px no-repeat}
-.brs .aokeep{margin:0;font-size:12.5px;color:var(--muted)}
-@media (max-width:899px){
-  .brs .aoposter{width:min(220px,56vw)}
-  .brs .aorun .aoring{width:104px;height:104px}
-  .brs .aorun .aoring b{font-size:22px}
-}
-@media (min-width:900px){
-  .brs .autoov > .aorun{grid-template-columns:auto minmax(0,440px);justify-content:center;align-items:center;column-gap:44px;padding-top:24px}
-}
-@media (prefers-reduced-motion:reduce){.brs .aoposterimg.on,.brs .aoglow{animation:none !important}}
-@media (prefers-reduced-motion:reduce){.brs .aolist li.now::before{animation:none}}
-/* the finished Reel: the video large, a slim panel beside it (under it on phones) with small buttons */
-.brs .autoov > .aodone{width:min(1000px,100%)}
-.brs .aodonebox{display:grid;gap:18px;justify-items:center}
-.brs .aovidwrap{display:grid;place-items:center;width:100%;padding:14px;border-radius:24px;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%),var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
-.brs .aodone video{display:block;height:min(72vh,680px);max-width:100%;aspect-ratio:9/16;border-radius:16px;background:#000;box-shadow:0 24px 50px -24px rgba(0,0,0,.55)}
-.brs .aoside{display:grid;gap:8px;width:100%;align-content:start}
-.brs .aoready{justify-self:start;display:inline-flex;align-items:center;gap:5px;font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--success,#16a34a);background:color-mix(in srgb,var(--success,#16a34a) 13%,transparent);border-radius:8px;padding:4px 10px 4px 8px}
-.brs .aoready svg{width:13px;height:13px;stroke-width:2.6}
-.brs .aodone h1{font-size:clamp(22px,4vw,26px)}
-.brs .aometa{margin:0;font:600 12.5px var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
-.brs .aometa:empty{display:none}
-.brs .aoacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.brs .aobtn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 14px var(--body);cursor:pointer;white-space:nowrap;transition:border-color .15s,transform .15s,box-shadow .15s}
-.brs .aobtn svg{width:17px;height:17px;flex:none}
-.brs .aobtn:hover{border-color:var(--accent)}
-.brs .aobtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.brs .aobtn.pri{border:0;background:var(--gold-gradient);color:var(--on-accent);box-shadow:0 10px 22px -12px color-mix(in srgb,var(--accent) 80%,transparent)}
-.brs .aobtn.pri:hover{transform:translateY(-1px)}
-.brs .aobtn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
-.brs .aobtn.ghost:hover{color:var(--ink);border-color:var(--line)}
-.brs .aocredits{margin-top:8px;font-size:12px;color:var(--muted)}
-.brs .aocredits summary{cursor:pointer;font-weight:600}
-.brs .aocredits ol{margin:6px 0 0;padding-left:0;list-style:none;display:grid;gap:3px;max-height:140px;overflow:auto}
-@media (max-width:899px){
-  .brs .aovidwrap{padding:0;border:0;background:none;box-shadow:none}
-  .brs .aodone video{width:100%;height:auto;max-height:70vh}
-  .brs .aoacts{display:grid;grid-template-columns:1fr 1fr}
-  .brs .aoacts .aobtn.pri{grid-column:1 / -1}
-}
-@media (min-width:900px){
-  .brs .aodonebox{grid-template-columns:auto minmax(240px,320px);align-items:center;justify-content:center;column-gap:36px}
-  .brs .aoacts{flex-direction:column;align-items:stretch}
-  .brs .aobtn{justify-content:flex-start}
-}
 /* the clips' own sound under the song (Fast Studio -> Music) */
 .brs .clipsnd{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--background)}
 .brs .clipsnd b{font:600 14px var(--body)}
@@ -1529,7 +1371,6 @@
 .brs .cconfa{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}
 .brs .chatlog .up{align-self:flex-start;display:inline-flex;margin-top:-2px}
 .brs .chatlog .rep li.chg{border-left:3px solid var(--accent);padding-left:6px}
-@media (max-width:767px){.brs .aopick.aowide .aohead h1{display:none}}
 
 /* computers: Ask Shubix as a card in the Reel Preview column (not a pill over the preview) */
 .brs .chatcard{display:none}

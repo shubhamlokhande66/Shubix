@@ -84,6 +84,19 @@ export function StoryMaker({ root }: { root: HTMLElement }) {
     if (on) html.setProperty("overflow", "hidden", "important"); else html.removeProperty("overflow");
     return () => { root.classList.remove("smxing"); html.removeProperty("overflow"); };
   }, [root, on]);
+  // in the editor: its Back and Leave (✕ → Leave presses #tbback → #fback) come back to the story's own screens. The studio's
+  // Back reopened its old Clips step under /create/music, the old design (QA 2026-12-14)
+  useEffect(() => {
+    if (on) return;
+    const stop = (e: Event) => {
+      const t = e.target as Element | null;
+      if (!t?.closest?.("#tbback, #fback")) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      setView(done ? "ready" : "look");
+    };
+    root.addEventListener("click", stop, true);
+    return () => root.removeEventListener("click", stop, true);
+  }, [root, on, done]);
   useEffect(() => { try { localStorage.setItem(TEXT_KEY, text); } catch { /* private mode */ } }, [text]);
 
   // the styles, prices and voices this person can use (signed out: none until signed in)

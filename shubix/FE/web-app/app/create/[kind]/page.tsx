@@ -10,7 +10,7 @@ import { ManualPick } from "@/components/organisms/ManualPick";
  * - /create/music, /create/talking, /create/photo, /create/copy: the Create flow of that kind, its defaults set
  *   (components/studio/flow.ts); Copy a Reel starts by picking the Reel to copy
  * - /create/clips: Clips from a Video: a long video's best moments, each made a Talking Reel (components/organisms/ClipsFinder)
- * - /create/story: Story Maker (components/studio/auto.ts): a story narrated by the server's AI voices, a picture or an
+ * - /create/story: Story Maker (components/story/StoryMaker.tsx): a story narrated by the server's AI voices, a picture or an
  *   animated card for each scene; on its plan (lib/plan-locks.ts "page:story")
  * - /create/manual: Manual edit (the + sheet): clips picked in order go on the timeline whole (components/organisms/ManualPick)
  * - /create/edit: legacy saved Reel / template links redirect to /editor with their original query parameters */
