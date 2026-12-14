@@ -5429,7 +5429,8 @@ const rvNow = () => ({ seen: rv.seen && !!rv.ai, two: !!rv.mine, on: rv.on, edit
 // (no getter in here: `...rvApi` below copies values, a getter would be read once)
 const rvApi = {
   // the Reel Shubix just made: its own version, the editor not opened yet
-  rvFresh(){ if(kind === 'talk' || !edit.length) return; rv = { ...RV0(), seen: true, ai: rvSnap() }; histRebase(); void saveNow(); },
+  rvFresh(){ if(!edit.length) return;   // (talking Reels too: Your Reel is ready shows What Shubix did, 2026-12-14)
+    rv = { ...RV0(), seen: true, ai: rvSnap() }; histRebase(); void saveNow(); },
   rvShow(w){
     if(!rv.seen || (w === 'mine' && !rv.mine) || rv.on === w || exporting || recording) return false;
     if(playing) stopAll();
