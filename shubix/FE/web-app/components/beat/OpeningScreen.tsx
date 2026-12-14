@@ -40,6 +40,8 @@ export function OpeningScreen({ rootRef, initial, manual = false }: { rootRef: R
       if (d.name !== undefined) setInfo({ name: d.name, n: d.n ?? 0, dur: d.dur ?? 0 });
       setTasks((old) => {
         const ids = steps.map(([id]) => id as string), at = ids.indexOf(d.step), next: Record<string, Task> = { ...old };
+        // never back: the song read again once the clips are being readied took it 50% -> 25% (QA 2026-12-14)
+        if (ids.some((id, k) => k > at && (old[id]?.run || old[id]?.done))) return old;
         ids.forEach((id, k) => { if (k < at) next[id] = { run: false, done: true, p: 1, detail: "" }; });
         const t = old[d.step];
         next[d.step] = { run: true, done: false, p: d.i && d.n ? d.i / d.n : t?.p ?? null, detail: d.i && d.n ? `Clip ${d.i} of ${d.n}` : t?.detail ?? "", at: t?.at ?? Date.now() };
