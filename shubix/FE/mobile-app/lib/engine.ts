@@ -317,3 +317,78 @@ function onTask(t: TaskEvent) {
 function restart() {
   native?.fresh(); held = ""; shown.forEach((id) => tasks.clear(id)); shown.clear(); tasks.unlock();
 }
+
+/* Several Reels from a long video (the website's ClipsFinder, board TV-Phone 5-6): the voice is read on this phone part by
+ * part (FileServer /voice16), each part transcribed by Shubix (/api/studio/transcribe), then Shubix AI finds the moments
+ * that stand on their own (/api/studio/moments). A moment is cut out on the phone (/copy with a and z) and made as a
+ * Talking Reel. */
+export type Moment = { start: number; end: number; text: string; score: number; title: string; hook: string; reason: string };
+export type MomentLength = "short" | "medium" | "long";
+export const MOMENT_LENGTHS: readonly (readonly [MomentLength, string])[] = [["short", "15–35 s"], ["medium", "30–60 s"], ["long", "55–90 s"]];
+type Word = { text: string; start: number; end: number };
+const PART_SECONDS = 170;
+/** an answer that is not a Reel: our words only, and the status (401 sign in, 402/403 the plan) */
+class MomentError extends Error { constructor(msg: string, public status = 0) { super(msg); } }
+export const momentStatus = (e: unknown) => (e instanceof MomentError ? e.status : 0);
+const heard = new Map<string, Word[]>();   // a video's words per language: a new length or number does not read it again
+async function serverCall(path: string, init: { method: string; headers: Record<string, string>; body: unknown }, signal?: AbortSignal) {
+  if (!files) throw new MomentError("Making Reels needs the Shubix app (not Expo Go).");
+  const token = await tokenStore.get();
+  for (let n = 1; ; n++) {
+    let r: Response | null = null;
+    try { r = await nativeFetch(`http://127.0.0.1:${files.port}${path}`, { ...init, headers: { ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal } as never) as unknown as Response; }
+    catch (e) { if ((e as { name?: string })?.name === "AbortError") throw e; }
+    if (r && (r.ok || !(r.status === 408 || r.status === 429 || r.status >= 500))) {
+      if (r.ok) return r.json();
+      const j = await r.json().catch(() => ({})) as { error?: string; message?: string };
+      throw new MomentError(r.status === 401 ? "Please sign in to find the moments." : safeMessage(j.error || j.message || "", "Our team is working on it. Please try again in a little while. No credits were used."), r.status);
+    }
+    if (n >= 3) throw new MomentError("Our team is working on it. Please try again in a little while. No credits were used.", r?.status ?? 0);
+    await new Promise((ok) => setTimeout(ok, 1000 * n));
+  }
+}
+export async function findMoments(o: { uri: string; seconds: number; lang: string; length: MomentLength; count: number; onStage: (label: string, pct: number) => void; signal?: AbortSignal }) {
+  if (!files) throw new MomentError("Making Reels needs the Shubix app (not Expo Go).");
+  const path = pathOf(o.uri), wkey = `${path}|${o.lang}`, fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  keepAwake(true, "Shubix is finding your best moments");
+  try {
+    let words = heard.get(wkey);
+    if (!words) {
+      const all: Word[] = [], parts = Math.max(1, Math.ceil(o.seconds / PART_SECONDS));
+      o.onStage("Listening to the video…", 2);
+      for (let i = 0; i < parts; i++) {
+        const a = i * PART_SECONDS, z = Math.min(o.seconds, a + PART_SECONDS);
+        if (z - a < 0.5) break;
+        const res = await nativeFetch(`http://127.0.0.1:${files.port}/voice16?k=${files.key}&p=${encodeURIComponent(path)}&a=${a.toFixed(2)}&z=${z.toFixed(2)}`, { signal: o.signal } as never) as unknown as Response;
+        if (!res.ok) throw new MomentError("The voice of this video could not be read. Please try another video.");
+        const wav = new Uint8Array(await res.arrayBuffer());
+        const r = await serverCall(`/api/studio/transcribe?lang=${encodeURIComponent(o.lang)}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav }, o.signal) as { words?: Word[] };
+        for (const w of r.words ?? []) all.push({ text: w.text, start: +(w.start + a).toFixed(2), end: +(w.end + a).toFixed(2) });
+        o.onStage(`Listening to the video… ${fmt(z)} of ${fmt(o.seconds)}`, 2 + ((i + 1) / parts) * 78);
+      }
+      if (all.length < 20) throw new MomentError("Hardly any talking was found in this video. Clips are found from what people say.");
+      words = all; heard.set(wkey, all);
+    }
+    o.onStage("Shubix AI is finding the best moments…", 85);
+    const r = await serverCall("/api/studio/moments", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ words, duration: o.seconds, length: o.length, count: o.count, key: wkey }) }, o.signal) as { clips: Moment[]; by: "ai" | "simple" };
+    return r;
+  } finally { keepAwake(false); }
+}
+/** a moment cut out of the video on this phone, its sound kept, at the video's own size (up to 1080 on the short side) */
+export async function cutMoment(uri: string, m: { start: number; end: number }) {
+  if (!files) throw new MomentError("Making Reels needs the Shubix app (not Expo Go).");
+  const pr = await nativeFetch(`http://127.0.0.1:${files.port}/probe?k=${files.key}&p=${encodeURIComponent(pathOf(uri))}`) as unknown as Response;
+  if (!pr.ok) throw new MomentError("This moment could not be cut. Please try again.");
+  const size = await pr.json() as { w: number; h: number };
+  const sc = Math.min(1, 1080 / Math.max(1, Math.min(size.w, size.h)));
+  const w = Math.max(2, Math.round(size.w * sc / 2) * 2), h = Math.max(2, Math.round(size.h * sc / 2) * 2);
+  const b = Math.round(Math.min(20e6, Math.max(4e6, w * h * 30 * 0.2)));
+  keepAwake(true, "Shubix is cutting your moment");
+  try {
+    const res = await nativeFetch(`http://127.0.0.1:${files.port}/copy?k=${files.key}&p=${encodeURIComponent(pathOf(uri))}&w=${w}&h=${h}&fps=30&b=${b}&gop=0.5&a=${m.start.toFixed(2)}&z=${m.end.toFixed(2)}`, { method: "POST" } as never) as unknown as Response;
+    if (!res.ok) throw new MomentError("This moment could not be cut. Please try again.");
+    const p = (await res.json() as { path: string }).path;
+    return { uri: p.startsWith("file://") ? p : `file://${p}`, w, h, seconds: m.end - m.start };
+  } finally { keepAwake(false); }
+}

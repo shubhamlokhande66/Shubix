@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit
  * the size and frame rate asked for, a key frame every half second (a Reel cuts into its clips many times a second, and
  * each cut decodes from the key frame before it). Blocks until it is done, and throws when it could not be made. */
 @UnstableApi
-internal fun makeEditCopy(context: Context, from: File, to: File, width: Int, height: Int, fps: Float, bitrate: Int, keyEvery: Float = 0.5f) {
+internal fun makeEditCopy(context: Context, from: File, to: File, width: Int, height: Int, fps: Float, bitrate: Int, keyEvery: Float = 0.5f, clipFrom: Double = -1.0, clipTo: Double = -1.0) {
   val worker = HandlerThread("shubix-copy").apply { start() }
   val done = CountDownLatch(1)
   var failure: Exception? = null
@@ -35,7 +35,11 @@ internal fun makeEditCopy(context: Context, from: File, to: File, width: Int, he
   Handler(worker.looper).post {
     try {
       val video = listOf(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT), FrameDropEffect.createDefaultFrameDropEffect(fps))
-      val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(from))).setEffects(Effects(emptyList(), video)).build()
+      // only a moment of the clip when asked (Several Reels), its sound kept
+      val media = MediaItem.Builder().setUri(Uri.fromFile(from)).apply {
+        if (clipFrom >= 0 && clipTo > clipFrom) setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs((clipFrom * 1000).toLong()).setEndPositionMs((clipTo * 1000).toLong()).build())
+      }.build()
+      val item = EditedMediaItem.Builder(media).setEffects(Effects(emptyList(), video)).build()
       val reel = Composition.Builder(EditedMediaItemSequence.Builder(listOf(item)).build()).setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()
       running = Transformer.Builder(context)
         .setLooper(worker.looper)

@@ -10,14 +10,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
 import { Button, Gold, Icon, askAction, chooseAction, confirmAction, tasks, tell, useColors } from "@mobile/ui-mobile";
 import { MATCH_NOTE, MATCH_POPUPS, MATCH_START } from "@mobile/core/lib/match-style";
-import { TALK_START, type CapLine, type TalkDone } from "@mobile/core/lib/talk-style";
+import { TALK_MANY_MIN, TALK_ONE_MAX, TALK_START, type CapLine, type TalkDone } from "@mobile/core/lib/talk-style";
 import { CAP_LANG_NAMES, TalkHearing, TalkReel, TalkStart } from "../../components/organisms/TalkStyle";
 import { MatchReading, MatchStart, RefBar, ShotsStrip, StyleFound, useRefProgress, type RefInfo } from "../../components/organisms/MatchStyle";
 import { clock } from "@mobile/utils";
 import { PlanGate } from "../../components/templates/PlanGate";
 import { ManualEdit } from "../../components/organisms/ManualEdit";
 import type { ProjectClip } from "@mobile/validations";
-import { engine, engineOn, keepAwake, onClipRead, shotsOf, watchRef, type SongAnalysis } from "../../lib/engine";
+import { cutMoment, engine, engineOn, keepAwake, onClipRead, shotsOf, watchRef, type Moment, type SongAnalysis } from "../../lib/engine";
 import { errorMessage } from "@mobile/api-client";
 import { adviceLine, boxFit, boxWords, mediaKindOf, pickTakes, shortReelFor, SHORT_REEL, type ClipAdvice, type MediaPick, type ShortReel } from "@mobile/video-engine";
 import { forgetKeptFiles, keepPickedAssets, keepPickedFile, removeProject, saveProject, takeNewReelSeed } from "../../lib/projects";
@@ -316,8 +316,27 @@ function CreateFlowScreen() {
     if (fresh.length < got.length) tell(words("Same clip already added, removed"), "info");
     if (!fresh.length) return;
     const list = [...had, ...fresh].slice(0, 30);
-    setMedia(list); void later(() => readClips(list));
+    setMedia(list);
+    // one long talk (over 3 min) is made into several Reels: only the moments picked are read, never the whole video
+    if (talking && list.length === 1 && (list[0].duration ?? 0) / 1000 > TALK_ONE_MAX) return;
+    void later(() => readClips(list));
   }
+  // Several Reels: a moment cut out of the long video on this phone, read, then made as a Talking Reel at once
+  const makeMoment = useRef(false);
+  async function takeMoment(m: Moment) {
+    const long = media[0];
+    if (!long) return;
+    const cut = await cutMoment(long.uri, m);
+    const clip: ImagePicker.ImagePickerAsset = { uri: cut.uri, width: cut.w, height: cut.h, type: "video", duration: Math.round(cut.seconds * 1000), fileName: `${m.title.slice(0, 40)}.mp4`, mimeType: "video/mp4", assetId: null };
+    setSettings((o) => ({ ...o, way: "one" }));
+    setMedia([clip]); makeMoment.current = true;
+    await later(() => readClips([clip]));
+  }
+  useEffect(() => {
+    if (!makeMoment.current || working || !media.length || media.some((m) => clipState[m.uri] === "wait")) return;
+    makeMoment.current = false;
+    if (media.every((m) => clipState[m.uri] === "ok")) void makeNow.current();
+  }, [media, working, clipState]);
   // Next after the clips: Free or Add more credits (a plan without Shubix AI), or Shubix AI's question and its work in the popup; the
   // draft saved, then the editor with the Reel. Without the engine (Expo Go) the clips play in turn.
   // too little good video for the Reel: nothing was taken; more clips, or a Reel as long as they are
@@ -519,7 +538,7 @@ function CreateFlowScreen() {
             // (a Reel with no song of its own: its style is read by itself)
             if (kind === "copy" && d.ref && d.song?.uri !== d.ref.uri) { startFresh(); await readRef({ uri: d.ref.uri, name: d.ref.name, duration: 0 }); }
             if (d.song && await hear(d.song)) { if (d.length) await engine.choose({ length: d.length }).catch(() => undefined); if (d.start) setStart((await engine.part(d.start).catch(() => ({ start: d.start }))).start); }
-            return d.media.length ? readClips(d.media, d.song) : false;
+            return d.media.length && !(talking && d.media.length === 1 && (d.media[0].duration ?? 0) / 1000 > TALK_ONE_MAX) ? readClips(d.media, d.song) : false;
           });
           return;
         }
@@ -542,7 +561,10 @@ function CreateFlowScreen() {
   // Match a Reel: its own screens over the steps (reading it, its style found)
   const matchButton = kind === "copy" && refView === "read" ? { title: words("Cancel"), on: true, press: () => { setRefView(null); go("intro"); } }
     : kind === "copy" && refView === "style" ? { title: words(media.length ? "Back to your clips" : "Next: your clips"), on: true, press: () => void styleNext() } : null;
-  const bottom = matchButton ?? button;
+  // Several Reels: each moment has its own ✦ Make, no bottom button (the website's ClipsFinder)
+  const talkSecs = media.reduce((a, m) => a + (m.duration ?? 0) / 1000, 0);
+  const talkMany = talking && step === "clips" && engineOn && media.length === 1 && (talkSecs > TALK_ONE_MAX || (settings.way === "many" && talkSecs >= TALK_MANY_MIN));
+  const bottom = talkMany ? null : matchButton ?? button;
   const title = kind === "copy" && refView ? words(refView === "read" ? "Reading the Reel" : "Style found") : { intro: words(KINDS[kind].title), choose: kind === "copy" ? words("Music") : words("Your song"), adjust: words("Your song"), clips: words(talking ? (media.length ? "Your Reel" : "Your video") : photos ? "Your photos" : "Your clips"), analyse: "" }[step];
   return (
     <View className="flex-1 bg-background">
@@ -557,7 +579,8 @@ function CreateFlowScreen() {
         {step === "clips" && talking && media.length > 0 && (working || media.some((m) => clipState[m.uri] === "wait")
           ? <TalkHearing uri={media[0].uri} name={media.length > 1 ? words("{n} clips", { n: media.length }) : media[0].fileName ?? words("Your video")} heard={false} />
           : <TalkReel uri={media[0].uri} name={media[0].fileName ?? words("Your video")} seconds={media.reduce((a, m) => a + (m.duration ?? 0) / 1000, 0)} clips={media.length} settings={settings}
-              onSettings={(x) => setSettings((o) => ({ ...o, ...x }))} onAnother={() => void addMedia(true)} />)}
+              onSettings={(x) => setSettings((o) => ({ ...o, ...x }))} onAnother={() => void addMedia(true)}
+              onMoment={engineOn ? takeMoment : undefined} onSignIn={() => router.push({ pathname: "/login", params: { back: "1" } })} />)}
         {step === "choose" && <FlowChoose kind={kind} song={song} recent={recent} busy={reading} fromVideo={fromVideo} onPick={() => { setFromVideo(false); void choose(() => pickSong()); }} onPickReel={() => { setFromVideo(true); void choose(async () => { const s = await pickSong("video"); if (s) refUri.current = s.uri; return s; }); }} onRecent={(s) => void pickRecent(s)} onForget={(uri) => { setRecent((r) => r.filter((s) => s.uri !== uri)); if (song?.uri === uri) setSong(null); }} />}
         {step === "adjust" && song && <FlowAdjust song={song} music={music} length={length} start={start} onLength={(n) => void lengthTo(n)} onStart={(t) => void partFrom(t)} locked={settings.fit !== false && kind !== "talking"} onAuto={kind === "talking" ? undefined : (fit) => setSettings((x) => ({ ...x, fit }))} hasClips={media.length > 0} />}
         {step === "clips" && kind === "copy" && refInfo && <RefBar info={refInfo} song={ownSong} onPress={() => setRefView("style")} />}

@@ -2,15 +2,16 @@
  * Start, Hearing your video, Your Reel (every choice made before making) and What Shubix did on Your Reel is ready. The
  * website draws the same (web-app components/organisms/ClipsFinder.tsx), with the same words (Shared core
  * lib/talk-style.ts). The work is the engine's own Talking Reel (nativeEngine.ts talk). */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useStudioText } from "@mobile/hooks";
 import { Icon, useColors } from "@mobile/ui-mobile";
 import { clock } from "@mobile/core/lib/beat-sync";
-import { TALK_OPTIONS, TALK_START, talkBeforeAfter, talkDidLine, type TalkDone } from "@mobile/core/lib/talk-style";
+import { TALK_MANY_MIN, TALK_ONE_MAX, TALK_OPTIONS, TALK_START, TALK_WAYS, talkBeforeAfter, talkDidLine, type TalkDone } from "@mobile/core/lib/talk-style";
 import type { ClipSettings } from "./CreateFlow";
+import { findMoments, momentStatus, MOMENT_LENGTHS, type Moment, type MomentLength } from "../../lib/engine";
 
 const GOLD = "#EBC66E";
 
@@ -86,9 +87,43 @@ export const CAP_LANG_NAMES: Record<string, string> = Object.fromEntries(CAP_LAN
 
 /** Your Reel (board TV-Phone 3): the video's bar, then every choice before making: captions, the language spoken,
  * pictures for what is said, AI dub */
-export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAnother }: { uri: string; name: string; seconds: number; clips: number; settings: ClipSettings; onSettings: (s: Partial<ClipSettings>) => void; onAnother: () => void }) {
+export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAnother, onMoment, onSignIn }: { uri: string; name: string; seconds: number; clips: number; settings: ClipSettings; onSettings: (s: Partial<ClipSettings>) => void; onMoment?: (m: Moment) => Promise<void>; onSignIn?: () => void; onAnother: () => void }) {
   const words = useStudioText(), look = useColors(), [scriptOpen, setScriptOpen] = useState(false);
   const capsOn = settings.captions !== false, script = settings.script ?? "";
+  // Several Reels from one long video (board TV-Phone 5-6, the website's ClipsFinder): up to 3 min one Reel, from 45 s many
+  const canOne = seconds <= TALK_ONE_MAX, canMany = clips === 1 && seconds >= TALK_MANY_MIN && !!onMoment;
+  const many = canMany && (!canOne || settings.way === "many"), way = many ? "many" : "one";
+  const [length, setLength] = useState<MomentLength>("medium"), [count, setCount] = useState(6);
+  const [stage, setStage] = useState<{ label: string; pct: number } | null>(null), [moments, setMoments] = useState<Moment[] | null>(null);
+  const [by, setBy] = useState<"ai" | "simple" | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState<number | null>(null);
+  const ac = useRef<AbortController | null>(null);
+  const chip = (label: string, on: boolean, press: () => void, off = false) => (
+    <Pressable key={label} onPress={press} disabled={off} accessibilityRole="button" accessibilityState={{ selected: on }} className={`rounded-full border px-3 py-1.5 ${on ? "border-accent bg-accent" : "border-foreground/15"}`}>
+      <Text className={`text-[12px] font-semibold ${on ? "text-black" : "text-foreground"}`}>{words(label)}</Text>
+    </Pressable>
+  );
+  async function find() {
+    ac.current?.abort(); const ctl = new AbortController(); ac.current = ctl;
+    setError(""); setMoments(null);
+    try {
+      const r = await findMoments({ uri, seconds, lang: settings.capLang ?? "", length, count, signal: ctl.signal, onStage: (label, pct) => { if (!ctl.signal.aborted) setStage({ label, pct }); } });
+      if (ctl.signal.aborted) return;
+      setStage(null); setMoments(r.clips); setBy(r.by);
+      if (!r.clips.length) setError("No moment of this length stands on its own. Try another length.");
+    } catch (e) {
+      setStage(null);
+      if ((e as { name?: string })?.name === "AbortError" || ctl.signal.aborted) return;
+      const st = momentStatus(e);
+      if (st === 401 && onSignIn) return onSignIn();
+      setError(st === 402 || st === 403 ? (e as Error).message || "Several Reels is part of the Editor and Pro plans." : (e as Error).message || "Something went wrong. Please try again.");
+    }
+  }
+  async function makeFrom(i: number) {
+    const c = moments?.[i];
+    if (!c || busy !== null || !onMoment) return;
+    setBusy(i); setError("");
+    try { await onMoment(c); } catch (e) { setError((e as Error).message || "This moment could not be cut. Please try again."); } finally { setBusy(null); }
+  }
   const opt = (icon: string, [title, hint]: readonly [string, string], right: React.ReactNode, credits = false, first = false) => (
     <View className={`flex-row items-center gap-2.5 py-2.5 ${first ? "" : "border-t border-foreground/10"}`}>
       <View className="h-8 w-8 items-center justify-center rounded-[10px] bg-accent/15"><Text className="text-[14px] font-extrabold text-accent">{icon}</Text></View>
@@ -116,8 +151,57 @@ export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAn
           <Text className="text-[11px] text-muted">{words("Voice heard ✓")} · <Text onPress={onAnother} className="font-extrabold text-accent">{words("Another video")}</Text></Text>
         </View>
       </View>
+      {canOne && canMany && (
+        <View accessibilityRole="radiogroup" className="flex-row gap-1 rounded-[14px] bg-surface p-1">
+          {(["one", "many"] as const).map((w) => { const on = way === w; return (
+            <Pressable key={w} onPress={() => onSettings({ way: w })} disabled={!!stage || busy !== null} accessibilityRole="radio" accessibilityState={{ checked: on }}
+              className={`flex-1 items-center rounded-[10px] px-1.5 py-2.5 ${on ? "bg-accent" : ""}`}>
+              <Text className={`text-[12.5px] font-bold ${on ? "text-black" : "text-muted"}`}>{words(TALK_WAYS[w])}</Text>
+            </Pressable>); })}
+        </View>
+      )}
+      {many && (
+        <View className="gap-2.5">
+          <View className="flex-row flex-wrap items-center gap-1.5"><Text className="mr-1 text-[12.5px] font-bold text-foreground">{words("Length")}</Text>
+            {MOMENT_LENGTHS.map(([v, l]) => chip(l, length === v, () => setLength(v), !!stage))}</View>
+          <View className="flex-row flex-wrap items-center gap-1.5"><Text className="mr-1 text-[12.5px] font-bold text-foreground">{words("How many")}</Text>
+            {[3, 4, 5, 6, 8, 10].map((n) => chip(String(n), count === n, () => setCount(n), !!stage))}</View>
+          {stage ? (
+            <View className="gap-2 rounded-[14px] border border-accent/35 bg-accent/10 p-2.5">
+              <Text className="text-[13px] font-extrabold text-foreground">✦ {words("Shubix AI is finding your best moments")}</Text>
+              <Text className="text-[11.5px] text-muted">{words(stage.label)} · {Math.round(stage.pct)}%</Text>
+              <View className="h-1.5 overflow-hidden rounded-full bg-foreground/10"><View className="h-full rounded-full bg-accent" style={{ width: `${Math.max(3, stage.pct)}%` }} /></View>
+              <Pressable onPress={() => { ac.current?.abort(); setStage(null); }} accessibilityRole="button" className="items-center rounded-full border border-foreground/15 py-2"><Text className="text-[12.5px] font-bold text-foreground">{words("Stop")}</Text></Pressable>
+            </View>
+          ) : (
+            <Pressable onPress={() => void find()} disabled={busy !== null} accessibilityRole="button" className={`items-center rounded-full py-3 ${busy !== null ? "bg-foreground/10" : "bg-accent"}`}>
+              <Text className="text-[14px] font-extrabold text-black">{words(moments ? "Find again" : "✦ Find the best moments")}</Text>
+            </Pressable>
+          )}
+          {error ? <Text className="rounded-xl bg-[#FFC48A]/15 px-3 py-2 text-[12px] text-[#FFC48A]">{words(error)}</Text> : null}
+          {moments && moments.length > 0 && (
+            <View className="gap-2">
+              <View className="flex-row items-baseline"><Text className="flex-1 text-[15px] font-extrabold text-foreground">{words("{n} moments found", { n: moments.length })}</Text>
+                <Text className="text-[11px] text-muted">{words(by === "ai" ? "Picked by Shubix AI · best first" : "Quick picks · best first")}</Text></View>
+              {moments.map((c, i) => (
+                <View key={`${c.start}-${c.end}`} className="gap-1 rounded-[14px] border border-foreground/10 bg-surface p-2.5">
+                  <Text className="text-[13px] font-bold leading-snug text-foreground">“{c.title}”</Text>
+                  <Text className="text-[11px] text-muted">{clock(c.start)}–{clock(c.end)} · {Math.round(c.end - c.start)} s{c.hook && c.hook !== c.title ? ` · ${words("Hook")}: “${c.hook}”` : ""}</Text>
+                  <View className="flex-row items-center gap-1.5">
+                    <View className="rounded-[6px] bg-[#2ee6b0]/15 px-1.5 py-0.5"><Text className="text-[10px] font-extrabold text-[#2ee6b0]">{words("Hook")} {c.score}</Text></View>
+                    <View className="flex-1" />
+                    {busy === i ? <Text className="text-[11.5px] font-bold text-accent">{words("Cutting…")}</Text>
+                      : <Pressable onPress={() => void makeFrom(i)} disabled={busy !== null} accessibilityRole="button" className="rounded-full bg-accent px-3 py-1.5"><Text className="text-[12px] font-extrabold text-black">{words("✦ Make")}</Text></Pressable>}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+          <Text className="text-[11.5px] text-muted">{words("Each Reel gets your settings: captions, language, pictures, dub.")}</Text>
+        </View>
+      )}
       <View className="rounded-2xl border border-foreground/10 bg-surface px-3.5">
-        <View className="flex-row items-baseline gap-2 pt-2.5 pb-0.5"><Text className="flex-1 text-[15px] font-extrabold text-foreground">{words("Your Reel")}</Text><Text className="text-[11px] text-muted">{words("Change any of it later")}</Text></View>
+        <View className="flex-row items-baseline gap-2 pt-2.5 pb-0.5"><Text className="flex-1 text-[15px] font-extrabold text-foreground">{words(many ? "Your Reels" : "Your Reel")}</Text><Text className="text-[11px] text-muted">{words("Change any of it later")}</Text></View>
         {opt("Aa", TALK_OPTIONS.captions, <Switch value={settings.captions !== false} onValueChange={(captions) => onSettings({ captions })} trackColor={{ true: look.accent }} />, false, true)}
         {capsOn && opt("✦", TALK_OPTIONS.aiCaps, <Switch value={settings.aiCaps !== false} onValueChange={(aiCaps) => onSettings({ aiCaps })} trackColor={{ true: look.accent }} />, settings.aiCaps !== false)}
         {capsOn && opt("✎", TALK_OPTIONS.script,

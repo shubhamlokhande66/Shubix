@@ -86,3 +86,80 @@ internal fun readSound(file: File, out: OutputStream, mono: Boolean = false, sta
     source.release()
   }
 }
+
+/** The voice from `from` to `to` seconds as a WAV for the transcriber: one channel, 16 kHz, 16-bit, loudest part at 90%
+ * (the website's lib/clips/media.ts voiceParts). A long video is read part by part this way (Several Reels): only the
+ * part is decoded, never the whole sound in the app. */
+internal fun readVoice16(file: File, from: Double, to: Double): ByteArray {
+  val source = MediaExtractor().apply { setDataSource(file.path) }
+  var codec: MediaCodec? = null
+  try {
+    val track = (0 until source.trackCount).firstOrNull { source.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+      ?: throw IllegalArgumentException("no sound track")
+    source.selectTrack(track)
+    val format = source.getTrackFormat(track)
+    source.seekTo((from * 1e6).toLong(), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+    val c = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).also { codec = it }
+    c.configure(format, null, null, 0)
+    c.start()
+    var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE); var chans = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+    var encoding = AudioFormat.ENCODING_PCM_16BIT
+    val n = Math.max(1, ((to - from) * 16000).toInt())
+    val y = FloatArray(n)
+    // each 16 kHz sample: the average of the samples that fall in it (a box filter, so higher sounds do not fold down)
+    var cur = -1; var acc = 0f; var cnt = 0; var last = 0f
+    fun put(i: Int, v: Float) { if (i in 0 until n) y[i] = v }
+    fun flush() { if (cur >= 0 && cnt > 0) { last = acc / cnt; put(cur, last) } }
+    val info = MediaCodec.BufferInfo()
+    var inputDone = false; var done = false
+    while (!done) {
+      if (!inputDone) {
+        val i = c.dequeueInputBuffer(10_000)
+        if (i >= 0) {
+          val b = c.getInputBuffer(i)!!
+          val size = source.readSampleData(b, 0)
+          if (size < 0 || source.sampleTime > (to + 0.5) * 1e6) { c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
+          else { c.queueInputBuffer(i, 0, size, source.sampleTime, 0); source.advance() }
+        }
+      }
+      val o = c.dequeueOutputBuffer(info, 10_000)
+      if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+        val f = c.outputFormat
+        rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); chans = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        encoding = if (f.containsKey(MediaFormat.KEY_PCM_ENCODING)) f.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
+      } else if (o >= 0) {
+        val buf = c.getOutputBuffer(o)!!.order(ByteOrder.LITTLE_ENDIAN)
+        buf.position(info.offset); buf.limit(info.offset + info.size)
+        val fl = encoding == AudioFormat.ENCODING_PCM_FLOAT
+        val frames = info.size / (chans * (if (fl) 4 else 2))
+        val t0 = info.presentationTimeUs / 1e6
+        for (k in 0 until frames) {
+          var v = 0f
+          for (ch in 0 until chans) v += if (fl) buf.float else buf.short / 32768f
+          v /= chans
+          val t = t0 + k.toDouble() / rate
+          if (t < from) continue
+          if (t >= to) { done = true; break }
+          val want = ((t - from) * 16000).toInt()
+          if (want != cur) { flush(); for (g in cur + 1 until want) put(g, last); cur = want; acc = 0f; cnt = 0 }
+          acc += v; cnt++
+        }
+        c.releaseOutputBuffer(o, false)
+        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) done = true
+      }
+    }
+    flush()
+    var peak = 0f; for (v in y) peak = Math.max(peak, Math.abs(v))
+    val gain = if (peak > 0f) 0.9f / peak else 1f
+    val out = ByteBuffer.allocate(44 + n * 2).order(ByteOrder.LITTLE_ENDIAN)
+    out.put("RIFF".toByteArray()); out.putInt(36 + n * 2); out.put("WAVE".toByteArray()); out.put("fmt ".toByteArray())
+    out.putInt(16); out.putShort(1); out.putShort(1); out.putInt(16000); out.putInt(32000); out.putShort(2); out.putShort(16)
+    out.put("data".toByteArray()); out.putInt(n * 2)
+    for (v in y) out.putShort((Math.max(-1f, Math.min(1f, v * gain)) * 32767).toInt().toShort())
+    return out.array()
+  } finally {
+    try { codec?.stop() } catch (_: Exception) {}
+    codec?.release()
+    source.release()
+  }
+}
