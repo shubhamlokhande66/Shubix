@@ -23,7 +23,11 @@ import type { MobileProject } from "../lib/projects";
  * finished Reels kept in the account (watch, save to the phone, share a link, delete). Every text: Admin → CMS → My Reels. */
 export default function ReelsScreen() {
   const text = useText(), drafts = useDrafts();
-  const [tab, setTab] = useState<"drafts" | "saved">(useLocalSearchParams<{ tab?: string }>().tab === "saved" ? "saved" : "drafts");
+  // All, Ready (made by Shubix), Drafts (never made): the Reels on this phone; Saved: the ones exported to the account
+  const want = useLocalSearchParams<{ tab?: string }>().tab;
+  const [tab, setTab] = useState<Tab>(want === "saved" || want === "ready" || want === "drafts" ? want : "all");
+  const ready = drafts?.filter((d) => statusOf(d) === "ready"), notMade = drafts?.filter((d) => statusOf(d) === "draft");
+  const shown = tab === "ready" ? ready : tab === "drafts" ? notMade : drafts;
   const saved = useQuery({ queryKey: ["cloud-reels"], queryFn: mobileApi.reels, staleTime: 0, retry: false });
   // back from connecting Instagram or YouTube in the browser (shubix://reels?tab=saved&social=…&result=…)
   const { social, result } = useLocalSearchParams<{ social?: string; result?: string }>();
@@ -55,8 +59,8 @@ export default function ReelsScreen() {
           ))}
         </View>
         <AdBanner place="reels" />
-        <Segmented value={tab} onChange={setTab} options={[{ value: "drafts", label: text("reels.drafts"), count: drafts?.length }, { value: "saved", label: text("reels.saved"), count: saved.data?.reels.length }]} />
-        {tab === "drafts" ? <Drafts drafts={drafts} /> : <Saved query={saved} />}
+        <Segmented value={tab} onChange={setTab} options={[{ value: "all", label: text("reels.all"), count: drafts?.length }, { value: "ready", label: text("reels.ready"), count: ready?.length }, { value: "drafts", label: text("reels.drafts"), count: notMade?.length }, { value: "saved", label: text("reels.saved"), count: saved.data?.reels.length }]} />
+        {tab !== "saved" ? <Drafts drafts={shown ?? null} filtered={tab !== "all" && !!drafts?.length} /> : <Saved query={saved} />}
         <Pressable onPress={() => open("/create/copy")} accessibilityRole="button" className="gap-2 overflow-hidden rounded-[22px] border border-accent/30 p-4 active:opacity-80">
           <Fill colors={["rgba(139,108,255,.28)", "rgba(255,79,154,.2)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <Text className="text-[17px] font-extrabold text-foreground">{text("reels.trendTitle")}</Text>
@@ -72,10 +76,15 @@ const MakeReel = () => { const text = useText(); return <Button icon="plus" titl
 /** Two a row, 12px apart. */
 const useColumn = () => (useWindowDimensions().width - 32 - 12) / 2;
 
-function Drafts({ drafts }: { drafts: MobileProject[] | null }) {
+type Tab = "all" | "ready" | "drafts" | "saved";
+/** what a Reel on this phone is (board BS-Phone 10): Manual (the + sheet's Manual edit), Ready (made by Shubix: it opens on
+ * Your Reel is ready), Draft (anything else, not made by Shubix) */
+const statusOf = (d: MobileProject): "ready" | "draft" | "manual" => d.manual ? "manual" : d.rv || d.studio ? "ready" : "draft";
+const TAG = { ready: ["reels.tagReady", "bg-success/15", "text-success"], draft: ["reels.tagDraft", "bg-accent/15", "text-accent"], manual: ["reels.tagManual", "bg-[#b9a6ff]/15", "text-[#b9a6ff]"] } as const;
+function Drafts({ drafts, filtered = false }: { drafts: MobileProject[] | null; filtered?: boolean }) {
   const text = useText(), column = useColumn(), { edit, menu } = useDraftActions(), thumbs = useDraftThumbs(drafts);
   if (drafts === null) return <ActivityIndicator color={colors.accent} />;
-  if (!drafts.length) return <EmptyState icon="projects" title={text("reels.noDrafts")} hint={text("reels.noDraftsText")} action={<MakeReel />} />;
+  if (!drafts.length) return filtered ? <Text className="py-8 text-center text-[14px] text-muted">{text("reels.noneHere")}</Text> : <EmptyState icon="projects" title={text("reels.noDrafts")} hint={text("reels.noDraftsText")} action={<MakeReel />} />;
   return (
     <View className="flex-row flex-wrap gap-3">
       {drafts.map((draft) => (
@@ -87,6 +96,7 @@ function Drafts({ drafts }: { drafts: MobileProject[] | null }) {
             <Pressable onPress={() => edit(draft)} className="min-w-0 flex-1">
               <Text numberOfLines={1} className="text-[13.5px] font-bold text-foreground">{draft.title}</Text>
               <View className="flex-row items-center gap-1.5">
+                {(() => { const [k, bg, fg] = TAG[statusOf(draft)]; return <View className={`rounded-md px-1.5 py-px ${bg}`}><Text className={`text-[10px] font-extrabold uppercase tracking-[0.6px] ${fg}`}>{text(k)}</Text></View>; })()}
                 {draft.kind === "talking" && <Badge className="h-[18px] px-1.5" textClassName="text-[10px]">{text("reels.talking")}</Badge>}
                 {!!draft.rv?.mine && <Badge className="h-[18px] px-1.5" textClassName="text-[10px]">{text("reels.versions")}</Badge>}
                 <Text numberOfLines={1} className="text-[11.5px] text-muted">{text("reels.edited", { when: formatRelative(draft.updatedAt) })}</Text>

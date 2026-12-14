@@ -43,7 +43,7 @@ export function ManualEdit() {
         return [{ ...c, end: c.start + len }];
       });
       const when = new Date().toISOString();
-      await saveProject({ id, title: text("manual.title"), kind: "music", clips, overlays: [], studio: false, createdAt: when, updatedAt: when, status: "draft", settings: { start: 0, length: Math.round(at) } });
+      await saveProject({ id, title: text("manual.title"), kind: "music", clips, overlays: [], studio: false, manual: true, createdAt: when, updatedAt: when, status: "draft", settings: { start: 0, length: Math.round(at) } });
       await queryClient.invalidateQueries({ queryKey: ["drafts"] });
       tell(text("manual.ready"), "success");
       router.replace({ pathname: "/editor", params: { id } });
