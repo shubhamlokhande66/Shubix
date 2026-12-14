@@ -165,7 +165,9 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
           let clips = await media.takeForStudio();
           const st = (root.current as unknown as { __studio?: { manualRun?: (f: File[]) => Promise<number> } } | null)?.__studio;
           if (!clips.length || !st?.manualRun) { toast("error", text("manual.lost")); location.replace("/create/manual"); return; }
-          toast("info", text("manual.putting"));
+          // the loader that is on from the first paint (opening) says what happens; off once the editor is there
+          const say = (h: string, sub: string) => { const H = root.current?.querySelector("#openh"), P = root.current?.querySelector("#openstep"); if (H) H.textContent = h; if (P) P.textContent = sub; };
+          say(text("manual.title"), text("manual.putting"));
           try {
             const { photoClip, photosUnread } = await import("@/components/studio/steps"), out: File[] = [], bad: File[] = [];
             for (const f of clips) { if (/^image\//.test(f.type)) { try { out.push(await photoClip(f)); } catch { bad.push(f); } } else out.push(f); }
@@ -174,6 +176,7 @@ export function FastStudio({ kind, engine = false, opening = false }: { kind?: "
             if (!cancelled && clips.length) await st.manualRun(clips);
             if (!cancelled) toast("info", text("manual.ready"));
           } catch (e) { toast("error", safeMessage(e instanceof Error ? e.message : "", text("manual.failed"))); }
+          root.current?.classList.remove("opening");
           const u = new URL(location.href); u.searchParams.delete("from"); history.replaceState(history.state, "", u);
         }
         if (engine && root.current) { const { initBridge } = await import("@/components/studio/bridge"); const stop = initBridge(root.current), stopStudio = cleanup; cleanup = () => { stop(); stopStudio?.(); }; }

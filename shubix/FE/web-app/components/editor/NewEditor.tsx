@@ -294,6 +294,12 @@ function StudioRange({ root, id, name, show }: { root: HTMLElement; id: string; 
 }
 const pct = (v: number) => Math.round(v * 100) + "%", secs = (v: number) => v.toFixed(1) + " s";
 
+/** Change song / Song part: the Beat Sync song step; a Manual edit Reel has no steps: the Add music sheet (boards 29 / 30) */
+function changeSong(root: HTMLElement) {
+  if ((studioOf(root) as { manual?: boolean } | undefined)?.manual) root.dispatchEvent(new CustomEvent("edx-insert", { detail: { k: "music" } }));
+  else press(root, '[data-open-step="s1"]');
+}
+
 /** the song, clicked on the timeline (board 28): its name, volume, fades, the clips' own sound, its part, Change song,
  * Mute music */
 function SongPanel({ root }: { root: HTMLElement }) {
@@ -321,7 +327,7 @@ function SongPanel({ root }: { root: HTMLElement }) {
         <Row icon="M3 18L9 6h6l6 12" name="Fade" sub={`In ${secs(num("mfin"))} · out ${secs(num("mfout"))}`} on={() => toggle("fade")} />
         {openRow === "fade" && <><StudioRange root={root} id="mfin" name="Fade in" show={secs} /><StudioRange root={root} id="mfout" name="Fade out" show={secs} /></>}
         <Row icon="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2" name="Beats" sub="Shown on the track · add or move markers" on={() => { root.dispatchEvent(new CustomEvent("edx-beatmarks")); press(root, '#dock .tool[data-tool="music"]'); }} />
-        <Row icon="M9 18V6l11-2v12M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" name="Song part" sub={`From ${Math.floor(from / 60)}:${String(Math.floor(from % 60)).padStart(2, "0")}`} on={() => press(root, '[data-open-step="s1"]')} />
+        <Row icon="M9 18V6l11-2v12M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" name="Song part" sub={`From ${Math.floor(from / 60)}:${String(Math.floor(from % 60)).padStart(2, "0")}`} on={() => changeSong(root)} />
         <Row icon="M4 6l6 6-6 6M12 18h8" name="Lower under voices" sub={cs === "voices" ? "On" : "Off"} on={() => { press(root, `#csnd [data-c="${cs === "voices" ? "mute" : "voices"}"]`); tick((x) => x + 1); }} />
         {root.querySelector("#clipsnd:not([hidden])") && (
           <div role="group" aria-label="Clips' own sound" className="flex gap-1 rounded-[12px] bg-foreground/6 p-1">
@@ -330,7 +336,7 @@ function SongPanel({ root }: { root: HTMLElement }) {
             ))}
           </div>
         )}
-        <Row icon="M4 8h13l-3-3M20 16H7l3 3" name="Change song" on={() => press(root, '[data-open-step="s1"]')} />
+        <Row icon="M4 8h13l-3-3M20 16H7l3 3" name="Change song" on={() => changeSong(root)} />
         <Row icon="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" name={muted ? "Put the music back" : "Remove music"} danger={!muted} on={() => {
           if (!mv) return;
           if (+mv.value > 0) { mv.dataset.was = mv.value; mv.value = "0"; } else mv.value = mv.dataset.was && +mv.dataset.was > 0 ? mv.dataset.was : "1";
@@ -695,7 +701,7 @@ function ShotMenu({ root, s }: { root: HTMLElement; s: EditorState }) {
           <SplitRow />
           <button type="button" role="menuitem" className={`${row} ${songOut ? "" : "text-danger"}`} onClick={del}><Line d={songOut ? "M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7" : "M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"} size={16} />{songOut ? "Bring this part back" : "Take this part out"}<Key k="Del" /></button>
           {(st?.songCuts ?? []).length > 0 && <button type="button" role="menuitem" className={row} onClick={() => { setM(null); st?.songJoin?.(); }}><Line d="M4 12h16" size={16} />Join the song again</button>}
-          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); press(root, '[data-open-step="s1"]'); }}><Sign name="Music" size={16} />Change song</button>
+          <button type="button" role="menuitem" className={row} onClick={() => { setM(null); changeSong(root); }}><Sign name="Music" size={16} />Change song</button>
         </>
       ) : m.hit.kind === "move" ? (
         <>
@@ -1103,7 +1109,7 @@ function PhoneEditor({ root, s, song, unsong }: { root: HTMLElement; s: EditorSt
   // the song's Volume / Fade panel: what it was when opened, for ✕
   const [songOpen, setSongOpen] = useState<string[] | null>(null);
   const songTool = (k: string) => {
-    if (k === "change" || k === "part") { press(root, '[data-open-step="s1"]'); return; }
+    if (k === "change" || k === "part") { changeSong(root); return; }
     if (k === "beats") { press(root, '#dock .tool[data-tool="music"]'); return; }
     setSongOpen(SONG_IDS.map((id) => root.querySelector<HTMLInputElement>("#" + id)?.value ?? ""));
   };
