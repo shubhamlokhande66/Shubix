@@ -211,7 +211,7 @@ export function ClipsFinder() {
   const ready = !!(file && meta?.audio && !pop && (canOne || canMany));
   const input = useRef<HTMLInputElement>(null);
   // the page under these screens does not scroll (as Beat Reel's and Match a Reel's)
-  useEffect(() => { const h = document.documentElement.style; h.setProperty("overflow", "hidden", "important"); return () => h.removeProperty("overflow"); }, []);
+  useEffect(() => { const h = document.documentElement.style; h.setProperty("overflow", "hidden", "important"); return () => { h.removeProperty("overflow"); }; }, []);
   const [drag, setDrag] = useState(false);
   const browse = () => input.current?.click();
   const take = (all: File[]) => { const fs = all.filter(isVideo); if (fs.length) void pick(fs); else if (all.length) toast.error("That is not a video. Pick an MP4, MOV or WebM."); };
