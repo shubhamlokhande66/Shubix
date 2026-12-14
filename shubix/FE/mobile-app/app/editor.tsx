@@ -1,7 +1,7 @@
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, Image, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useStudioText } from "@mobile/hooks";
 import { asksForAllClips } from "@mobile/core/lib/chatSize";
 import { Button, IconButton, Segmented, Slider, askAction, confirmAction, tell, useColors } from "@mobile/ui-mobile";
@@ -21,7 +21,7 @@ import { ExportScreen } from "../components/organisms/ExportScreen";
 import { pickInOrder } from "../components/organisms/Gallery";
 import { isNativeTransitionSupported, previewSpec, smoothReady, videoEngine } from "../lib/video";
 import { ShubixPreviewView, type PreviewRef } from "../modules/shubix-video";
-import { type AiPlan, type MyBrand, brandGet, brandSave, engine, onChatStat, textsOf } from "../lib/engine";
+import { type AiPlan, type MyBrand, brandGet, brandSave, engine, onChatStat, quietReading, textsOf } from "../lib/engine";
 import { TEXT_TEMPLATES } from "@mobile/core/lib/text-templates";
 import { STICKERS as SHAPES } from "@mobile/core/lib/stickers";
 import { SFX_REC } from "@mobile/core/lib/sfx-recorded";
@@ -201,6 +201,8 @@ export default function EditorScreen() {
   const { id, made, broll } = useLocalSearchParams<{ id: string; made?: string; broll?: string }>(), words = useStudioText(), look = useColors();
   const [p, setP] = useState<ReelProject | null>(null), [selected, setSelected] = useState(0), [playing, setPlaying] = useState(false), [local, setLocal] = useState(0);
   const [mixing, setMixing] = useState(false);
+  // no "Reading your clips" popup over the editor (its Opening page and timeline show it), only while it is on screen
+  useFocusEffect(useCallback(() => { quietReading(true); return () => quietReading(false); }, []));
   const [playError, setPlayError] = useState<string | null>(null);
   // the Opening your Reel page (OpeningScreen) until the preview has the Reel the first time; at most 90 s (never for ever)
   const [opened, setOpened] = useState(false), [openTry, setOpenTry] = useState(0);

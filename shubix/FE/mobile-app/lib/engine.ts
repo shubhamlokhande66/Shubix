@@ -283,7 +283,12 @@ export function shotsOf(shots: EngineShot[], list: ProjectClip[]): ProjectClip[]
 // the studio's task cards ("studio-task") on the phone's
 type TaskEvent = { event: "task"; id: string; kind?: TaskKind; state: "start" | "progress" | "done" | "fail" | "clear"; p: number | null; title?: string; detail?: string };
 const shown = new Set<string>(); // the studio's cards on screen now (cleared when it starts again)
+/** the editor's own screens show the reading of the song and the clips (Opening your Reel, the timeline): no "Reading your
+ * clips" popup over a Reel opened from My Reels (QA 2026-12-14). The AI's and the export's cards still show. */
+let readQuiet = false;
+export function quietReading(on: boolean) { readQuiet = on; }
 function onTask(t: TaskEvent) {
+  if (readQuiet && (t.kind === "clips" || t.kind === "music" || t.id === "clips" || t.id === "song")) { if (shown.delete(t.id)) tasks.clear(t.id); return; }
   if (t.state === "start" || t.state === "progress") shown.add(t.id); else shown.delete(t.id);
   if (t.state === "start") tasks.start(t.id, t.kind ?? "ai", t.title ?? "", t.detail ?? "");
   else if (t.state === "progress") tasks.update(t.id, t.p, t.detail, t.title);
