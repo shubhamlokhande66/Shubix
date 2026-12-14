@@ -28,7 +28,7 @@ export type ReadStep = (typeof READ_STEPS)[number][0];
 /** which step the reader is on, from what it says it is doing ("listening to its music", "finding its cuts", …) */
 export function readStepOf(what: string): ReadStep {
   const w = what.toLowerCase();
-  if (/music|beat|sound|song/.test(w)) return "song";
+  if (!w || /music|beat|sound|song/.test(w)) return "song";   // (nothing said yet: it starts with its song)
   if (/cut|shot|scene|transition/.test(w)) return "cuts";
   if (/text|sticker|caption/.test(w)) return "texts";
   return "look";

@@ -145,6 +145,9 @@ export function createStudioStore(root: HTMLElement) {
     const d = (e as CustomEvent<{ id: string; state: string; p: number | null; detail?: string }>).detail;
     if (d?.id) {
       const t = tasks[d.id] ?? { run: false, done: false, p: null, detail: "" };
+      // never back while the Reel is made: a step done stays done (Shubix AI checks the beats again while it plans, and the
+      // Making screen went from ✓ and 100% back to 75%, QA 2026-12-14); a new Make starts its steps again (held, above)
+      if (t.done && root.dataset.fhold === "1" && d.state !== "done") { soon(); return; }
       if (d.state === "start" || d.state === "progress") Object.assign(t, { run: true, done: false, p: d.p ?? t.p, detail: withoutFileNames(d.detail ?? ""), at: d.state === "start" || !t.run ? Date.now() : t.at });   // (never a file name on screen)
       else if (d.state === "done") Object.assign(t, { run: false, done: true, p: 1, detail: "" });
       else Object.assign(t, { run: false, detail: "" });

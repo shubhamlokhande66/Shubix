@@ -488,7 +488,7 @@ function CreateFlowScreen() {
   // what the person chose stays: an app that was closed can go on from it
   useEffect(() => {
     if (!media.length && !song) return;
-    void AsyncStorage.setItem(DRAFT, JSON.stringify({ id: draft.current, media, song, length, start, settings, wish })).catch(() => undefined);
+    void AsyncStorage.setItem(DRAFT, JSON.stringify({ id: draft.current, media, song, length, start, settings, wish, ref: refUri.current ? { uri: refUri.current, name: refInfo?.name ?? song?.name ?? "" } : undefined })).catch(() => undefined);
   }, [media, song, length, start, settings, wish]); // eslint-disable-line react-hooks/exhaustive-deps
   // the first screen: a new Reel asked for in the editor; a Reel left unfinished; else the intro, the first time only
   useEffect(() => {
@@ -501,12 +501,15 @@ function CreateFlowScreen() {
     void (async () => {
       const left = params.templateId ? null : await AsyncStorage.getItem(DRAFT).catch(() => null);
       if (left) {
-        const d = JSON.parse(left) as { id: string; media: ImagePicker.ImagePickerAsset[]; song: Song | null; length: number; start: number; settings: ClipSettings; wish: string };
+        const d = JSON.parse(left) as { id: string; media: ImagePicker.ImagePickerAsset[]; song: Song | null; length: number; start: number; settings: ClipSettings; wish: string; ref?: { uri: string; name: string } };
         // (it is what was chosen, not a Reel: a Reel made is in My Reels and stays; said so, Start new is not a fear of losing one)
         const v = await askAction({ title: words("Continue where you left off?"), body: words("The song and {n} clips you chose are still here. Start new clears this choice; Reels you made stay in My Reels.", { n: String(d.media.length) }), ok: words("Continue"), cancel: words("Start new") });
         if (v === 0) {
-          draft.current = d.id; setMedia(d.media); setSong(d.song); setLength(d.length); setSettings(d.settings); setWish(d.wish ?? ""); setStep("clips"); lengthChosen.current = true;
+          draft.current = d.id; if (kind === "copy" && d.ref) refUri.current = d.ref.uri;   // (Match a Reel: its Reel is read again, its style shows over the clips)
+          setMedia(d.media); setSong(d.song); setLength(d.length); setSettings(d.settings); setWish(d.wish ?? ""); setStep("clips"); lengthChosen.current = true;
           void later(async () => {
+            // (a Reel with no song of its own: its style is read by itself)
+            if (kind === "copy" && d.ref && d.song?.uri !== d.ref.uri) { startFresh(); await readRef({ uri: d.ref.uri, name: d.ref.name, duration: 0 }); }
             if (d.song && await hear(d.song)) { if (d.length) await engine.choose({ length: d.length }).catch(() => undefined); if (d.start) setStart((await engine.part(d.start).catch(() => ({ start: d.start }))).start); }
             return d.media.length ? readClips(d.media, d.song) : false;
           });
