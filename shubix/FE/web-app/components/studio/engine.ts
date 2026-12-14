@@ -2037,6 +2037,9 @@ async function denoise(pcm, sr){
   return resampleTo(y, 48000, sr);
 }
 let kind = 'music', talkPace = 'natural', talkMusic = 0.09, talk = null, talkToken = 0;
+// what was done to the talk (Ready's "What Shubix did", the Vlog / Talking video design 2026-12-14): its length before and
+// after, the parts kept (seconds of all the clips end to end), the retakes left out
+let talkStat = null;
 // AI dub (components/studio/dub.ts): the talk's voice in another language, made once per talk + language + voice
 let dub = null, dubLang = '', dubVoice = '', dubToken = 0;
 const PACE = { tight: { pre: 0.08, post: 0.12, merge: 0.22 }, natural: { pre: 0.12, post: 0.2, merge: 0.42 }, relaxed: { pre: 0.18, post: 0.3, merge: 0.8 } };
@@ -2175,6 +2178,8 @@ async function buildTalk(){
   setCanvas(); edit.forEach(e=>camAt(e, 0)); renderEDL(); drawMusic();
   $('s3').classList.remove('locked'); $('s3').classList.add('done');
   const total = sources.reduce((q,s)=>q + s.dur, 0), how = sources.some(s => s.voice.how === 'level') ? ' (by loudness)' : '';
+  { const at = []; let off = 0; sources.forEach(s => { at.push(off); off += s.dur; });
+    talkStat = { total, talk: T, cut: talkPace !== 'off' ? Math.max(0, total - T) : 0, retakes, kept: parts.map(p => [+(at[p.si] + p.a).toFixed(2), +(at[p.si] + p.b).toFixed(2)]) }; }
   $('s3st').textContent = edit.length + ' shots · ' + fmt(T) + ' of talk from ' + fmt(total) + ' of clips' + (talkPace !== 'off' ? ' · ' + fmt(total - T) + ' of pauses cut' + how : '') + (retakes ? ' · ' + retakes + ' retake' + (retakes > 1 ? 's' : '') + ' left out' : '');
   $('mdur').textContent = fmt(T);
   $('tinfo').textContent = mute ? mute + ' clip' + (mute > 1 ? 's' : '') + ' without a voice left out' : '';
@@ -10152,6 +10157,9 @@ listRecent();
 
 const aiPrice = () => ({ on: !!aiOn && !aiLocked, cost: aiCostOf('reel'), chat: aiCostOf('small'), balance: aiBal(), low: !!aiOn && !aiLocked && (IN_APP || planNow !== 'free') && !!aiCostOf('reel') && aiBal() !== null && aiBal() < aiCostOf('reel') && lowAsked !== reelIdNow() });
 root.__studio = {
+  // a Talking Reel: what Shubix did to the talk (null for any other Reel)
+  get talkDone(){ if(kind !== 'talk' || !talkStat) return null; const sel = $('caplang'), o = sel && sel.selectedOptions && sel.selectedOptions[0];
+    return { ...talkStat, lines: capsOn && capLines ? capLines.length : 0, lang: o && o.value ? o.textContent.trim() : '' }; },
   // the chosen photo on top, for the editor's photo panel (board Desk-11): its size, opacity, fades, mask; a value set; a new
   // picture in its place (same time, place and size)
   lyNow: () => { const L = layers[lySel]; return L ? { s: L.s, op: L.op ?? 1, fin: L.fin || 0, fout: L.fout || 0, mask: L.mask || 'none' } : null; },

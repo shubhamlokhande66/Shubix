@@ -1,14 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Card, Chip, ChipRow, Icon, IconButton, IconTile, Spinner, TextArea } from "@/components/atoms";
-import { cn } from "@/lib/cn";
-import { Dropzone } from "@/components/molecules/Dropzone";
-import { ProgressBar } from "@/components/molecules/ProgressBar";
-import { ErrorBanner, Segmented } from "@/components/molecules";
 import { KindStory } from "@/components/molecules/KindStory";
+import { AiStrip, MatchPop, Screen, TALK_NAMES } from "@/components/beat/BeatSync";
+import * as X from "@/components/beat/bx";
+import { TALK_OPTIONS, TALK_POPUPS, TALK_START, TALK_WAYS } from "@shubix/core/lib/talk-style";
 import { toast } from "@/lib/toast";
 import { signInHere } from "@/lib/returnTo";
 import { cutClip, fmt, keepForStudio, keepTalkPrefs, PART_SECONDS, probe, voiceParts } from "@/lib/clips/media";
@@ -51,10 +48,8 @@ async function api<T>(url: string, init: RequestInit, signal: AbortSignal): Prom
   }
 }
 
-// phones: the main button at the bottom of the screen, as on every Create screen
-const BOTTOM = "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:border-t max-lg:border-border max-lg:bg-background max-lg:px-4 max-lg:pt-2.5 max-lg:pb-[max(10px,env(safe-area-inset-bottom))] max-lg:[&>button]:h-[52px] max-lg:[&>button]:rounded-2xl";
 const isVideo = (f: File) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name);
-const scoreTone = (s: number) => (s >= 80 ? "text-emerald-600" : s >= 60 ? "text-accent" : "text-muted");
+const scoreTone = (s: number) => (s >= 80 ? "text-emerald-400" : s >= 60 ? "text-[var(--bx-gold)]" : "text-[var(--bx-muted)]");
 
 export function ClipsFinder() {
   const router = useRouter();
@@ -87,6 +82,7 @@ export function ClipsFinder() {
   const summary = [caps ? (aiCaps ? "Captions designed by Shubix AI" : "Captions on") : "No captions", caps && script.trim() ? "Your script" : "", (LANGS.find(([v]) => v === lang) ?? LANGS[0])[1] === "Auto" ? "Language: auto" : (LANGS.find(([v]) => v === lang) ?? LANGS[0])[1],
     broll ? "Pictures on" : "", dub ? `Dub: ${(DUBS.find(([v]) => v === dub) ?? DUBS[0])[1]}${voiceName ? `, ${voiceName}` : ""}` : ""].filter(Boolean).join(" · ");
   const [stage, setStage] = useState<Stage>(null);
+  const [pop, setPop] = useState<"noVoice" | "tooLong" | "tooMany" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [clips, setClips] = useState<Moment[] | null>(null);
   const [by, setBy] = useState<"ai" | "simple" | null>(null);
@@ -108,12 +104,13 @@ export function ClipsFinder() {
       const m = { duration: all.reduce((a, x) => a + x.duration, 0), audio: all.some((x) => x.audio) };
       // up to 3 minutes: one Reel at once; longer: its best moments (one video only: several clips over 3 minutes are too
       // long for one Reel and are not one talk to cut into moments)
-      if (!m.audio) setError("These videos have no sound. Pick a video where someone talks (a vlog, a tutorial, a review).");
-      else if (fs.length > 1 && m.duration > ONE_REEL_MAX) setError(`These clips are ${fmt(m.duration)} in all: one Reel takes up to 3 minutes of talking. Pick fewer clips, or one long video to cut into several Reels.`);
-      else if (m.duration > MAX_MINUTES * 60) setError(`This video is ${Math.round(m.duration / 60)} minutes long. Pick one up to ${MAX_MINUTES} minutes.`);
+      // (the popups of board TV-Phone 2)
+      if (!m.audio) setPop("noVoice");
+      else if (fs.length > 1 && m.duration > ONE_REEL_MAX) setPop("tooMany");
+      else if (m.duration > MAX_MINUTES * 60) setPop("tooLong");
       setWay(m.duration <= ONE_REEL_MAX ? "one" : "many");
       setMeta(m);
-    } catch { setError("This video could not be read in this browser. Try an MP4 or MOV, in Chrome or Edge."); }
+    } catch { setFiles([]); toast.error(TALK_POPUPS.unreadable); }
   }
   // one Reel of the whole talk: the clips go to the Talking Reel studio as they are, and it is made at once
   async function oneReel() {
@@ -165,15 +162,19 @@ export function ClipsFinder() {
     }
   }
 
+  // a moment plays in the big video on a computer, in its own card on a phone (the big one is not shown there)
+  const thumbs = useRef<(HTMLVideoElement | null)[]>([]);
+  const playEl = (i: number) => (matchMedia("(min-width: 1024px)").matches ? video.current : thumbs.current[i] ?? null);
   function play(i: number) {
-    const v = video.current, c = clips?.[i];
+    if (playing !== null && playing !== i) playEl(playing)?.pause();
+    const v = playEl(i), c = clips?.[i];
     if (!v || !c) return;
     if (playing === i && !v.paused) { v.pause(); setPlaying(null); return; }
-    v.currentTime = c.start; void v.play(); setPlaying(i);
-    v.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    v.muted = false; v.currentTime = c.start; void v.play(); setPlaying(i);
+    if (v === video.current) v.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
   useEffect(() => {
-    const v = video.current;
+    const v = playing === null ? null : playEl(playing);
     if (!v || playing === null || !clips) return;
     const end = clips[playing].end;
     const tick = () => { if (v.currentTime >= end) { v.pause(); setPlaying(null); } };
@@ -184,7 +185,7 @@ export function ClipsFinder() {
   async function use(i: number, how: "studio" | "download") {
     const c = clips?.[i];
     if (!file || !c || busy !== null) return;
-    video.current?.pause(); setPlaying(null);
+    if (playing !== null) playEl(playing)?.pause(); setPlaying(null);
     setBusy(i); setCutPct(0);
     try {
       const out = await cutClip(file, c.start, c.end, (p) => setCutPct(Math.round(p * 100)));
@@ -205,258 +206,228 @@ export function ClipsFinder() {
     setBusy(null);
   }
 
-  const another = () => { ac.current?.abort(); setFiles([]); setClips(null); setError(null); setStage(null); };
+  const another = () => { ac.current?.abort(); setFiles([]); setClips(null); setError(null); setStage(null); setPop(null); };
   const working = !!stage;
-  const ready = !!(file && meta?.audio && (canOne || canMany));
-  return (
-    <div className={cn("mx-auto grid w-full gap-4 px-4 pb-24 md:px-0", "max-w-6xl")}>
-      <div className="max-lg:hidden">
-        <header className="sx-rise flex items-center gap-3.5">
-          <IconButton icon="back" label="Back" onClick={() => (file ? another() : window.history.length > 1 ? router.back() : router.push("/"))} className="rounded-full" />
-          <div className="min-w-0 flex-1"><p className="sx-eyebrow m-0">Vlog / Talking video</p><h1 className="m-0 font-[family-name:var(--font-display)] text-[40px] font-extrabold leading-[1.04] tracking-[-0.03em]">Talk. We&apos;ll make it pop.</h1></div>
-        </header>
-      </div>
-      {/* phones: as the other kinds of Reel (the Create flow): where you are, Back and the title */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[13px] text-muted lg:hidden"><Link href="/">Home</Link><span aria-hidden>›</span><span aria-current="page" className="font-semibold text-foreground">Vlog / Talking video</span></nav>
-      <div className="flex items-center gap-3 lg:hidden">
-        <IconButton icon="back" label="Back" onClick={() => (file ? another() : window.history.length > 1 ? router.back() : router.push("/"))} className="rounded-full" />
-        <b className="font-display text-[18px] font-semibold">{file ? "Make your Reel" : "Add your talking video"}</b>
-      </div>
+  const ready = !!(file && meta?.audio && !pop && (canOne || canMany));
+  const input = useRef<HTMLInputElement>(null);
+  // the page under these screens does not scroll (as Beat Reel's and Match a Reel's)
+  useEffect(() => { const h = document.documentElement.style; h.setProperty("overflow", "hidden", "important"); return () => h.removeProperty("overflow"); }, []);
+  const [drag, setDrag] = useState(false);
+  const browse = () => input.current?.click();
+  const take = (all: File[]) => { const fs = all.filter(isVideo); if (fs.length) void pick(fs); else if (all.length) toast.error("That is not a video. Pick an MP4, MOV or WebM."); };
+  const leave = () => (window.history.length > 1 ? router.back() : router.push("/"));
+  const view = !files.length ? "start" : !meta ? "hear" : "reel";
+  const many = ready && canMany && (way === "many" || !canOne);
 
-      {!file ? (
-        <>
-        <div className="sx-ring max-lg:hidden [&>*]:border-0 [&>*]:bg-[var(--surface)]">
-        <Dropzone label="Choose your talking video" hint={`A vlog, tutorial, review or podcast · one long video (up to ${MAX_MINUTES} minutes) or a few clips · it stays on your computer`} accept="video/*" multiple
-          validate={isVideo} onFiles={(f) => f.length && void pick(f)} onReject={() => setError("That is not a video. Pick an MP4, MOV or WebM.")} />
-        </div>
-        {/* computers: what happens to it, in three tiles */}
-        <div className="grid grid-cols-3 gap-3 max-lg:hidden">
-          {([["scissors", "talk", "Pauses cut", "The silences between your sentences go; every take stays in order."], ["captions", "brand", "Captions and dub", "What you say, word by word, in your language, or said again in another."],
-            ["reels", "copy", "Long video, many Reels", "Over 3 minutes: Shubix finds the moments that stand on their own."]] as const).map(([icon, tone, title, text]) => (
-            <Card key={title} className="grid content-start gap-2 p-4">
-              <IconTile icon={icon} tone={tone} size={38} />
-              <b className="text-[14px]">{title}</b>
-              <span className="text-[12.5px] leading-snug text-muted">{text}</span>
-            </Card>
-          ))}
-        </div>
-        <KindStory name="Vlog / Talking video"
-        how={[["Upload your talk", "From your phone or computer. Shubix makes a light copy to work fast and exports from your original."], ["Shubix hears every word", "Captions are written word by word in the language you speak. With your script, names and numbers are spelled exactly."], ["AI designs the captions", "Each line gets its own place, style and colours, never over your face, with the key word circled or highlighted."]]}
-        tips={[["Look at the camera", "Captions sit away from your face, so a steady face gives them more room."], ["Speak in short sentences", "Short lines make captions easier to read and more dramatic."], ["Paste your script", "Even a rough script fixes the spelling of names, brands and numbers."]]}
-        faq={[["Which languages are supported?", "Hindi, Marathi, English, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi and Hinglish."], ["What is AI dub?", "Your talk said again in another language by a natural Indian voice, each sentence where you said it."], ["Can I make many clips from one video?", "Yes. Choose “Many clips” and Shubix finds the best moments, each one a ready-to-post Reel."]]} />
-        <div className="grid justify-items-center gap-3 pt-1 text-center lg:hidden">
-          <span className="grid size-[76px] place-items-center rounded-[22px] bg-gold text-on-accent shadow-[0_0_0_10px_color-mix(in_srgb,var(--accent)_12%,transparent),0_18px_40px_-16px_var(--brand-glow)]"><Icon name="mic" size={40} /></span>
-          <h2 className="m-0 mt-2 font-display text-[25px] font-semibold tracking-[-.02em]">Create a Talking Reel</h2>
-          <p className="m-0 max-w-[32ch] text-[14.5px] text-muted">Your talking video in, Reels out: pauses cut, captions and music.</p>
-        </div>
-        <label className="grid min-h-[148px] cursor-pointer place-items-center content-center gap-2 rounded-[20px] border-2 border-dashed border-accent/65 bg-accent/10 p-5 text-center focus-within:outline-2 focus-within:outline-accent lg:hidden">
-          <span className="grid size-[54px] place-items-center rounded-2xl bg-gold text-on-accent"><Icon name="upload" size={26} /></span>
-          <b className="text-[17px]">Add your talking video</b>
-          <small className="text-[12.5px] text-muted">One long video (up to {MAX_MINUTES} minutes) or a few clips</small>
-          <input type="file" accept="video/*" multiple className="sr-only" onChange={(e) => {
-            const all = [...(e.target.files ?? [])], fs = all.filter(isVideo);
-            e.target.value = "";
-            if (fs.length) void pick(fs); else if (all.length) setError("That is not a video. Pick an MP4, MOV or WebM.");
-          }} />
-        </label>
-        <ul className="m-0 grid list-none gap-3 p-0 px-1.5 lg:hidden">
-          {["Up to 3 minutes: one Reel at once", "Longer: its best moments, each a Reel", "Pauses cut, captions added", "Preview, make changes and export"].map((t) => (
-            <li key={t} className="flex items-center gap-3 text-[15px] font-semibold"><span className="grid size-6 flex-none place-items-center rounded-full bg-accent text-white"><Icon name="check" size={14} stroke={3} /></span>{t}</li>
-          ))}
-        </ul>
-        {error && <ErrorBanner message={error} />}
-        </>
-      ) : (
-        // computers: the video on the left (it stays in view), what to make on the right; phones: one under the other
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <Card className="grid gap-3 lg:sticky lg:top-20">
-            <video ref={video} src={url} controls playsInline preload="metadata" className="max-h-[52vh] w-full rounded-xl bg-black lg:max-h-[68vh]" />
-            {!meta && !error && <Spinner size="sm" label="Reading your video…" />}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-              <span className="flex min-w-0 items-center gap-2">
-                <Icon name="video" size={16} className="flex-none text-muted" />
-                <span className="min-w-0 truncate font-medium">{files.length > 1 ? `${files.length} clips` : file.name}</span>
-                {meta && <Badge>{fmt(meta.duration)}</Badge>}
-              </span>
-              <Button variant="secondary" size="sm" icon="refresh" disabled={working || busy !== null} onClick={another}>Another video</Button>
+  // the popups (board TV-Phone 2): no voice, too long, too many clips
+  const popup = pop === "noVoice" ? <MatchPop {...TALK_POPUPS.noVoice} close={another} acts={[{ label: TALK_POPUPS.noVoice.ok, gold: true, on: () => { another(); browse(); } }, { label: TALK_POPUPS.noVoice.other, on: () => router.push("/create/music") }, { label: TALK_POPUPS.noVoice.cancel, on: another }]} />
+    : pop === "tooLong" && meta ? (() => { const p = TALK_POPUPS.tooLong(Math.round(meta.duration / 60)); return <MatchPop {...p} close={another} acts={[{ label: p.ok, gold: true, on: () => { another(); browse(); } }, { label: p.cancel, on: another }]} />; })()
+    : pop === "tooMany" && meta ? (() => { const p = TALK_POPUPS.tooMany(fmt(meta.duration)); return <MatchPop {...p} close={another} acts={[{ label: p.ok, gold: true, on: () => { another(); browse(); } }, { label: p.cancel, on: another }]} />; })()
+    : null;
+
+  // Your Reel's settings (board TV-Phone 3): all chosen here, before making
+  const opt = (icon: string, [title, hint]: readonly [string, string], right: React.ReactNode, credits = false) => (
+    <div className="flex items-center gap-2.5 border-t border-[var(--bx-line)] py-2.5 first:border-t-0">
+      <span className="grid size-8 flex-none place-items-center rounded-[10px] bg-[rgba(var(--bx-gold-rgb),.16)] text-[14px] font-extrabold text-[var(--bx-gold)]" aria-hidden="true">{icon}</span>
+      <div className="grid min-w-0 flex-1"><b className="text-[13px] font-bold">{title}{credits && <span className="ml-1.5 rounded-[5px] bg-[rgba(185,166,255,.2)] px-1.5 py-px align-[1px] text-[9.5px] font-extrabold text-[#B9A6FF]">Credits</span>}</b><small className="text-[11px] text-[var(--bx-muted)]">{hint}</small></div>
+      {right}
+    </div>
+  );
+  const sw = (on: boolean, set: (v: boolean) => void, label: string) => <button type="button" role="switch" aria-checked={on} aria-label={label} className={X.SWITCH(on)} disabled={working} onClick={() => set(!on)} />;
+  const chips = (list: readonly (readonly [string, string])[], val: string, set: (v: string) => void, label: string) => (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5 pb-2.5 pl-[42px]">{list.map(([v, l]) => <button key={v} type="button" aria-pressed={val === v} disabled={working} className={X.CHIP(val === v)} onClick={() => set(v)}>{l}</button>)}</div>
+  );
+  const settings = (title = "Your Reel") => (
+    <div className="grid rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-card)] px-3.5 lg:max-w-[760px]" aria-label="Your Reel's settings">
+      <div className="flex items-baseline gap-2 pt-2.5 pb-0.5"><b className="flex-1 text-[15px] font-extrabold">{title}</b><small className="text-[11px] text-[var(--bx-muted)]">Change any of it later</small></div>
+      {opt("Aa", TALK_OPTIONS.captions, sw(caps, setCaps, "Captions"))}
+      {caps && opt("✦", TALK_OPTIONS.aiCaps, sw(aiCaps, setAiCaps, "Shubix AI designs the captions"), true)}
+      {caps && opt("✎", TALK_OPTIONS.script, <button type="button" className={X.CHIP(!!script.trim())} disabled={working} onClick={() => setScriptOpen(true)}>{script.trim() ? "Edit" : "+ Add"}</button>)}
+      {opt("🎙", TALK_OPTIONS.lang, null)}
+      {chips(LANGS, lang, setLang, "Language you speak")}
+      {opt("▦", TALK_OPTIONS.broll, sw(broll, setBroll, "Pictures for what you say"), true)}
+      {opt("〜", TALK_OPTIONS.dub, null, !!dub)}
+      {chips(DUBS, dub, (v) => { setDub(v); if (v) setVoiceOpen(true); }, "AI dub")}
+      {dub && <div className="flex items-center gap-2 pb-2.5 pl-[42px] text-[12px]"><span className="text-[var(--bx-muted)]">Voice:</span><b className="truncate">{voiceName?.split(" · ")[0] ?? "Shubix picks one"}</b><button type="button" className={X.LINK + " text-[12px]!"} onClick={() => setVoiceOpen(true)}>Change</button></div>}
+    </div>
+  );
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const scriptSheet = scriptOpen && (
+    <>
+      <div className={X.POP_SCRIM} onClick={() => setScriptOpen(false)} aria-hidden="true" />
+      <section role="dialog" aria-modal="true" aria-label="Your script" className={X.POP}>
+        <span className={X.GRAB + " lg:hidden"} aria-hidden="true" />
+        <b className="text-[18px] font-extrabold">Your script</b>
+        <p className={X.MUTED}>Paste what you say. A rough script is fine: it only fixes the spelling of names, brands and numbers.</p>
+        <textarea value={script} onChange={(e) => setScript(e.target.value)} maxLength={6000} rows={6} aria-label="Your script" autoFocus
+          placeholder="Paste the words you say in the video, in the language you speak them"
+          className="w-full resize-y rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-card)] p-3 text-[14px] text-[var(--bx-fg)] outline-none focus:border-[var(--bx-gold)]" />
+        <button type="button" className={X.BTN("gold", "lg")} onClick={() => setScriptOpen(false)}>Done</button>
+      </section>
+    </>
+  );
+  const voiceSheet = voiceOpen && dub && (
+    <>
+      <div className={X.POP_SCRIM} onClick={() => setVoiceOpen(false)} aria-hidden="true" />
+      <section role="dialog" aria-modal="true" aria-label="AI dub voice" className={X.POP}>
+        <span className={X.GRAB + " lg:hidden"} aria-hidden="true" />
+        <b className="text-[18px] font-extrabold">AI dub · {(DUBS.find(([v]) => v === dub) ?? DUBS[0])[1]}</b>
+        <p className={X.MUTED}>Each sentence is said again where you said it.</p>
+        {voices?.length ? (
+          <>
+            <div className="flex gap-1.5">{[["", "All"], ["female", "Female"], ["male", "Male"]].map(([g, l]) => <button key={g} type="button" aria-pressed={gender === g} className={X.CHIP(gender === g)} onClick={() => setGender(g)}>{l}</button>)}</div>
+            <div role="radiogroup" aria-label="AI dub voice" className="grid max-h-[40vh] gap-0.5 overflow-y-auto">
+              {shown.map((v) => { const [name, ...about] = v.label.split(" · "), on = dubVoice === v.key; return (
+                <button key={v.key} type="button" role="radio" aria-checked={on} onClick={() => setDubVoice(v.key)}
+                  className={"flex items-center gap-2.5 rounded-[11px] px-2.5 py-2 text-left text-[13px] " + (on ? "bg-[rgba(var(--bx-gold-rgb),.14)]" : "")}>
+                  <span className={"size-[18px] flex-none rounded-full border-[1.5px] " + (on ? "border-[5px] border-[var(--bx-gold)]" : "border-[var(--bx-line2)]")} />
+                  <span className="grid min-w-0"><b>{name}</b>{about.length > 0 && <small className="truncate text-[11px] text-[var(--bx-muted)]">{about.join(" · ")}</small>}</span>
+                </button>); })}
             </div>
-          </Card>
-
-          <div className="grid gap-4">
-            {ready && canOne && canMany && (
-              <Segmented label="What to make" options={[{ value: "one", label: "One Reel of it all" }, { value: "many", label: "Several Reels from it" }]} value={way} onChange={(v: Way) => setWay(v)} />
-            )}
-
-            {ready && (
-              <Card className="grid gap-0 p-0" aria-label="Your Reel's settings">
-                <div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-1">
-                  <b className="font-display text-[16px] font-semibold">Your Reel</b>
-                  <span className="text-[11.5px] text-muted">All can be changed later in the studio</span>
-                </div>
-                <Option icon="captions" title="Captions" hint="What you say, word by word, on the video">
-                  <Switch on={caps} onChange={setCaps} label="Captions" />
-                </Option>
-                {caps && (
-                  <Option icon="wand" title="Shubix AI designs the captions" hint="Each line its own place, style, colours and shapes on the key words, never over your face" badge="Credits">
-                    <Switch on={aiCaps} onChange={setAiCaps} label="Shubix AI designs the captions" />
-                  </Option>
-                )}
-                {caps && (
-                  <Option icon="text" title="Your script (optional)" hint="Paste what you say: names, numbers and words are then spelled exactly right" wide>
-                    {scriptOpen || script ? (
-                      <TextArea value={script} onChange={(e) => setScript(e.target.value)} maxLength={6000} rows={4} disabled={working} aria-label="Your script"
-                        placeholder="Paste the words you say in the video, in the language you speak them" />
-                    ) : (
-                      <div><Button size="sm" variant="secondary" icon="plus" onClick={() => setScriptOpen(true)} disabled={working}>Add my script</Button></div>
-                    )}
-                  </Option>
-                )}
-                <Option icon="mic" title="Language spoken" hint="Auto finds it; choosing it makes the words more exact" wide>
-                  <ChipRow wrap>{LANGS.map(([v, l]) => <Chip key={v} on={lang === v} aria-pressed={lang === v} disabled={working} onClick={() => setLang(v)}>{l}</Chip>)}</ChipRow>
-                </Option>
-                <Option icon="image" title="Pictures for what you say" hint="A picture over you for a few seconds where it fits your words" badge="Credits">
-                  <Switch on={broll} onChange={setBroll} label="Pictures for what you say" />
-                </Option>
-                <Option icon="wave" title="AI dub" hint="Your talk said again in another language, each sentence where you said it" badge={dub ? "Credits" : undefined} wide>
-                  <ChipRow wrap>{DUBS.map(([v, l]) => <Chip key={v} on={dub === v} aria-pressed={dub === v} disabled={working} onClick={() => setDub(v)}>{l}</Chip>)}</ChipRow>
-                  {dub && (
-                    <div className="mt-3 grid gap-1.5">
-                      <span className="text-[12px] font-semibold text-muted">Voice</span>
-                      {voices?.length ? (
-                        <>
-                          <ChipRow wrap>{[["", "All"], ["female", "Female"], ["male", "Male"]].map(([g, l]) => <Chip key={g} on={gender === g} aria-pressed={gender === g} onClick={() => setGender(g)}>{l}</Chip>)}</ChipRow>
-                          <div role="radiogroup" aria-label="AI dub voice" className="grid max-h-[232px] gap-1 overflow-y-auto rounded-xl border border-border p-1">
-                            {shown.map((v) => { const [name, ...about] = v.label.split(" · "), on = dubVoice === v.key; return (
-                              <button key={v.key} type="button" role="radio" aria-checked={on} onClick={() => setDubVoice(v.key)}
-                                className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors", on ? "bg-[var(--chip-on)]" : "hover:bg-surface-2")}>
-                                <span className={cn("grid size-5 flex-none place-items-center rounded-full border", on ? "border-accent bg-accent text-white" : "border-border")}>{on && <Icon name="check" size={12} stroke={3} />}</span>
-                                <span className="grid min-w-0"><b className="text-[13px] font-semibold">{name}</b>{about.length > 0 && <span className="truncate text-[12px] text-muted">{about.join(" · ")}</span>}</span>
-                              </button>); })}
-                          </div>
-                        </>
-                      ) : voicesErr ? (
-                        <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">{voicesErr}
-                          {!voicesErr.startsWith("AI voices") && <Button size="sm" variant="secondary" icon="refresh" onClick={() => { setVoicesErr(""); setVoices(null); setVoicesTry((n) => n + 1); }}>Try again</Button>}
-                        </span>
-                      ) : <Spinner size="sm" label="Getting the voices…" />}
-                    </div>
-                  )}
-                </Option>
-              </Card>
-            )}
-
-            {ready && canOne && way === "one" && (
-              <Card className="grid gap-3">
-                <div className="flex items-start gap-3">
-                  <IconTile icon="sparkle" tone="talk" size={36} />
-                  <div className="grid min-w-0 gap-0.5">
-                    <b className="text-[14px]">One Reel of the whole talk</b>
-                    <span className="text-[12.5px] text-muted">The pauses cut, quiet music under you, your face kept in the frame.</span>
-                    <span className="text-[12.5px] font-medium">{summary}</span>
-                  </div>
-                </div>
-                <div className={BOTTOM}><Button icon="sparkle" full loading={busy === -1} disabled={busy !== null} onClick={() => void oneReel()}>Make the Reel</Button></div>
-              </Card>
-            )}
-
-            {ready && canMany && way === "many" && (
-              <Card className="grid gap-3">
-                <div className="flex items-start gap-3">
-                  <IconTile icon="scissors" tone="copy" size={36} />
-                  <div className="grid min-w-0 gap-0.5">
-                    <b className="text-[14px]">Its best moments, each a Reel</b>
-                    <span className="text-[12.5px] text-muted">Shubix listens, scores every moment and gives it a title and a hook. Each Reel gets the settings above.</span>
-                  </div>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
-                    <span className="text-[12px] font-semibold text-muted">Clip length</span>
-                    <Segmented label="Clip length" options={LENGTHS} value={length} onChange={setLength} />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <span className="text-[12px] font-semibold text-muted">How many</span>
-                    <ChipRow wrap>{[3, 4, 5, 6, 8, 10].map((n) => <Chip key={n} on={count === n} aria-pressed={count === n} disabled={working} onClick={() => setCount(n)}>{n}</Chip>)}</ChipRow>
-                  </div>
-                </div>
-                {stage ? (
-                  <div className="grid gap-2">
-                    <ProgressBar value={stage.pct} label={stage.label} showEta />
-                    <Button variant="secondary" size="sm" onClick={() => { ac.current?.abort(); setStage(null); }}>Stop</Button>
-                  </div>
-                ) : (
-                  <div className={BOTTOM}><Button icon="sparkle" full onClick={() => void find()} disabled={!meta || busy !== null || meta.duration > MAX_MINUTES * 60}>
-                    {clips ? "Find again" : "Find the best clips"}
-                  </Button></div>
-                )}
-              </Card>
-            )}
-
-            {error && <ErrorBanner message={error} onRetry={file && meta?.audio && !stage && way === "many" && canMany ? () => void find() : undefined} />}
-
-            {clips && clips.length > 0 && (
-              <section className="grid gap-3" aria-label="Clips found">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-display text-[19px] font-semibold">{clips.length} clips, best first</h2>
-                  <Badge>{by === "ai" ? "Picked by Shubix AI" : "Quick picks"}</Badge>
-                </div>
-                {clips.map((c, i) => (
-                  <Card key={`${c.start}-${c.end}`} className="grid gap-2">
-                    <div className="flex items-start gap-3">
-                      <div className="grid w-14 flex-none place-items-center rounded-xl border border-border py-1.5 text-center">
-                        <span className={`text-[20px] font-bold leading-none ${scoreTone(c.score)}`}>{c.score}</span>
-                        <span className="text-[10px] uppercase tracking-wide text-muted">score</span>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-semibold leading-snug">{c.title}</div>
-                        <div className="text-[12.5px] text-muted">{fmt(c.start)}–{fmt(c.end)} · {Math.round(c.end - c.start)} s</div>
-                        {c.hook && c.hook !== c.title && <div className="mt-1 text-[13px]"><span className="text-muted">Hook: </span>“{c.hook}”</div>}
-                        {c.reason && <div className="mt-0.5 text-[12.5px] text-muted">{c.reason}</div>}
-                      </div>
-                    </div>
-                    <p className="line-clamp-3 text-[13px] text-muted">{c.text}</p>
-                    {busy === i ? <ProgressBar value={cutPct} label="Cutting the clip…" size="sm" /> : (
-                      <div className="flex flex-wrap gap-2">
-                        <Button size="sm" variant="secondary" icon={playing === i ? "pause" : "play"} onClick={() => play(i)}>{playing === i ? "Pause" : "Play"}</Button>
-                        <Button size="sm" icon="sparkle" disabled={busy !== null} onClick={() => void use(i, "studio")}>Make Reel</Button>
-                        <Button size="sm" variant="secondary" icon="download" disabled={busy !== null} onClick={() => void use(i, "download")}>Download</Button>
-                      </div>
-                    )}
-                  </Card>
-                ))}
-              </section>
-            )}
-          </div>
-        </div>
-      )}
-
-      <p className="flex items-center gap-1.5 text-[12px] text-muted"><Icon name="lock" size={14} /> Your video stays on this device. Only its sound is sent, to find the words.</p>
-    </div>
+          </>
+        ) : voicesErr ? (
+          <p className={X.MUTED}>{voicesErr} {!voicesErr.startsWith("AI voices") && <button type="button" className={X.LINK} onClick={() => { setVoicesErr(""); setVoices(null); setVoicesTry((n) => n + 1); }}>Try again</button>}</p>
+        ) : <p className={X.MUTED + " animate-pulse"}>Getting the voices…</p>}
+        <button type="button" className={X.BTN("gold", "lg")} onClick={() => setVoiceOpen(false)}>Use this voice</button>
+        <button type="button" className={X.BTN("ghost", "lg")} onClick={() => { setDub(""); setVoiceOpen(false); }}>No dub</button>
+      </section>
+    </>
   );
-}
 
-/** one setting of the Reel: its icon, name and a line on what it does, its control at the right (wide: under it) */
-function Option({ icon, title, hint, badge, wide = false, children }: { icon: string; title: string; hint: string; badge?: string; wide?: boolean; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-3 border-t border-border px-4 py-3.5 first-of-type:border-t-0">
-      <div className="flex items-center gap-3">
-        <span className="grid size-[34px] shrink-0 place-items-center rounded-xl bg-accent/12 text-accent"><Icon name={icon} size={18} stroke={2} /></span>
-        <div className="grid min-w-0 flex-1 gap-0.5">
-          <span className="flex items-center gap-2 text-[14px] font-semibold">{title}{badge && <Badge>{badge}</Badge>}</span>
-          <span className="text-[12px] leading-snug text-muted">{hint}</span>
+  const fileInput = <input ref={input} type="file" accept="video/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const all = [...(e.target.files ?? [])]; e.target.value = ""; take(all); }} />;
+
+  // ---- Start (board TV-Phone 1, TV-Desk 1)
+  const startScreen = (
+    <Screen title={TALK_START.title} onBack={leave} step={null}
+      foot={<><button type="button" className={X.BTN("gold", "lg")} onClick={browse}>{TALK_START.button}</button><p className={X.UNDER}>{TALK_START.under}</p></>}>
+      <div className={X.START}>
+        <div className={X.HERO} aria-hidden="true">
+          <div className={X.RING}><div className={X.RING_REEL}><i className={X.SCENE.s2} /><span className={X.PERSON} />
+            <span className="absolute inset-x-2 bottom-[22%] z-3 flex flex-wrap justify-center gap-1 text-[13px] font-black uppercase text-white [text-shadow:0_2px_0_rgba(0,0,0,.6)]"><span>this</span><span>one</span><span className="rounded-[5px] bg-[var(--bx-gold)] px-1 text-[var(--bx-on-gold)]">trick</span><span>saved</span><span>me</span></span>
+          </div></div>
+          {TALK_START.tags.map((t, i) => <span key={t} className={X.CHIP(true) + " absolute! " + ["left-[4%] top-[18%]", "right-[2%] top-[44%]", "left-[8%] bottom-[14%]"][i]}>{t}</span>)}
         </div>
-        {!wide && children}
+        <div className={X.START_T}>
+          <p className={X.EYEBROW + " max-lg:hidden"}>{TALK_START.eyebrow}</p>
+          <h1 className={X.START_H1}>{TALK_START.h1[0]}<br /><span className={X.GOLD}>{TALK_START.h1[1]}</span></h1>
+          <ul className={X.CHECKS}>{TALK_START.checks.map((t) => <li key={t} className={X.CHECK}><span className={X.CHECK_MARK}>✓</span>{t}</li>)}</ul>
+          <button type="button" className={X.DROPREF(drag)} onClick={browse}
+            onDragOver={(e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag(true); } }}
+            onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); take([...e.dataTransfer.files]); }}>
+            <span className={X.ADDIC}>+</span><b className={X.ADD_B}>{drag ? "Drop your video" : TALK_START.drop}</b><small className={X.ADD_SMALL}>or browse your computer</small><span className={X.TAG}>{TALK_START.dropTag}</span>
+          </button>
+          <p className={X.MUTED_SM + " max-lg:hidden"}>{TALK_START.under}</p>
+        </div>
       </div>
-      {wide && <div className="sm:pl-[46px]">{children}</div>}
+    </Screen>
+  );
+
+  // ---- Hearing your video (board TV-Phone 2): its length and that someone talks
+  const hearScreen = (
+    <Screen title={TALK_START.title} heading="Your video" onBack={another} back="✕" step={0} names={TALK_NAMES}
+      foot={<><button type="button" className={X.BTN("ghost", "lg")} onClick={another}>Cancel</button><p className={X.UNDER}>Nothing is uploaded: your original is exported at the end.</p></>}>
+      <div className={X.MK_HEAD}>
+        <div className={X.REFREEL + " w-[110px] lg:w-[150px]"}>{url ? <video src={url} muted playsInline autoPlay loop className="size-full object-cover" /> : <i className={X.SCENE.s2} />}<i className={X.MK_SCAN} /></div>
+        <div><p className={X.EYEBROW}>Shubix Studio</p><h2 className={X.MK_H}>Hearing your video</h2><p className={X.MUTED}>{files.length > 1 ? `${files.length} clips` : file?.name.replace(/\.[^.]+$/, "")}</p></div>
+      </div>
+      <ol className={X.STAGES} aria-label="Steps">
+        <li className={X.STAGE("now")}><span className={X.STAGE_MK("now")} aria-hidden="true" /><div className={X.STNOW}><b>Reading your video</b><small className={X.STNOW_SMALL}>Its length and its sound</small></div></li>
+        <li className={X.STAGE("wt")}><span className={X.STAGE_MK("wt")} aria-hidden="true" /><span>Listening for your voice</span></li>
+      </ol>
+      <p className={X.MK_NOTE}>Nothing is uploaded: your original is exported at the end.</p>
+    </Screen>
+  );
+
+  // ---- Your Reel (board TV-Phone 3 / 8 / 9, TV-Desk 2 / 5)
+  const ways = canOne && canMany && (
+    <div role="radiogroup" aria-label="What to make" className="grid grid-cols-2 gap-1 rounded-[14px] bg-[var(--bx-card)] p-1 lg:max-w-[380px]">
+      {(["one", "many"] as const).map((w) => <button key={w} type="button" role="radio" aria-checked={way === w} disabled={working} onClick={() => setWay(w)}
+        className={"rounded-[10px] px-1.5 py-2.5 text-[12.5px] font-bold " + (way === w ? "bg-[var(--bx-gold)] text-[var(--bx-on-gold)]" : "text-[var(--bx-muted)]")}>{TALK_WAYS[w]}</button>)}
     </div>
   );
-}
+  const vidCard = (
+    <div className="grid flex-none justify-items-center gap-1.5 max-lg:hidden">
+      <div className={X.REFREEL + " w-[230px]"}><video ref={video} src={url} controls playsInline preload="metadata" className="size-full bg-black object-contain" /></div>
+      <button type="button" className={X.LINK + " text-[12px]!"} disabled={working || busy !== null} onClick={another}>Another video</button>
+    </div>
+  );
+  const vidBar = (
+    <div className="flex items-center gap-2.5 rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-card)] px-2.5 py-2 lg:hidden">
+      <div className="relative aspect-[9/16] w-[44px] flex-none overflow-hidden rounded-[9px] bg-black shadow-[0_0_0_2px_rgba(var(--bx-gold-rgb),.6)]"><video src={url} muted playsInline preload="metadata" className="size-full object-cover" /></div>
+      <div className="grid min-w-0 flex-1"><b className="truncate text-[13px]">{files.length > 1 ? `${files.length} clips` : file?.name} · {meta ? fmt(meta.duration) : ""}</b>
+        <small className="text-[11px] text-[var(--bx-muted)]">{meta?.audio ? "Voice heard ✓" : ""} · <button type="button" className={X.LINK + " text-[11px]!"} disabled={working || busy !== null} onClick={another}>Another video</button></small></div>
+    </div>
+  );
+  const makeBtn = <button type="button" className={X.BTN(busy === -1 ? "off" : "gold", "lg")} disabled={busy !== null} onClick={() => void oneReel()}>{busy === -1 ? "Opening the studio…" : "✦ Make the Reel"}</button>;
+  const findBtn = <button type="button" className={X.BTN(working || busy !== null ? "off" : "gold", "lg")} disabled={working || busy !== null || !meta || meta.duration > MAX_MINUTES * 60} onClick={() => void find()}>{working ? "Finding the moments…" : clips ? "Find again" : "✦ Find the best moments"}</button>;
+  const momentsPart = many && (
+    <div className="grid gap-2.5 lg:max-w-[760px]">
+      <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]"><b className="mr-1">Length</b>{LENGTHS.map((l) => <button key={l.value} type="button" aria-pressed={length === l.value} disabled={working} className={X.CHIP(length === l.value)} onClick={() => setLength(l.value)}>{l.label}</button>)}</div>
+      <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]"><b className="mr-1">How many</b>{[3, 4, 5, 6, 8, 10].map((n) => <button key={n} type="button" aria-pressed={count === n} disabled={working} className={X.CHIP(count === n)} onClick={() => setCount(n)}>{n}</button>)}</div>
+      {stage && <>
+        <AiStrip title="Shubix AI is finding your best moments" sub={`${stage.label} · ${Math.round(stage.pct)}%`} />
+        <div className="h-[74px] animate-pulse rounded-[14px] bg-[var(--bx-card)]" /><div className="h-[74px] animate-pulse rounded-[14px] bg-[var(--bx-card)] [animation-delay:.1s]" />
+        <button type="button" className={X.BTN("ghost", "md")} onClick={() => { ac.current?.abort(); setStage(null); }}>Stop</button>
+      </>}
+      {error && <p className={X.MATCH_WARN}>{error}</p>}
+      {clips && clips.length > 0 && <>
+        <div className="flex items-baseline"><b className="flex-1 text-[15px] font-extrabold">{clips.length} moments found</b><small className="text-[11.5px] text-[var(--bx-muted)]">{by === "ai" ? "Picked by Shubix AI · best first" : "Quick picks · best first"}</small></div>
+        {clips.map((c, i) => (
+          <div key={`${c.start}-${c.end}`} className="grid grid-cols-[62px_1fr] gap-2.5 rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-card)] p-2">
+            <button type="button" aria-label={playing === i ? "Pause" : "Play this moment"} onClick={() => play(i)} className="relative aspect-[9/16] overflow-hidden rounded-[9px] bg-black">
+              <video ref={(el) => { thumbs.current[i] = el; }} src={`${url}#t=${c.start}`} muted playsInline preload="metadata" className="size-full object-cover" />
+              <span className="absolute inset-0 grid place-items-center text-[18px] text-white [text-shadow:0_1px_4px_rgba(0,0,0,.7)]">{playing === i ? "❚❚" : "▶"}</span>
+            </button>
+            <div className="grid min-w-0 content-start gap-1">
+              <b className="text-[13px] leading-snug">“{c.title}”</b>
+              <small className="text-[11px] text-[var(--bx-muted)]">{fmt(c.start)}–{fmt(c.end)} · {Math.round(c.end - c.start)} s{c.hook && c.hook !== c.title ? ` · Hook: “${c.hook}”` : ""}</small>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={"rounded-[6px] bg-[rgba(46,230,176,.14)] px-1.5 py-0.5 text-[10px] font-extrabold " + scoreTone(c.score)}>Hook {c.score}</span>
+                <span className="flex-1" />
+                {busy === i ? <small className="text-[11.5px] font-bold text-[var(--bx-gold)]">Cutting… {cutPct}%</small> : <>
+                  <button type="button" className={X.CHIP(false)} disabled={busy !== null} onClick={() => void use(i, "download")}>Download</button>
+                  <button type="button" className={X.CHIP(true)} disabled={busy !== null} onClick={() => void use(i, "studio")}>✦ Make</button>
+                </>}
+              </div>
+            </div>
+          </div>
+        ))}
+      </>}
+      <p className={X.MUTED_SM}>Each Reel gets your settings: captions, language, pictures, dub.</p>
+    </div>
+  );
+  const summaryStrip = <AiStrip title="Pauses cut, your face kept in frame" sub={summary || "Quiet music under your voice"} />;
+  const reelScreen = ready && (
+    <Screen title={TALK_START.title} heading="Your Reel" onBack={another} step={1} names={TALK_NAMES}
+      side={<>{many ? <><p className={X.EYEBROW}>For each Reel</p>{settings("Your Reels")}</> : <><p className={X.EYEBROW}>{TALK_WAYS.one}</p>{summaryStrip}</>}<span className={X.GROW} /><div className={X.SIDEBTN}>{many ? findBtn : makeBtn}<p className={X.UNDER}>{many ? "Then make the ones you like, one by one" : "If it fails, no credits are used."}</p></div></>}
+      foot={<>{many ? findBtn : makeBtn}<p className={X.UNDER}>{many ? "Then make the ones you like, one by one" : summary}</p></>}>
+      <h2 className={X.H}>{many && clips?.length ? `${clips.length} moments found` : "Your Reel"}</h2>
+      <div className="flex gap-6 max-lg:flex-col max-lg:gap-3">
+        {vidCard}
+        <div className="grid min-w-0 flex-1 content-start gap-3">
+          {vidBar}
+          {ways}
+          {many ? <>{momentsPart}<div className="lg:hidden">{settings("Your Reels")}</div></> : settings()}
+        </div>
+      </div>
+    </Screen>
+  );
 
-/** an on / off switch (the Toggle atom's look, without its label: the row has it) */
-function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
-      className={cn("relative h-7 w-12 shrink-0 rounded-full border p-0 transition-colors", on ? "border-accent bg-[var(--chip-on)]" : "border-border bg-surface-2")}>
-      <i className={cn("absolute top-[3px] size-5 rounded-full transition-[left]", on ? "left-[24px] bg-accent" : "left-[3px] bg-muted")} />
-    </button>
+    <>
+      <div className={X.ROOT}>
+        <div className={X.AURORA} aria-hidden="true">{X.GLOWS.map((g, i) => <i key={i} className={g} />)}</div>
+        {view === "start" ? startScreen : view === "hear" ? hearScreen : reelScreen || hearScreen}
+        {fileInput}
+        {popup}{scriptSheet}{voiceSheet}
+      </div>
+      {/* (under the screens: what Vlog / Talking video is, for search engines and the site's readers) */}
+      <div className="mx-auto w-full max-w-6xl px-4 md:px-0" aria-hidden="true">
+        <KindStory name="Vlog / Talking video"
+          how={[["Upload your talk", "From your phone or computer. Shubix makes a light copy to work fast and exports from your original."], ["Shubix hears every word", "Captions are written word by word in the language you speak. With your script, names and numbers are spelled exactly."], ["AI designs the captions", "Each line gets its own place, style and colours, never over your face, with the key word circled or highlighted."]]}
+          tips={[["Look at the camera", "Captions sit away from your face, so a steady face gives them more room."], ["Speak in short sentences", "Short lines make captions easier to read and more dramatic."], ["Paste your script", "Even a rough script fixes the spelling of names, brands and numbers."]]}
+          faq={[["Which languages are supported?", "Hindi, Marathi, English, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi and Hinglish."], ["What is AI dub?", "Your talk said again in another language by a natural Indian voice, each sentence where you said it."], ["Can I make many clips from one video?", "Yes. Choose “Several Reels” and Shubix finds the best moments, each one a ready-to-post Reel."]]} />
+      </div>
+    </>
   );
 }

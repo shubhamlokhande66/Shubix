@@ -5,6 +5,33 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Live, press, rvOf, studioOf, type EditorState } from "./studioLink";
 import { LOW_MATCH, MATCH_PARTS, lowMatchWhy, matchLine } from "@shubix/core/lib/match-style";
+import { talkBeforeAfter, talkDidLine, type TalkDone } from "@shubix/core/lib/talk-style";
+
+/** a Talking Reel: what Shubix did to the talk (engine.ts __studio.talkDone), read now and then (the captions come after) */
+function useTalk(root: HTMLElement) {
+  const get = () => (root as unknown as { __studio?: { talkDone?: TalkDone | null } }).__studio?.talkDone ?? null;
+  const [d, setD] = useState(get);
+  useEffect(() => { const t = setInterval(() => setD((o) => { const n = get(); return JSON.stringify(n) === JSON.stringify(o) ? o : n; }), 1000); return () => clearInterval(t); }, [root]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return d;
+}
+
+/** What Shubix did (board TV-Phone 7): the talk before and after, the parts kept along the whole video (the pauses cut
+ * between them in red) */
+function TalkCard({ d }: { d: TalkDone }) {
+  const gaps: [number, number][] = [];
+  let at = 0;
+  for (const [a, b] of d.kept) { if (a - at > 0.05) gaps.push([at, a]); at = Math.max(at, b); }
+  if (d.total - at > 0.05) gaps.push([at, d.total]);
+  return (
+    <div className="grid gap-2 rounded-[14px] border border-accent/35 bg-accent/8 p-2.5">
+      <div className="flex items-center gap-2"><b className="flex-1 text-[14px] font-extrabold">What Shubix did</b><span className="rounded-[8px] bg-emerald-500/15 px-2 py-0.5 text-[12px] font-extrabold text-emerald-500">{talkBeforeAfter(d)}</span></div>
+      <div className="relative h-[22px] overflow-hidden rounded-[7px] bg-accent/55" aria-hidden="true">
+        {d.total > 0 && gaps.map(([a, b]) => <i key={a} className="absolute inset-y-0 bg-[repeating-linear-gradient(135deg,rgba(255,107,107,.7)_0_4px,transparent_4px_8px)]" style={{ left: `${(a / d.total) * 100}%`, width: `${Math.max(0.4, ((b - a) / d.total) * 100)}%` }} />)}
+      </div>
+      <small className="block text-[11.5px] text-muted">{talkDidLine(d) || "Every take kept in order"}</small>
+    </div>
+  );
+}
 
 type Match = { total: number; rhythm: number; transitions: number; moves: number; look: number | null };
 /** Match a Reel's Style: the Reel matched and how close the new one came (engine.ts __studio.copy), read now and then
@@ -75,7 +102,7 @@ function useFit(root: HTMLElement) {
 export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) {
   const [box, fit] = useFit(root);
   const st = rvOf(root), info = st?.rv, mine = s.rv.on === "mine";
-  const match = useMatch(root);
+  const match = useMatch(root), talkDone = useTalk(root);
   // a Free edit is Shubix's quick cut on the beat, not Shubix AI's (it said "Made by Shubix AI": QA 2026-12-14)
   const by = root.dataset.how === "free" ? "Shubix" : "Shubix AI";
   // it plays by itself once, when its first picture is there
@@ -132,6 +159,7 @@ export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) 
             {!s.rv.two ? "Editing makes your own copy. Shubix's Reel stays as it is." : mine ? "Both versions are kept. Pick one above to watch or export it." : "Keeping a new edit replaces My edit. Shubix's Reel stays as it is."}
           </p>
           {match && !mine && <MatchCard url={match.url} m={match.m} />}
+          {talkDone && !mine && <TalkCard d={talkDone} />}
           <div className="flex items-center gap-2.5 rounded-[14px] border border-accent/35 bg-accent/8 p-2.5">
             <span className="grid size-8 flex-none place-items-center rounded-[10px] bg-gold text-[14px] font-extrabold text-[#1a1405]">✦</span>
             <div className="min-w-0 flex-1"><b className="block text-[13px]">Want something changed?</b><small className="block text-[11.5px] text-muted">Tell Shubix AI in your words: &quot;slow the sunset&quot;</small></div>

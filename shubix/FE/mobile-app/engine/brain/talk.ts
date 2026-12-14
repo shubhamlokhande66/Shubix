@@ -115,6 +115,10 @@ async function buildTalk(){
   ES.buf = mix; ES.mono = new Float32Array(N); { const L = mix.getChannelData(0), R = mix.getChannelData(1); for(let i=0;i<N;i++) ES.mono[i] = (L[i] + R[i])/2; }
   ES.normGain = 1; ES.secStart = 0; ES.beats = []; ES.period = 0.5; ES.peaks = []; ES.peakS = [];
   ES.talk = { voice, orig, base, sr, parts, songKey: ES.song && ES.talkMusic > 0 ? ES.song.key : '', sig: base + (dubbed ? '|dub:' + ES.dub.lang + ':' + ES.dub.voice : ''), retakes, mute };
+  // what was done to the talk (Ready's "What Shubix did", as the website's talkStat): its length before and after, the parts
+  // kept (seconds of all the clips end to end)
+  { const at = []; let off = 0; ES.sources.forEach(s => { at.push(off); off += s.dur; });
+    ES.talkStat = { total: off, talk: T, cut: ES.talkPace !== 'off' ? Math.max(0, off - T) : 0, retakes, kept: parts.map(p => [+(at[p.si] + p.a).toFixed(2), +(at[p.si] + p.b).toFixed(2)]) }; }
   // the shots: one per part; a long one is split at its quietest moment
   const shots = [];
   for(const p of parts){

@@ -44,7 +44,10 @@ export interface StudioSnapshot {
   /** Shubix AI: on for this account, what a Reel costs, the balance (null: not known yet) */
   ai: { on: boolean; cost: number; chat: number; balance: number | null };
   /** a Beat (or Photo) Reel, or Match a Reel's Style (/create/copy) */
-  kind: "beat" | "copy";
+  kind: "beat" | "copy" | "talk";
+  /** a Talking Reel: the studio's flow has started (it names the kind "talk"; the page's first paint says "talking"), and the
+   * video from Vlog / Talking video is still being handed over (flow.ts .fhandoff) */
+  talk: { started: boolean; handoff: boolean };
   /** Match a Reel's Style: the Reel to match, as the studio read it (engine.ts __studio.copy); its song taken from it
    * (flow.ts) or the creator's own (.pickown) */
   copy: CopyState;
@@ -58,7 +61,7 @@ export interface CopyState {
 
 type Studio = { copy?: { now: Omit<CopyState, "own"> }; aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; asked?: number; len: number; auto: boolean; whole: number }; part?: { drops: number[] }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
 
-const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, waiting: false, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null }, kind: "beat", copy: { reading: false, failed: false, p: 0, what: "", url: "", name: "", dur: 0, shots: 0, bpm: 0, onBeat: 0, sound: false, rows: [], texts: null, stickers: 0, textsBusy: false, textsLater: false, words: true, match: null, own: false } };
+const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, waiting: false, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null }, kind: "beat", talk: { started: false, handoff: false }, copy: { reading: false, failed: false, p: 0, what: "", url: "", name: "", dur: 0, shots: 0, bpm: 0, onBeat: 0, sound: false, rows: [], texts: null, stickers: 0, textsBusy: false, textsLater: false, words: true, match: null, own: false } };
 
 export function createStudioStore(root: HTMLElement) {
   const $ = (id: string) => root.querySelector<HTMLElement>("#" + id);
@@ -86,8 +89,9 @@ export function createStudioStore(root: HTMLElement) {
     const name = st?.songName ?? "";
     return {
       // a Beat Reel, or the same flow with photos (the Photos tab makes it a Photo Reel: flow.ts #ftabs)
-      on: root.classList.contains("fopen") && (root.dataset.fkind === "music" || root.dataset.fkind === "photo" || root.dataset.fkind === "copy"),
-      kind: root.dataset.fkind === "copy" ? "copy" : "beat",
+      on: root.classList.contains("fopen") && (root.dataset.fkind === "music" || root.dataset.fkind === "photo" || root.dataset.fkind === "copy" || root.dataset.fkind === "talk" || root.dataset.fkind === "talking"),
+      kind: root.dataset.fkind === "copy" ? "copy" : root.dataset.fkind === "talk" || root.dataset.fkind === "talking" ? "talk" : "beat",
+      talk: { started: root.dataset.fkind === "talk", handoff: root.classList.contains("fhandoff") },
       copy: root.dataset.fkind === "copy" && st?.copy ? { ...st.copy.now, own: root.classList.contains("pickown") } : EMPTY.copy,
       step: flowStep(),
       song: busy ? "reading" : name ? "ready" : "none",

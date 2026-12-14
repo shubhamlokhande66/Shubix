@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { BEAT_MESSAGES, BEAT_STEPS, CHAT_SUGGESTIONS, MAKING_STEPS, MAKING_TIPS, STEP_NAMES, chatLine, clock, makeButton, makeLine, makingLeft, makingPercent, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
 import { MATCH_MAKING_STEPS, MATCH_NOTE, MATCH_POPUPS, MATCH_START, MATCH_STEPS, MATCH_STEP_NAMES, MATCH_TIPS, NOTHING_UPLOADED, READ_STEPS, readStepOf, refBarLine, shotsNeeded } from "@shubix/core/lib/match-style";
+import { TALK_MAKING_MORE, TALK_MAKING_STEPS, TALK_POPUPS, TALK_STEPS, TALK_STEP_NAMES, TALK_TIPS } from "@shubix/core/lib/talk-style";
 import { createStudioStore, type CopyState, type StudioSnapshot } from "./studioSnapshot";
 import * as X from "./bx";
 
@@ -51,15 +52,17 @@ function Beats({ n = 8, h = 24, className = "" }: { n?: number; h?: number; clas
 
 // (Match a Reel's Style: the Reel to match in place of the song, board MR-Desk)
 const stepNames = (copy?: boolean): string[] => copy ? MATCH_STEPS.map((k) => MATCH_STEP_NAMES[k]) : BEAT_STEPS.map((k) => STEP_NAMES[k]);
-function Steps({ at, copy }: { at: number; copy?: boolean }) {
+// (Vlog / Talking video: Your video and Your Reel, board TV-Desk)
+export const TALK_NAMES: readonly string[] = TALK_STEPS.map((k) => TALK_STEP_NAMES[k]);
+function Steps({ at, copy, names }: { at: number; copy?: boolean; names?: readonly string[] }) {
   return (
     <ol className={X.STEPS} aria-label="Steps">
-      {stepNames(copy).map((s, i) => { const st = i < at ? "ok" : i === at ? "on" : ""; return <li key={s} className={X.STEP(st)} aria-current={i === at ? "step" : undefined}><b className={X.STEP_N(st)}>{i < at ? "✓" : i + 1}</b><span>{s}</span></li>; })}
+      {(names ?? stepNames(copy)).map((s, i) => { const st = i < at ? "ok" : i === at ? "on" : ""; return <li key={s} className={X.STEP(st)} aria-current={i === at ? "step" : undefined}><b className={X.STEP_N(st)}>{i < at ? "✓" : i + 1}</b><span>{s}</span></li>; })}
     </ol>
   );
 }
 
-function AiStrip({ title, sub, chat }: { title: string; sub: string; chat?: () => void }) {
+export function AiStrip({ title, sub, chat }: { title: string; sub: string; chat?: () => void }) {
   return (
     <div className={X.AI}>
       <span className={X.AI_ICON} aria-hidden="true">✦</span>
@@ -121,7 +124,7 @@ function Chat({ root, s, place, close, act }: ChatProps) {
   );
 }
 
-function Screen({ title, heading, onBack, back, step, credits, side, foot, chat, copy, children }: { title: string; heading?: string; onBack: () => void; back?: string; step: number | null; credits?: number | null; side?: ReactNode; foot?: ReactNode; chat?: ReactNode; copy?: boolean; children: ReactNode }) {
+export function Screen({ title, heading, onBack, back, step, credits, side, foot, chat, copy, names, children }: { title: string; heading?: string; onBack: () => void; back?: string; step: number | null; credits?: number | null; side?: ReactNode; foot?: ReactNode; chat?: ReactNode; copy?: boolean; names?: readonly string[]; children: ReactNode }) {
   return (
     <section className={X.SCREEN}>
       <header className={X.TOP}>
@@ -129,7 +132,7 @@ function Screen({ title, heading, onBack, back, step, credits, side, foot, chat,
         {/* a phone: the screen's own name on top (boards BS-Phone), a computer: Beat Reel and the steps */}
         <b className={X.TITLE}>{heading ? <><span className="lg:hidden">{heading}</span><span className="max-lg:hidden">{title}</span></> : title}</b>
         <span className={X.GROW} />
-        {step !== null && <Steps at={step} copy={copy} />}
+        {step !== null && <Steps at={step} copy={copy} names={names} />}
         <span className={X.GROW} />
         {credits != null && <span className={X.BADGE}>{plural(credits, "credit")}</span>}
       </header>
@@ -380,10 +383,14 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat, copy, toStyle }: { r
 
 /** Making your Reel (step 3): the studio's own work, shown as the design draws it. Its buttons are the studio popup's own
  * (tasks.ts: Stop = Cancel, nothing is lost; Retry when Shubix AI stalls), pressed from here. */
-function MakingScreen({ root, s, how, copy }: { root: HTMLElement; s: StudioSnapshot; how: MakeHow; copy?: CopyState }) {
+function MakingScreen({ root, s, how, copy, talk }: { root: HTMLElement; s: StudioSnapshot; how: MakeHow; copy?: CopyState; talk?: boolean }) {
   "use memo";
-  const steps: readonly (readonly [string, string])[] = copy && how === "ai" ? MATCH_MAKING_STEPS(copy.shots) : MAKING_STEPS[how], m = s.making;
-  const TIPS: readonly (readonly [string, string])[] = copy ? MATCH_TIPS : MAKING_TIPS;
+  const m = s.making;
+  // a Talking Reel: its own steps (the captions and the dub only once they run: board TV-Phone 6)
+  const steps: readonly (readonly [string, string])[] = talk ? [...TALK_MAKING_STEPS, ...TALK_MAKING_MORE.filter(([id]) => m.tasks[id])]
+    : copy && how === "ai" ? MATCH_MAKING_STEPS(copy.shots) : MAKING_STEPS[how];
+  const TIPS: readonly (readonly [string, string])[] = talk ? TALK_TIPS : copy ? MATCH_TIPS : MAKING_TIPS;
+  const router = useRouter();
   // the circle and the time left move every second (a step that cannot say how far it is creeps on with its time)
   const [now, setNow] = useState(() => Date.now()), [began] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -403,11 +410,11 @@ function MakingScreen({ root, s, how, copy }: { root: HTMLElement; s: StudioSnap
     : `Free edit · no credits used · made on this ${desk ? "computer" : "device"}, no internet needed.`;
   // Cancel, Back or ✕ asks first (boards Desk-8 / Phone-4): before Shubix AI starts nothing is lost; after, the credits are
   const stop = async () => {
-    if (!cancel) return;
+    if (!cancel) { if (talk) router.replace("/create/vlog"); return; }   // (a Talking Reel still being handed over: back to its page)
     const lost = spent ? s.ai.cost : 0;
     const ok = await confirmAction(lost
       ? { title: "Stop now? Your credits will not come back", body: `Shubix AI has started: ${plural(lost, "credit")} ${lost === 1 ? "is" : "are"} already used. If you stop now, they are not returned and the Reel is not made.`, ok: `Stop and lose ${plural(lost, "credit")}`, cancel: "Keep making", danger: true }
-      : { title: "Stop making your Reel?", body: `Your song and clips stay as they are.${how === "ai" ? " No credits have been used yet." : ""}`, ok: "Stop", cancel: "Keep making", keep: true });
+      : { title: "Stop making your Reel?", body: `${talk ? "Your video stays as it is." : "Your song and clips stay as they are."}${how === "ai" ? " No credits have been used yet." : ""}`, ok: "Stop", cancel: "Keep making", keep: true });
     if (ok) actBtn(cancel.i);
   };
   const tips = (
@@ -417,12 +424,12 @@ function MakingScreen({ root, s, how, copy }: { root: HTMLElement; s: StudioSnap
     </div>
   );
   return (
-    <Screen title={copy ? "Matching the Reel" : "Making your Reel"} onBack={() => void stop()} back="✕" step={2} copy={!!copy} side={tips} foot={buttons(false)}>
+    <Screen title={copy ? "Matching the Reel" : "Making your Reel"} onBack={() => void stop()} back="✕" step={2} copy={!!copy} names={talk ? TALK_NAMES : undefined} side={tips} foot={buttons(false)}>
       <div className={X.MK_HEAD}>
         <div className={X.MK_RING} style={{ "--p": pct } as CSSProperties}>
           <div className={X.MK_IN}><i className={X.MK_SCENE} /><i className={X.MK_SCAN} /><b className={X.MK_PCT}>{pct}%</b></div>
         </div>
-        <div><p className={X.EYEBROW}>Shubix Studio</p><h2 className={X.MK_H}>{copy ? "Matching the Reel" : "Crafting your Reel"}</h2><p className={X.MUTED}>{copy ? `Its cuts, moves and look on your clips.` : "Every beat, every clip, every moment."}{left ? ` · ${left}` : ""}</p></div>
+        <div><p className={X.EYEBROW}>Shubix Studio</p><h2 className={X.MK_H}>{talk ? "Making your Talking Reel" : copy ? "Matching the Reel" : "Crafting your Reel"}</h2><p className={X.MUTED}>{talk ? "Pauses out, captions in." : copy ? `Its cuts, moves and look on your clips.` : "Every beat, every clip, every moment."}{left ? ` · ${left}` : ""}</p></div>
       </div>
       <ol className={X.STAGES} aria-label="Steps">
         {steps.map(([id, words], i) => {
@@ -448,7 +455,7 @@ function MakingScreen({ root, s, how, copy }: { root: HTMLElement; s: StudioSnap
 
 /** a choice with two or three ways out: a sheet on phones, a dialog in the middle on computers (board MR-Phone-2) */
 type PopAct = { label: string; gold?: boolean; on: () => void };
-function MatchPop({ title, body, acts, close }: { title: string; body: string; acts: PopAct[]; close: () => void }) {
+export function MatchPop({ title, body, acts, close }: { title: string; body: string; acts: PopAct[]; close: () => void }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [close]);
   return (
     <>
@@ -632,6 +639,25 @@ function MatchFlow({ root, s, how, setHow, chat, setChat, poke }: { root: HTMLEl
   );
 }
 
+/** Vlog / Talking video (the Vlog / Talking video canvas, approved 2026-12-14): its own page (components/organisms/
+ * ClipsFinder.tsx) chooses everything and hands the video here (/create/talking?from=clips), where the studio makes it at
+ * once: only Making is drawn here. The studio's old talking screens are never shown: without a video handed over (an old
+ * link, a Reel that could not be made) the page goes back to Vlog / Talking video. */
+function TalkMaking({ root, s }: { root: HTMLElement; s: StudioSnapshot }) {
+  "use memo";
+  const router = useRouter();
+  const [was, setWas] = useState(false);
+  if (s.making.on && !was) setWas(true);
+  // (made: the flow is on "analyse" while the Reel opens; it is not sent away)
+  const away = s.on && s.talk.started && !s.talk.handoff && !s.making.on && s.step !== "analyse";
+  useEffect(() => {
+    if (!away) return;
+    if (was) toast.error(TALK_POPUPS.notMade);
+    router.replace("/create/vlog");
+  }, [away, was, router]);
+  return away || s.step === "analyse" && !s.making.on ? null : <MakingScreen root={root} s={s} how={!s.ai.on ? "free" : "ai"} talk />;
+}
+
 export function BeatSync({ root }: { root: HTMLElement }) {
   "use memo";
   const store = useMemo(() => createStudioStore(root), [root]);
@@ -675,8 +701,8 @@ export function BeatSync({ root }: { root: HTMLElement }) {
     <div className={X.ROOT + (mine ? "" : " hidden!")}>
       <div className={X.AURORA} aria-hidden="true">{X.GLOWS.map((g, i) => <i key={i} className={g} />)}</div>
       {/* each step keeps its state while another is on screen (React 19 Activity): Back is instant, nothing is read again */}
-      {making && <MakingScreen root={root} s={s} how={root.dataset.how === "free" || !s.ai.on ? "free" : how} copy={s.kind === "copy" ? s.copy : undefined} />}
-      {s.kind === "copy" ? <Activity mode={making ? "hidden" : "visible"}><MatchFlow root={root} s={s} how={how} setHow={setHow} chat={chat} setChat={setChat} poke={store.poke} /></Activity> : <>
+      {s.kind === "talk" ? <TalkMaking root={root} s={s} /> : making && <MakingScreen root={root} s={s} how={root.dataset.how === "free" || !s.ai.on ? "free" : how} copy={s.kind === "copy" ? s.copy : undefined} />}
+      {s.kind === "talk" ? null : s.kind === "copy" ? <Activity mode={making ? "hidden" : "visible"}><MatchFlow root={root} s={s} how={how} setHow={setHow} chat={chat} setChat={setChat} poke={store.poke} /></Activity> : <>
       <Activity mode={!making && s.step === "intro" ? "visible" : "hidden"}><StartScreen root={root} credits={s.ai.balance} /></Activity>
       <Activity mode={!making && (s.step === "choose" || s.step === "adjust") ? "visible" : "hidden"}><SongScreen root={root} s={s} chat={chat === "song"} setChat={setChat} poke={store.poke} /></Activity>
       <Activity mode={!making && s.step === "clips" ? "visible" : "hidden"}><ClipsScreen root={root} s={s} how={how} setHow={setHow} chat={chat === "clips"} setChat={setChat} /></Activity>

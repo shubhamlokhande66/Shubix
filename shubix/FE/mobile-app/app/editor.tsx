@@ -1,4 +1,5 @@
 import type { ImagePickerAsset } from "expo-image-picker";
+import type { TalkDone } from "@mobile/core/lib/talk-style";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, Image, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -276,7 +277,8 @@ export default function EditorScreen() {
   useEffect(() => {
     if (!p || rvFirst.current) return;
     rvFirst.current = true;
-    if (made === "1" && !p.rv && p.kind !== "talking") { setP((o) => o ? { ...o, rv: { on: "ai", from: "ai", ai: verOf(o) } } : o); setPlaying(true); }
+    // (a Talking Reel too, 2026-12-14; not one getting its pictures for what is said: they are added in the editor)
+    if (made === "1" && !p.rv && (p.kind !== "talking" || broll !== "1")) { setP((o) => o ? { ...o, rv: { on: "ai", from: "ai", ai: verOf(o) } } : o); setPlaying(true); }
   }, [p, made]);
   const leaveAsk = () => {
     if (p?.rv?.open) {
@@ -1379,7 +1381,7 @@ export default function EditorScreen() {
       <View style={tool || ready ? { flex: 1, minHeight: 0 } : { height: "50%" }} className="justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
           <Preview look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} onLoaded={() => setOpened(true)} /></Preview>
       </View>
-      {ready && p.rv ? <ReadyPanel two={!!p.rv.mine} on={p.rv.on} dur={total} shots={clips.length} onShow={showVersion} onExport={startExport} onEdit={() => editCopy()} onChat={() => editCopy(true)} /> : <>
+      {ready && p.rv ? <ReadyPanel two={!!p.rv.mine} on={p.rv.on} dur={total} shots={clips.length} talk={p.kind === "talking" ? (p.settings as { talkDone?: TalkDone } | undefined)?.talkDone : undefined} onShow={showVersion} onExport={startExport} onEdit={() => editCopy()} onChat={() => editCopy(true)} /> : <>
       <Transport onCover={() => void saveCover()} canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
       {tool ? (
         <View style={{ height: "42%" }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>

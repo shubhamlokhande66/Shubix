@@ -1,4 +1,5 @@
 import { safeMessage } from "@mobile/utils";
+import type { TalkDone } from "@mobile/core/lib/talk-style";
 import { AppRegistry, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { askAction, tasks, tell, type TaskKind } from "@mobile/ui-mobile";
@@ -121,7 +122,7 @@ export const engine = {
   clips: (list: { uri: string; name: string }[]) => call<{ clips: number; names: string[] }>("clips", { paths: list.map((c) => ({ path: pathOf(c.uri), name: c.name })) }),
   /** a Talking Reel, as the website makes it: the clips' voice with its pauses cut, the song quietly under it, captions */
   talk: (o: { pace?: "tight" | "natural" | "relaxed" | "off"; music?: number; captions?: boolean; lang?: string; words?: boolean; dub?: string } = {}) =>
-    call<{ duration: number; shots: number; parts: number; retakes: number; mute: number; captions: boolean }>("talk", o),
+    call<{ duration: number; shots: number; parts: number; retakes: number; mute: number; captions: boolean; done?: TalkDone | null }>("talk", o),
   /** a Talking Reel's sound (its voice and the song under it) as a WAV file on the phone; null: not a Talking Reel */
   talkMix: (name: string) => call<{ path: string | null }>("talkMix", { name }).then((r) => r.path),
   /** once the Reel is made: its shots (`id`: the phone's draft, which the studio now holds) */

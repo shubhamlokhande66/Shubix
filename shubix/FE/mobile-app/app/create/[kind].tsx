@@ -10,6 +10,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
 import { Button, Gold, Icon, askAction, chooseAction, confirmAction, tasks, tell, useColors } from "@mobile/ui-mobile";
 import { MATCH_NOTE, MATCH_POPUPS, MATCH_START } from "@mobile/core/lib/match-style";
+import { TALK_START, type TalkDone } from "@mobile/core/lib/talk-style";
+import { CAP_LANG_NAMES, TalkHearing, TalkReel, TalkStart } from "../../components/organisms/TalkStyle";
 import { MatchReading, MatchStart, RefBar, ShotsStrip, StyleFound, useRefProgress, type RefInfo } from "../../components/organisms/MatchStyle";
 import { clock } from "@mobile/utils";
 import { PlanGate } from "../../components/templates/PlanGate";
@@ -301,18 +303,19 @@ function CreateFlowScreen() {
     setStart(old.start);
     if (await readClips(old.media, old.song)) { await engine.keptOldReel().catch(() => undefined); setStep("clips"); router.push({ pathname: "/editor", params: { id: old.id } }); }
   }
-  async function addMedia() {
+  async function addMedia(fresh0 = false) {   // (fresh0: in place of the clips there: Another video)
     // the clips step's three choices take only what they say: Videos videos, Photos photos, Mix both (each photo a shot);
     // a talking Reel and Copy a Reel have no choice: both
-    const want = !choosing ? "both" : pick === "photos" ? "image" : pick === "mix" ? "both" : "video";
-    const got = await pickInOrder({ kind: want, limit: Math.max(1, 30 - media.length) }); // in the order tapped ("In my order")
+    const want = talking ? "video" : !choosing ? "both" : pick === "photos" ? "image" : pick === "mix" ? "both" : "video";
+    const had = fresh0 ? [] : media;
+    const got = await pickInOrder({ kind: want, limit: Math.max(1, 30 - had.length) }); // in the order tapped ("In my order")
     if (!got) return;
     // the very same file twice: out at once, before any work on it
-    const keyOf1 = (m: ImagePicker.ImagePickerAsset) => m.assetId || m.uri, seen = new Set(media.map(keyOf1));
+    const keyOf1 = (m: ImagePicker.ImagePickerAsset) => m.assetId || m.uri, seen = new Set(had.map(keyOf1));
     const fresh = got.filter((m) => { const k = keyOf1(m); if (seen.has(k)) return false; seen.add(k); return true; });
     if (fresh.length < got.length) tell(words("Same clip already added, removed"), "info");
     if (!fresh.length) return;
-    const list = [...media, ...fresh].slice(0, 30);
+    const list = [...had, ...fresh].slice(0, 30);
     setMedia(list); void later(() => readClips(list));
   }
   // Next after the clips: Free or Add more credits (a plan without Shubix AI), or Shubix AI's question and its work in the popup; the
@@ -422,7 +425,7 @@ function CreateFlowScreen() {
       return list.map((c, i) => { const f = pv[names[i]]; return f && c.kind === "video" ? { ...c, preview: f.startsWith("file://") ? f : `file://${f}` } : c; });
     };
     const id = draft.current, { sources: read0 } = read.current!, style = styleNow(), { music: heardMusic, start: at, length: long } = now.current;
-    let clips = read.current!.clips, studio = false, talkAudio: string | undefined;
+    let clips = read.current!.clips, studio = false, talkAudio: string | undefined, talkDone: TalkDone | undefined;
     try {
       if (engineOn && talking) {
         // a Talking Reel, as the website makes it: the voice with its pauses cut (Pauses), the song quietly under it
@@ -431,7 +434,9 @@ function CreateFlowScreen() {
         tasks.start("flow", "ai", words("Shubix at work"), words("Getting your Reel ready…"));
         await engine.choose({ aspect: settings.aspect });
         if (again) await engine.newReel();
-        await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0, captions: settings.captions !== false, lang: settings.capLang ?? "", words: !!settings.broll, dub: settings.dub ?? "" });
+        const said = await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0, captions: settings.captions !== false, lang: settings.capLang ?? "", words: !!settings.broll, dub: settings.dub ?? "" });
+        // what Shubix did to the talk, for Your Reel is ready (board TV-Phone 7)
+        if (said.done) talkDone = { ...said.done, lang: CAP_LANG_NAMES[settings.capLang ?? ""] ?? "" };
         spent.current = !!price?.on; const went = await engine.ai(); spent.current = false;
         if (!went && again && making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return void keepOldReel(old); }
         if (!went || !making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return; }
@@ -453,7 +458,7 @@ function CreateFlowScreen() {
       const audioUri = talkAudio ?? (song ? await keepPickedFile(id, song.uri, `${song.name}.m4a`) : undefined);
       const when = new Date().toISOString();
       await saveProject({ id, title: words(KINDS[kind].title), kind, clips, audioUri, audioName: talkAudio ? words("Your voice") : song?.name, overlays: [], ...(heardMusic && !talkAudio ? { music: heardMusic } : {}), studio, createdAt: when, updatedAt: when, status: "draft",
-        ...(params.templateId ? { templateId: params.templateId } : {}), settings: { start: talkAudio ? 0 : at, length: long, ...settings, ...(wish ? { wish } : {}) } });
+        ...(params.templateId ? { templateId: params.templateId } : {}), settings: { start: talkAudio ? 0 : at, length: long, ...settings, ...(wish ? { wish } : {}), ...(talkDone ? { talkDone } : {}) } });
       if (old && old.id !== id) { await removeProject(old.id); forgetKeptFiles(old.id); }
       madeReel.current = { id, sig: `${keyOf(media)};${song?.uri ?? ""};${at};${long}`, media, song, start: at, length: long, kept: kept.current };
       void AsyncStorage.removeItem(DRAFT);
@@ -525,17 +530,17 @@ function CreateFlowScreen() {
   // the bottom button: its words say what it waits for while it is off (the website's flow.ts)
   const needSong = kind !== "talking";
   const button = {
-    intro: { title: words(kind === "copy" ? "Pick the Reel to match" : "Let's start"), on: true, press: () => (kind === "copy" ? void pickRef() : go(order[1])) },
+    intro: { title: words(kind === "copy" ? "Pick the Reel to match" : talking ? TALK_START.button : "Let's start"), on: true, press: () => (kind === "copy" ? void pickRef() : talking ? (go("clips"), void addMedia()) : go(order[1])) },
     choose: { title: words(kind === "copy" ? (!song ? "Add your song to continue" : "Next") : media.length ? (photos ? "Back to your photos" : "Back to your clips") : photos ? "Next: your photos" : "Next: your clips"), on: !!song, press: () => go("clips") },
     adjust: { title: words("Done"), on: true, press: () => go("clips") },
-    clips: { title: words(!media.length ? (photos ? "Add your photos first" : "Add your clips first") : needSong && !song ? "Add your song first" : kind === "copy" && price?.on && how === "ai" ? "✦ Match with Shubix AI" : (kind === "music" || kind === "copy") && price?.on ? makeButton(how) : "Make Reel"), on: !!media.length && (!needSong || !!song), press: () => void make() },
+    clips: { title: words(!media.length ? (talking ? TALK_START.button : photos ? "Add your photos first" : "Add your clips first") : talking ? "✦ Make the Reel" : needSong && !song ? "Add your song first" : kind === "copy" && price?.on && how === "ai" ? "✦ Match with Shubix AI" : (kind === "music" || kind === "copy") && price?.on ? makeButton(how) : "Make Reel"), on: !!media.length && (!needSong || !!song), press: () => void make() },
     analyse: null,
   }[step];
   // Match a Reel: its own screens over the steps (reading it, its style found)
   const matchButton = kind === "copy" && refView === "read" ? { title: words("Cancel"), on: true, press: () => { setRefView(null); go("intro"); } }
     : kind === "copy" && refView === "style" ? { title: words(media.length ? "Back to your clips" : "Next: your clips"), on: true, press: () => void styleNext() } : null;
   const bottom = matchButton ?? button;
-  const title = kind === "copy" && refView ? words(refView === "read" ? "Reading the Reel" : "Style found") : { intro: words(KINDS[kind].title), choose: kind === "copy" ? words("Music") : words("Your song"), adjust: words("Your song"), clips: words(photos ? "Your photos" : "Your clips"), analyse: "" }[step];
+  const title = kind === "copy" && refView ? words(refView === "read" ? "Reading the Reel" : "Style found") : { intro: words(KINDS[kind].title), choose: kind === "copy" ? words("Music") : words("Your song"), adjust: words("Your song"), clips: words(talking ? (media.length ? "Your Reel" : "Your video") : photos ? "Your photos" : "Your clips"), analyse: "" }[step];
   return (
     <View className="flex-1 bg-background">
       <FlowHead title={title} at={{ intro: 1, choose: 1, adjust: 1, clips: 2, analyse: 3 }[step]} onBack={back} />
@@ -544,7 +549,12 @@ function CreateFlowScreen() {
         {kind === "copy" && refView === "style" && refInfo && <StyleFound info={refInfo} ownSong={ownSong} onChange={() => void pickRef()} onWords={(on) => { setRefInfo((o) => o && { ...o, words: on }); void engine.refWords(on); void AsyncStorage.setItem("shubix.refWords", on ? "1" : "0").catch(() => undefined); }}
           onSong={() => { setRefView(null); setFromVideo(false); void choose(() => pickSong()); }} />}
         {kind === "copy" && refView ? null : <>
-        {step === "intro" && (kind === "copy" ? <MatchStart /> : <FlowIntro kind={kind} />)}
+        {step === "intro" && (kind === "copy" ? <MatchStart /> : talking ? <TalkStart /> : <FlowIntro kind={kind} />)}
+        {/* Vlog / Talking video (board TV-Phone 2-3): its video heard, then Your Reel with every choice before making */}
+        {step === "clips" && talking && media.length > 0 && (working || media.some((m) => clipState[m.uri] === "wait")
+          ? <TalkHearing uri={media[0].uri} name={media.length > 1 ? words("{n} clips", { n: media.length }) : media[0].fileName ?? words("Your video")} heard={false} />
+          : <TalkReel uri={media[0].uri} name={media[0].fileName ?? words("Your video")} seconds={media.reduce((a, m) => a + (m.duration ?? 0) / 1000, 0)} clips={media.length} settings={settings}
+              onSettings={(x) => setSettings((o) => ({ ...o, ...x }))} onAnother={() => void addMedia(true)} />)}
         {step === "choose" && <FlowChoose kind={kind} song={song} recent={recent} busy={reading} fromVideo={fromVideo} onPick={() => { setFromVideo(false); void choose(() => pickSong()); }} onPickReel={() => { setFromVideo(true); void choose(async () => { const s = await pickSong("video"); if (s) refUri.current = s.uri; return s; }); }} onRecent={(s) => void pickRecent(s)} onForget={(uri) => { setRecent((r) => r.filter((s) => s.uri !== uri)); if (song?.uri === uri) setSong(null); }} />}
         {step === "adjust" && song && <FlowAdjust song={song} music={music} length={length} start={start} onLength={(n) => void lengthTo(n)} onStart={(t) => void partFrom(t)} locked={settings.fit !== false && kind !== "talking"} onAuto={kind === "talking" ? undefined : (fit) => setSettings((x) => ({ ...x, fit }))} hasClips={media.length > 0} />}
         {step === "clips" && kind === "copy" && refInfo && <RefBar info={refInfo} song={ownSong} onPress={() => setRefView("style")} />}
@@ -582,11 +592,11 @@ function CreateFlowScreen() {
             <Text className="text-[12px] text-muted">{words("A longer clip is fine: Shubix keeps its best part and leaves the rest out.")}</Text>
           </View>
         )}
-        {step === "clips" && <FlowClips kind={kind} pick={pick} onTab={(p) => { setPick(p); setMedia((m) => m.filter((x) => pickTakes(p, mediaKindOf(x)))); }} media={media} states={media.map((m) => clipState[m.uri])} bests={media.map((m) => clipBest[m.uri])} onAdd={() => void addMedia()} onRemove={(i) => setMedia((m) => m.filter((_, j) => j !== i))} onMove={(from, to) => setMedia((m) => { const list = [...m], [one] = list.splice(from, 1); list.splice(to, 0, one); return list; })} play={focused && !working && step === "clips"} settings={settings} onSettings={(s) => setSettings((o) => ({ ...o, ...s }))} />}
+        {step === "clips" && !(talking && media.length > 0) && <FlowClips kind={kind} pick={pick} onTab={(p) => { setPick(p); setMedia((m) => m.filter((x) => pickTakes(p, mediaKindOf(x)))); }} media={media} states={media.map((m) => clipState[m.uri])} bests={media.map((m) => clipBest[m.uri])} onAdd={() => void addMedia()} onRemove={(i) => setMedia((m) => m.filter((_, j) => j !== i))} onMove={(from, to) => setMedia((m) => { const list = [...m], [one] = list.splice(from, 1); list.splice(to, 0, one); return list; })} play={focused && !working && step === "clips"} settings={settings} onSettings={(s) => setSettings((o) => ({ ...o, ...s }))} />}
         </>}
       </ScrollView>
       {/* ✦ Chat with Shubix AI (the boards): a small gold button over the bottom; the chat opens as a sheet */}
-      {step !== "intro" && step !== "analyse" && !(kind === "copy" && refView) && (
+      {step !== "intro" && step !== "analyse" && !(kind === "copy" && refView) && !talking && (
         <Pressable onPress={() => setChat(true)} accessibilityRole="button" className="mb-2 mr-4 self-end overflow-hidden rounded-[12px] px-3.5 py-2 active:opacity-80"><Gold /><Text className="text-[12.5px] font-extrabold text-[#1a1405]">✦ {words("Chat with Shubix AI")}</Text></Pressable>
       )}
       <Modal visible={chat} transparent animationType="slide" onRequestClose={() => setChat(false)} statusBarTranslucent>

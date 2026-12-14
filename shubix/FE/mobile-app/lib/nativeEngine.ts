@@ -842,7 +842,10 @@ export function createNativeEngine(io: NativeIo) {
       // an AI dub chosen before the Reel was made: a failed dub keeps the person's own voice, the Reel is still made
       if (a.dub) await dubTalk(String(a.dub)).catch((e) => io.task?.("fail", "dub", safeMessage(e instanceof Error ? e.message : "", "The dub could not be made")));
       const t = ES.talk as { parts: unknown[]; retakes: number; mute: number } | null;
-      return { duration: ES.buf?.duration ?? 0, shots: ES.edit.length, parts: t?.parts.length ?? 0, retakes: t?.retakes ?? 0, mute: t?.mute ?? 0, captions: !!ES.capsOn };
+      const st = ES.talkStat as { total: number; talk: number; cut: number; retakes: number; kept: [number, number][] } | undefined;
+      const lines = Array.isArray(ES.capLines) && ES.capsOn ? (ES.capLines as unknown[]).length : 0;
+      return { duration: ES.buf?.duration ?? 0, shots: ES.edit.length, parts: t?.parts.length ?? 0, retakes: t?.retakes ?? 0, mute: t?.mute ?? 0, captions: !!ES.capsOn,
+        done: st ? { ...st, lines, lang: "" } : null };
     },
     /** a Talking Reel's sound (the voice and the song under it) as a WAV on the phone: the Reel's own sound in the editor */
     talkMix: async (a) => {

@@ -58,7 +58,7 @@ export function FastStudio({ kind, engine = false, opening = false, manual = fal
   const root = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [beatRoot, setBeatRoot] = useState<HTMLDivElement | null>(null);
-  const beatPage = (kind === "music" || kind === "photo" || kind === "copy") && !engine;   // (Photos is the same flow: its tab makes a Photo Reel; Match a Reel has its own screens in it, 2026-12-14)
+  const beatPage = (kind === "music" || kind === "photo" || kind === "copy" || kind === "talking") && !engine;   // (a Talking Reel: only its Making, 2026-12-14)   // (Photos is the same flow: its tab makes a Photo Reel; Match a Reel has its own screens in it, 2026-12-14)
   // the old Create flow is hidden from the first paint (class bnew-wait) until the new screens are drawn over it;
   // shown again only if the new ones could not load (the old switch ?beat=old is gone)
   // /editor (a Reel opened from My Reels, or after Making): the new screens too, so Back / Leave from the editor goes to

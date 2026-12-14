@@ -1,4 +1,6 @@
 import { memo, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import type { TalkDone } from "@mobile/core/lib/talk-style";
+import { TalkDoneCard } from "./TalkStyle";
 import { Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -82,7 +84,7 @@ export function KeepAsk({ open, onKeep, onThrow, onStay }: { open: boolean; onKe
 
 /** Your Reel is ready (2026-12-12, as the website's ReadyScreen): under the picture, after Making, Shubix's Reel first;
  * Export, Edit in the editor (a copy), and once an edit is kept the two versions, ✦ Shubix AI and ✎ My edit */
-export function ReadyPanel({ two, on, dur, shots, onShow, onExport, onEdit, onChat }: { two: boolean; on: "ai" | "mine"; dur: number; shots: number;
+export function ReadyPanel({ two, on, dur, shots, onShow, onExport, onEdit, onChat, talk }: { two: boolean; on: "ai" | "mine"; dur: number; shots: number; talk?: TalkDone;
   onShow: (w: "ai" | "mine") => void; onExport: () => void; onEdit: () => void; onChat: () => void }) {
   const words = useStudioText(), mine = on === "mine";
   const seg = (w: "ai" | "mine", label: string) => (
@@ -96,8 +98,9 @@ export function ReadyPanel({ two, on, dur, shots, onShow, onExport, onEdit, onCh
       {two && <View className="flex-row gap-1.5 rounded-[14px] bg-surface-2 p-1">{seg("ai", "✦ Shubix AI")}{seg("mine", "✎ My edit")}</View>}
       <View className="items-center gap-0.5">
         <Text className="text-[21px] font-extrabold text-foreground">{words(two ? (mine ? "My edit" : "Shubix AI") : "Your Reel is ready")}</Text>
-        <Text className="text-center text-[12.5px] text-muted">{mmss(dur, false)} · {words("{n} shots on the beat", { n: String(shots) })} · {words(mine ? "Shubix AI's Reel is kept too" : two ? "as Shubix AI made it" : "made by Shubix AI")}</Text>
+        <Text className="text-center text-[12.5px] text-muted">{mmss(dur, false)} · {words(talk ? "{n} shots" : "{n} shots on the beat", { n: String(shots) })} · {words(mine ? "Shubix AI's Reel is kept too" : two ? "as Shubix AI made it" : "made by Shubix AI")}</Text>
       </View>
+      {talk && !mine && <TalkDoneCard d={talk} />}
       <Pressable onPress={onExport} accessibilityRole="button" className="h-12 items-center justify-center rounded-[14px] bg-accent"><Text className="text-[15px] font-extrabold text-on-accent">{words(two ? (mine ? "Export my edit" : "Export this one") : "Export")}</Text></Pressable>
       <Pressable onPress={onEdit} accessibilityRole="button" className="h-12 items-center justify-center rounded-[14px] border border-border"><Text className="text-[15px] font-extrabold text-foreground">{words(mine ? "✎ Edit again" : "✎ Edit in the editor")}</Text></Pressable>
       <Text className="text-center text-[11.5px] text-muted">{words(!two ? "Editing makes your own copy. Shubix's Reel stays as it is." : mine ? "Both versions are kept. Pick one above to watch or export it." : "Keeping a new edit replaces My edit. Shubix's Reel stays as it is.")}</Text>
