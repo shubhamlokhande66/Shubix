@@ -273,12 +273,14 @@ function MyReels() {
   }, [tries]); // eslint-disable-line react-hooks/exhaustive-deps -- t only words the error
 
   const used = saved?.usage.used, limit = saved?.usage.limit;
+  // Ready: made Reels, Shubix's or your own Manual edit (Manual ones were in All only: All 60 = Ready 34 + Drafts 24, QA 2026-12-14);
+  // the Drafts card says what the Drafts tab says (it counted every Reel)
+  const ready = drafts?.filter((d) => d.status === "ready" || d.status === "manual"), notMade = drafts?.filter((d) => d.status === "draft");
   const stats: [string, string, string][] = [
-    ["projects", text("reels.drafts"), drafts ? String(drafts.length) : "–"],
+    ["projects", text("reels.drafts"), notMade ? String(notMade.length) : "–"],
     ["upload", text("reels.saved"), saved ? String(saved.reels.length) : "–"],
     ["reels", text("reels.spaceTitle"), used !== undefined && limit ? text("reels.space", { used, limit }) : "–"],
   ];
-  const ready = drafts?.filter((d) => d.status === "ready"), notMade = drafts?.filter((d) => d.status === "draft");
   const tabs: [Tab, string, number | undefined][] = [["all", text("reels.all"), drafts?.length], ["ready", text("reels.ready"), ready?.length], ["drafts", text("reels.drafts"), notMade?.length], ["saved", text("reels.saved"), saved?.reels.length]];
   const shown = tab === "ready" ? ready : tab === "drafts" ? notMade : drafts;
   return (
@@ -295,7 +297,7 @@ function MyReels() {
         {stats.map(([icon, label, value]) => (
           <div key={label} className="sx-panel flex min-w-0 items-center gap-3 p-3 md:p-4">
             <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-accent max-sm:hidden"><Icon name={icon} size={19} /></span>
-            <span className="grid min-w-0"><span className="sx-dim truncate text-[11.5px] font-semibold">{label}</span><b className="truncate font-[family-name:var(--font-display)] text-[17px] font-extrabold md:text-[20px]">{value}</b></span>
+            <span className="grid min-w-0"><span className="sx-dim truncate text-[11.5px] font-semibold">{label}</span><b className="font-[family-name:var(--font-display)] text-[15px] leading-tight font-extrabold sm:truncate sm:text-[17px] md:text-[20px]">{value}</b></span>
           </div>
         ))}
       </div>

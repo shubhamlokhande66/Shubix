@@ -22,7 +22,8 @@ export function PreviewNote({ loading }: { loading: boolean }) {
   );
 }
 
-const mmss = (t: number) => { const s = Math.max(0, Math.round(t)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const mmss = (t: number) => { const s = Math.max(0, Math.floor(t + 0.05));   // (as the editor shows it: 2.9 s said 0:03 here, 0:02 there)
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 
 /** the picture's box in pixels: the room there and the Reel's shape */
 function useFit(root: HTMLElement) {

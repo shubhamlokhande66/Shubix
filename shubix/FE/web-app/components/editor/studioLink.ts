@@ -15,6 +15,8 @@ export type EditorState = {
   picked: boolean; shotTitle: string; shotLen: string; shotTools: ShotTool[];
   sheet: "" | "shot" | "tool";
   canUndo: boolean; canRedo: boolean;
+  /** Ask Shubix open as the computer's left panel (AskSheet: data-asking) */
+  asking: boolean;
   /** Your Reel is ready (engine rvApi): shown first after Making; a copy edited; two versions once one is kept */
   rv: { seen: boolean; two: boolean; on: "ai" | "mine"; editing: boolean };
 };
@@ -64,6 +66,7 @@ function read(root: HTMLElement): EditorState {
     sheet: shotsheet && !shotsheet.hidden ? "shot" : ctpop && !ctpop.hidden ? "tool" : "",
     canUndo: !root.querySelector<HTMLButtonElement>("#undo")?.disabled,
     canRedo: !root.querySelector<HTMLButtonElement>("#redo")?.disabled,
+    asking: root.dataset.asking === "1",
     rv: { seen: !!R?.seen, two: !!R?.two, on: R?.on === "mine" ? "mine" : "ai", editing: !!R?.editing },
   };
 }
@@ -78,7 +81,7 @@ export function useEditorState(root: HTMLElement): EditorState {
   };
   const subscribe = (cb: () => void) => {
     const mo = new MutationObserver(cb);
-    mo.observe(root, { attributes: true, attributeFilter: ["class", "data-tool"] });
+    mo.observe(root, { attributes: true, attributeFilter: ["class", "data-tool", "data-asking"] });
     const t = setInterval(cb, 250);
     return () => { mo.disconnect(); clearInterval(t); };
   };

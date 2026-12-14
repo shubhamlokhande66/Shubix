@@ -26,7 +26,7 @@ export default function ReelsScreen() {
   // All, Ready (made by Shubix), Drafts (never made): the Reels on this phone; Saved: the ones exported to the account
   const want = useLocalSearchParams<{ tab?: string }>().tab;
   const [tab, setTab] = useState<Tab>(want === "saved" || want === "ready" || want === "drafts" ? want : "all");
-  const ready = drafts?.filter((d) => statusOf(d) === "ready"), notMade = drafts?.filter((d) => statusOf(d) === "draft");
+  const ready = drafts?.filter((d) => statusOf(d) !== "draft"), notMade = drafts?.filter((d) => statusOf(d) === "draft");
   const shown = tab === "ready" ? ready : tab === "drafts" ? notMade : drafts;
   const saved = useQuery({ queryKey: ["cloud-reels"], queryFn: mobileApi.reels, staleTime: 0, retry: false });
   // back from connecting Instagram or YouTube in the browser (shubix://reels?tab=saved&social=…&result=…)
@@ -48,7 +48,7 @@ export default function ReelsScreen() {
         </View>
         <View className="flex-row gap-2.5">
           {([
-            [text("reels.drafts"), drafts ? String(drafts.length) : "–"],
+            [text("reels.drafts"), notMade ? String(notMade.length) : "–"],   // (as the Drafts tab: it counted every Reel)
             [text("reels.saved"), saved.data ? String(saved.data.reels.length) : "–"],
             [text("reels.spaceTitle"), saved.data?.usage.limit ? `${saved.data.usage.used}/${saved.data.usage.limit}` : "–"],
           ] as const).map(([label, n]) => (

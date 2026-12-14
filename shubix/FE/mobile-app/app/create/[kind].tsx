@@ -274,7 +274,7 @@ function CreateFlowScreen() {
     // very little video (2 to 5 s): the Reel the song asks for (short.ts), slow motion under a slow song
     const secs = short ? short.len : Math.floor(have), can = !!short || secs >= 5;
     // "Make the Reel as long as my clips" (on by default): no question, the rest of the song is left out
-    const v = can && settings.fit !== false ? 1 : await askAction({ title: words("Not enough clips"), body: words("Your clips have {h} s of good video. Your Reel is {n} s. No credits were used.", { h: Math.floor(have), n: Math.round(need) }), ok: words("Add clips"), ...(can ? { cancel: words("Make a {h} s Reel", { h: Math.round(secs) }) } : {}) });
+    const v = can && settings.fit !== false ? 1 : await askAction({ title: words(photos ? "Not enough photos" : "Not enough clips"), body: photos ? words("Your photos fill {h} s. Your Reel is {n} s. No credits were used.", { h: Math.floor(have), n: Math.round(need) }) : words("Your clips have {h} s of good video. Your Reel is {n} s. No credits were used.", { h: Math.floor(have), n: Math.round(need) }), ok: words(photos ? "Add photos" : "Add clips"), ...(can ? { cancel: words("Make a {h} s Reel", { h: Math.round(secs) }) } : {}) });
     if (v === 0) { void addMedia(); return "stop"; }
     if (v !== 1 || !can) return "stop";
     lengthChosen.current = true;

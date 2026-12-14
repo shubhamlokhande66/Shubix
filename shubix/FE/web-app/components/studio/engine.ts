@@ -4391,7 +4391,8 @@ async function askShort(){
   const sk = Math.round(have*10) + ':' + (song ? song.key : '');
   const mine = sr ? sr.len : Math.max(5, Math.floor(have));   // the Reel these clips make
   if(shortOk === sk && sec.len && Math.abs(sec.len - mine) < 0.01) return 'go';
-  const v = await askCredits({ title: 'Not enough clips', text: 'Your clips have ' + fmtS(have) + ' of good video. Your Reel is ' + fmtS(need) + '. No credits were used.', ok: 'Add clips', ...(have >= 5 || sr ? { no: 'Make a ' + fmtS(mine) + ' Reel' } : {}) });
+  const pics = root.classList.contains('photomode');   // (photos are not "video": QA 2026-12-14)
+  const v = await askCredits({ title: pics ? 'Not enough photos' : 'Not enough clips', text: (pics ? 'Your photos fill ' + fmtS(have) : 'Your clips have ' + fmtS(have) + ' of good video') + '. Your Reel is ' + fmtS(need) + '. No credits were used.', ok: pics ? 'Add photos' : 'Add clips', ...(have >= 5 || sr ? { no: 'Make a ' + fmtS(mine) + ' Reel' } : {}) });
   if(v === true){ $('vfile').click(); return 'stop'; }
   if(v === false){ shortOk = sk; await setLen(mine); return 'again'; }
   return 'stop';
@@ -10218,7 +10219,8 @@ root.__studio.toPricing = where => toPricing(where);
 root.__studio.part = {
   play(){ if(!song || !song.r) return; if(partSrc){ stopPart(true); return; } if(playing) stopAll(); playPart(partPos); },
   get on(){ return !!partSrc; },
-  nudge(d){ if(!song || !song.r || recording || !sec.len) return; stopPart(); remakeOk(); sec.start = Math.max(0, Math.min(song.buf.duration - secLenNow(), secStart + d)); sec.auto = false; useSection(); },
+  nudge(d){ if(!song || !song.r || recording || !sec.len) return; stopPart(); remakeOk(); const from = buf && buf !== song.buf ? sec.start : secStart;   // (the start asked for: presses while the part is still read counted from the old start and were lost, QA 2026-12-14)
+    sec.start = Math.max(0, Math.min(song.buf.duration - secLenNow(), from + d)); sec.auto = false; useSection(); },
   /** where the part being heard is (seconds in the song), or null */
   get at(){ return partSrc ? partNow() : partPos; },
   /** the song's loudness in n bars (0..1, the loudest is 1), for Beat Sync's own waveform; kept for the song */

@@ -120,9 +120,9 @@ function Rail({ root, s }: { root: HTMLElement; s: EditorState }) {
   const item = "relative grid w-[62px] flex-none justify-items-center gap-[3px] rounded-[12px] py-[7px] text-[10px] font-bold transition";
   return (
     <nav aria-label="Editor tools" className="row-span-3 flex flex-col items-center gap-0.5 overflow-y-auto border-r border-foreground/8 py-2.5 [scrollbar-width:none]">
-      <button type="button" aria-pressed={root.dataset.asking === "1"} onClick={() => press(root, root.dataset.asking === "1" ? "#chatclose" : "#tbchat")} className={`${item} text-accent hover:bg-foreground/8 aria-pressed:bg-gold aria-pressed:text-[#1a1405]`}><Line d={I.ask} /><span>Ask Shubix</span></button>
+      <button type="button" aria-pressed={s.asking} onClick={() => press(root, s.asking ? "#chatclose" : "#tbchat")} className={`${item} text-accent hover:bg-foreground/8 aria-pressed:bg-gold aria-pressed:text-[#1a1405]`}><Line d={I.ask} /><span>Ask Shubix</span></button>
       {DOCK_CATEGORIES_DEF.map(([k, name, pro]) => (
-        <button key={k} type="button" aria-pressed={root.dataset.asking !== "1" && railOn(root, s.tool, k)} onClick={() => { if (root.dataset.asking === "1") press(root, "#chatclose"); press(root, `#dock .tool[data-tool="${k}"]`); }}
+        <button key={k} type="button" aria-pressed={!s.asking && railOn(root, s.tool, k)} onClick={() => { if (s.asking) press(root, "#chatclose"); press(root, `#dock .tool[data-tool="${k}"]`); }}
           className={`${item} opacity-80 hover:bg-foreground/8 hover:opacity-100 aria-pressed:bg-gold aria-pressed:text-[#1a1405] aria-pressed:opacity-100`}>
           <Sign name={name} /><span>{name}</span>
           {pro && <b className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px] py-px text-[7px] leading-[1.2] font-extrabold text-on-accent">PRO</b>}
@@ -1020,7 +1020,7 @@ function InsertSheet({ root, k, close, desk }: { root: HTMLElement; k: "music" |
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3">
         {k === "music" ? (
           <div className="grid gap-2">
-            {([["Your songs", "A song from your phone", "#mpick", "M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"], ["Shubix songs", "Free to use songs picked for Reels", "#mget", "M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"], ["From a video", "Use the sound of one of your videos", "#mpick", "M4 5h16v14H4zM10 9l5 3-5 3z"]] as const).map(([n, d, sel, path]) => (
+            {([["Your songs", desk ? "A song from your computer" : "A song from your phone", "#mpick", "M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"], ["Shubix songs", "Free to use songs picked for Reels", "#mget", "M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"], ["From a video", "Use the sound of one of your videos", "#mpick", "M4 5h16v14H4zM10 9l5 3-5 3z"]] as const).map(([n, d, sel, path]) => (
               <button key={n} type="button" onClick={() => go(sel)} className={row}>
                 <span className={ic}><Line d={path} size={18} /></span>
                 <span className="min-w-0 flex-1"><b className="block text-[14px]">{n}</b><small className="text-[12px] text-muted">{d}</small></span>
