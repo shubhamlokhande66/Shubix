@@ -574,6 +574,8 @@ let lastSong = null, songCancelled = false, clipsStopped = false;   // what the 
 // the song could not be used (boards Desk-2 / Phone-1): said in a popup, with a way to pick another
 function songAgain(file, why, secs = 0){
   const vid = /^video\//.test(file.type || '') || /\.(mov|mp4|m4v|webm)$/i.test(file.name || '');
+  // the Reel being matched had no song: Match a Reel's own screens say so and ask for a song (no popup over them)
+  if(vid && why !== 'short' && refProfile && !refProfile.learned && refProfile.name === file.name && root.classList.contains('bnew')) return;
   const o = why === 'short'
     ? { title: 'This song is too short', text: 'It is ' + Math.max(1, Math.round(secs)) + ' s long. A Beat Reel needs a song of at least 10 s.', ok: 'Choose another song' }
     : vid ? { title: 'This video has no sound', text: 'Pick a video with music in it, or add a song file.', ok: 'Choose another video' }

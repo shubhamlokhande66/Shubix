@@ -350,7 +350,7 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat, copy, toStyle }: { r
         // the Reel being matched, over the clips (board MR-6): back to its style
         <button type="button" className={X.SONGBAR} onClick={toStyle}>
           <span className={X.REFTHUMB} aria-hidden="true">{copy.url && <video src={copy.url} muted playsInline preload="metadata" className="size-full object-cover" />}</span>
-          <span className={X.SONGBAR_TEXT}><b className="truncate">{copy.name || "The Reel"}</b><small className={X.SONGBAR_SMALL}>{refBarLine(copy.dur, copy.shots)} · <b className={X.GOLD}>Style read ✓</b>{copy.own && s.songName ? ` · ${s.songName}` : ""}</small></span><span className={X.CHANGE}><span className="max-lg:hidden">Style </span>›</span>
+          <span className={X.SONGBAR_TEXT}><b className="truncate">{copy.name || "The Reel"}</b><small className={X.SONGBAR_SMALL}>{refBarLine(copy.dur, copy.shots)} · <b className={X.GOLD}>Style read ✓</b>{(copy.own || !copy.sound) && s.songName ? ` · ${s.songName}` : ""}</small></span><span className={X.CHANGE}><span className="max-lg:hidden">Style </span>›</span>
         </button>
       ) : (
       <button type="button" className={X.SONGBAR} onClick={() => press(root, "#fback")}>
@@ -614,7 +614,7 @@ function MatchFlow({ root, s, how, setHow, chat, setChat, poke }: { root: HTMLEl
   const view = !picked || (s.step === "intro" && !c.reading && !c.name) ? "start"
     : c.reading || c.failed || (c.textsBusy && seen !== key) ? "read"
     : seen !== key ? "style"
-    : c.own && (s.step === "choose" || s.step === "adjust" || s.song !== "ready") ? "song" : "clips";
+    : (c.own || !c.sound) && (s.step === "choose" || s.step === "adjust" || s.song !== "ready") ? "song" : "clips";
   return (
     <>
       <Activity mode={view === "start" ? "visible" : "hidden"}><MatchStart root={root} credits={s.ai.balance} pick={pick} /></Activity>

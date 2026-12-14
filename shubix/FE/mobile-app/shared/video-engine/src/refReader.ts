@@ -30,11 +30,12 @@ export function refStyleRows(R: any): [string, string][] {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const M: any[] = R.moments || [], ramps = M.filter(m => m.spd && m.spd.length).length, frz = M.filter(m => m.frz).length;
   const cuts = (R.cuts || []).length;
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   return [
     ['Cuts', cuts + (R.onBeat ? ' · ' + Math.round(R.onBeat*100) + '% on the beat' : '')],
     ['Pace', R.medianBeats ? 'A cut every ' + R.medianBeats + ' beat' + (R.medianBeats === 1 ? '' : 's') : 'A cut every ' + (R.medianSec || 0).toFixed(1) + ' s'],
     ['Moves', R.zoomShare > 0.15 ? 'Zooms in ' + Math.round(R.zoomShare*100) + '% of shots' : 'Few camera moves'],
-    ['Transitions', tr.length ? tr.join(', ') : 'Hard cuts'],
+    ['Transitions', tr.length ? cap(tr.join(', ')) : 'Hard cuts'],
     ['Speed', ramps || frz ? [ramps ? 'Speed ramps in ' + ramps + ' shot' + (ramps > 1 ? 's' : '') : '', frz ? frz + ' freeze' + (frz > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : 'Normal speed'],
     ['Colour', colour.length ? colour.join(', ') : 'Natural'],
   ];
