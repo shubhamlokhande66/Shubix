@@ -2444,8 +2444,9 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   font-style: normal;
 }
 
-/* Option popups (the shot sheet, a clip tool, a dock tool's panel): the new design's centred sheet over a shade */
-.brs:has(.panels:not([hidden]) .panel.on)::before{
+/* Option popups of the old editor (the shot sheet, a clip tool, a dock tool's panel): a centred sheet over a shade.
+   Not in the new editor (.edx): its tools are its own sheets, and this shade dimmed and blurred them on phones (2026-12-14) */
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on)::before{
   content: "";
   position: fixed;
   inset: 0;
@@ -2460,16 +2461,16 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 /* Keep the shade and the sheet in the same root stacking context.
    A z-index on .create/.tools creates nested contexts that can trap the sheet
    underneath the dimmer, making the popup look blacked out. */
-.brs:has(.panels:not([hidden]) .panel.on) .create,
-.brs:has(.panels:not([hidden]) .panel.on) .tools,
-.brs:has(.panels:not([hidden]) .panel.on) .workbench {
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on) .create,
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on) .tools,
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on) .workbench {
   isolation: auto !important;
   z-index: auto !important;
 }
-.brs:has(.panels:not([hidden]) .panel.on) .tools {
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on) .tools {
   position: static !important;
 }
-.brs:has(.panels:not([hidden]) .panel.on) .panels:not([hidden]):has(.panel.on) {
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on) .panels:not([hidden]):has(.panel.on) {
   z-index: 10001 !important;
 }
 
