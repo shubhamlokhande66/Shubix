@@ -1,6 +1,6 @@
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { BackHandler, Image, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useStudioText } from "@mobile/hooks";
 import { asksForAllClips } from "@mobile/core/lib/chatSize";
@@ -29,7 +29,7 @@ import Svg, { Path } from "react-native-svg";
 import { FirstTips } from "../components/organisms/FirstTips";
 import { OpeningScreen } from "../components/organisms/OpeningScreen";
 import { KeepAsk, ReadyPanel } from "../components/organisms/EditorParts";
-import { Choices, DOCK, LeaveAsk, SwitchRow, Tabs, Tiles, useShotPicture, MoreTools, PHONE_SHOT, ShotMenu, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
+import { Card, Choices, DOCK, Eyebrow, GoldButton, LeaveAsk, SwitchRow, Tabs, Tiles, useShotPicture, MoreTools, PHONE_SHOT, ShotMenu, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
 
 type Overlay = ReelProject["overlays"][number];
 const FILTERS = ["Original", "Golden", "Film", "Noir", "Soft", "Vivid", "Cinematic", "Warm", "Cool", "Teal & Orange", "Sepia", "Matte", "High Contrast", "Faded", "Vintage", "Pastel", "Cyberpunk", "Dreamy", "Black & White", "Soft Focus", "Color Pop", "Muted", "Sunset", "Arctic"];
@@ -677,7 +677,7 @@ export default function EditorScreen() {
   }
 
   // a Shubix song (Add music → Shubix songs): downloaded once, then the Reel's song, as one picked from the phone
-  const [library, setLibrary] = useState<{ id: string; name: string; artist: string }[] | null>(null), [soundTab, setSoundTab] = useState("fx"), [photoTab, setPhotoTab] = useState("size"), [layerTab, setLayerTab] = useState("add");
+  const [library, setLibrary] = useState<{ id: string; name: string; artist: string }[] | null>(null), [soundTab, setSoundTab] = useState("fx"), [photoTab, setPhotoTab] = useState("size");
   // a new song (boards Phone-7 / Desk-11): the cuts move onto its beats, or the shots keep their lengths
   const recutAsk = async () => !clips.length || (await askAction({ title: words("Cut your shots on the new beats?"), body: words("Shubix can move every cut onto the beats of the new song. Your text, photos and sounds stay."), ok: words("Cut on the new beats"), cancel: words("Keep my cuts") })) === 0;
   async function pickLibrarySong(id: string, name: string) {
@@ -792,7 +792,7 @@ export default function EditorScreen() {
           {photoTab === "mask" && <Tiles items={[["none", "None"], ["circle", "Circle"], ["rect", "Rectangle"], ["heart", "Heart"], ["star", "Star"], ["diamond", "Diamond"], ["hexagon", "Hexagon"], ["triangle", "Triangle"]].map(([k, n]) => ({ k, label: n, none: k === "none" }))}
             on={layer.mask || "none"} onPick={(mask) => void studioLayerAction("layerSet", { key: "mask", value: mask })} />}
           <View className="flex-row gap-2">
-            <Button className="flex-1" variant="secondary" title={words("More")} onPress={() => { setLayerTab("photo"); setTool({ key: "layers", name: "Layers" }); }} />
+            <Button className="flex-1" variant="secondary" title={words("More")} onPress={() => { setTool({ key: "layers", name: "Layers" }); }} />
             <Button className="flex-1" variant="danger" title={words("Delete")} onPress={() => { void studioLayerAction("layerDelete"); setTool(null); }} />
           </View>
         </View>; }
@@ -841,8 +841,25 @@ export default function EditorScreen() {
           <SwitchRow title="Shubix touch-ups" sub="Fit wide clips, fix dark shots, keep voices" on={touch} onToggle={() => void choose("touch", !touch, "aitouch")} />
         </View>
       );
-      case "style": return <View className="gap-3"><Seg k="mode" items={MODES} box="mode" attr="data-m" here={(v) => ({ clips: clips.map((c) => ({ ...c, speed: v === "fast" ? 1.25 : v === "smooth" ? 0.8 : 1 })) })} /><Text className="text-[12.5px] leading-[18px] text-muted">{words(MODE_HELP[p.settings?.mode ?? "auto"])}</Text></View>;
-      case "shots": return <><Choices items={clips.map((_, i) => `${words("Shot")} ${i + 1}`)} on={`${words("Shot")} ${selected + 1}`} onPick={(v) => go(Number(v.split(" ").pop()) - 1)} /><Button full variant="secondary" icon="plus" title={words("Add shot")} onPress={() => void addClips()} /></>;
+      // boards BS-Phone 11: how Shubix cuts, then Match a Reel's style (its own flow: a new Reel from a Reel you like)
+      case "style": return <View className="gap-2.5"><Eyebrow>How Shubix cuts</Eyebrow>
+        <Seg k="mode" items={MODES.map(([k, n]) => [k, k === "auto" ? "Shubix AI" : n])} box="mode" attr="data-m" here={(v) => ({ clips: clips.map((c) => ({ ...c, speed: v === "fast" ? 1.25 : v === "smooth" ? 0.8 : 1 })) })} />
+        <Text className="text-[12px] leading-[17px] text-muted">{words(MODE_HELP[p.settings?.mode ?? "auto"])}</Text>
+        <Card title="✦ Match a Reel's style" sub="A new Reel that copies the cuts, moves and texts of a Reel you like" onPress={() => router.push("/create/copy")} />
+      </View>;
+      // every shot in one list (boards BS-Phone 11): its time, transition and effect, its speed; the picked one gold
+      case "shots": { let at = 0; const f = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`; return <View className="gap-2">
+        <Text className="text-[12px] leading-[17px] text-muted">{words("Every shot of the Reel, on the beat. Tap one to change it.")}</Text>
+        {clips.map((c, i) => { const a0 = at, d = clipDuration(c); at += d; const on = i === selected; return (
+          <Pressable key={c.id} onPress={() => go(i)} accessibilityRole="button" accessibilityState={{ selected: on }}
+            className={`flex-row items-center gap-2.5 rounded-[13px] p-2 ${on ? "border-[1.5px] border-accent bg-accent/10" : "bg-surface-2"}`}>
+            <View className="h-10 w-10 items-center justify-center rounded-[10px] bg-surface"><Text className="text-[12px] font-extrabold text-foreground">{i + 1}</Text></View>
+            <View className="flex-1"><Text className="text-[13px] font-bold text-foreground">{words("Shot")} {i + 1} · {f(a0)}–{f(a0 + d)}</Text>
+              <Text numberOfLines={1} className="text-[11px] text-muted">{[c.transition ?? "Cut", c.effect && c.effect !== "None" ? c.effect : "", c.filter && c.filter !== "Original" ? c.filter : ""].filter(Boolean).map((x) => words(x)).join(" · ")}</Text></View>
+            <Text className="text-[11px] text-muted">{+(c.speed ?? 1).toFixed(2)}×</Text>
+          </Pressable>); })}
+        <GoldButton title="+ Add a shot" onPress={() => void addClips()} />
+      </View>; }
       case "music": return (
         <View className="gap-2">
           <Text className="text-[13px] text-foreground">{p.audioName ?? words("No song yet")}</Text>
@@ -941,7 +958,8 @@ export default function EditorScreen() {
           </>}
         </View>
       );
-      case "bg": return <Seg k="bg" items={BGS} box="bgmode" attr="data-b" />;
+      case "bg": return <View className="gap-2.5"><Text className="text-[12px] leading-[17px] text-muted">{words("What is behind the person: Shubix finds them in each shot and changes only what is behind.")}</Text>
+        <Tiles items={BGS.map(([k, n]) => ({ k, label: n, img: shotPic, none: k === "none" }))} on={p.settings?.bg ?? "none"} onPick={(v) => void choose("bg", v, "bgmode", "data-b")} /></View>;
       case "captions": return <View className="gap-3">
         {/* board 33: Auto captions, the caption styles, the language */}
         <SwitchRow title="Auto captions" sub="From the voice in your clips" on={captionSettings.enabled} onToggle={() => void setStudioCaptions(!captionSettings.enabled)} />
@@ -959,43 +977,50 @@ export default function EditorScreen() {
           void setStudioCaptions(captionSettings.enabled, captionSettings.language, translation);
         }} />
       </View>;
-      case "voice": return <View className="gap-2">
-        <Label>Text to speech voiceover</Label>
-        <TextInput value={voiceDraft} onChangeText={setVoiceDraft} multiline placeholder={words("Write the voiceover script…")} placeholderTextColor={look.muted} className="min-h-[96px] rounded-xl border border-border bg-surface px-3 py-2 text-foreground" />
-        <Choices items={ttsVoices.map((v) => v.label)} on={ttsVoices.find((v) => v.key === ttsVoice)?.label} onPick={(label) => setTtsVoice(ttsVoices.find((v) => v.label === label)?.key ?? "")} />
-        <Button full icon="music" title={words("Add voice at playhead")} disabled={!voiceDraft.trim() || !ttsVoice} onPress={() => void addStudioTts()} />
-        <Button full variant="danger" title={words("Remove generated speech")} onPress={() => void engine.tool("ttsClear").then(() => tell(words("Generated speech removed"), "success")).catch((e) => tell(errorMessage(e), "danger"))} />
-        <Text className="text-[11px] text-muted">{words("Generated voice is mixed into the Studio export and saved with this Reel.")}</Text>
+      // boards BS-Phone 11: the AI voice in its card (the app has no voiceover recording yet)
+      case "voice": return <View className="gap-2.5">
+        <Eyebrow>Text to speech · AI voice</Eyebrow>
+        <View className="gap-2 rounded-[14px] bg-surface-2 p-3">
+          <TextInput value={voiceDraft} onChangeText={setVoiceDraft} multiline placeholder={words("Type what the voice should say…")} placeholderTextColor={look.muted} className="min-h-[88px] rounded-xl border border-border bg-surface px-3 py-2 text-foreground" />
+          <Choices items={ttsVoices.map((v) => v.label)} on={ttsVoices.find((v) => v.key === ttsVoice)?.label} onPick={(label) => setTtsVoice(ttsVoices.find((v) => v.label === label)?.key ?? "")} />
+          <GoldButton title="Add at the playhead" disabled={!voiceDraft.trim() || !ttsVoice} onPress={() => void addStudioTts()} />
+        </View>
+        <Text className="text-[11.5px] leading-[16px] text-muted">{words("The voice is mixed into the Reel and saved with it.")}</Text>
+        <Pressable onPress={() => void engine.tool("ttsClear").then(() => tell(words("Generated speech removed"), "success")).catch((e) => tell(errorMessage(e), "danger"))} accessibilityRole="button" className="self-center py-1">
+          <Text className="text-[12.5px] font-bold text-muted">{words("Remove the AI voice")}</Text></Pressable>
       </View>;
       // the photos on top, the finish, your brand (tabs, as the boards); "This photo": every setting of the one picked
       case "layers": return <View className="gap-3">
-        <Tabs items={[["add", "Add"], ["finish", "Finish"], ["brand", "Brand"], ...(studioLayers.length ? [["photo", "This photo"]] as [string, string][] : [])]} on={layerTab === "photo" && !studioLayers.length ? "add" : layerTab} onPick={setLayerTab} />
-        {layerTab === "add" && <View className="gap-2">
-          <Button full icon="image" title={words("Add photo / video layer")} onPress={() => void addStudioLayer()} />
-          <Button full variant="secondary" icon="sparkle" loading={popBusy} disabled={popBusy} title={words("Pop out the subject")} onPress={() => void popOut()} />
-          <Text className="text-[11px] leading-[16px] text-muted">{words("A car, a bike or a person cut out of a shot: small at first while the Reel plays behind it, growing until the Reel cuts to it.")}</Text>
+        <View className="gap-2">
+          <GoldButton title="+ Add a video or photo on top" onPress={() => void addStudioLayer()} />
+          <Text className="text-[11.5px] leading-[16px] text-muted">{words("It starts at the playhead: picture in picture, split screen, a logo.")}</Text>
+        </View>
+        <Eyebrow>My brand · on every Reel</Eyebrow>
+        <View className="gap-2">
+          <View className="flex-row items-center gap-2.5 rounded-[14px] bg-surface-2 px-3 py-2.5">
+            <Pressable onPress={() => void pickLogo()} accessibilityRole="button" accessibilityLabel={words(myBrand.logoPath ? "Change logo" : "Add logo")} className="h-10 w-10 items-center justify-center overflow-hidden rounded-[10px] bg-surface">
+              {myBrand.logoPath ? <Image source={{ uri: myBrand.logoPath }} resizeMode="contain" className="h-full w-full" /> : <Text className="text-[9.5px] font-extrabold text-muted">LOGO</Text>}</Pressable>
+            <TextInput defaultValue={myBrand.handle} onEndEditing={(e) => void keepBrand({ ...myBrand, handle: e.nativeEvent.text.trim().slice(0, 40) })} placeholder="@yourname" placeholderTextColor={look.muted} autoCapitalize="none" maxLength={40} className="h-10 flex-1 rounded-xl border border-border bg-surface px-3 text-[14px] text-foreground" />
+            {!!myBrand.logoPath && <Pressable onPress={() => void keepBrand({ ...myBrand, logoPath: null })} accessibilityRole="button"><Text className="text-[12px] font-bold text-muted">{words("Remove")}</Text></Pressable>}
+          </View>
+          <SwitchRow title="My logo" sub="Small in the corner of the Reel" on={!!myBrand.mark} onToggle={() => void keepBrand({ ...myBrand, mark: !myBrand.mark })} />
+          <SwitchRow title="End card" sub={'My logo, my @handle and "Follow for more"'} on={!!myBrand.end} onToggle={() => void keepBrand({ ...myBrand, end: !myBrand.end })} />
+        </View>
+        <Eyebrow>Made by AI</Eyebrow>
+        <View className="gap-2">
+          <Card title="Pop out the subject" sub="A car, a bike or a person cut out of a shot, growing until the Reel cuts to it" onPress={popBusy ? undefined : () => void popOut()} right={popBusy ? <Text className="text-muted">…</Text> : undefined} />
           <TextInput value={picDraft} onChangeText={setPicDraft} maxLength={400} multiline placeholder={words("AI picture: describe it (a chai stall in the rain at night…)")} placeholderTextColor={look.muted}
             className="min-h-[64px] rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-foreground" />
-          <Button full variant="secondary" icon="sparkle" loading={picBusy} disabled={picBusy} title={words("Make AI picture and add it here")} onPress={() => void addAiPicture()} />
-          <Button full variant="secondary" icon="sparkle" loading={autoPicBusy} disabled={autoPicBusy} title={words("Pictures for what you say")} onPress={() => void autoPictures()} />
-          <Text className="text-[11px] leading-[16px] text-muted">{words("Talking Reels: Shubix AI finds the moments a picture helps and shows it as the word is said. Free photos first.")}</Text>
+          <GoldButton title="Make the AI picture and add it here" busy={picBusy} onPress={() => void addAiPicture()} />
+          <Card title="Pictures for what you say" sub="Talking Reels: Shubix AI shows a picture as the word is said" onPress={autoPicBusy ? undefined : () => void autoPictures()} right={autoPicBusy ? <Text className="text-muted">…</Text> : undefined} />
           <Text className="text-[11px] leading-[16px] text-muted">{words("Layers are composited by the Studio renderer for export. The Android preview currently shows the base shot and text overlays; complex layer blends and masks are visible in the final Studio render.")}</Text>
-        </View>}
-        {layerTab === "finish" && <View className="gap-2">
+        </View>
+        <Eyebrow>Finish</Eyebrow>
+        <View className="gap-2">
           {([["bars", "Cinematic bars", "Black bars over and under the picture"], ["tint", "Colour flash on the beat", "A short flash of colour on the strong beats"], ["bw", "B&W until the drop", "Black and white, then colour when the song drops"]] as const).map(([k, label, sub]) => <SwitchRow key={k} title={label} sub={sub} on={!!fin[k]} onToggle={() => void setFinish(k)} />)}
-        </View>}
-        {layerTab === "brand" && <View className="gap-2">
-          <Text className="text-[12px] leading-[17px] text-muted">{words("Your brand is on every Reel you make here.")}</Text>
-          <TextInput defaultValue={myBrand.handle} onEndEditing={(e) => void keepBrand({ ...myBrand, handle: e.nativeEvent.text.trim().slice(0, 40) })} placeholder="@yourname" placeholderTextColor={look.muted} autoCapitalize="none" maxLength={40} className="h-12 rounded-xl border border-border bg-surface-2 px-4 text-[14px] text-foreground" />
-          <View className="flex-row flex-wrap gap-2">
-            <Button size="sm" variant="secondary" icon="image" title={words(myBrand.logoPath ? "Change logo" : "Add logo")} onPress={() => void pickLogo()} />
-            {!!myBrand.logoPath && <Button size="sm" variant="secondary" title={words("Remove logo")} onPress={() => void keepBrand({ ...myBrand, logoPath: null })} />}
-            <Button size="sm" variant={myBrand.mark ? "primary" : "secondary"} title={words("Logo in the corner")} onPress={() => void keepBrand({ ...myBrand, mark: !myBrand.mark })} />
-            <Button size="sm" variant={myBrand.end ? "primary" : "secondary"} title={words("End card")} onPress={() => void keepBrand({ ...myBrand, end: !myBrand.end })} />
-          </View>
-        </View>}
-        {layerTab === "photo" && studioLayers.length > 0 && <View className="gap-2">
-          <Label>Overlay layers</Label>
+        </View>
+        {studioLayers.length > 0 && <Eyebrow>Your layers</Eyebrow>}
+        {studioLayers.length > 0 && <View className="gap-2">
           <Choices items={studioLayers.map((layer) => `Layer ${layer.index + 1}`)} on={`Layer ${studioLayerIndex + 1}`} onPick={(v) => {
             const index = Math.max(0, Number(v.replace("Layer ", "")) - 1); setStudioLayerIndex(index);
             void engine.tool("layerSelect", { index }).catch((e) => tell(errorMessage(e), "danger"));
@@ -1103,30 +1128,29 @@ export default function EditorScreen() {
           <Text className="text-[12.5px] font-bold text-accent">{words("Apply to all shots")}</Text>
         </Pressable>
       </View>; }
-      case "motion": return <View className="gap-2">
-        <Text className="text-[11px] text-muted">{words("Move the playhead, then add a keyframe. Add another at a later time to animate the move.")}</Text>
-        {p.studio && engine.holds(p.id) && <KfPad key={`k${selected}`} time={now} onSet={studioKeyframe} />}
-        <Choices items={["Zoom in", "Zoom out", "Slide left", "Slide right", "Move up", "Move down", "Rotate", "Fade", "Reset frame"]} onPick={(v) => {
-          const values: Record<string, Record<string, number>> = {
-            "Zoom in": { s: 1.2 }, "Zoom out": { s: 0.85 }, "Slide left": { x: -0.08 }, "Slide right": { x: 0.08 },
-            "Move up": { y: -0.08 }, "Move down": { y: 0.08 }, Rotate: { r: 8 }, Fade: { o: 0.45 },
-            "Reset frame": { x: 0, y: 0, s: 1, r: 0, o: 1 },
-          }; void studioKeyframe(values[v]);
-        }} />
-        <Label>Keyframe easing</Label>
-        <Choices items={["Smooth", "Linear", "Ease in", "Ease out", "Overshoot", "Fast stop", "Bezier", "Hold"]} onPick={(v) => {
-          const easing: Record<string, string> = { Smooth: "inOut", Linear: "lin", "Ease in": "inQuad", "Ease out": "outCubic", Overshoot: "outBack", "Fast stop": "outExpo", Bezier: "bezier", Hold: "hold" };
-          void studioKeyframeAction("kfEase", { easing: easing[v] });
-        }} />
-        <View className="flex-row flex-wrap gap-2"><Button size="sm" variant="secondary" title={words("Copy keyframes")} onPress={copyKeyframes} /><Button size="sm" variant="secondary" title={words("Paste keyframes")} disabled={!keyframeClipboard.current.length} onPress={pasteKeyframes} /></View>
-        <Label>Keyframe timeline</Label>
-        <View className="flex-row flex-wrap gap-2">
-          <Button size="sm" variant="secondary" title={words("Previous")} onPress={() => void studioKeyframeAction("kfStep", { direction: -1 })} />
-          <Button size="sm" variant="secondary" title={words("Next")} onPress={() => void studioKeyframeAction("kfStep", { direction: 1 })} />
-          <Button size="sm" variant="secondary" title={words("Delete keyframe")} onPress={() => void studioKeyframeAction("kfRemove")} />
-          <Button size="sm" variant="danger" title={words("Clear all")} onPress={() => void studioKeyframeAction("kfClear")} />
+      // boards BS-Phone 11: ready-made moves as tiles, then keyframes at the playhead (◀ ◆ Add keyframe ▶)
+      case "motion": { const MOVES: [string, string, Record<string, number>][] = [["Zoom in", "⤢", { s: 1.2 }], ["Zoom out", "⤡", { s: 0.85 }], ["Slide left", "←", { x: -0.08 }], ["Slide right", "→", { x: 0.08 }],
+          ["Move up", "↑", { y: -0.08 }], ["Move down", "↓", { y: 0.08 }], ["Rotate", "↻", { r: 8 }], ["Fade", "◐", { o: 0.45 }], ["Reset frame", "⊘", { x: 0, y: 0, s: 1, r: 0, o: 1 }]];
+        const EASE: Record<string, string> = { Smooth: "inOut", Linear: "lin", "Ease in": "inQuad", "Ease out": "outCubic", Overshoot: "outBack", "Fast stop": "outExpo", Bezier: "bezier", Hold: "hold" };
+        const small = "h-[38px] w-11 items-center justify-center rounded-[12px] border border-border bg-surface-2";
+        return <View className="gap-2.5">
+        <Text className="text-[12px] leading-[17px] text-muted">{words("Move, zoom, turn or fade a shot over time. Shubix adds moves on the beat by itself; change them here.")}</Text>
+        <Eyebrow>Ready-made moves</Eyebrow>
+        <Tiles items={MOVES.map(([n, top]) => ({ k: n, label: n, top }))} onPick={(v) => void studioKeyframe(MOVES.find((m) => m[0] === v)![2])} />
+        <Eyebrow>Keyframes · at the playhead</Eyebrow>
+        <View className="flex-row gap-2">
+          <Pressable onPress={() => void studioKeyframeAction("kfStep", { direction: -1 })} accessibilityRole="button" accessibilityLabel={words("Previous keyframe")} className={small}><Text className="text-foreground">◀</Text></Pressable>
+          <View className="flex-1"><GoldButton title="◆ Add keyframe" onPress={() => void studioKeyframe({})} /></View>
+          <Pressable onPress={() => void studioKeyframeAction("kfStep", { direction: 1 })} accessibilityRole="button" accessibilityLabel={words("Next keyframe")} className={small}><Text className="text-foreground">▶</Text></Pressable>
         </View>
-      </View>;
+        <View className="flex-row flex-wrap justify-center gap-x-4 gap-y-1">
+          {([["Copy", copyKeyframes], ["Paste", pasteKeyframes], ["Delete ◆", () => void studioKeyframeAction("kfRemove")], ["Clear all", () => void studioKeyframeAction("kfClear")]] as [string, () => void][]).map(([n, f]) => (
+            <Pressable key={n} onPress={f} disabled={n === "Paste" && !keyframeClipboard.current.length} accessibilityRole="button" className="py-1"><Text className={`text-[12.5px] font-bold text-muted ${n === "Paste" && !keyframeClipboard.current.length ? "opacity-40" : ""}`}>{words(n)}</Text></Pressable>))}
+        </View>
+        {p.studio && engine.holds(p.id) && <KfPad key={`k${selected}`} time={now} onSet={studioKeyframe} />}
+        <Eyebrow>Ease into the keyframe</Eyebrow>
+        <Choices items={Object.keys(EASE)} onPick={(v) => void studioKeyframeAction("kfEase", { easing: EASE[v] })} />
+      </View>; }
       case "tr": case "fx": {
         // boards 23, 29: tiles on the shot's own picture, the chosen one gold; Effect's kinds; Apply to all shots
         const tr = tool.key === "tr", names = tr ? TRANSITIONS : EFFECTS, ids = tr ? TRANSITION_IDS : EFFECT_IDS, cur = (tr ? clip?.transition : clip?.effect) ?? (tr ? "hard" : "none");

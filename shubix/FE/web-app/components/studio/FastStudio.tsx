@@ -182,6 +182,10 @@ export function FastStudio({ kind, engine = false, opening = false, manual = fal
           root.current?.classList.remove("opening");
           const u = new URL(location.href); u.searchParams.delete("from"); history.replaceState(history.state, "", u);
         }
+        // /editor?session=1 is a Reel live on this page only (flow.ts sets the address while it is open): loaded again, there is
+        // nothing left to show, so My Reels (its draft is there) in place of an empty editor
+        { const q = new URLSearchParams(location.search);
+          if (!engine && location.pathname === "/editor" && q.get("session") === "1" && !q.get("from") && !q.get("p")) { location.replace("/reels"); return; } }
         if (engine && root.current) { const { initBridge } = await import("@/components/studio/bridge"); const stop = initBridge(root.current), stopStudio = cleanup; cleanup = () => { stop(); stopStudio?.(); }; }
       } catch (e) {
         root.current?.dispatchEvent(new Event("studio-ready"));

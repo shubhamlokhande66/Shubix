@@ -216,8 +216,6 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       root.dataset.sub = k === "stickers" ? "stickers" : "";   // (the Text tool opened as Stickers: its heading says so)
       if (k === "stickers") { tool = "text"; apply(); if ($("emojis")?.hidden !== false) $("ovsticker")?.click(); return; }   // (the grid opened, never toggled shut)
       if (k === "filters") { tool = "look"; apply(); return; }
-      // Shots, as on the phone: the clip under the playhead, selected (its tools are in the bar), not a panel of the same tools
-      if (k === "shots") { const st = S(); if (st && st.edit.length) { if (!editing) setEditing(true); selectClip(Math.max(0, st.segAt(st.now))); } return; }
       tool = tool === k ? "" : k; // a second tap closes it again
       if (sel >= 0 && k !== "look") selectClip(-1, false);   // (Filters colours the picked shot: it stays picked; the right panel's Filters lost it, and Adjust with it)
       apply();

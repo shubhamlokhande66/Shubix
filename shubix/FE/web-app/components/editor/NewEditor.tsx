@@ -13,6 +13,7 @@ import { ClipPanel } from "./ClipPanel";
 import { ShotTiles } from "./ShotTiles";
 import { CaptionsPanel, TextPanel } from "./TextPanels";
 import { ToolPanel } from "./ToolPanel";
+import { BoardPanel, hasBoardPanel } from "./ToolPanels";
 import { FirstTips } from "./FirstTips";
 import { AskSheet } from "./AskSheet";
 import { Live, press, rvOf, studioOf, useEditorState, useWide, type EditorState } from "./studioLink";
@@ -256,6 +257,7 @@ function Panel({ root, s }: { root: HTMLElement; s: EditorState }) {
         : <KeepBar name={name} onX={() => { toolKeep(root, false); press(root, '#dock .tool[data-tool="media"]'); }} onOk={() => { toolKeep(root, true); press(root, '#dock .tool[data-tool="media"]'); }} />}
       {s.tool === "media" ? <MediaPanel root={root} /> : s.tool === "look" ? <FiltersPanel root={root} /> : s.tool === "text" ? <TextPanel root={root} />
         : s.tool === "captions" && (studioOf(root) as { kind?: string } | undefined)?.kind !== "talk" ? <CaptionsPanel root={root} />
+        : hasBoardPanel(s.tool) ? <BoardPanel key={s.tool} root={root} tool={s.tool} />
         : <ToolPanel key={s.tool} root={root} sel={`#panels .panel[data-panel="${s.tool}"], .panel[data-panel="${s.tool}"]`} />}
     </section>
   );

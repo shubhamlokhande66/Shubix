@@ -441,3 +441,33 @@ export function SwitchRow({ title, sub, on, onToggle }: { title: string; sub?: s
 }
 /** the shot's own picture (for its Transition / Effect tiles) */
 export function useShotPicture(clip: ProjectClip | undefined) { return useThumb(clip?.preview ?? clip?.uri, clip?.kind === "image" ? "image" : "video"); }
+
+/** the boards' small gold heading over a part of a tool (HOW SHUBIX CUTS, MY BRAND · ON EVERY REEL …) */
+export function Eyebrow({ children }: { children: string }) {
+  const words = useStudioText();
+  return <Text className="mt-1 text-[10.5px] font-extrabold uppercase tracking-[1.2px] text-accent">{words(children)}</Text>;
+}
+/** a card (boards BS-Phone 11): its name, a line under it, a › or what is given on its right; PRO in gold when asked */
+export function Card({ title, sub, right, onPress, pro }: { title: string; sub?: string; right?: ReactNode; onPress?: () => void; pro?: boolean }) {
+  const words = useStudioText();
+  return (
+    <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? "button" : undefined} className="flex-row items-center gap-2.5 rounded-[14px] bg-surface-2 px-3 py-2.5">
+      <View className="flex-1 gap-0.5">
+        <View className="flex-row items-center gap-1.5"><Text className="text-[13.5px] font-bold text-foreground">{words(title)}</Text>
+          {pro ? <Text className="rounded-[6px] bg-accent/20 px-1.5 py-0.5 text-[9.5px] font-extrabold text-accent">PRO</Text> : null}</View>
+        {sub ? <Text className="text-[11.5px] leading-[16px] text-muted">{words(sub)}</Text> : null}
+      </View>
+      {right ?? (onPress ? <Text className="text-[18px] text-muted">›</Text> : null)}
+    </Pressable>
+  );
+}
+/** the boards' gold button, full width */
+export function GoldButton({ title, onPress, disabled, busy }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean }) {
+  const words = useStudioText();
+  return (
+    <Pressable disabled={disabled || busy} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }}
+      className={`h-11 items-center justify-center rounded-[13px] bg-accent px-4 ${disabled || busy ? "opacity-50" : ""}`}>
+      <Text className="text-[13.5px] font-extrabold text-on-accent">{busy ? "…" : words(title)}</Text>
+    </Pressable>
+  );
+}
