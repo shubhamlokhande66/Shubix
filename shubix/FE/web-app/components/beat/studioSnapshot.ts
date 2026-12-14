@@ -45,7 +45,7 @@ export interface StudioSnapshot {
   ai: { on: boolean; cost: number; chat: number; balance: number | null };
 }
 
-type Studio = { aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; len: number; auto: boolean; whole: number }; part?: { drops: number[] }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
+type Studio = { aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; asked?: number; len: number; auto: boolean; whole: number }; part?: { drops: number[] }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
 
 const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, waiting: false, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null } };
 
@@ -82,7 +82,9 @@ export function createStudioStore(root: HTMLElement) {
       bpm: text("mbpm") && String(Math.round(Number(text("mbpm"))) || text("mbpm")),   // 128, not 128.0 (as the design)
       songLength: text("mdur").replace(/\.\d+/g, ""),   // 1:12, not 1:12.00 (also "0:19 of 0:30")
       beats: text("mbeatcount"),
-      partStart: st?.section?.start ?? 0,
+      // the start asked for (Start - / +, a drag) shows at once: the part's beats are read after it, seconds on a slow
+      // phone, and Start said 0:00 all that time (QA 2026-12-14)
+      partStart: (st?.section && !st.section.auto && st.section.len < st.section.whole - 0.3 ? st.section.asked ?? st.section.start : st?.section?.start) ?? 0,
       partLen: st?.section?.len ?? 0,
       whole: st?.section?.whole ?? 0,
       drop: name ? (st?.part?.drops?.[0] ?? null) : null,
