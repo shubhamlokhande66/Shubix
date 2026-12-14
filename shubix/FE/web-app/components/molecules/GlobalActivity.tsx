@@ -17,7 +17,7 @@ export function GlobalActivity() {
   if (!acting && !loading) return null;
   return (
       <div className="gbar pointer-events-none fixed inset-x-0 top-0 z-[90] h-[3px] overflow-hidden" role="progressbar" aria-label={acting ? "Working" : "Loading"} aria-busy="true">
-        <div className="h-full w-1/3 animate-sweep bg-gold shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_80%,transparent)]" />
+        <div className="h-full w-1/3 animate-sweep rounded-full [background:linear-gradient(90deg,transparent,#ebc66e,#ff4f9a,#8b6cff,transparent)] shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_70%,transparent)]" />
       </div>
   );
 }

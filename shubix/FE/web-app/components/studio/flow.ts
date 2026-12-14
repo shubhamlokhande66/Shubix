@@ -43,7 +43,8 @@ export function initFlow(root: HTMLElement): () => void {
   const q = new URLSearchParams(location.search);
   // a saved Reel, a Story or a picked template opens in the editor as before
   // (a Reel left in the steps, ?p=…&step=clips: its steps again, the engine fills in what it had)
-  let revealed = (q.has("p") && !q.has("step")) || location.pathname === "/create/story";
+  // Manual edit (from=manual): the clips go straight on the timeline, never through the steps
+  let revealed = (q.has("p") && !q.has("step")) || location.pathname === "/create/story" || q.get("from") === "manual";
   // a saved Reel being opened: "Opening your Reel…" from the first paint (the engine takes it away once it is back)
   if (q.has("p")) root.classList.add("opening");
   let step: Step = q.has("p") && (["choose", "adjust", "clips"] as string[]).includes(q.get("step") ?? "") ? (q.get("step") as Step) : "intro";
@@ -121,7 +122,7 @@ export function initFlow(root: HTMLElement): () => void {
   const aiWork = () => (root as unknown as { __studio?: { work?: { ai?: boolean; dir?: boolean; pace?: boolean; aiWait?: boolean } } }).__studio?.work;
   const aiWorking = () => { const w = aiWork(); return !!w && (!!w.ai || !!w.dir || !!w.pace || !!w.aiWait); };   // (aiWait: agreed to, its plan not here yet, also between its steps)
   const aiRunning = () => { const w = aiWork(); return !!w && (!!w.ai || !!w.dir || !!w.pace); };   // a step of it is running right now
-  type Live = { aiRetry?: () => boolean; aiKick?: () => void; aiStalled?: () => void; aiPrice?: () => { on: boolean; cost: number; balance: number | null; low: boolean }; askLow?: () => Promise<unknown>; askShort?: () => Promise<"go" | "stop" | "again">; upsell?: () => Promise<string>; account?: () => Promise<void>; changeGate?: () => Promise<string>; keepOldReel?: () => void; saveNow?: () => Promise<string>; askNotDone?: () => Promise<"" | "go" | "stay">; cancelled?: () => { song: boolean; clips: boolean }; guard?: (on: boolean) => void; stopPreview?: () => void };
+  type Live = { rvFresh?: () => void; aiRetry?: () => boolean; aiKick?: () => void; previewReady?: (ms?: number) => Promise<void>; aiStalled?: () => void; aiPrice?: () => { on: boolean; cost: number; balance: number | null; low: boolean }; askLow?: () => Promise<unknown>; askShort?: () => Promise<"go" | "stop" | "again">; upsell?: () => Promise<string>; account?: () => Promise<void>; changeGate?: () => Promise<string>; keepOldReel?: () => void; saveNow?: () => Promise<string>; askNotDone?: () => Promise<"" | "go" | "stay">; cancelled?: () => { song: boolean; clips: boolean }; guard?: (on: boolean) => void; stopPreview?: () => void };
   const live = () => (root as unknown as { __studio?: Live }).__studio;
   const stopped = () => live()?.cancelled?.() ?? { song: false, clips: false };
   let aiRunNo = 0;   // the wait for the Reel that the popup's Cancel ended
@@ -249,11 +250,12 @@ export function initFlow(root: HTMLElement): () => void {
     if (sectionsOn && !desk && revealed) for (const id of ["s1", "s2"]) { setClass($(id), "folded", true); setAttr($(id).querySelector(".sh")!, "aria-expanded", "false"); }
     sectionsOn = desk;
     if (desk && openSec === null) { openSec = songDone ? "s2" : "s1"; songWas = songDone; }
-    if (desk && songDone && !songWas && !songTimer) songTimer = setTimeout(() => { songTimer = undefined; if (songDoneNow() && !songWas) { songWas = true; toClips(); } }, 700);   // (the beat check may start right after the song; a timer already waiting is not started again: apply() runs many times a second while clips are read, and each one put it off, so Music never folded: QA 2026-11-18)
+    // (the new Beat Sync screens, components/beat, class "bnew": they go on only on their own Next, or to the clips of a Reel opened again)
+    if (desk && songDone && !songWas && !songTimer && (!has("bnew") || step === "clips")) songTimer = setTimeout(() => { songTimer = undefined; if (songDoneNow() && !songWas) { songWas = true; toClips(); } }, 700);   // (the beat check may start right after the song; a timer already waiting is not started again: apply() runs many times a second while clips are read, and each one put it off, so Music never folded: QA 2026-11-18)
     if (!songDone) { clearTimeout(songTimer); songTimer = undefined; if (desk && songWas) openSec = "s1"; songWas = false; }
     // the clips done: they minimise too and the page goes on to Shubix Edit
     const clipsDone = clipsDoneNow();
-    if (desk && clipsDone && !clipsWas && !clipsTimer) { clipsTimer = setTimeout(() => { clipsTimer = undefined; if (clipsDoneNow() && !clipsWas) { clipsWas = true; if (songDoneNow()) openSection("fai"); else apply(); } }, 700); }
+    if (desk && clipsDone && !clipsWas && !clipsTimer && !has("bnew")) { clipsTimer = setTimeout(() => { clipsTimer = undefined; if (clipsDoneNow() && !clipsWas) { clipsWas = true; if (songDoneNow()) openSection("fai"); else apply(); } }, 700); }
     if (!clipsDone) { clearTimeout(clipsTimer); clipsTimer = undefined; if (desk && clipsWas) openSec = songDone ? "s2" : "s1"; clipsWas = false; }
     for (const id of ["s1", "s2"] as const) {
       const s = $(id), head = s.querySelector<HTMLElement>(".sh")!, num = head.firstElementChild as HTMLElement, fold = desk && openSec !== id, tick = desk && done(id) && (id !== "s1" || songDone);
@@ -301,7 +303,7 @@ export function initFlow(root: HTMLElement): () => void {
         a.className = "grid gap-0.5 rounded-2xl border border-line bg-surface-2 px-4 py-3 no-underline transition-[background-color,border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-accent hover:bg-accent/10 hover:shadow-[0_8px_24px_-12px_var(--accent)] focus-visible:border-accent focus-visible:bg-accent/10 focus-visible:outline-none";
         a.href = x.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.dataset.site = x.id;
         head.className = "flex items-center gap-2 font-semibold text-ink"; name.textContent = x.name;
-        tag.className = "rounded-full px-2 py-0.5 text-[11px] " + (x.free ? "bg-accent/15 text-accent" : "bg-line text-muted");
+        tag.className = "rounded-[8px] px-2 py-0.5 text-[11px] " + (x.free ? "bg-accent/15 text-accent" : "bg-line text-muted");
         tag.textContent = x.free ? "Free to use" : "Trending";
         note.className = "text-[12.5px] leading-snug text-muted"; note.textContent = x.note;
         head.append(name, tag); a.append(head); if (x.note) a.append(note);
@@ -309,6 +311,44 @@ export function initFlow(root: HTMLElement): () => void {
       }));
       if (!sites.length) list.textContent = "No places to get songs yet.";
     }).catch(() => { got = null; $("songsitelist").textContent = "Could not load the list. Check your connection and try again."; });
+    // Shubix songs (Admin → Songs, each with its licence): listed first, each heard here and used in one tap (as a song
+    // from the phone); the places to get songs stay under them. None yet: only the places (board 29's "Shubix songs")
+    type Lib = { id: string; name: string; artist: string; licence: string; dur: number; url: string };
+    let libGot: Promise<void> | null = null, hear: HTMLAudioElement | null = null, hearing = "";
+    const hush = () => { hear?.pause(); hearing = ""; $("songlib").querySelectorAll("[data-hear]").forEach((b) => { b.textContent = "▶"; b.setAttribute("aria-label", "Listen"); }); };
+    const libLoad = () => libGot ??= fetch("/api/songs").then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j: { songs?: Lib[] }) => {
+      const list = $("songlib"), songs = j.songs ?? [];
+      list.hidden = !songs.length; $("songsitesmore").hidden = !songs.length;
+      $("songsitesh").textContent = songs.length ? "Shubix songs" : "Get songs";
+      const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+      list.replaceChildren(...songs.map((x) => {
+        const row = document.createElement("div"), play = document.createElement("button"), txt = document.createElement("span"), name = document.createElement("b"), sub = document.createElement("small"), use = document.createElement("button");
+        row.className = "flex items-center gap-3 rounded-2xl border border-line bg-surface-2 px-3 py-2.5";
+        play.type = "button"; play.dataset.hear = x.id; play.textContent = "▶"; play.setAttribute("aria-label", "Listen");
+        play.className = "grid size-9 flex-none place-items-center rounded-full bg-accent/15 text-[13px] text-accent";
+        txt.className = "grid min-w-0 flex-1"; name.className = "truncate text-[14px] text-ink"; name.textContent = x.name + (x.artist ? " · " + x.artist : "");
+        sub.className = "truncate text-[12px] text-muted"; sub.textContent = `${mmss(x.dur || 0)} · ${x.licence}`;
+        use.type = "button"; use.dataset.use = x.id; use.textContent = "Use";
+        use.className = "h-9 flex-none rounded-[12px] bg-accent px-4 text-[13px] font-bold text-on-accent disabled:opacity-60";
+        play.addEventListener("click", () => {
+          if (hearing === x.id) { hush(); return; }
+          hush(); hear ??= new Audio(); hear.src = x.url; void hear.play().catch(() => hush()); hearing = x.id; play.textContent = "❚❚"; play.setAttribute("aria-label", "Stop");
+          hear.onended = hush;
+        });
+        use.addEventListener("click", async () => {
+          const st = live() as unknown as { useLibSong?: (s: Lib) => Promise<void> } | undefined; if (!st?.useLibSong) return;
+          hush(); use.disabled = true; use.textContent = "Adding…"; log("Shubix song used: " + x.id, { song: x.id });
+          try { await st.useLibSong(x); shut(); }
+          catch { use.textContent = "Try again"; use.disabled = false; return; }
+          use.textContent = "Use"; use.disabled = false;
+        });
+        txt.append(name, sub); row.append(play, txt, use);
+        return row;
+      }));
+    }).catch(() => { libGot = null; });
+    $("mget").addEventListener("click", () => { void libLoad(); }, sig);
+    $("songsitesx").addEventListener("click", hush, sig);
+    box.addEventListener("click", (e) => { if (e.target === box) hush(); }, sig);
     $("mget").addEventListener("click", () => { box.hidden = false; void load().then(() => box.querySelector<HTMLElement>("a")?.focus({ preventScroll: true })); log("Get songs opened", {}); }, sig);
     $("songsitesx").addEventListener("click", shut, sig);
     box.addEventListener("click", (e) => {
@@ -343,12 +383,12 @@ export function initFlow(root: HTMLElement): () => void {
     if (wasRevealed && !revealed) live()?.stopPreview?.();
     wasRevealed = revealed;
     live()?.guard?.(!revealed);   // the popup's Cancel, while the Reel is being made
-    const on = (chosen() || !!urlKind()) && !revealed && !has("autoing");
+    const on = (chosen() || !!urlKind()) && !revealed;
     setClass(root, "fopen", on);
     setFlag($("fhead"), "hidden", !on);
     // phones, once the Reel is made: "Your Reel is Ready!" (the editor under the flow's head, step 4), and its
     // tools as "Edit Options" (screens 6 and 7 of the design)
-    const post = !on && revealed && made() && !has("autoing") && phone();
+    const post = !on && revealed && made() && phone();
     setClass(root, "fpost", post);
     if (post) {
       setText($("fptitle"), root.dataset.tool ? "Edit Options" : "");
@@ -411,6 +451,8 @@ export function initFlow(root: HTMLElement): () => void {
     setText($("fptitle"), { intro: "", choose: copy && !own ? "Music" : "Add your song", adjust: "Adjust Music", clips: has("photomode") ? "Add Your Photos" : "Add Your Clips", analyse: "" }[step]);
     place(true);
     sections(on);
+    // the new Beat Sync screens read the open section (components/beat/studioSnapshot.ts)
+    if (openSec && root.dataset.fsec !== openSec) root.dataset.fsec = openSec;
     // the header's steps: Music · Clips · AI Edit · Preview & Export
     const cur = !songDoneNow() ? 1 : !clipsDoneNow() ? 2 : 3;
     const mob = { intro: 1, choose: 1, adjust: 1, clips: 2, analyse: 3 }[step];
@@ -645,6 +687,9 @@ export function initFlow(root: HTMLElement): () => void {
           if (still === 33) live()?.aiKick?.();
           if (still >= 100) { live()?.aiStalled?.(); break; }
         }
+        // the Reel is made: Making stays until its preview is ready (copies, sound, the first pictures), then the editor opens;
+        // it opened at once and the preview stood blank while the song played, the clips still being worked on (2026-12-12)
+        if (run === aiRunNo && made()) { await st?.previewReady?.(30000); st?.rvFresh?.(); apply(); }   // (rvFresh: Shubix's own version, shown first on Your Reel is ready)
         openWait = false;
         if (run === aiRunNo && !made()) { aiGo = false; wantGen = false; apply(); return; }   // no Reel after all that: never a dead Make Reel
         if (run === aiRunNo && made() && phone()) {   // phones: the finished Reel, with its timeline (also when it is opened again after Back)
@@ -678,7 +723,7 @@ export function initFlow(root: HTMLElement): () => void {
   const exporting = (p: number) => {
     const pc = Math.round(Math.max(0, Math.min(1, p)) * 100);
     setText($("fexppct"), pc + "%");
-    $("fexpring").style.strokeDashoffset = String(326.7 * (1 - pc / 100));
+    $("fexpring").style.setProperty("--p", String(pc));
     root.querySelectorAll<HTMLElement>("#fexplist li").forEach((li) => { const at = +li.dataset.at!; setClass(li, "ok", p >= at); setClass(li, "now", p < at && p >= at - 0.35); });
   };
   const showDone = (title?: string) => {
@@ -694,6 +739,9 @@ export function initFlow(root: HTMLElement): () => void {
       $("fdone").hidden = true;
       $<HTMLVideoElement>("fdvideo").pause();
       if ($("postcap").parentElement === $("fdcap")) capHome.box.insertBefore($("postcap"), capHome.next);
+    } else if (what === "again") {
+      // Make another Reel: the editor's own Leave (it asks first; this Reel stays a draft in My Reels)
+      done10("close"); window.dispatchEvent(new Event("edx-leave"));
     } else if (what === "download" || !share.onclick) dl.click(); // no share sheet here (a computer): the file is saved
     else share.click(); // the phone's share sheet: Instagram, WhatsApp, "Save Video" to Photos
   };
@@ -724,12 +772,15 @@ export function initFlow(root: HTMLElement): () => void {
   root.addEventListener("studio-task", (e) => {
     const d = (e as CustomEvent<TaskEvent>).detail;
     if (d.id === "export" && d.state === "start") $("featbox").hidden = true;
-    if (d.id === "export" && d.state === "done") { featReset(); if (phone()) $("fdone").append($("featbox")); }
+    if (d.id === "export" && d.state === "done") { featReset(); if (phone()) $("fdbody").append($("featbox")); }
   }, sig);
   root.addEventListener("studio-task", (e) => {
     const d = (e as CustomEvent<TaskEvent>).detail;
     if (d.id !== "export" || !phone()) return;
-    if (d.state === "start") { $("fdone").hidden = true; exporting(0); $("fexp").hidden = false; setText($("fexpcancel"), "Cancel export"); }
+    if (d.state === "start") { $("fdone").hidden = true; exporting(0); $("fexp").hidden = false; setText($("fexpcancel"), "Cancel export");
+      // as the board: what is being made (quality · frame rate · length)
+      const q = root.querySelector<HTMLElement>('#xres [aria-pressed="true"]')?.dataset.r, f = root.querySelector<HTMLElement>('#xfps [aria-pressed="true"]')?.dataset.f, dur = (root as unknown as { __studio?: { dur?: number } }).__studio?.dur ?? 0;
+      setText($("fexpinfo"), q && f ? `${q === "4k" ? "4K" : q + "p"} · ${f} fps · ${Math.floor(dur / 60)}:${String(Math.round(dur % 60)).padStart(2, "0")}` : ""); }
     else if (d.state === "progress") exporting(d.p ?? 0);
     else { $("fexp").hidden = true; if (d.state === "done") showDone(d.title); }
   }, sig);

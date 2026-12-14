@@ -98,10 +98,22 @@ function makeEditNow(){
   if(ES.exportBusy){ ES.remakeAfterExport = true; return; }   // a late AI answer: the video being made keeps its edit
   if(ES.keepSaved) return;   // an opened Reel: as it was saved
   if(ES.kind === 'talk'){ if(ES.sources.length) EH.buildTalk(); return; }
-  if(ES.story && EH.storyEdit()) return;
+  if(ES.story){ EH.storyEdit(); return; }   // a story: only its own edit (pictures on the narration), never a beat edit
   if(!ES.buf || !ES.sources.length) return;
   const keptUk = EH.ukKeep();
   EH.stopAll(); ES.plan = EH.adaptPlan(); { const pc = EH.paceNow(); if(pc) ES.plan = EH.beatEdit(endWell(EH.noFlashCuts(EH.withPartCuts(repace(ES.basePlan, pc.secs.map(x => ({ ...x, every: x.every === 'hits' ? 1 : x.every === 'flicker' ? 8 : x.every })), ES.beats, ES.buf.duration, ES.mode, ES.downbeats || [])))), pc.secs); } EH.styleEdit(); let dirInfo = EH.applyDirectorStyle(); if(!dirInfo) EH.finishTransitions(); EH.tastePlan();
+  if(!ES.plan || !ES.plan.length) return;
+  // fewer shots than clips (a song with no clear cuts gave one 22 s shot, and In my order put it all on the first 6 s
+  // clip, 2026-12-11): the longest shot is cut in two on the beat nearest its middle until every clip has a shot
+  { const live = ES.sources.filter(s => !s.removed).length;
+    // each half at least as long as the edit's shortest shot (1-2.4 s): a calm Reel's 3 s phrases were cut to 1.9 s
+    const m = Math.max(1, Math.min(2.4, ...ES.plan.map(s => s.end - s.start)));
+    for(let guard = 0; ES.plan.length < live && guard < 64; guard++){
+      let k = 0; ES.plan.forEach((s, i) => { if(s.end - s.start > ES.plan[k].end - ES.plan[k].start) k = i; });
+      const s = ES.plan[k], mid = (s.start + s.end)/2, len = s.end - s.start; if(len < 2*m) break;
+      const bt = (ES.beats || []).filter(t => t >= s.start + m && t <= s.end - m).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0] ?? mid;
+      ES.plan.splice(k, 1, { ...s, end: bt }, { ...s, type: 'cut', start: bt });
+    } }
   if(ES.slowAll && ES.plan) ES.plan.forEach(s => { s.sp = EH.SPEED.slow; });   // slow motion asked for in words: every shot, whatever the style gave it
   const gmax = Math.max(1e-6, ...ES.sources.flatMap(s=>s.samples.map(x=>x.m)));
   const used = ES.sources.map(()=>[]);
@@ -368,7 +380,22 @@ function makeEditNow(){
   EH.chatReportAuto();
   EH.copyLookSoon();
 }
+  // the edit of a story (the website's engine.ts storyEdit): the scenes cover the whole Reel, each in shots of about 3 s,
+  // the pictures taken in turn (ES.story.per: Shubix's pictures in order, each covering that many sentences)
+  function storyEdit(){
+    if(!ES.story || !ES.sources.length || !ES.buf || ES.kind === 'talk') return false;
+    const D = ES.buf.duration, n = ES.sources.length, list = [], sc = ES.story.scenes;
+    const at = (j) => j ? (sc[j-1].b + sc[j].a)/2 : 0;
+    sc.forEach((s, j) => { const a = at(j), b = j < sc.length - 1 ? at(j + 1) : D;
+      const parts = Math.max(1, Math.round((b - a)/3.2));
+      for(let k=0;k<parts;k++) list.push({ start: a + (b - a)*k/parts, end: a + (b - a)*(k + 1)/parts, type: k ? 'cut' : 'hit', fx: 'Story', tr: k ? 'hard' : j ? 'dissolve' : 'fadein',
+        efx: (j + k) % 2 ? 'pan-soft' : 'punch-soft', sp: 'normal', src: ES.story.per ? Math.min(n - 1, Math.floor(j / ES.story.per)) : (j + k) % n, in: 0, scaleR: 1, cx: 0.5, cy: 0.45, face: 0, fs: 0 }); });
+    if(!EH.restoreEdit(list)) return false;
+    ES.edit.forEach((e, i) => { if(!EH.repick(i, false, e.src)) EH.repick(i, false); });
+    EH.assignPlayers(); ES.edit.forEach(e => { e.cam = null; e.kf = keyframesFor(e); EH.camAt(e, 0); }); EH.renderEDL(); EH.autoTools();
+    EH.captureLoop(); ES.editGen++; return true;
+  }
   // the finished edit's review, with its effects and transitions on it (null with no edit, or when it cannot be made)
   function editReview(){ try{ return ES.edit && ES.edit.length ? reviewOf(ES.edit) : null; }catch(e){ return null; } }
-  return { makeEditNow, editReview };
+  return { makeEditNow, editReview, storyEdit };
 }

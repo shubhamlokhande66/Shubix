@@ -62,8 +62,8 @@ export function DesktopHeader({ email, credits, admin, onSignOut, signedOut = fa
         {/* signed out: Sign in and Start free, as on Home; signed in: the account menu (the person's initial, or a person when accounts are off) */}
         {signedOut ? (
           <span className="flex items-center gap-2">
-            <a href="/login" className="inline-flex h-10 items-center rounded-full border border-[color-mix(in_srgb,var(--accent)_35%,var(--line))] px-4 text-[13.5px] font-bold text-foreground transition-colors hover:border-accent hover:text-accent">{text("auth.signIn")}</a>
-            <a href="/create/music" className="hidden h-10 items-center rounded-full px-4 text-[13.5px] font-bold text-on-accent shadow-[0_10px_24px_-12px_var(--brand-glow)] transition-transform hover:-translate-y-px [background:var(--gold-gradient)] lg:inline-flex">{text("pricing.startFree")}</a>
+            <a href="/login" className="inline-flex h-10 items-center rounded-[14px] border border-[color-mix(in_srgb,var(--accent)_35%,var(--line))] px-4 text-[13.5px] font-bold text-foreground transition-colors hover:border-accent hover:text-accent">{text("auth.signIn")}</a>
+            <a href="/create/music" className="hidden h-10 items-center rounded-[14px] px-4 text-[13.5px] font-bold text-on-accent shadow-[0_10px_24px_-12px_var(--brand-glow)] transition-transform hover:-translate-y-px [background:var(--gold-gradient)] lg:inline-flex">{text("pricing.startFree")}</a>
           </span>
         ) : <MoreMenu
           items={menu}

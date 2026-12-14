@@ -180,7 +180,7 @@ function RowArt({ i }: { i: number }) {
       <div aria-hidden className="sx-reel w-[60%] max-w-[230px]">
         <div className="scene s6" /><div className="sx-person" style={{ height: "70%", width: "74%" }} />
         <div className="absolute inset-x-0 top-[22%] text-center font-[family-name:var(--font-display)] text-[22px] font-black uppercase leading-none">3 <span className="rounded-lg bg-[#ebc66e] px-2 text-[#1a1405]">tips</span></div>
-        <div className="absolute inset-x-[10%] bottom-[16%] text-center text-[14px] font-extrabold"><span className="rounded-full bg-[rgba(17,17,17,.85)] px-2.5 py-1">subah <u className="decoration-[#ebc66e] decoration-[3px]">jaldi</u> utho</span></div>
+        <div className="absolute inset-x-[10%] bottom-[16%] text-center text-[14px] font-extrabold"><span className="rounded-[8px] bg-[rgba(17,17,17,.85)] px-2.5 py-1">subah <u className="decoration-[#ebc66e] decoration-[3px]">jaldi</u> utho</span></div>
       </div>
     </div>
   );

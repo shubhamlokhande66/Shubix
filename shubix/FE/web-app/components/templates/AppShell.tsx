@@ -167,7 +167,7 @@ function Drawer({ open, onClose, groups, pathname, admin, email, credits, onSign
             <div className="flex items-center gap-3 rounded-[15px] border border-[color-mix(in_srgb,var(--accent)_14%,var(--line))] bg-[color-mix(in_srgb,var(--surface)_58%,transparent)] px-3 py-2.5 shadow-[0_8px_24px_-22px_rgba(0,0,0,.7)]">
               <Avatar email={email} />
               <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">{email}</span>
-              <span className="shrink-0 rounded-full border border-accent/20 bg-accent/8 px-2 py-1 text-[10px] font-extrabold tracking-[.14em] text-accent">{text("nav.studioTag")}</span>
+              <span className="shrink-0 rounded-[8px] border border-accent/20 bg-accent/8 px-2 py-1 text-[10px] font-extrabold tracking-[.14em] text-accent">{text("nav.studioTag")}</span>
             </div>
           )}
           <nav aria-label="Pages" className="flex flex-col border-t border-[color-mix(in_srgb,var(--accent)_10%,var(--line))] pt-1">
@@ -440,9 +440,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           )}
         </div>
+        {/* New Reel: the + sheet (Shubix auto edit / Manual edit), components/molecules/CreateSheet */}
+        <div data-create className="contents">
         <Button href="/create/music" reload icon="plus" full size="md" className="!h-11 !rounded-2xl !px-0 !text-[13px] !shadow-[0_14px_30px_-16px_var(--brand-glow)]">
           <span className="side-lbl">{text("nav.newReel")}</span>
         </Button>
+        </div>
         <nav aria-label="Main" className="relative flex flex-col">
           <NavGroups groups={groups} pathname={pathname} />
         </nav>

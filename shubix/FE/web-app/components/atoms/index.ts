@@ -4,7 +4,7 @@ export { Badge, type BadgeTone } from "./Badge";
 export { btnDanger, btnPrimary, btnSecondary, Button, buttonClass, LinkButton, type ButtonSize, type ButtonVariant } from "./Button";
 export { Card, cardClass, type CardVariant } from "./Card";
 export { Input, Select, TextArea } from "./Input";
-export { Skeleton, Spinner, SpinnerIcon } from "./Spinner";
+export { Skeleton, ShubixLogo, Spinner, SpinnerIcon } from "./Spinner";
 export { StatusBadge } from "./StatusBadge";
 export { Icon } from "./Icon";
 export { IconTile } from "./IconTile";

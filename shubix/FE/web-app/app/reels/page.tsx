@@ -5,7 +5,7 @@ import { AdSlot } from "@/components/organisms/AdSlot";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { clock, deleteDraft, useDrafts, type Draft } from "@/lib/drafts";
+import { clock, deleteDraft, useDrafts, type Draft, type DraftStatus } from "@/lib/drafts";
 import { formatRelative } from "@/lib/format";
 import { megabytes, videoQuality } from "@shubix/utils";
 import { useText } from "@/hooks/useApi";
@@ -26,7 +26,7 @@ const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-
 
 function MakeReel() {
   const text = useText();
-  return <Button href="/create/music" reload icon="plus">{text("reels.makeReel")}</Button>;
+  return <span data-create className="contents"><Button href="/create/music" reload icon="plus">{text("reels.makeReel")}</Button></span>;   // (the + sheet)
 }
 
 /** a Reel's cover: the picture, its length, ▶ on hover */
@@ -92,7 +92,13 @@ function SelectOver({ sel, id, name }: { sel: Select; id: string; name: string }
   );
 }
 
-function Drafts({ drafts, onGone }: { drafts: Draft[] | null; onGone: (ids: string[]) => void }) {
+/** what a Reel on this phone is, on its card (board BS-Phone 10): Ready (made by Shubix), Draft (never made), Manual */
+const TAG: Record<DraftStatus, [string, string]> = {
+  ready: ["reels.tagReady", "text-success bg-success/15"],
+  draft: ["reels.tagDraft", "text-accent bg-accent/15"],
+  manual: ["reels.tagManual", "text-[#b9a6ff] bg-[#b9a6ff]/15"],
+};
+function Drafts({ drafts, onGone, filtered = false }: { drafts: Draft[] | null; onGone: (ids: string[]) => void; filtered?: boolean }) {
   const text = useText();
   const [note, setNote] = useState<string | null>(null);
   const remove = async (d: Draft) => {
@@ -108,7 +114,7 @@ function Drafts({ drafts, onGone }: { drafts: Draft[] | null; onGone: (ids: stri
   };
   const sel = useSelect((drafts ?? []).map((d) => d.id), deleteDraft, onGone);
   if (drafts === null) return <Spinner />;
-  if (!drafts.length) return <EmptyState icon="projects" title={text("reels.noDrafts")} hint={text("reels.noDraftsText")} action={<MakeReel />} />;
+  if (!drafts.length) return filtered ? <p className="sx-muted m-0 py-8 text-center text-[14px]">{text("reels.noneHere")}</p> : <EmptyState icon="projects" title={text("reels.noDrafts")} hint={text("reels.noDraftsText")} action={<MakeReel />} />;
   return (
     <div className="flex flex-col gap-3">
       {note && <p role="status" className="m-0 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-[13px] font-semibold text-accent">{note}</p>}
@@ -124,7 +130,9 @@ function Drafts({ drafts, onGone }: { drafts: Draft[] | null; onGone: (ids: stri
                 <a href={href} className="min-w-0 flex-1">
                   <b className="block truncate text-[13.5px] group-hover:text-accent">{d.name}</b>
                   <span className="flex items-center gap-1.5 text-[11.5px] text-muted">
+                    <span className={`shrink-0 rounded-md px-1.5 py-px text-[10px] font-extrabold uppercase tracking-[.06em] ${TAG[d.status][1]}`}>{text(TAG[d.status][0])}</span>
                     {d.kind === "talk" && <Badge className="h-[18px] px-1.5 text-[10px]">{text("reels.talking")}</Badge>}
+                    {d.two && <Badge className="h-[18px] px-1.5 text-[10px]">{text("reels.versions")}</Badge>}
                     <span className="truncate">{text("reels.edited", { when: formatRelative(new Date(d.updated).toISOString()) })}</span>
                   </span>
                 </a>
@@ -244,8 +252,11 @@ function Saved({ data, error, retry, setData }: { data: { reels: CloudReel[]; us
 function MyReels() {
   const text = useText();
   const params = useSearchParams();
-  const [tab, setTab] = useState<"drafts" | "saved">(params.get("tab") === "saved" ? "saved" : "drafts");
-  const pick = (k: "drafts" | "saved") => { setTab(k); history.replaceState(null, "", k === "saved" ? "/reels?tab=saved" : "/reels"); };
+  // All, Ready (made by Shubix), Drafts (never made): the Reels on this phone; Saved: the ones exported to the account
+  type Tab = "all" | "ready" | "drafts" | "saved";
+  const want = params.get("tab");
+  const [tab, setTab] = useState<Tab>(want === "saved" || want === "ready" || want === "drafts" ? want : "all");
+  const pick = (k: Tab) => { setTab(k); history.replaceState(null, "", k === "all" ? "/reels" : "/reels?tab=" + k); };
   // both lists, so each tab shows its count
   const all = useDrafts();
   const [gone, setGone] = useState<string[]>([]);
@@ -262,12 +273,16 @@ function MyReels() {
   }, [tries]); // eslint-disable-line react-hooks/exhaustive-deps -- t only words the error
 
   const used = saved?.usage.used, limit = saved?.usage.limit;
+  // Ready: made Reels, Shubix's or your own Manual edit (Manual ones were in All only: All 60 = Ready 34 + Drafts 24, QA 2026-12-14);
+  // the Drafts card says what the Drafts tab says (it counted every Reel)
+  const ready = drafts?.filter((d) => d.status === "ready" || d.status === "manual"), notMade = drafts?.filter((d) => d.status === "draft");
   const stats: [string, string, string][] = [
-    ["projects", text("reels.drafts"), drafts ? String(drafts.length) : "–"],
+    ["projects", text("reels.drafts"), notMade ? String(notMade.length) : "–"],
     ["upload", text("reels.saved"), saved ? String(saved.reels.length) : "–"],
     ["reels", text("reels.spaceTitle"), used !== undefined && limit ? text("reels.space", { used, limit }) : "–"],
   ];
-  const tabs: ["drafts" | "saved", string, number | undefined][] = [["drafts", text("reels.drafts"), drafts?.length], ["saved", text("reels.saved"), saved?.reels.length]];
+  const tabs: [Tab, string, number | undefined][] = [["all", text("reels.all"), drafts?.length], ["ready", text("reels.ready"), ready?.length], ["drafts", text("reels.drafts"), notMade?.length], ["saved", text("reels.saved"), saved?.reels.length]];
+  const shown = tab === "ready" ? ready : tab === "drafts" ? notMade : drafts;
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 md:gap-6">
       <header className="sx-rise flex flex-wrap items-end justify-between gap-4">
@@ -276,25 +291,25 @@ function MyReels() {
           <h1 className="m-0 font-[family-name:var(--font-display)] text-[clamp(30px,4.4vw,48px)] font-extrabold leading-[1.02] tracking-[-0.03em]">{text("nav.reels")}</h1>
           <p className="sx-muted m-0 text-[14px] md:text-[15px]">{text("reels.sub")}</p>
         </div>
-        <a href="/create/music" className="sx-btn sx-btn-gold max-md:hidden">+ {text("nav.newReel")}</a>
+        <a href="/create/music" data-create className="sx-btn sx-btn-gold max-md:hidden">+ {text("nav.newReel")}</a>
       </header>
       <div className="sx-rise sx-d1 grid grid-cols-3 gap-2.5 md:gap-4">
         {stats.map(([icon, label, value]) => (
           <div key={label} className="sx-panel flex min-w-0 items-center gap-3 p-3 md:p-4">
             <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-accent max-sm:hidden"><Icon name={icon} size={19} /></span>
-            <span className="grid min-w-0"><span className="sx-dim truncate text-[11.5px] font-semibold">{label}</span><b className="truncate font-[family-name:var(--font-display)] text-[17px] font-extrabold md:text-[20px]">{value}</b></span>
+            <span className="grid min-w-0"><span className="sx-dim truncate text-[11.5px] font-semibold">{label}</span><b className="font-[family-name:var(--font-display)] text-[15px] leading-tight font-extrabold sm:truncate sm:text-[17px] md:text-[20px]">{value}</b></span>
           </div>
         ))}
       </div>
       <AdSlot place="reels" />
-      <div role="tablist" aria-label={text("nav.reels")} className="flex gap-2">
+      <div role="tablist" aria-label={text("nav.reels")} className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
         {tabs.map(([k, label, n]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => pick(k)} className={`sx-chip ${tab === k ? "on" : ""}`}>{label}{n !== undefined && <span className="opacity-60">{n}</span>}</button>
         ))}
       </div>
       <div role="tabpanel">
-        {tab === "drafts"
-          ? <Drafts drafts={drafts} onGone={(ids) => setGone((g) => [...g, ...ids])} />
+        {tab !== "saved"
+          ? <Drafts drafts={shown ?? null} filtered={tab !== "all" && !!drafts?.length} onGone={(ids) => setGone((g) => [...g, ...ids])} />
           : <Saved data={saved} error={error} retry={() => setTries((n) => n + 1)} setData={setSaved} />}
       </div>
       <a href="/create/copy" className="sx-ring group block">

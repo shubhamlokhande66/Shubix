@@ -128,7 +128,7 @@ export function UserPanel({ id, onClose }: { id: string; onClose: () => void }) 
           <span className="flex items-center min-w-0 gap-2">
             {online && <LiveDot />}
             <span className="m-0 text-[15px] font-bold truncate">{u?.email ?? "User"}</span>
-            {u?.admin && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--chip-on)] px-2 py-0.5 text-[11px] font-bold text-accent"><Icon name="shield" size={11} />Admin</span>}
+            {u?.admin && <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] bg-[var(--chip-on)] px-2 py-0.5 text-[11px] font-bold text-accent"><Icon name="shield" size={11} />Admin</span>}
           </span>
           <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-border p-0 text-foreground transition-colors hover:text-accent border-0 bg-transparent" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
@@ -154,7 +154,7 @@ export function UserPanel({ id, onClose }: { id: string; onClose: () => void }) 
                 <section className="flex min-w-0 flex-col gap-2.5 rounded-2xl border border-border bg-surface p-3.5 shadow-[var(--shadow)]" aria-label="Credits">
                   <div className="flex items-center justify-between gap-2.5">
                     <span className="m-0 text-[15px] font-bold">Credits</span>
-                    <span className="inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[11px] font-bold bg-[var(--chip-on)] text-accent">
+                    <span className="inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-[8px] px-2 text-[11px] font-bold bg-[var(--chip-on)] text-accent">
                       {u.admin ? "Admin · all open" : `${u.wallet.planName} plan${u.wallet.period ? ` · ${u.wallet.period}` : ""}`}
                     </span>
                   </div>
@@ -185,7 +185,7 @@ export function UserPanel({ id, onClose }: { id: string; onClose: () => void }) 
                           <span className="text-muted text-[11px]">{dateTime(p.paidAt ?? p.createdAt)}</span>
                         </span>
                         <span className="flex items-center shrink-0 gap-2">
-                          <span className={cn("inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-2 text-[11px] font-bold text-muted", p.status === "paid" && "bg-success/15 text-success")}>{p.status === "created" ? "not paid" : p.status}</span>
+                          <span className={cn("inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-surface-2 px-2 text-[11px] font-bold text-muted", p.status === "paid" && "bg-success/15 text-success")}>{p.status === "created" ? "not paid" : p.status}</span>
                           <b className="text-[12.5px]">{rupees(p.rupees)}</b>
                         </span>
                       </li>
@@ -229,7 +229,7 @@ export function UserPanel({ id, onClose }: { id: string; onClose: () => void }) 
                       <li key={r.id} className="flex items-center justify-between gap-2.5 border-t border-border py-2 first:border-t-0">
                         <span className="text-[12.5px] truncate">{r.name}</span>
                         <span className="flex items-center shrink-0 gap-2">
-                          <span className="inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-2 text-[11px] font-bold text-muted">{r.status || "draft"}</span>
+                          <span className="inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-surface-2 px-2 text-[11px] font-bold text-muted">{r.status || "draft"}</span>
                           <span className="text-muted text-[11px]">{date(r.createdAt)}</span>
                         </span>
                       </li>

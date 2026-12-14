@@ -1,3 +1,4 @@
+import { ReviewPrompt } from "./ReviewPrompt";
 import { useAdPlan } from "../molecules/AdBanner";
 import { showInterstitial } from "../../lib/ads";
 import { useEffect, useState } from "react";
@@ -12,31 +13,57 @@ import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStudioText } from "@mobile/hooks";
 import { Button, Chip, IconButton, ThemeLayer, colors, tell } from "@mobile/ui-mobile";
-import type { IconName } from "@mobile/ui-core";
-import { megabytes } from "@mobile/utils";
 import { errorMessage } from "@mobile/api-client";
 import type { ReelProject } from "@mobile/validations";
 import { canUseSharedAndroidRenderer, cancelExport, exportReel, exportReelWithSharedRenderer, nativeExportGaps, type NativeLayerRow } from "../../lib/video";
-import { FlowAnalyse } from "./CreateFlow";
+import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { notifyAway } from "../../lib/notify";
 import { useThumb } from "../../lib/thumbs";
 import { engine, keepAwake, type ExportChoice, type ExportOptions } from "../../lib/engine";
 import { mobileApi } from "../../lib/api";
 
-// the website's Exporting list: each line done once the Reel is that far
-const STEPS: [IconName, string, number][] = [["search", "Preparing clips", 0.02], ["sparkle", "Applying effects", 0.3], ["image", "Rendering video", 0.85], ["music", "Finalizing audio", 1]];
+/** Exporting's ring (board BS-Phone 9, the same as Making's): gold progress round a dark circle with the Shubix scene */
+function ExportRing({ pct }: { pct: number }) {
+  const size = 200, band = 12, r = (size - band) / 2, len = 2 * Math.PI * r;
+  return (
+    <View className="mt-5 items-center justify-center self-center" style={{ width: size, height: size }}>
+      <Svg width={size} height={size} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
+        <Defs><RadialGradient id="xscene" cx="40%" cy="40%" r="55%"><Stop offset="0" stopColor="#2fd6f0" stopOpacity={0.7} /><Stop offset="1" stopColor="#0e3a4f" stopOpacity={0.7} /></RadialGradient></Defs>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,0.08)" strokeWidth={band} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke="#ebc66e" strokeWidth={band} fill="none" strokeDasharray={len} strokeDashoffset={len * (1 - Math.max(0, Math.min(1, pct)))} />
+        <Circle cx={size / 2} cy={size / 2} r={88} fill="#0a0910" />
+        <Circle cx={size / 2} cy={size / 2} r={88} fill="url(#xscene)" />
+      </Svg>
+      <Text className="font-display text-[40px] font-extrabold text-white" style={{ textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 20, textShadowOffset: { width: 0, height: 4 } }}>{Math.round(pct * 100)}%</Text>
+    </View>
+  );
+}
+/** the board's buttons: gold (dark words) or outlined */
+function Btn({ title, gold, onPress, h = 46 }: { title: string; gold?: boolean; onPress: () => void; h?: number }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ height: h }}
+      className={`flex-1 items-center justify-center rounded-[14px] px-2 active:opacity-80 ${gold ? "bg-accent" : "border border-border"}`}>
+      <Text numberOfLines={1} className={`font-extrabold ${h < 46 ? "text-[13px]" : "text-[15px]"} ${gold ? "text-onAccent" : "text-foreground"}`}>{title}</Text>
+    </Pressable>
+  );
+}
 const RES = [["720", "720p"], ["1080", "1080p"], ["4k", "4K"]] as const;
 type Made = { uri: string; size: number; caption?: string };
+/** the Reel's length as the board writes it (0:27) */
+const clock = (p: ReelProject | null) => { const t = Math.round(p?.clips.reduce((a, c) => a + (c.end - c.start) / (c.speed || 1), 0) ?? 0); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 
 /** Export (the website's Export Your Reel, Exporting and Reel Exported! screens): first the Reel's picture and the choices
  * (quality, frame rate, the size it will be, its file name, the watermark, without the song, Save to My Reels); what the
  * plan does not include is listed and taken out before the export (the app never sends people to buy), then the Reel made
  * into an MP4 on this phone (Cancel stops it), then the Reel to watch, Download, Share and the caption for the post. */
 
-export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onClose: () => void }) {
+/** Format (board 38): the shape the Reel is posted in; it is edited 1:1 */
+const FORMATS: [string, string][] = [["9:16", "Reels"], ["1:1", "Post"], ["4:5", "Feed"], ["16:9", "YouTube"]];
+const RATIO: Record<string, number> = { "9:16": 9 / 16, "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9 };
+export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelProject | null; format?: string; onFormat?: (a: string) => void; onClose: () => void }) {
   const words = useStudioText(), insets = useSafeAreaInsets();
   const [step, setStep] = useState<"choose" | "make" | "done">("choose"), [allowed, setAllowed] = useState<ExportOptions | null>(null);
-  const [choice, setChoice] = useState<Required<Omit<ExportChoice, "fixLocked">>>({ res: "1080", fps: 30, noWatermark: false, noSong: false, myReels: true });
+  const [choice, setChoice] = useState<Required<Omit<ExportChoice, "fixLocked">>>({ res: "1080", fps: 30, noWatermark: false, noSong: false, myReels: false });   // (Save to My Reels off for every Reel: the person turns it on, owner 2026-12-12)
   const [pct, setPct] = useState(0), [done, setDone] = useState<Made | null>(null), [saved, setSaved] = useState(false), [notice, setNotice] = useState(""), [songTip, setSongTip] = useState(""), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
   const player = useVideoPlayer(done?.uri ?? null, (p) => { p.bufferOptions = SMALL_BUFFER; p.loop = true; if (done) p.play(); });
   const first = reel?.clips[0], picture = useThumb(first?.uri, first?.kind === "image" ? "image" : "video");
@@ -44,7 +71,8 @@ export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onCl
   const { ads, adPlan } = useAdPlan(), full = Platform.OS === "android" ? ads.data?.admob?.interstitial ?? "" : "";
   const studio = !!reel?.studio, locked = allowed?.locked ?? [];
   // a new Reel: its choices first (a Studio Reel), the others start at once
-  useEffect(() => { if (!reel) return; setDone(null); setSaved(false); setNotice(""); setFailed(false); setPct(0); setAllowed(null); setStep(reel.studio ? "choose" : "make"); }, [reel]);
+  const rid = reel?.id;   // (the same Reel with another Format: its choices stay)
+  useEffect(() => { if (!reel) return; setDone(null); setSaved(false); setNotice(""); setFailed(false); setPct(0); setAllowed(null); setStep(reel.studio ? "choose" : "make"); }, [rid]); // eslint-disable-line react-hooks/exhaustive-deps
   // what the plan allows, the size and the name, for these choices (the studio on this phone answers: no request to the server)
   useEffect(() => { if (reel?.studio && step === "choose") void engine.exportOptions(choice).then(setAllowed).catch(() => setAllowed(null)); }, [reel, step, choice]);
   useEffect(() => {
@@ -95,7 +123,7 @@ export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onCl
       if (reel.studio && allowed?.myReels && choice.myReels) void engine.saveToMyReels(r.uri, allowed.fileName).then(() => tell(words("Saved to My Reels"), "success")).catch((e) => tell(errorMessage(e), "danger"));
       // saved to the gallery at once when allowed (a Photos permission error never undoes the export)
       try {
-        if ((await MediaLibrary.requestPermissionsAsync(true)).granted) { await MediaLibrary.createAssetAsync(r.uri); if (live) setSaved(true); }
+        if ((await MediaLibrary.requestPermissionsAsync(true)).granted) { await MediaLibrary.createAssetAsync(r.uri); if (live) { setSaved(true); tell(words("Saved to your phone"), "success"); } }
         else if (live) setNotice(words("Your Reel is ready. Allow Photos access to save it to your gallery."));
       } catch { if (live) setNotice(words("Your Reel is ready. You can still share it or save it later.")); }
     }).catch((e) => { if (live) { tell(errorMessage(e), "danger"); setNotice(words("Export failed. Your draft is still saved. Try again when you are ready.")); setFailed(true); } });
@@ -121,13 +149,20 @@ export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onCl
     </View>
   );
   return (
+    <>
     <Modal visible={!!reel} animationType="slide" onRequestClose={step === "make" && !failed ? cancel : onClose} statusBarTranslucent>
       <ThemeLayer className="bg-background">
         <ScrollView contentContainerClassName="gap-4 px-5" contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20 }}>
           {step === "choose" ? (
             <>
               <View className="flex-row items-center justify-between"><Text className="text-[22px] font-semibold text-foreground">{words("Export Your Reel")}</Text><IconButton icon="close" label={words("Close")} size={40} onPress={onClose} /></View>
-              <View className="h-[220px] self-center overflow-hidden rounded-2xl bg-black" style={{ aspectRatio: 9 / 16 }}>{picture && <Image source={{ uri: picture }} resizeMode="cover" className="h-full w-full" />}</View>
+              <View className="h-[220px] self-center overflow-hidden rounded-2xl bg-black" style={{ aspectRatio: RATIO[format ?? ""] ?? 9 / 16 }}>{picture && <Image source={{ uri: picture }} resizeMode="cover" className="h-full w-full" />}</View>
+              {onFormat && <>{label("Format")}
+                <View className="flex-row gap-2">{FORMATS.map(([a, n]) => (
+                  <Pressable key={a} onPress={() => onFormat(a)} accessibilityRole="radio" accessibilityState={{ checked: format === a }}
+                    className={`min-h-[50px] flex-1 items-center justify-center rounded-[12px] border ${format === a ? "border-accent bg-accent/15" : "border-border bg-surface-2"}`}>
+                    <Text className={`text-[13.5px] font-bold ${format === a ? "text-accent" : "text-foreground"}`}>{a}</Text><Text className="text-[10.5px] font-semibold text-muted">{words(n)}</Text>
+                  </Pressable>))}</View></>}
               {label("Quality")}
               <View className="flex-row flex-wrap gap-2">{RES.filter(([r]) => !allowed?.res[r].off).map(([r, name]) => <Chip key={r} label={name + pro(allowed?.res[r].locked)} on={choice.res === r} onPress={() => set({ res: r })} />)}</View>
               {label("Frame rate")}
@@ -147,22 +182,34 @@ export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onCl
               <Button full size="xl" icon="download" title={words(locked.length ? "Take them out and export" : "Export to phone")} onPress={() => setStep("make")} />
             </>
           ) : step === "make" ? (
+            // board BS-Phone 9, Exporting: the ring, what is made (quality · frame rate · length), Cancel export at the bottom
             <>
-              <FlowAnalyse title="Exporting" pct={pct} done={STEPS.filter(([, , at]) => pct >= at).length} status={words("Making your Reel…")} sub={words("This may take a few moments. Please keep this screen open.")} steps={STEPS.map(([i, t]) => [i, t])} />
+              <Text className="font-display text-[17px] font-extrabold text-foreground">{words("Exporting")}</Text>
+              <ExportRing pct={pct} />
+              <View className="items-center gap-1"><Text className="text-center font-display text-[23px] font-extrabold text-foreground">{words("Shubix is exporting your Reel")}</Text><Text className="text-center text-[13.5px] text-muted">{words("This may take a few moments. Please keep this screen open.")}</Text></View>
+              <View className="self-center rounded-lg bg-accent/15 px-2.5 py-1"><Text className="text-[11.5px] font-extrabold text-accent">{`${choice.res === "4k" ? "4K" : choice.res + "p"} · ${choice.fps} fps · ${clock(reel)}`}</Text></View>
+              <View className="flex-row items-center gap-3 rounded-[14px] border border-border bg-surface px-3 py-2.5">
+                <View className="h-5 w-9 flex-row items-end gap-[3px]">{[0.5, 0.9, 0.6, 1, 0.7].map((h, i) => <View key={i} className={`w-1 rounded-sm ${i === 2 ? "bg-[#ff4f9a]" : "bg-accent"}`} style={{ height: `${h * 100}%` }} />)}</View>
+                <Text className="flex-1 text-[12.5px] text-muted">{words("Written straight to your phone, any length: nothing is lost if it takes a while.")}</Text>
+              </View>
               {!!notice && <Text accessibilityRole="alert" className="text-center text-[12px] text-danger">{notice}</Text>}
-              {failed
-                ? <><Button full title={words("Try export again")} onPress={() => setAttempt((n) => n + 1)} /><Button full variant="secondary" title={words("Back to your Reel")} onPress={onClose} /></>
-                : <Button full variant="secondary" title={words("Cancel export")} onPress={cancel} />}
+              <View className="mt-6 gap-2">
+                {failed
+                  ? <><Btn gold h={52} title={words("Try export again")} onPress={() => setAttempt((n) => n + 1)} /><Btn h={52} title={words("Back to your Reel")} onPress={onClose} /></>
+                  : <Btn h={52} title={words("Cancel export")} onPress={cancel} />}
+              </View>
             </>
           ) : done && (
+            // board BS-Phone 9, Reel Exported!: the Reel in the colour ring, Share / Instagram / Download, the caption, then
+            // Make another Reel or back to this one
             <>
-              <IconButton icon="back" label={words("Back to your Reel")} size={40} onPress={onClose} />
-              {/* the mockup's "Reel ready · share": the Reel in the colour ring, its title, share to an app, the caption, make another */}
-              <View className="self-center rounded-[24px] p-[2px]" style={{ height: 384, aspectRatio: 9 / 16 }}>
-                <Fill colors={["#8b6cff", "#ff4f9a", "#ebc66e", "#2fd6f0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} />
-              <View className="flex-1 overflow-hidden rounded-[22px] bg-black"><VideoView player={player} surfaceType="textureView" nativeControls contentFit="contain" style={{ flex: 1 }} /></View></View>
-              <Text className="text-center font-display text-[28px] tracking-[-0.6px] text-foreground">{words("Your Reel is ready")}</Text>
-              <View className="items-center gap-1"><Text className="text-[14px] font-semibold text-muted">{words(saved ? "Saved to your phone" : "Ready to share")}</Text><Text className="text-[12.5px] text-muted">{megabytes(done.size)}</Text>{!!notice && <Text accessibilityRole="alert" className="text-center text-[12px] text-muted">{notice}</Text>}</View>
+              <View className="flex-row items-center gap-3"><IconButton icon="back" label={words("Back to your Reel")} size={38} onPress={onClose} /><Text className="font-display text-[17px] font-extrabold text-foreground">{words("Reel Exported!")}</Text></View>
+              <View className="self-center rounded-[22px] p-[1.5px]" style={{ width: 196, aspectRatio: 9 / 16 }}>
+                <Fill colors={["#8b6cff", "#ff4f9a", "#ebc66e", "#2fd6f0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 22 }]} />
+                <View className="flex-1 rounded-[20.5px] bg-background p-[3.5px]"><View className="flex-1 overflow-hidden rounded-[17px] bg-black"><VideoView player={player} surfaceType="textureView" nativeControls contentFit="cover" style={{ flex: 1 }} /></View></View>
+              </View>
+              <Text className="text-center font-display text-[23px] font-extrabold text-foreground">{words("Your Reel is ready")}</Text>
+              {!!notice && <Text accessibilityRole="alert" className="text-center text-[12px] text-muted">{notice}</Text>}
               {!!songTip && (
                 <View className="gap-2 rounded-2xl border border-accent/30 bg-accent/5 px-4 py-3">
                   <Text className="text-[14px] font-semibold text-foreground">{words("Add the song in Instagram")}</Text>
@@ -170,28 +217,29 @@ export function ExportScreen({ reel, onClose }: { reel: ReelProject | null; onCl
                   <Button size="sm" variant="secondary" icon="music" title={words("Open Instagram")} onPress={() => void Linking.openURL("https://www.instagram.com/")} />
                 </View>
               )}
-              <View className="flex-row justify-center gap-4">
-                {([["IG", "Instagram", ["#f58529", "#dd2a7b", "#8134af"]], ["▶", "YouTube", ["#ff0000", "#c4302b"]], ["WA", "WhatsApp", ["#25d366", "#128c7e"]], ["⋯", words("More"), ["#3a3550", "#6b5f8f"]]] as const).map(([mark, name, g]) => (
-                  <Pressable key={name} accessibilityRole="button" accessibilityLabel={`${words("Share")}: ${name}`} onPress={() => void Sharing.shareAsync(done.uri, { mimeType: "video/mp4" })} className="items-center gap-1.5 active:scale-95">
-                    <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-[18px]"><Fill colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /><Text className="text-[15px] font-extrabold text-white">{mark}</Text></View>
-                    <Text className="text-[11.5px] font-semibold text-muted">{name}</Text>
-                  </Pressable>
-                ))}
+              <View className="flex-row gap-2">
+                <Btn gold title={words("Share")} onPress={() => void Sharing.shareAsync(done.uri, { mimeType: "video/mp4" })} />
+                <Btn title="Instagram" onPress={() => void Sharing.shareAsync(done.uri, { mimeType: "video/mp4", dialogTitle: "Instagram" })} />
+                <Btn title={words(saved ? "Saved" : "Download")} onPress={() => void download()} />
               </View>
-              <Button full size="xl" icon="upload" title={words("Share")} onPress={() => void Sharing.shareAsync(done.uri, { mimeType: "video/mp4" })} />
-              <Button full size="lg" variant="secondary" icon={saved ? "check" : "download"} title={words(saved ? "Saved to Photos" : "Download")} onPress={() => void download()} />
               {!!done.caption && (
-                <View className="gap-2 rounded-2xl border border-border bg-surface px-4 py-3">
-                  <Text className="text-[14px] font-semibold text-foreground">{words("Caption for your Post")}</Text>
-                  <Text selectable className="text-[13px] leading-5 text-foreground">{done.caption}</Text>
-                  <Button variant="secondary" size="sm" title={words("Copy caption")} onPress={() => void Clipboard.setStringAsync(done.caption!).then(() => tell(words("Copied ✓"), "success"))} />
+                <View className="gap-1.5 rounded-[14px] border border-border bg-surface p-3">
+                  <Text className="text-[13px] font-bold text-muted">{words("Caption for your Post")}</Text>
+                  <Text selectable className="text-[13px] leading-5 text-muted">{done.caption}</Text>
+                  <Pressable accessibilityRole="button" onPress={() => void Clipboard.setStringAsync(done.caption!).then(() => tell(words("Copied ✓"), "success"))}><Text className="text-[13px] font-extrabold text-foreground">{words("Copy caption")}</Text></Pressable>
                 </View>
               )}
-              <Button full size="lg" variant="secondary" icon="plus" title={words("Make another Reel")} onPress={() => { onClose(); router.push("/create/music"); }} />
+              <View className="flex-row gap-2">
+                <Btn h={42} title={words("Make another Reel")} onPress={() => { onClose(); router.push("/create/music"); }} />
+                <Btn h={42} title={words("Back to your Reel")} onPress={onClose} />
+              </View>
             </>
           )}
         </ScrollView>
       </ThemeLayer>
     </Modal>
+    {/* board BS-Phone 9: How was your Reel?, a moment after the export */}
+    <ReviewPrompt reelId={done && reel ? reel.id : null} />
+    </>
   );
 }

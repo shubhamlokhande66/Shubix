@@ -401,7 +401,10 @@ function changed(i, refit){
   EH.stopAll(); const e = ES.edit[i]; e.kf = keyframesFor(e);
   if(refit){ const need = e.sp.pos(e.end-e.start)*e.scaleR, src = ES.sources[e.src];
     const clash = ES.edit.some((x,k)=>k!==i && x.src===e.src && Math.min(x.in+x.sp.pos(x.end-x.start)*x.scaleR, e.in+need)-Math.max(x.in,e.in) > 0.001);
-    if(e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) EH.repick(i, false); }
+    if((e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) && !EH.repick(i, false) && e.in + need > src.dur - TAIL){
+      // no other moment fits (each crosses a scene, or no clip is long enough): its own moment, played a little slower
+      // to end with its clip, never a picture standing still past the clip's end (2026-12-12, as the website)
+      const room = src.dur - TAIL - e.in, raw = e.sp.pos(e.end-e.start); if(room > 0.1 && raw > 0) e.scaleR = Math.max(0.05, room/raw); } }
   if(ES.kind !== 'talk') smoothShot(e, Math.max(30, EH.xq.fps || 30));   // a speed changed: the shot glides if it now has too few pictures
   EH.renderEDL(true); showShot(i);
 }
@@ -414,8 +417,9 @@ function shotOp(op, arg){
     // split: where the playhead is (on a beat when one is close); duplicate: in the middle, and the moment plays twice
     let t = op === 'dup' ? (e.start + e.end) / 2 : ES.pos;
     const nb = ES.beats.filter(b => b > e.start + EH.MIN_SHOT && b < e.end - EH.MIN_SHOT).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
-    if(nb != null && Math.abs(nb - t) < (op === 'dup' ? (e.end - e.start) / 4 : 0.15)) t = nb;
-    if(t - e.start < EH.MIN_SHOT || e.end - t < EH.MIN_SHOT){ EH.notify(op === 'dup' ? 'This shot is too short to play twice.' : 'Move the playhead inside the shot to split it there.'); return false; }
+    if(nb != null && op === 'dup' && Math.abs(nb - t) < (e.end - e.start) / 4) t = nb;   // a split: exactly at the playhead, as VN
+    const minP = op === 'split' ? 0.1 : EH.MIN_SHOT;   // a split anywhere but the very edge (cut a shot as many times as wanted)
+    if(t - e.start < minP || e.end - t < minP){ EH.notify(op === 'dup' ? 'This shot is too short to play twice.' : 'Move the playhead inside the shot to split it there.'); return false; }
     const at = t - e.start, uk = x.uk || [];
     const ua = uk.filter(k => k.t < at), ub = op === 'dup' ? ua.map(k => ({ ...k })) : uk.filter(k => k.t >= at).map(k => ({ ...k, t: k.t - at }));
     const a = { ...x, end: t, uk: ua.length ? ua : undefined };
@@ -440,14 +444,28 @@ function shotOp(op, arg){
   }
   if(op === 'delete'){
     if(L.length < 2){ EH.notify('A Reel needs at least one shot.'); return false; }
-    // its time goes to the shot before (the first shot's to the next one), which then gets enough footage
-    const j = i > 0 ? i - 1 : 1, y = L[j];
-    if(i > 0) y.end = x.end;
-    else { const d = y.start - x.start; y.start = x.start; y.tr = x.tr; if(y.uk) y.uk = y.uk.map(k => ({ ...k, t: k.t + d })); }
+    // as VN: the shots after it move up (each cut stays on its beat: the shot ran beat to beat) and the Reel still ends
+    // with the song; the time freed at the end is a new shot of fresh footage (Shubix picks it), never one shot stretched
+    // past its clip (2026-12-12, as the website). Under a second freed: the last shot takes it.
+    const d = x.end - x.start, D = ES.buf.duration;
+    if(i === 0) L[1].tr = x.tr;
     L.splice(i, 1);
-    const k = i > 0 ? i - 1 : 0;
-    if(!done(L, k, 'Shot ' + (i + 1) + ' deleted.')) return false;
-    changed(k, true); return true;
+    for(let k = i; k < L.length; k++){ L[k].start -= d; L[k].end -= d; }
+    const last = L[L.length - 1];
+    let fresh = -1;
+    // (the new shot plays at normal speed with the last shot's look: a copied 2× curve needed more footage than any clip had,
+    // and the same moment played twice)
+    if(d >= 1 && D - last.end >= 1){ L.push({ ...last, start: last.end, end: D, tr: 'hard', uk: undefined, lock: undefined, sp: 'normal', scaleR: 1, ak: undefined,
+      cs: last.cs ? { ...last.cs, curve: undefined } : last.cs }); fresh = L.length - 1; }
+    else last.end = D;
+    const k = Math.max(0, Math.min(i, L.length - 1));
+    if(!restoreEdit(L)) return false;
+    if(fresh >= 0){ EH.repick(fresh, true); changed(fresh, true); }
+    // a shot that now runs past the end of its clip (moved, or longer) is fitted again: never a picture standing still
+    ES.edit.forEach((e, q) => { if(q !== fresh && e.in + e.sp.pos(e.end - e.start)*(e.scaleR || 1) > ES.sources[e.src].dur - 0.05) changed(q, true); });
+    ES.pos = ES.edit[k].start + 0.05; showShot(k);
+    EH.notify('Shot ' + (i + 1) + ' deleted · the shots after it moved up.');
+    return true;
   }
   if(op === 'replace'){
     const si = +arg; if(!ES.sources[si]) return false;
@@ -845,6 +863,59 @@ function drawCaptions(t){
     EH.drawWord(EH.og, w, fs, ES.textStyle, state, a, sc);
   });
 }
+/* Shubix AI designs a Talking Reel's captions (POST /api/studio/captions/plan, as the website's planCaptionsSoon): each
+   line its place (upper / middle / lower, never on the face), style (pop, karaoke, box, clean, kinetic, sentence), key
+   words with a shape (highlight, underline, circle, pill), size and emoji, the Reel its colours; with the creator's script
+   the words heard wrong are spelled as written. Found by the line's time. ES.capAi false: every line one style. */
+const bareWord = s2 => String(s2).toLowerCase().replace(/[.,!?।"'“”‘’:;()]/g, '');
+function designAt(line){
+  if(ES.capAi === false || !ES.capPlan || ES.kind !== 'talk' || !line) return null;
+  const mid = (line.a + line.b)/2; return ES.capPlan.lines.find(d => mid >= d.a && mid < d.b) || null;
+}
+function faceZone(t){ const fy = faceYOnScreen(t); return fy === null ? 'none' : fy < 0.4 ? 'upper' : fy < 0.62 ? 'middle' : 'lower'; }
+function capPlanText(){
+  if(!ES.capPlan || !ES.capLines) return;
+  for(const L of ES.capLines){
+    const d = designAt(L); if(!d || !d.text) continue;
+    const now = L.words.map(w => w.text).join(' '); if(now !== d.orig || d.text === d.orig) continue;
+    const ws = d.text.split(/\s+/).filter(Boolean); if(!ws.length) continue;
+    const a = L.words[0].start, b = L.words[L.words.length-1].end, tot = ws.reduce((q, w) => q + [...w].length + 1, 0); let at = a;
+    L.words = ws.map(w => { const dur = (b - a)*([...w].length + 1)/tot, o = { text: w, start: at, end: at + dur*0.92 }; at += dur; return o; });
+  }
+}
+/** asks once per set of words (and script); resolves to '' when designed, else why not (the captions keep one style) */
+async function planCaptions(script = ''){
+  if(ES.kind !== 'talk' || !ES.talk || ES.capAi === false || !ES.capsOn || !ES.capLines || !ES.capLines.length) return 'off';
+  script = String(script || '').slice(0, 6000);
+  const key = ES.capLines.map(l => l.words.map(w => w.text).join(' ')).join('|').length + '|' + ES.capLines.length + '|' + script.length;
+  if(ES.capPlan && ES.capPlanKey === key) return '';
+  const lines = ES.capLines.slice(0, 150);
+  const r = await EH.apiFetch('/api/studio/captions/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lang: ES.capLang || '', script, lines: lines.map((l, i) => ({ i, text: l.words.map(w => w.text).join(' ').slice(0, 200), face: faceZone((l.a + l.b)/2) })) }) });
+  const res = await r.json().catch(() => ({}));
+  if(!r.ok) return r.status === 402 || r.status === 403 ? 'plan' : 'failed';
+  ES.capPlan = { look: res.look || {}, lines: (res.lines || []).filter(d => lines[d.i]).map(d => ({ ...d, orig: lines[d.i].words.map(w => w.text).join(' '), a: lines[d.i].a, b: lines[d.i].b })) };
+  ES.capPlanKey = key; capPlanText();
+  return '';
+}
+/** the captions as the phone's renderer draws them (StudioTexts.kt drawCap, the website's drawLine): one entry a line,
+ * its words and their times, its key words, its design, and its height on the Reel (away from the face, as drawLine) */
+function capsOut(){
+  if(!ES.capsOn || !Array.isArray(ES.capLines) || !ES.capLines.length) return [];
+  const W = EH.out ? EH.out.width : 1080, H = EH.out ? EH.out.height : 1920, look = ES.capPlan && ES.capPlan.look || {};
+  return ES.capLines.slice(0, 400).map(line => {
+    const d = designAt(line), t = (line.a + line.b)/2, hookUp = ES.hookText && line.a < 2.6, fy = faceYOnScreen(t);
+    let y = H>W ? 0.70 : 0.78;
+    if(d){ const Y = { upper: H>W ? 0.30 : 0.26, middle: 0.5, lower: H>W ? 0.70 : 0.78 }, ok = q => !(fy !== null && Math.abs(fy - Y[q]) < 0.17) && !(hookUp && q === 'upper');
+      y = Y[[d.place, 'lower', 'upper', 'middle'].find(ok) || d.place] || y; }
+    else if(fy !== null && fy > 0.52 && fy < 0.86 && !hookUp) y = H>W ? 0.36 : 0.3;
+    const keys = d && Array.isArray(d.keys) ? new Set(d.keys.map(bareWord)) : null; let emo = d ? d.emoji || '' : '';
+    const words = line.words.slice(0, 60).map(w => { const key = keys ? keys.has(bareWord(w.text)) : !!w.key, e2 = keys ? (key && emo ? emo : '') : (w.key ? w.emoji || '' : ''); if(keys && key) emo = '';
+      return { t: e2 ? w.text + ' ' + e2 : String(w.text), s: +(+w.start).toFixed(3), e: +(+w.end).toFixed(3), k: key }; });
+    return { a: +line.a.toFixed(3), b: +line.b.toFixed(3), y: +y.toFixed(3), words, st: d ? d.style || ES.textStyle || 'pop' : ES.textStyle || 'pop',
+      ac: (d && look.accent) || ES.ACCENT || '#FFD54A', ...(d && look.box ? { bx: look.box } : {}), ...(d && d.shape && d.shape !== 'none' ? { sh: d.shape } : {}), ...(d && d.size && d.size !== 'm' ? { sz: d.size } : {}) };
+  });
+}
 function drawText(t){ drawHook(t); drawCaptions(t); drawOverlays(t); if((ES.exporting || ES.recording) && !ES.wmOff) EH.drawWatermark(); }
 // the AI's whole answer for this Reel: the cuts are in `director`; its texts and other steps are put on here
 async function aiApply(d){ if(!d) return; ES.layers = ES.layers.filter(L => L.aiIntent !== 'ai' || !(d.actions || []).some(a => a.do === 'layer')); EH.aiTexts(d.texts);
@@ -896,7 +967,7 @@ function shiftCaptions(){
   if(!ES.capAll) return;
   const a = (ES.vo && ES.kind !== 'talk') ? 0 : ES.secStart - ES.capAll.from, L = ES.buf.duration;
   ES.capWords = ES.capAll.words.filter(w => w.end > a + 0.05 && w.start < a + L - 0.05).map(w => ({ ...w, start: Math.max(0, w.start - a), end: Math.min(L, w.end - a) }));
-  ES.capLines = buildCapLines(ES.capWords); EH.markKeyWords(ES.capLines); EH.redraw(); if(ES.trTo) EH.translateSoon();
+  ES.capLines = buildCapLines(ES.capWords); capPlanText(); EH.markKeyWords(ES.capLines); EH.redraw(); if(ES.trTo) EH.translateSoon();
 }
 // the picture's size on the display (turned a quarter: width and height swap) and its scale (fill or fit)
 function csGeom(e, scale, l){
@@ -1093,7 +1164,7 @@ async function ensureMix(){
   const shots = EH.clipVoiced() ? ES.edit.filter(e => EH.csVoiced(e)) : [];
   for(const e of shots) await EH.clipPcm(e.src);
   for(const c of ES.ttsClips) if(!c.pcm) try{ await ttsMake(c, false); }catch(e){}
-  for(const L of ES.layers){ const M = ES.lmedia[L.m]; if(L.vol > 0 && M && M.kind === 'video' && M.pcm === undefined){ try{ const b = await EH.decodeAnyAudio(M.file || M), x = new Float32Array(b.length); for(let c=0;c<b.numberOfChannels;c++){ const d = b.getChannelData(c); for(let i=0;i<x.length;i++) x[i] += d[i]/b.numberOfChannels; } M.pcm = { x, sr: b.sampleRate }; }catch(e){ M.pcm = null; } } }
+  for(const L of ES.layers){ const M = ES.lmedia[L.m]; if(L.vol > 0 && M && M.kind === 'video' && M.pcm === undefined){ try{ M.pcm = await EH.clipMono(M.file || M); }catch(e){ M.pcm = null; } } }
   const key = JSON.stringify([ES.au, ES.vo && ES.vo.key, ES.ttsClips.map(c => [c.id, c.at, !!c.pcm]), ES.layers.map(L => [L.id, L.t0, L.t1, L.in, L.vol]), ES.denoiseOn, ES.baseBuf.length, shots.map(e => [e.start, e.end, e.src, e.in, e.scaleR, EH.speedKey(e.sp), e.cs.vol, e.cs.fin, e.cs.fout, !!e.cs.enh, e.cs.kx ? JSON.stringify(e.cs.kx.filter(k => 'vol' in k)) : 0])]);
   const key2 = key + JSON.stringify([EH.sfxEvents(), ES.au.sfx, ES.au.sfxv, ES.edit.map(e => e.cs ? [e.cs.mus, e.cs.pitch] : 0)]);
   if(key2 !== ES.clipMixKey){ ES.clipMixKey = key2; applyVo(); }
@@ -1105,7 +1176,8 @@ function applyVo(){   // (the name stays: everything that changes the sound call
   const lyVoiced = ES.layers.filter(L => L.vol > 0 && ES.lmedia[L.m] && ES.lmedia[L.m].pcm);
   const speech = ES.ttsClips.filter(c => c.pcm);
   const fxEv = EH.sfxEvents(), musShots = ES.edit.some(e => e.cs && e.cs.mus !== undefined && e.cs.mus !== 1);
-  const plain = !ES.vo && !shots.length && !speech.length && !lyVoiced.length && ES.au.mvol === 1 && !ES.au.mfin && !EH.musicOut() && !fxEv.length && !musShots;
+  const offs = (ES.au.moff || []).filter(r => r[1] > r[0]);   // the song's parts taken out (silent), as the website
+  const plain = !ES.vo && !shots.length && !speech.length && !lyVoiced.length && ES.au.mvol === 1 && !ES.au.mfin && !EH.musicOut() && !fxEv.length && !musShots && !offs.length;
   if(plain){ ES.buf = ES.baseBuf; ES.normGain = ES.baseNorm; return; }
   const B = ES.baseBuf, sr = B.sampleRate, N = B.length, v = EH.voPcm() || new Float32Array(0), vr = ES.vo ? ES.vo.sr : sr;
   // voice loudness: its speaking parts at about -14 dBFS
@@ -1139,8 +1211,8 @@ function applyVo(){   // (the name stays: everything that changes the sound call
   const fxa = new Float32Array(N);
   for(const ev of fxEv){ const y = EH.sfxSynth(ev.kind, sr), a = Math.round((ev.kind === 'riser' ? ev.at - y.length/sr : ev.at)*sr); for(let i=0;i<y.length;i++){ const j = a + i; if(j >= 0 && j < N) fxa[j] += y[i]*ES.au.sfxv; } }
   let mg = null;
-  if(musShots){ mg = new Float32Array(N); const k = Math.exp(-1/(0.12*sr)); let g = 1;
-    for(let i=0;i<N;i++){ const e = ES.edit[EH.segAt(i/sr)], tg = e && e.cs && e.cs.mus !== undefined ? e.cs.mus : 1; g = tg + (g - tg)*k; mg[i] = g; } }
+  if(musShots || offs.length){ mg = new Float32Array(N); const k = Math.exp(-1/((offs.length ? 0.02 : 0.12)*sr)); let g = 1;   // a part taken out: a quick 20 ms fade
+    let tg = 1; for(let i=0;i<N;i++){ if(!(i & 255)){ const t = i/sr, e = ES.edit[EH.segAt(t)]; tg = offs.some(r => t >= r[0] && t < r[1]) ? 0 : e && e.cs && e.cs.mus !== undefined ? e.cs.mus : 1; } g = tg + (g - tg)*k; mg[i] = g; } }
   let env = 1, lv = 0;
   for(let c=0;c<2;c++){ const src = B.getChannelData(Math.min(c, B.numberOfChannels-1)), d = mix.getChannelData(c); env = 1; lv = 0;
     for(let i=0;i<N;i++){
@@ -1188,7 +1260,8 @@ function autoTools(){
     else if(st && st.b > 0.82) EH.csAutoSet(e, { bri: -0.12 });
     // the clips' own sound, as chosen (a shot's own volume set by hand always stays)
     if(ES.au.clip === 'all') EH.csAutoSet(e, { vol: 0.7 });
-    else if(ES.au.clip === 'voices' && EH.speechShare(s, e.in, e.in + need) > 0.4) EH.csAutoSet(e, { vol: 0.9 });
+    // (and the song lowered under the voices: board 28's "Lower under voices")
+    else if(ES.au.clip === 'voices' && EH.speechShare(s, e.in, e.in + need) > 0.4) EH.csAutoSet(e, { vol: 0.9, mus: 0.35 });
   });
   // the AI director's own look for a shot (mirror, black and white, a framed photo, a fade...), like a person's clip tools
   // fitted to the shot's picture first (lookFit.ts): a mask round the subject, a key only on a green screen, gentle curves
@@ -1256,5 +1329,5 @@ async function forgetSong(fp, quiet){
   if(!used) await idb('files', 'readwrite', s => s.delete('f:' + fp));
   if(!quiet) EH.listRecent();
 }
-  return { smoothLive, smoothSlowShots, addMark, delMark, clearMarks, stopPart, checkBeatsWithAi, scanGet, scanPut, keptSweep, editCopyFailNote, styleEdit, aiDone, dirArrived, applyChatVisualIntent, chatDone, chatFail, chatLocal, slowWish, applyDirectorStyle, dirRequest, directorMaybe, paceMaybe, account, makeEdit, showShot, changed, shotOp, shotReorder, shotCs, shotSet, shotSlip, shotTrim, shotRoll, shotRipple, histTick, histRebase, histGo, snapRestore, remixNow, lazyPlayer, layerAdd, subjectPop, photoBoxes, brandFinish, finishSet, finishOn, layoutLayer, lySelect, lyDelete, lySet, drawHook, facePosOnScreen, faceYOnScreen, clearTexts, drawCaptions, drawText, aiApply, drawOverlays, kfNow, kfTarget, kfLocal, kfAtHead, kfSeek, kfSet, segRegion, maskNow, maskSoon, shiftCaptions, csGeom, layerOf, shotReverse, lensOf, shapeAt, exportSound, autoExport, cutFramesOf, zoomBetween, frameCuts, renderedLook, copyLook, ttsMake, clearTts, ensureMix, sfxAdd, applyVo, autoTools, speechScan, autoSound, cleanVo, placeTemplateTexts, nextUntitled, idb, putFile, restoreEdit, forgetSong };
+  return { planCaptions, capsOut, designAt, smoothLive, smoothSlowShots, addMark, delMark, clearMarks, stopPart, checkBeatsWithAi, scanGet, scanPut, keptSweep, editCopyFailNote, styleEdit, aiDone, dirArrived, applyChatVisualIntent, chatDone, chatFail, chatLocal, slowWish, applyDirectorStyle, dirRequest, directorMaybe, paceMaybe, account, makeEdit, showShot, changed, shotOp, shotReorder, shotCs, shotSet, shotSlip, shotTrim, shotRoll, shotRipple, histTick, histRebase, histGo, snapRestore, remixNow, lazyPlayer, layerAdd, subjectPop, photoBoxes, brandFinish, finishSet, finishOn, layoutLayer, lySelect, lyDelete, lySet, drawHook, facePosOnScreen, faceYOnScreen, clearTexts, drawCaptions, drawText, aiApply, drawOverlays, kfNow, kfTarget, kfLocal, kfAtHead, kfSeek, kfSet, segRegion, maskNow, maskSoon, shiftCaptions, csGeom, layerOf, shotReverse, lensOf, shapeAt, exportSound, autoExport, cutFramesOf, zoomBetween, frameCuts, renderedLook, copyLook, ttsMake, clearTts, ensureMix, sfxAdd, applyVo, autoTools, speechScan, autoSound, cleanVo, placeTemplateTexts, nextUntitled, idb, putFile, restoreEdit, forgetSong };
 }

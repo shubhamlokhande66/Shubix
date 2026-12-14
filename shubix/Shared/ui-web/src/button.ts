@@ -14,9 +14,9 @@ const VARIANT: Record<ButtonVariant, string> = {
   danger: "border border-danger/35 bg-surface text-danger shadow-[var(--shadow)] hover:border-danger/70 hover:bg-danger/5 disabled:bg-surface-2 disabled:text-[color-mix(in_srgb,var(--danger)_55%,var(--muted))]",
 };
 const SIZE: Record<ButtonSize, string> = {
-  sm: "h-9 rounded-full px-4 text-[12.5px]",
-  md: "h-11 rounded-full px-5 text-[13.5px]",
-  lg: "h-[52px] rounded-full px-7 text-[15px]",
+  sm: "h-9 rounded-[12px] px-4 text-[12.5px]",
+  md: "h-11 rounded-[14px] px-5 text-[13.5px]",
+  lg: "h-[52px] rounded-[14px] px-7 text-[15px]",
 };
 
 export const buttonClass = ({ variant = "primary", size = "md", full = false }: { variant?: ButtonVariant; size?: ButtonSize; full?: boolean } = {}) =>

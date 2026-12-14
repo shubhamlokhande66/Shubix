@@ -9,12 +9,13 @@
  */
 import { isHidden, nap, whenVisible } from "./background";
 import { i420Of, REC709 } from "./videoColor";
+import { blobTarget } from "./blobTarget";
+import { diskTarget } from "./disk/diskTarget";
 
 export const PREVIEW_MAX_SIDE = 960;
 export const PREVIEW_BITRATE = 2_000_000;
 // (16 MB before 2026-11-27: a short 4K clip was played whole by the preview, and a beat Reel's cuts stuttered on phones)
 const MIN_FILE_BYTES = 4 * 1024 * 1024;
-const MAX_PROXY_FILE_BYTES = 450 * 1024 * 1024;
 const MAX_PROXY_DURATION = 300;
 const MIN_PREVIEW_BITRATE = 700_000;
 const PREVIEW_AUDIO_BITRATE = 96_000;
@@ -46,10 +47,12 @@ export const EDIT_FPS = 30;
 export const EDIT_FPS_HIGH = 60;
 /** the frame rate of a clip's edit copy, from the frame rate it was filmed at (0: not known) */
 export const editCopyFps = (filmed?: number) => ((filmed ?? 0) >= 47 ? EDIT_FPS_HIGH : EDIT_FPS);
-/** an edit copy may be this long / this big (a 20-minute 4K file still gets one; its bitrate is lowered to fit memory) */
+/** Any clip gets its copy, however long or big (a 10 GB or a 200 GB file from any phone: 2026-12-07). The copy is written
+ * out piece by piece (lib/blobTarget.ts), so its size no longer has to fit in the page; its bitrate is lowered for a long clip
+ * (to about 1.2 GB, never under 3 Mbps: the export reads it). Without a copy the preview played the 4K original and the phone froze.
+ * EDIT_MAX_DURATION is only for the live recorder (the clip played in real time into the encoder: an hour would take an hour). */
 const EDIT_MAX_DURATION = 20 * 60;
-const EDIT_MAX_FILE_BYTES = 8 * 1024 * 1024 * 1024;
-const EDIT_MAX_COPY_BYTES = 400 * 1024 * 1024;
+const EDIT_MAX_COPY_BYTES = 1200 * 1024 * 1024;
 
 /** Footage too heavy for a smooth live preview and a reliable export (see the top of this file). */
 export function isHeavySource(f: PreviewProxyFacts): boolean {
@@ -75,13 +78,13 @@ export interface PreviewProxyPlan {
 /** The edit copy's size and bitrate (any input that has a picture; null only for unusable facts or a huge file). */
 export function editCopyPlan(facts: PreviewProxyFacts): PreviewProxyPlan | null {
   const { size, width, height, duration } = facts;
-  if (![size, width, height, duration].every(Number.isFinite) || size <= 0 || size > EDIT_MAX_FILE_BYTES ||
-      width <= 0 || height <= 0 || duration <= 0 || duration > EDIT_MAX_DURATION) return null;
+  if (![size, width, height, duration].every(Number.isFinite) || size <= 0 ||
+      width <= 0 || height <= 0 || duration <= 0) return null;
   const sc = Math.min(1, EDIT_MAX_SIDE / Math.max(width, height));
   const ev = (value: number) => Math.max(2, Math.round((value * sc) / 2) * 2);
   const src = (size * 8) / duration, fit = Math.floor((EDIT_MAX_COPY_BYTES * 8) / duration), fps = editCopyFps(facts.fps);
   // (twice the pictures: half again the bits, so each picture is as sharp as in a 30 fps copy)
-  const bitrate = Math.max(1_500_000, Math.min(EDIT_BITRATE * (fps > EDIT_FPS ? 1.5 : 1), Math.floor(src * 0.9), fit));
+  const bitrate = Math.max(3_000_000, Math.min(EDIT_BITRATE * (fps > EDIT_FPS ? 1.5 : 1), Math.floor(src * 0.9), fit));
   return { width: ev(width), height: ev(height), bitrate, reason: "heavy", fps, forExport: true };
 }
 
@@ -91,7 +94,8 @@ export function previewProxyPlan(facts: PreviewProxyFacts, forceTranscode = fals
   if (![size, width, height, duration].every(Number.isFinite) || size <= 0 ||
       width <= 0 || height <= 0 || duration <= 0) return null;
   if (isHeavySource(facts)) return editCopyPlan(facts);
-  if (size < MIN_FILE_BYTES || size > MAX_PROXY_FILE_BYTES || duration > MAX_PROXY_DURATION) return null;
+  // (no upper size or length: a long or huge clip needs its light copy most; 450 MB / 5 minutes before 2026-12-07)
+  if (size < MIN_FILE_BYTES) return null;
 
   const longSide = Math.max(width, height);
   const bitrate = (size * 8) / duration;
@@ -195,7 +199,10 @@ async function playerToEncoder(file: File, plan: PreviewProxyPlan, onProgress?: 
     await loadVideo(video);
     const dur = video.duration; if (!Number.isFinite(dur) || dur <= 0) return null;
     const mp4 = vcodec === "avc";
-    const output = new mb.Output({ format: mp4 ? new mb.Mp4OutputFormat({ fastStart: "in-memory" }) : new mb.WebMOutputFormat(), target: new mb.BufferTarget() });
+    // an MP4 copy is written out piece by piece, onto the device's disk (lib/disk/diskTarget.ts: an iPhone keeps a Blob in
+    // memory) or, where that cannot be, into Blobs (lib/blobTarget.ts): never held whole in the page
+    const out = mp4 ? (await diskTarget(mb, "copy")) ?? blobTarget(mb) : null;
+    const output = new mb.Output({ format: mp4 ? new mb.Mp4OutputFormat({ fastStart: false }) : new mb.WebMOutputFormat(), target: out ? out.target : new mb.BufferTarget() });
     const vs = new mb.VideoSampleSource({ codec: vcodec, bitrate: plan.bitrate, keyFrameInterval: KEY_EVERY });
     const fps = plan.fps || EDIT_FPS, step = 1 / fps;
     output.addVideoTrack(vs, { frameRate: fps });
@@ -245,8 +252,9 @@ async function playerToEncoder(file: File, plan: PreviewProxyPlan, onProgress?: 
     if (!slot) return null;
     await output.finalize();
     onProgress?.(1);
-    const buf = output.target.buffer;
-    return buf ? new Blob([buf], { type: mp4 ? "video/mp4" : "video/webm" }) : null;
+    if (out) return await out.blob("video/mp4");
+    const buf = (output.target as InstanceType<typeof mb.BufferTarget>).buffer;
+    return buf ? new Blob([buf], { type: "video/webm" }) : null;
   } finally {
     video.pause(); video.removeAttribute("src"); video.load(); URL.revokeObjectURL(url);
   }
@@ -355,9 +363,12 @@ export async function createPreviewProxy(
           const mp4 = vcodec === "avc";
           const acodec = mp4 ? (await mb.canEncodeAudio("aac") ? "aac" as const : await mb.canEncodeAudio("opus") ? "opus" as const : null)
             : await mb.canEncodeAudio("opus") ? "opus" as const : null;
+          // an MP4 copy is written out piece by piece onto the device's disk (lib/disk/diskTarget.ts), else into Blobs
+          // (lib/blobTarget.ts): never held whole in the page's memory
+          const out = mp4 ? (await diskTarget(mb, "copy")) ?? blobTarget(mb) : null;
           const output = new mb.Output({
-            format: mp4 ? new mb.Mp4OutputFormat({ fastStart: "in-memory" }) : new mb.WebMOutputFormat(),
-            target: new mb.BufferTarget(),
+            format: mp4 ? new mb.Mp4OutputFormat({ fastStart: false }) : new mb.WebMOutputFormat(),
+            target: out ? out.target : new mb.BufferTarget(),
           });
           const conversion = await mb.Conversion.init({
             input, output,
@@ -375,10 +386,8 @@ export async function createPreviewProxy(
           if (conversion.isValid && video) {
             conversion.onProgress = progress => onProgress?.(progress);
             await conversion.execute();
-            const buffer = output.target.buffer;
-            if (buffer && buffer.byteLength < file.size * (plan.forExport ? 1.5 : 0.9)) {
-              return { blob: new Blob([buffer], { type: mp4 ? "video/mp4" : "video/webm" }), plan };
-            }
+            const made = out ? await out.blob("video/mp4") : (() => { const b = (output.target as InstanceType<typeof mb.BufferTarget>).buffer; return b ? new Blob([b], { type: "video/webm" }) : null; })();
+            if (made && made.size < file.size * (plan.forExport ? 1.5 : 0.9)) return { blob: made, plan };
           }
         }
       }

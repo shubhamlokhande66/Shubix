@@ -163,6 +163,10 @@ async function scenario(browser, sc) {
     const API = path.resolve(__dirname, '../../../../BE/api'), MODELS = JSON.parse(fs.readFileSync(path.join(API, 'src/server/studio/model-files.json'), 'utf8')).files;
     await ctx.route('**/api/studio/model/*', (route) => { const m = MODELS.find((f) => route.request().url().endsWith('/' + f.name));
       return m ? route.fulfill({ body: fs.readFileSync(path.join(API, m.dir, m.name)), contentType: 'application/octet-stream' }) : route.fulfill({ status: 404, body: '' }); });
+    // NOWRITE=1 (a run against the live website): nothing is written to its server (every POST, PUT, PATCH, DELETE to
+    // /api is answered here); CPU=4: the page's processor slowed four times, as a mid-range phone's (Chrome's own throttle)
+    if (process.env.NOWRITE === '1') await ctx.route('**/api/**', (route) => (route.request().method() === 'GET' ? route.fallback() : route.fulfill({ json: { ok: true } })));
+    if (sc.phone && +process.env.CPU > 1) { const cdp = await ctx.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU }); }
     await p.goto(BASE + (sc.path || process.env.STUDIO_PATH || '/create/music'), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await p.waitForFunction(() => document.querySelector('.brs') && document.querySelector('.brs').__studio, null, { timeout: 120000 });
     step('studio open', { ms: now() - t0, ...(await long()) });

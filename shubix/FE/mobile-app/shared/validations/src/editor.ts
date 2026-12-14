@@ -36,15 +36,29 @@ export const projectSchema = z.object({
   chat: z.array(chatLineSchema).max(40).optional(),
   // Earlier versions in Ask Shubix: the Reel before an Ask Shubix change or another mix (the last 5), kept with the Reel
   versions: z.array(z.object({ at: z.number(), label: z.string().max(80), clips: z.array(clipSchema).min(1), overlays: z.array(overlaySchema), studio: z.boolean().optional() })).max(5).optional(),
+  // Your Reel is ready (2026-12-12, as the website's): Shubix's Reel as it was made, the creator's kept edit, which one is
+  // shown, and while the editor is open on a copy, the version it opened from (✕ asks Keep your edit?)
+  rv: z.object({ on: z.enum(["ai", "mine"]), from: z.enum(["ai", "mine"]),
+    ai: z.object({ clips: z.array(clipSchema).min(1), overlays: z.array(overlaySchema), studio: z.boolean().optional(), settings: z.record(z.string(), z.unknown()).optional() }),
+    mine: z.object({ clips: z.array(clipSchema).min(1), overlays: z.array(overlaySchema), studio: z.boolean().optional(), settings: z.record(z.string(), z.unknown()).optional() }).optional(),
+    open: z.object({ clips: z.array(clipSchema).min(1), overlays: z.array(overlaySchema), studio: z.boolean().optional(), settings: z.record(z.string(), z.unknown()).optional() }).optional() }).optional(),
   // Shubix AI's plan of this Reel (its story and a line per shot), kept so Ask Shubix shows it when the Reel is opened again
   aiPlan: z.object({ story: z.string().max(400), lines: z.array(z.string().max(400)).max(120) }).optional(),
   createdAt: z.string(), updatedAt: z.string(), status: z.enum(["draft", "rendered"]), outputUri: z.string().optional(),
   // the Create flow's choices: how much of the song (seconds, 0 = all), the clip order, the format, a Talking Reel's pauses and music under the voice, and what was asked of Shubix AI
   // the song as the website's engine heard it (its tempo, beats, drops, breaks), and whether that engine made the Reel (its shots: the clips)
+  /** a Manual edit Reel (the + sheet's Manual edit): My Reels tags it Manual */
+  manual: z.boolean().optional(),
   music: z.object({ duration: z.number(), bpm: z.number(), beats: z.number(), drops: z.number(), breaks: z.number() }).optional(), studio: z.boolean().optional(),
   settings: z.object({ start: z.number().min(0), length: z.number(), order: z.enum(["mix", "order"]), aspect: z.enum(["9:16", "4:5", "1:1", "16:9", "3:4", "4:3", "2:1", "2.35:1"]), pace: z.enum(["tight", "natural", "relaxed", "off"]), under: z.string(), wish: z.string().max(800),
     // the studio's choices in the editor's tools (as the website's): style, filter, Shubix touch-ups, hook, text style, the clips' sound, background
-    mode: z.string(), look: z.string(), touch: z.boolean(), hook: z.string().max(40), tstyle: z.string(), csnd: z.string(), bg: z.string(), musicVolume: z.number().min(0).max(1), musicFadeIn: z.number().min(0).max(10), musicFadeOut: z.number().min(0).max(10), musicDucking: z.boolean(), musicDuckLevel: z.number().min(0.1).max(1) }).partial().optional(),
+    mode: z.string(), look: z.string(), touch: z.boolean(), hook: z.string().max(40), tstyle: z.string(), csnd: z.string(), bg: z.string(), musicVolume: z.number().min(0).max(1), musicFadeIn: z.number().min(0).max(10), musicFadeOut: z.number().min(0).max(10), musicDucking: z.boolean(), musicDuckLevel: z.number().min(0.1).max(1),
+    // a Talking Reel: what Shubix did to the talk (Your Reel is ready, the Vlog / Talking video design 2026-12-14)
+    talkDone: z.object({ total: z.number(), talk: z.number(), cut: z.number(), kept: z.array(z.tuple([z.number(), z.number()])).max(2000), lines: z.number(), lang: z.string(), retakes: z.number() }),
+    /** the captions as the Android renderer draws them (one a line: its words and times, its design by Shubix AI) */
+    caps: z.array(z.object({ a: z.number(), b: z.number(), y: z.number(), st: z.string().max(20), ac: z.string().max(40).optional(), bx: z.string().max(40).optional(),
+      sh: z.string().max(20).optional(), sz: z.string().max(4).optional(),
+      words: z.array(z.object({ t: z.string().max(80), s: z.number(), e: z.number(), k: z.boolean().optional() })).max(60) })).max(400) }).partial().optional(),
 });
 export type ProjectClip = z.infer<typeof clipSchema>;
 export type ReelProject = z.infer<typeof projectSchema>;
@@ -119,9 +133,11 @@ export function makeClip(source: { id?: string; uri: string; name?: string | nul
   const sourceDuration = source.kind === "image" ? 5 : Math.max(0.5, source.duration || 5);
   return { id, uri: source.uri, name: source.name || "Moment", kind: source.kind || "video", duration: sourceDuration, sourceDuration, start: 0, end: sourceDuration, speed: 1, reverse: false, muted: false, volume: 1, filter: "Original", transition: "Cut", rotation: 0, mirror: false, flip: false, fit: "cover" };
 }
-export function splitClip(clip: ProjectClip, newId: string): [ProjectClip, ProjectClip] | null {
-  const mid = clip.start + (clip.end - clip.start) / 2;
-  if (mid - clip.start < 0.2 || clip.end - mid < 0.2) return null;
+/** cuts a clip in two: at `at` (a moment of its footage, in seconds; as VN, the playhead) or in its middle; each side keeps
+ * at least 0.1 s, so a clip can be cut again and again */
+export function splitClip(clip: ProjectClip, newId: string, at?: number): [ProjectClip, ProjectClip] | null {
+  const mid = at ?? clip.start + (clip.end - clip.start) / 2;
+  if (!(mid - clip.start >= 0.1) || !(clip.end - mid >= 0.1)) return null;
   const splitAt = mid - clip.start, duration = clip.end - clip.start;
   const sampleCount = Math.min(1201, Math.ceil(duration / 0.2) + 1);
   const sampled = clip.speedRamp?.length ? Array.from({ length: sampleCount }, (_, index) => {

@@ -75,7 +75,7 @@ export function AdminDashboard() {
     <>
       <div className="flex items-center gap-2.5 px-1 pb-2">
         <Logo height={48} />
-        <span className="inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[11px] font-bold bg-[var(--chip-on)] text-accent ml-auto">Admin</span>
+        <span className="inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-[8px] px-2 text-[11px] font-bold bg-[var(--chip-on)] text-accent ml-auto">Admin</span>
       </div>
       <nav aria-label="Admin" className="flex flex-col gap-3">
         {NAV.map((g) => (
@@ -144,7 +144,7 @@ export function AdminDashboard() {
           </div>
           <div className="ml-auto flex items-center gap-2">
             {overview.data && (
-              <button type="button" className="inline-flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface px-3.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-accent/50" onClick={() => setTab("overview")} title="Visitors on the site right now">
+              <button type="button" className="inline-flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-border bg-surface px-3.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-accent/50" onClick={() => setTab("overview")} title="Visitors on the site right now">
                 <LiveDot />
                 {overview.data.visitors.online} online
               </button>

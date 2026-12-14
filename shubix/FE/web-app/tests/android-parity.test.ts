@@ -29,7 +29,7 @@ describe("Android does what the website does", () => {
     expect(web).toContain(line); expect(edit).toContain(line);
   });
   it("Ask Shubix says nothing changed, and uses no credits, when the plan is the Reel as it is", () => {
-    const same = "const CHAT_SAME = 'That is how your Reel already is, so nothing changed and no credits were used. Tell me what to do differently.';";
+    const same = "const CHAT_SAME = 'Sorry, I didn\\'t get that, or your Reel is already that way. Tell me how it should feel, for example \"faster cuts\" or \"more of the beach\". No credit was used for this.';";
     expect(web).toContain(same); expect(chat).toContain(same);
     expect(flat(chat)).toContain("if(res.chat && res.chat.unchanged){ chatAnswer(CHAT_SAME); return; }");
     expect(flat(chat)).toContain("chatAsk = { n, id, text, current: ready ? chatCurrent() : null };");

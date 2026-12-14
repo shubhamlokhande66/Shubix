@@ -1,9 +1,10 @@
 import { safeMessage } from "@mobile/utils";
+import { freeBytes, shortOfRoom, videoBytes } from "./space";
 import { createHost, soundOf } from "../engine/brain/host";
 import { TR_DUR } from "@mobile/core/lib/shaders";
 import initial from "../engine/brain/initial-state.json";
 import { goodSecs, limitStereo, seqFoot, srcPos, windowStats } from "../engine/brain/pure";
-import { bestMoment, checkExportedReel, clipAdvice, instaCardStart, lookStats, lookStep, onsetCurve, reactionsOf, readReel, stillEnd, type ExportExpect, type Pic } from "@mobile/video-engine";
+import { bestMoment, checkExportedReel, clipAdvice, instaCardStart, lookStats, lookStep, onsetCurve, reactionsOf, readReel, refStyleRows, stillEnd, type ExportExpect, type Pic } from "@mobile/video-engine";
 import { describeCut, soundMap } from "../engine/components/studio/soundmap";
 import { TTS_VOICES, voiceLanguage } from "../engine/lib/tts/voices";
 import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, resample } from "../engine/brain/dub";
@@ -16,6 +17,8 @@ export type NativeIo = { base: string; key: string; fetch: Fetch; /** the pause 
   ask?: (q: { title: string; text: string; list?: string[]; bal?: number | null; ok: string; no?: string; after?: number | null }) => Promise<boolean | null>;
   /** what Shubix is doing, in its words; an error when `err` */
   stat?: (text: string, err?: boolean) => void; spent?: () => void; tell?: (text: string) => void;
+  /** bytes free on the phone where copies are written (lib/space.ts); -1 unknown */
+  freeSpace?: () => number;
   /** one clip was read, or could not be */
   clipDone?: (name: string, ok: boolean, best?: number | null) => void;
   /** a step of the work popup */
@@ -49,7 +52,8 @@ export type ClipFacts = { dur: number; w: number; h: number; size?: number; fps?
 export const PREVIEW_SIDE = 960;
 export function previewCopyOf(w: number, h: number, dur: number) {
   const long = Math.max(w, h);
-  if (long <= PREVIEW_SIDE * 1.15 || dur <= 0 || dur > 1200) return null;
+  // any length (a clip of an hour, 200 GB: 2026-12-07; 20 minutes before): the copy is written to a file, not held in memory
+  if (long <= PREVIEW_SIDE * 1.15 || dur <= 0) return null;
   const k = PREVIEW_SIDE / long, even = (v: number) => Math.max(2, Math.round((v * k) / 2) * 2);
   return { w: even(w), h: even(h), bitrate: 3_000_000 };
 }
@@ -57,9 +61,10 @@ export function previewCopyOf(w: number, h: number, dur: number) {
 export function editCopyOf(f: ClipFacts) {
   const long = Math.max(f.w, f.h), size = f.size ?? 0, rate = f.dur > 0 ? (size * 8) / f.dur : 0;
   const heavy = !!f.hdr || !!f.tenBit || !!f.chroma422 || variesFrameRate(f.times ?? []) || (f.fps ?? 0) > 31 || long > 3840 || (long > 1920 && (rate > 20_000_000 || !size));
-  if (!heavy || f.dur <= 0 || f.dur > 1200 || size > 8 * 1024 ** 3) return null;
+  // any length and size (20 minutes and 8 GB before 2026-12-07: a bigger clip got no copy and the phone played it raw)
+  if (!heavy || f.dur <= 0) return null;
   const k = Math.min(1, 1920 / long), even = (v: number) => Math.max(2, Math.round((v * k) / 2) * 2);
-  const b = size ? Math.max(1_500_000, Math.min(10_000_000, Math.floor(rate * 0.9), Math.floor((400 * 1024 ** 2 * 8) / f.dur))) : 8_000_000;
+  const b = size ? Math.max(3_000_000, Math.min(10_000_000, Math.floor(rate * 0.9), Math.floor((1200 * 1024 ** 2 * 8) / f.dur))) : 8_000_000;
   return { w: even(f.w), h: even(f.h), bitrate: b };
 }
 
@@ -185,9 +190,10 @@ export function createNativeEngine(io: NativeIo) {
     return job;
   }
   const url = (path: string, q = "") => `${io.base}/${path}?k=${io.key}${q}`;
-  /** a file's sound, read by the phone (SoundReader.kt); it fails when the file has none */
-  async function readSound(path: string) {
-    const res = await io.fetch(url("sound", `&p=${encodeURIComponent(path)}`));
+  /** a file's sound, read by the phone (SoundReader.kt); it fails when the file has none. `mono`: one channel, a long clip
+   * at a lower rate (a clip of an hour stays ~160 MB in the app, not 1.4 GB) */
+  async function readSound(path: string, mono = false) {
+    const res = await io.fetch(url("sound", `&p=${encodeURIComponent(path)}${mono ? "&mono=1" : ""}`));
     if (!res.ok) throw new Error("No sound");
     return pcmOf(await res.arrayBuffer());
   }
@@ -320,6 +326,7 @@ export function createNativeEngine(io: NativeIo) {
       io.task?.("progress", "song", undefined, "Finding the beats, drops and breaks");
       const r = await analyse(mono, sampleRate);
       if (stops !== g) throw new Error("Stopped");
+      host.ES.keepCutsOnce = !!a.keepCuts;
       await host.setSong({ channels, mono, r, name, sampleRate });
       io.task?.("done", "song", "Song ready");
       return facts();
@@ -404,7 +411,9 @@ export function createNativeEngine(io: NativeIo) {
   async function readRefLook(path: string, R: Record<string, any>) {   // eslint-disable-line @typescript-eslint/no-explicit-any
     const ES = host.ES, V = host.values as Record<string, any>;   // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!ES.aiOn) return;
-    if (!V.aiReelOk?.() && !(await V.aiGate?.())) return;   // Shubix AI only after the Reel's gate (Use), as everything else
+    // Shubix AI only after the Reel's gate: asked once, at Match with Shubix AI (its texts wait for it, nothing is asked while
+    // the Reel is read, none for a Free edit: owner, 2026-12-14); `ready` reads them then
+    if (!V.aiReelOk?.()) { R.lookWait = true; return; }
     try {
       io.task?.("start", "reflook", "Reading its texts and stickers", "Shubix AI looks at 10 frames", "ai");
       const N = 10, ts = Array.from({ length: N }, (_, i) => +((i + 0.5) * R.dur / N).toFixed(2)), sc = Math.min(1, 512 / Math.max(R.w, R.h));
@@ -447,6 +456,16 @@ export function createNativeEngine(io: NativeIo) {
       if (!ES.capsOn) void host.setCaptions(true, undefined, undefined).catch(() => { ES.capsOn = false; }); }
     ES.ovSel = -1;
   }
+  /** Match a Reel's new screens (components/organisms/MatchStyle.tsx): what was read of the Reel, its texts (once Shubix AI
+   * read them), and how close the Reel made came (the website's __studio.copy) */
+  let refLookBusy = false, refPath = "";
+  function refSummary() {
+    const ES = host.ES, R = ES.refProfile && !ES.refProfile.learned ? ES.refProfile : null, D = R?.design;
+    let match = null; try { match = R && ES.mode === "copy" && !R.silent ? host.brain.copyMatch() : null; } catch { match = null; }
+    return { dur: R ? R.dur : 0, onBeat: R ? R.onBeat || 0 : 0, sound: !!R?.audio, rows: R ? refStyleRows(R) : [],
+      texts: D ? (D.texts || []).map((x: { text?: string; t0: number; t1: number }) => ({ text: x.text || "", t0: x.t0, t1: x.t1 })) : null,
+      stickers: D ? (D.stickers || []).length : 0, textsBusy: refLookBusy, textsLater: !!R?.lookWait, words: ES.refWords !== false, match };
+  }
   /** Copy a Reel: the Reel picked is read as the website reads it (video-engine refReader.ts): its cuts and what kind each
    * is, its shots, moves, speeds and look, on its own music's beats. The Reel made next copies its format, never its words. */
   async function ref(a: Args) {
@@ -486,8 +505,8 @@ export function createNativeEngine(io: NativeIo) {
       if (V.GRADES) V.GRADES.copy = { con: 1, sat: 1, bri: 1, warm: 0, teal: 0, mono: read.look && read.look.sat < 0.05 ? 1 : 0, lift: 0, vig: 0, grain: 0 };
       ES.copyLookKey = ""; ES.copyLookScore = null; ES.look = "copy"; ES.mode = "copy";
       io.task?.("done", "ref", "Reel read");
-      refLook = readRefLook(path, ES.refProfile);   // its texts and stickers, while the clips are added
-      return { cuts: read.cuts.length, shots: read.moments.length, bpm: Math.round(read.bpm), trans: read.trans };
+      refPath = path; refLookBusy = !!ES.aiOn; refLook = readRefLook(path, ES.refProfile).finally(() => { refLookBusy = false; });   // its texts and stickers, while the clips are added
+      return { cuts: read.cuts.length, shots: read.moments.length, bpm: Math.round(read.bpm), trans: read.trans, ...refSummary() };
     } catch (e) { io.task?.(stops !== g ? "clear" : "fail", "ref", safeMessage(e instanceof Error ? e.message : "", "We could not read that Reel. Please try another video.")); throw e; }
   }
   const facts = () => { const r = host.ES.song.r as { period: number; beats: number[]; beatAccents?: { t: number; strength: number; level: string }[]; drumHits?: { t: number; band: string; strength: number }[]; cutType: string[] }, n = (k: string) => r.cutType.filter((t) => t === k).length; return { duration: host.ES.buf.duration, bpm: Math.round(60 / r.period), beats: r.beats.length, beatTimes: r.beats, beatAccents: r.beatAccents || [], drumHits: r.drumHits || [], drops: n("drop"), breaks: n("break") }; };
@@ -557,6 +576,9 @@ export function createNativeEngine(io: NativeIo) {
     let path = from, W = w, H = h;
     if (photo) copies.push({ name: c.name, path, w, h, photo: dur });
     if (plan) {
+      // room for the copy first (lib/space.ts): one that does not fit stops halfway, and the clip would play its heavy original
+      const short = shortOfRoom(videoBytes(dur, plan.bitrate), freeBytes(io.freeSpace), "this clip");
+      if (short) throw new Error(short);
       const made = await io.fetch(url("copy", `${p}&w=${plan.w}&h=${plan.h}&fps=30&b=${plan.bitrate}`), { method: "POST" });
       if (made.ok) { path = (await made.json() as { path: string }).path; W = plan.w; H = plan.h; copies.push({ name: c.name, path, w: plan.w, h: plan.h }); }
     }
@@ -573,7 +595,7 @@ export function createNativeEngine(io: NativeIo) {
       // its frame rate as exported (an edit copy is 30 fps): Smooth slow-mo is for footage whose own pictures do not fill a slow part
       facts: { fps: path !== from ? 30 : facts.fps ?? 30 }, edFile: false });
     // reactions in the clip's own sound (cheers, laughs: video-engine reactions.ts), read once with the clip
-    try { const s = await readSound(from); src.reacts = reactionsOf(s.mono, s.sampleRate); } catch { src.reacts = []; }
+    try { const s = await readSound(from, true); src.reacts = reactionsOf(s.mono, s.sampleRate); } catch { src.reacts = []; }
     readBefore.set(c.name, src);
     return src;
   }
@@ -592,7 +614,9 @@ export function createNativeEngine(io: NativeIo) {
         io.task?.("progress", "clips", undefined, `Clip ${i + 1} of ${fresh.length}`, undefined, i / fresh.length);
         // a clip that cannot be read is named on its own card: the others go on
         try { const src = await readClip(fresh[i]); io.clipDone?.(fresh[i].name, true, PHOTO.test(fresh[i].name) ? null : bestMoment(src?.samples, src?.dur, src?.faces)); }
-        catch (e) { failed.push(fresh[i].name); lastError = e; io.clipDone?.(fresh[i].name, false); }
+        catch (e) { failed.push(fresh[i].name); lastError = e; io.clipDone?.(fresh[i].name, false);
+          // too little room on the phone (lib/space.ts): said in so many words, the card alone would not tell why
+          const m = e instanceof Error ? e.message : ""; if (m.startsWith("Not enough free space")) io.tell?.(m); }
         io.onProgress?.("clips", (i + 1) / fresh.length);
       }
       if (stops === g && !host.ES.sources.length && lastError) throw lastError;
@@ -629,7 +653,10 @@ export function createNativeEngine(io: NativeIo) {
     },
     part: async (a) => { host.sec.start = Number(a.start); host.sec.auto = false; await host.useSection(); return { start: host.ES.secStart ?? 0 }; },
     // the Reel is made: what is written on the Reel being copied goes on it (its reading waited for, a minute at most)
-    ready: async () => { if (refLook) { const r = refLook; await Promise.race([r, new Promise((ok) => setTimeout(ok, 60_000))]); } applyRefLook(); await refBoxes(); return { work: work(), state: state() }; },
+    ready: async () => {
+      { const R = host.ES.refProfile, V = host.values as { aiReelOk?: () => boolean };
+        if (R?.lookWait && refPath && V.aiReelOk?.()) { R.lookWait = false; refLookBusy = true; refLook = readRefLook(refPath, R).finally(() => { refLookBusy = false; }); } }
+      if (refLook) { const r = refLook; await Promise.race([r, new Promise((ok) => setTimeout(ok, 60_000))]); } applyRefLook(); await refBoxes(); return { work: work(), state: state() }; },
     // the edit's own review (shared/video-engine review.ts) and how many takes and repairs it had: read only
     review: () => ({ review: host.brain.editReview?.() ?? null, takes: host.ES.editTakes ?? null }),
     // the finished video read back on this phone (its clip scan) and checked against the edit (video-engine
@@ -670,7 +697,9 @@ export function createNativeEngine(io: NativeIo) {
     /** Shubix AI's price for this Reel and the person's balance, read again each time: shown before Make Reel */
     aiPrice: async () => { signedIn = true; await host.account().catch(() => false); return { on: !!host.ES.aiOn, cost: host.brain.aiCostOf("reel") as number, balance: host.brain.aiBal() as number | null, paid: host.ES.planNow !== "free" }; },
     /** Make Reel was pressed with the price on the screen: that is the person's answer, so nothing is asked again */
-    ai: async () => {
+    ai: async (a: Args = {}) => {
+      // the Free edit chosen before Make (the website's aiGate with data-how="free"): the phone's own edit, no AI, no credits
+      if (a.free) return { went: true };
       // asked again at every Make Reel: an earlier check that failed (signed in a moment later, no network) left
       // Shubix AI off for the whole session, with no word of it
       signedIn = true; await host.account().catch(() => false);
@@ -688,7 +717,7 @@ export function createNativeEngine(io: NativeIo) {
       if (host.ES.aiDown) throw new Error("Our team is working on it. Please try again in a little while. No credits were used.");
       return { went: went && stops === g };
     },
-    newReel: () => { host.brain.newReel?.(); host.ES.regenOk = true; host.ES.chatUsed = 0; host.ES.reelId = ""; host.ES.aiReel = ""; host.ES.gateNo = ""; host.ES.director = null; return { ok: true }; },
+    newReel: () => { host.brain.newReel?.(); host.ES.story = null; host.ES.regenOk = true; host.ES.chatUsed = 0; host.ES.reelId = ""; host.ES.aiReel = ""; host.ES.gateNo = ""; host.ES.director = null; return { ok: true }; },
     keptOldReel: () => ({ ok: true }),
     // the plan shot by shot, as the website's Shubix AI report (planData): the clip and what is in it, its transition,
     // effect, speed and keyframes (it was sent with no lines, so Ask Shubix showed only the story)
@@ -710,6 +739,7 @@ export function createNativeEngine(io: NativeIo) {
     shotStyle: (a) => { const i = host.brain.segAt(host.ES.pos), e = host.ES.edit[i]; if (!e) throw new Error("There is no selected shot"); if (a.kind === "transition") e.tr = String(a.value); else if (a.kind === "effect") e.efx = String(a.value); return { ok: true, state: state() }; },
     look: () => host.lookGrade(),
     refWords: (a) => { host.ES.refWords = !!a.on; return { ok: true }; },
+    refNow: () => refSummary(),
     smoothSlow: (a) => { host.ES.smoothAuto = !!a.on; if (host.ES.edit?.length && host.brain?.smoothSlowShots) host.brain.smoothSlowShots(); return { ok: true }; },
     exportOptions: async (a) => {
       const base = host.exportOptions(a) as Args, u = await myReelsRoom();
@@ -766,7 +796,20 @@ export function createNativeEngine(io: NativeIo) {
     ttsAdd: (a) => host.addTtsAtPlayhead(String(a.text || ""), String(a.voice || "")),
     ttsClear: () => ({ ok: host.brain.clearTts() }),
     captions: (a) => host.setCaptions(!!a.enabled, a.language === undefined ? undefined : String(a.language), a.translation === undefined ? undefined : String(a.translation)),
-    captionStyle: (a) => { host.ES.textStyle = String(a.style || "pop"); return { style: host.ES.textStyle }; },
+    // the creator's own style: one style for every line (Shubix AI's design off, as the website's style buttons)
+    captionStyle: (a) => { host.ES.textStyle = String(a.style || "pop"); host.ES.capAi = false; return { style: host.ES.textStyle }; },
+    /** Story Maker: the narration is the Reel's sound (loaded as its song), the pictures its clips; the scenes lay them
+     * on it (brain reel.ts storyEdit) and the story's own words are its captions, timed as they are spoken */
+    story: (a) => {
+      const ES = host.ES, scenes = (a.scenes as { a: number; b: number; text: string }[]) ?? [];
+      ES.story = { scenes, dur: Number(a.dur) || 0, per: Number(a.per) || 0, cards: false };
+      ES.capsOn = a.captions !== false;
+      if (ES.capsOn) { ES.capAll = { from: 0, words: (a.words as unknown[]) ?? [] }; host.brain.shiftCaptions(); }
+      host.makeReel();
+      return { work: work(), state: state() };
+    },
+    /** the caption lines as the phone's renderer draws them (settings.caps of the Reel) */
+    caps: () => host.brain.capsOut(),
     template: (a) => { host.ES.pos = Math.max(0, Number(a.time) || 0); return { ok: host.addTemplate(String(a.key), undefined, host.ES.pos, undefined, false) > 0, state: state() }; },
     shotReverse: async () => ({ ok: await host.brain.shotReverse(), state: state() }),
     shotExtract: async () => { const e = host.ES.edit[host.brain.segAt(host.ES.pos)], s = e && host.ES.sources[e.src]; if (!s) return { ok: false }; await song({ path: s.path, name: s.name }); return { ok: true }; },
@@ -809,10 +852,22 @@ export function createNativeEngine(io: NativeIo) {
       const lang = a.lang === undefined ? undefined : String(a.lang);
       if ((a.captions !== false || a.words) && !ES.capsOn) await host.setCaptions(true, lang, undefined).catch(() => { ES.capsOn = false; });
       if (a.captions === false && ES.capsOn) await host.setCaptions(false, undefined, undefined);
+      // Shubix AI designs the captions line by line (the website's planCaptionsSoon), with the creator's script; on a plan
+      // without it, or when it fails, the captions keep one style and the Reel is still made
+      ES.capAi = a.aiCaps !== false;
+      if (ES.capAi && ES.capsOn && Array.isArray(ES.capLines) && (ES.capLines as unknown[]).length) {
+        io.task?.("start", "caps", "Shubix AI writing your captions", "Each line its place, colour and key words", "ai");
+        const why = await host.brain.planCaptions(typeof a.script === "string" ? a.script : "").catch(() => "failed");
+        if (!why) io.task?.("done", "caps", "Captions designed by Shubix AI");
+        else io.task?.("fail", "caps", why === "plan" ? "Shubix AI captions are part of the Editor and Pro plans, or use credits" : "Not this time: the captions keep one style");
+      }
       // an AI dub chosen before the Reel was made: a failed dub keeps the person's own voice, the Reel is still made
       if (a.dub) await dubTalk(String(a.dub)).catch((e) => io.task?.("fail", "dub", safeMessage(e instanceof Error ? e.message : "", "The dub could not be made")));
       const t = ES.talk as { parts: unknown[]; retakes: number; mute: number } | null;
-      return { duration: ES.buf?.duration ?? 0, shots: ES.edit.length, parts: t?.parts.length ?? 0, retakes: t?.retakes ?? 0, mute: t?.mute ?? 0, captions: !!ES.capsOn };
+      const st = ES.talkStat as { total: number; talk: number; cut: number; retakes: number; kept: [number, number][] } | undefined;
+      const lines = Array.isArray(ES.capLines) && ES.capsOn ? (ES.capLines as unknown[]).length : 0;
+      return { duration: ES.buf?.duration ?? 0, shots: ES.edit.length, parts: t?.parts.length ?? 0, retakes: t?.retakes ?? 0, mute: t?.mute ?? 0, captions: !!ES.capsOn,
+        done: st ? { ...st, lines, lang: "" } : null, caps: host.brain.capsOut() };
     },
     /** a Talking Reel's sound (the voice and the song under it) as a WAV on the phone: the Reel's own sound in the editor */
     talkMix: async (a) => {

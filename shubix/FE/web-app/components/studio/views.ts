@@ -15,12 +15,12 @@ export const PLAN_TOOLS = new Set(DEFAULT_LOCKS.groups.find((g) => g.id === "stu
 
 type Shot = { in?: number; scaleR?: number; start: number; end: number; src: number; type: string; tr: string; efx: string; uk?: { t: number }[]; ak?: { t: number }[]; acc?: { at: number; do: string }[]; sp?: { label: string } };
 type Ov = { t0: number; t1: number; all?: boolean; text: string; emoji?: boolean };
-type Trim = { i: number; to: number; left?: boolean };
+type Trim = { i: number; to: number; left?: boolean ; off?: number };
 type Studio = {
-  now: number; playing: boolean; dur: number; audio: AudioBuffer | null; beats: number[]; songName: string; title: string; hook: string; capsOn: boolean;
+  now: number; playing: boolean; dur: number; audio: AudioBuffer | null; beats: number[]; songName: string; songCuts?: number[]; songOff?: number[][]; title: string; hook: string; capsOn: boolean;
   edit: Shot[]; overlays: Ov[]; vo: unknown; kind: string; editGen: number;
-  sources: { name: string; card?: HTMLElement; strip?: { t: number; c: HTMLCanvasElement }[] }[]; shotCs: ClipApi["shotCs"]; shotSet: ClipApi["shotSet"]; shotSlip: ClipApi["shotSlip"]; shotTrim: ClipApi["shotTrim"]; shotExtract: ClipApi["shotExtract"]; shotReverse: ClipApi["shotReverse"]; shotOp: (op: "split" | "dup" | "delete" | "replace" | "freeze", arg?: number) => boolean; snap: () => unknown; unsnap: (s: unknown) => boolean; shotRipple: (i: number, to: number) => boolean; shotMove: (from: number, to: number) => boolean; shotRoll: (i: number, to: number) => boolean;
-  ovSelect: (i: number) => void; ovRefresh: () => void; ovSel: number;
+  sources: { name: string; card?: HTMLElement; strip?: { t: number; c: HTMLCanvasElement }[] }[]; shotCs: ClipApi["shotCs"]; shotSet: ClipApi["shotSet"]; shotSlip: ClipApi["shotSlip"]; shotTrim: ClipApi["shotTrim"]; shotExtract: ClipApi["shotExtract"]; shotReverse: ClipApi["shotReverse"]; shotOp: (op: "split" | "dup" | "delete" | "replace" | "freeze", arg?: number) => boolean; snap: () => unknown; unsnap: (s: unknown) => boolean; shotRipple: (i: number, to: number) => boolean; shotTrimIn: (i: number, to: number) => boolean; shotMove: (from: number, to: number) => boolean;
+  ovSelect: (i: number) => void; ovRefresh: () => void; ovSel: number; layers?: { t0: number; t1: number; m: number }[]; lmedia?: { name: string; kind: string }[]; layerSel?: number; layerSelect?: (i: number) => unknown; layerTimes?: () => void;
   kfTarget: () => { what: string; a: number; b: number } | null;
   section: { start: number; len: number; whole: number; auto: boolean };
   segAt: (t: number) => number; kfSeek: (t: number) => Promise<void>;
@@ -39,7 +39,7 @@ const fmtS = (t: number) => fmt(t).replace(/\.\d$/, "");
 const fmt2 = (t: number) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ":" + (s < 9.995 ? "0" : "") + s.toFixed(2); }; // 0:03.20
 const CLIP_COL = ["#6b5540", "#46596a", "#5a4766", "#476452", "#6e4a44", "#5f5a3c", "#3f5d63", "#6a5a2e"]; // as the engine's strip
 const TYPE: Record<string, string> = { drop: "Drop", hit: "Hit", cut: "Cut", break: "Break", talk: "Talk", jump: "Talk" };
-import { CLIP_TOOLS, clipToolsEvents, clipToolsHtml, type ClipApi } from "./clipTools";
+import { CLIP_TOOLS, type ClipApi } from "./clipTools";
 import { DEFAULT_LOCKS, needMap, PLAN_NAME, planRank, type PlanId } from "@shubix/core/lib/plan-locks";
 import { tx } from "./i18n";
 import { Glyph, GLYPH_PATHS } from "./markup";
@@ -47,16 +47,35 @@ import { Button, Chip } from "./ui";
 
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
+/** a shot's speed in words: one steady speed set in the Speed panel is a "curve" of five equal speeds, shown as "2×",
+ * not "Custom curve" (2026-12-11) */
+function spShow(e: { sp?: { label?: string }; cs?: { curve?: Record<string, number> } }) {
+  const lb = e.sp?.label ?? "", c = e.cs?.curve;
+  if (lb !== "Custom curve" || !c) return lb;
+  const v = ["a", "b", "c", "d", "e"].map((k) => +c[k] || 1);
+  return v.every((x) => Math.abs(x - v[0]) < 0.001) ? (v[0] < 1 ? v[0].toFixed(2).replace(/0$/, "") : v[0].toFixed(1).replace(/\.0$/, "")) + "×" : lb;
+}
+
 export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   const ac = new AbortController(), sig = { signal: ac.signal };
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
   const S = () => (root as unknown as { __studio?: Studio }).__studio;
   // a plan tool on a lower plan: Pricing, the Reel saved first and Back opening it where it was (the editor, not the clips)
+  // a tool not in the plan (board 35's popup): say so; See plans goes to Pricing (the Reel kept), Not now stays
+  const planAsk = (name: string, feature: string) => {
+    if (root.querySelector(".planask")) return;
+    const d = document.createElement("div"); d.className = "askbg planask";
+    d.innerHTML = `<div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="planaskh"><h3 id="planaskh">This isn't in your current plan.</h3><p class="gt"></p><div class="askrow"><button type="button" class="${Button.primary}">See plans</button><button type="button" class="${Button.secondary}">Not now</button></div></div>`;
+    d.querySelector(".gt")!.textContent = name.replace(/\s*PRO$/i, "") + " is in a bigger plan. Everything else in the editor still works.";
+    const [go, no] = d.querySelectorAll("button"), done = () => d.remove();
+    go.onclick = () => { done(); toPricing(feature); }; no.onclick = done; d.onclick = (e) => { if (e.target === d) done(); };
+    root.appendChild(d); go.focus();
+  };
   const toPricing = (feature: string) => { const st = S(); if (st && st.toPricing) void st.toPricing("?feature=" + encodeURIComponent(feature)); else location.assign("/pricing?feature=" + encodeURIComponent(feature)); };
   const kf = $<HTMLDetailsElement>("kfbox");
   const view: StudioView = savedView();
   let tool = "";
-  let shotKey = "", lanesKey = "", shotTab = 0, ctOpen = "", ctKey = "", revealKey = "", shownTool = "";
+  let shotKey = "", lanesKey = "", shotTab = 0, revealKey = "", shownTool = "";
   const q = new URLSearchParams(location.search).get("tool");
   // The made Reel opens as a review: the preview big, Change Reel, Export and Edit. Edit opens the timeline and the tools
   // (✓ Done editing goes back). A saved Reel opened again (?p=) or a tool asked for (?tool=) opens in the editor.
@@ -79,7 +98,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   const asFree = () => root.classList.contains("admin") && root.classList.contains("asfree");
   const needDefault = needMap(DEFAULT_LOCKS);   // a lock the server does not list yet (a newer one): its default plan
   const needOf = (k: string) => (need["studio:" + k] || needDefault["studio:" + k] || "free") as PlanId;
-  const locked = (k: string) => PLAN_TOOLS.has(k) && (asFree() ? planRank(needOf(k)) > 0 : !open && !root.classList.contains("planadmin") && planRank(needOf(k)) > planRank(plan));
+  // the editor is open and free (the owner, 2026-12-10): no tool and no Edit is locked by the plan any more
+  const locked = (k: string) => false && PLAN_TOOLS.has(k) && (asFree() ? planRank(needOf(k)) > 0 : !open && !root.classList.contains("planadmin") && planRank(needOf(k)) > planRank(plan));
   // each plan's tool: locked or not, and its tag says the plan it needs
   const paintLocks = () => root.querySelectorAll<HTMLButtonElement>(".tool, #fedit").forEach((b) => {
     const k = b.id === "fedit" ? "edit" : b.dataset.tool!, lock = String(locked(k)), tag = b.querySelector(".protag b");
@@ -100,11 +120,14 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       if (st && snap) st.unsnap(snap);
     };
   };
+  const deskEd = () => wide() && root.classList.contains("edx");
   const toolTurn = () => {
     if (tool === openTool) return;
+    // a computer: another tool picked in the rail keeps what was done (only the panel's ✕ puts it back)
+    if (tool && openTool && deskEd()) toolKeep = true;
     const back = toolKeep ? null : toolBack; toolKeep = false; toolBack = null; openTool = tool;
     back?.();
-    if (tool && !wide() && made()) toolBack = toolBackOf(tool);
+    if (tool && made() && (!wide() || root.classList.contains("edx"))) toolBack = toolBackOf(tool);   // the new editor: on a computer too (its ✕ / ✓)
   };
   const apply = () => {
     root.classList.remove("v-simple", "v-editor", "v-pro", "v-one", "v-all");
@@ -170,6 +193,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
         return;
       }
       if (sheet.classList.contains("docked")) closeShot();
+      root.dataset.sub = k === "stickers" ? "stickers" : "";
       tool = k === "stickers" ? "text" : k === "filters" ? "look" : k; apply();
       if (k === "stickers") $("ovsticker").scrollIntoView({ block: "nearest" });
       return;
@@ -188,13 +212,12 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (b) {
       const k = b.dataset.tool!;
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- plain DOM code, the pricing page is a full load
-      if (locked(k)) { toPricing(k); return; } // a Pro tool on a free plan
-      if (k === "stickers") { tool = "text"; apply(); $("ovsticker")?.click(); return; }
+      if (locked(k)) { planAsk(b.querySelector("span, b")?.textContent?.trim() || b.textContent?.trim() || "This tool", k); return; } // a tool in a bigger plan: asked first (board 35)
+      root.dataset.sub = k === "stickers" ? "stickers" : "";   // (the Text tool opened as Stickers: its heading says so)
+      if (k === "stickers") { tool = "text"; apply(); if ($("emojis")?.hidden !== false) $("ovsticker")?.click(); return; }   // (the grid opened, never toggled shut)
       if (k === "filters") { tool = "look"; apply(); return; }
-      // Shots, as on the phone: the clip under the playhead, selected (its tools are in the bar), not a panel of the same tools
-      if (k === "shots") { const st = S(); if (st && st.edit.length) { if (!editing) setEditing(true); selectClip(Math.max(0, st.segAt(st.now))); } return; }
       tool = tool === k ? "" : k; // a second tap closes it again
-      if (sel >= 0) selectClip(-1, false);
+      if (sel >= 0 && k !== "look") selectClip(-1, false);   // (Filters colours the picked shot: it stays picked; the right panel's Filters lost it, and Adjust with it)
       apply();
       return;
     }
@@ -206,6 +229,15 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   $("xmsg").addEventListener("click", () => { if ($("xmsg").classList.contains("addclips")) { tool = "media"; apply(); } }, sig);
   // computers: the tool panel's ✕ closes it (the Reel takes the whole width again)
   $("pclose").addEventListener("click", () => { tool = ""; apply(); }, sig);
+  // an edit made outside the open tool (the timeline, the settings on the right, a key: Delete, Ctrl Z, S) is not the
+  // tool's: the tool's ✕ puts back only what was done after it, never a deleted text coming back (2026-12-12)
+  // (taken just after that edit: a moment after its click, key or drag ends)
+  let reSnapT = 0;
+  const reSnap = () => { clearTimeout(reSnapT); reSnapT = window.setTimeout(() => { if (toolBack && openTool) toolBack = toolBackOf(openTool); }, 120); };
+  root.addEventListener("edx-before-edit", reSnap, sig);
+  root.addEventListener("edx-outside-edit", reSnap, sig);
+  $("lanes").addEventListener("pointerup", reSnap, sig);
+  document.addEventListener("keyup", (e) => { const t = e.target as HTMLElement; if (!t?.closest?.("input,textarea,select,[contenteditable]")) reSnap(); }, sig);
   $("pdone")?.addEventListener("click", () => { toolKeep = true; tool = ""; apply(); }, sig); // the popup's Done: what was tried stays
   // play over the preview, previous / next shot
   $("playov").addEventListener("click", () => $("play").click(), sig);
@@ -312,7 +344,10 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   const rowOf = (i: number) => root.querySelectorAll<HTMLTableRowElement>("#edl tr")[i];
   const shotUI = () => {
     const st = S(); if (!st || !made() || !st.edit.length) return;
-    const i = st.segAt(st.now), e = st.edit[i], row = rowOf(i); if (!e || !row) return;
+    // the picked shot (a click on the timeline does not move the playhead), else the one at the playhead: the right panel
+    // named the shot under the playhead while another was picked, 2026-12-11
+    let i = st.segAt(st.now); try { if (sel >= 0 && sel < st.edit.length) i = sel; } catch { /* (before the timeline is set up) */ }
+    const e = st.edit[i], row = rowOf(i); if (!e || !row) return;
     const durStr = (e.end - e.start).toFixed(1) + " s";
     setText($("inspect-shot-title"), "Shot " + String(i + 1).padStart(2, "0"));
     setText($("inspect-shot-dur"), durStr);
@@ -322,12 +357,12 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     setText($("psaved-status"), "All changes saved");
     const sels = [3, 4, 5].map((c) => row.children[c]?.querySelector("select") as HTMLSelectElement | null);
     const key = view + "|" + shotTab + "|" + i + "|" + st.editGen + "|" + sels.map((s) => s && s.value).join() + "|" + (e.uk ? e.uk.length : 0) + "|" + root.querySelectorAll("#edl tr").length;
-    if (key === shotKey) return; shotKey = key; markTabs();
+    if (key === shotKey) return; shotKey = key;
     const names = ["Transition", "Effect", "Speed"];
     // as in the design: "Shot 1 · Transition" with its choices as chips (Effect and Speed one tap away)
     const head = `<div class="shh"><span class="shtabs"><b>Shot ${i + 1} ·</b>${names.map((n, k) => `<button type="button" class="shtab" data-tab="${k}" aria-pressed="${k === shotTab}">${n}</button>`).join("")}</span><span>${(e.end - e.start).toFixed(2)} s · ${esc(TYPE[e.type] || e.type)}</span></div>`;
     const s0 = sels[shotTab];
-    const chips = !s0 ? "" : shotTab < 2 ? `<div class="shtilebox">${tilesHtml(shotTab, sels, thumbOf(e.src))}</div>` : `<div class="chips">${[...s0.options].map((o) => `<button type="button" class="${Chip}" data-c="${shotTab}" data-v="${esc(o.value)}" aria-pressed="${o.value === s0.value}">${esc(o.text)}</button>`).join("")}</div>`;
+    const chips = !s0 ? "" : shotTab < 2 ? "" : `<div class="chips">${[...s0.options].map((o) => `<button type="button" class="${Chip}" data-c="${shotTab}" data-v="${esc(o.value)}" aria-pressed="${o.value === s0.value}">${esc(o.text)}</button>`).join("")}</div>`;
     const selects = sels.map((s, k) => !s ? "" : `<label class="isel"><span>${names[k]}</span><select data-c="${k}">${[...s.options].map((o) => `<option value="${esc(o.value)}"${o.value === s.value ? " selected" : ""}>${esc(o.text)}</option>`).join("")}</select></label>`).join("");
     const other = `<button type="button" class="${Button.ghost}" data-other="1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg><span>Use a different moment</span></button>`;
     // split, duplicate, delete, replace (the music's timing stays; see the engine's shotOp)
@@ -336,13 +371,11 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       + `<button type="button" class="${Button.ghost}" data-op="dup" title="Play this moment twice">Duplicate</button>`
       + `<button type="button" class="${Button.ghost}" data-op="freeze" title="Freeze the picture at the playhead, then play on">Freeze</button>`
       + `<button type="button" class="${Button.ghost}" data-op="delete" title="Delete this shot; the shot before takes its time"${st.edit.length < 2 ? " disabled" : ""}>Delete</button>`
-      + `</div><div class="cliptools"></div>`;
+      + `</div>`;
     $("shotcard").innerHTML = head + chips + other + tools;
     $("inspector").innerHTML = `<div class="ihead">Shot ${i + 1} · Inspector</div>` + selects + other + tools;
-    if (!$("shotsheet").hidden) $("ssbody").innerHTML = sheetHtml(i, sels); // the shot sheet (the design's frame 3)
-    clipUI(true);
     const rk = i + "|" + shotTab + "|" + $("shotsheet").hidden; // another shot or tab: its chosen tile in view
-    if (rk !== revealKey) { revealKey = rk; requestAnimationFrame(() => { reveal($("ssbody")); reveal($("shotcard")); }); }
+    if (rk !== revealKey) { revealKey = rk; requestAnimationFrame(() => reveal($("shotcard"))); }
   };
   // the shot sheet, as the design: the shot's picture, "Shot 1 · 2.40 s", ‹ ›; Transition (29) · Effect (25) · Speed as
   // picture tiles (the shot's own lit); Speed; the actions with their signs; the clip tools, sideways
@@ -358,49 +391,12 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     other: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
   };
   const sign = (k: string) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SIGN[k]}</svg>`;
-  // the speed slider's scale: 0.2× at 0, 4× at 100, the same step for each doubling (1× near the middle)
-  const SPD_LO = 0.2, SPD_HI = 4;
-  const spdPos = (v: number) => (Math.log(Math.min(SPD_HI, Math.max(SPD_LO, v)) / SPD_LO) / Math.log(SPD_HI / SPD_LO)) * 100;
-  const spdOf = (p: number) => { const v = SPD_LO * Math.pow(SPD_HI / SPD_LO, p / 100); return Math.abs(v - 1) < 0.04 ? 1 : Math.round(v * 20) / 20; };
-  const spdTxt = (v: number) => (v < 1 ? v.toFixed(2).replace(/0$/, "") : v.toFixed(1).replace(/\.0$/, "")) + "×";
-  // Transition / Effect choices as square picture tiles (the shot sheet and the Shots tool), on the shot's own picture
-  const tilesHtml = (k: number, sels: (HTMLSelectElement | null)[], th: string | null | undefined) => { const sl = sels[k]; if (!sl) return "";
-      return `<div class="sstiles">${[...sl.options].map((o) => `<button type="button" class="${Chip} sstile" data-c="${k}" data-v="${esc(o.value)}" aria-pressed="${o.value === sl.value}"><span class="sstimg${o.value === "hard" || o.value === "none" ? " none" : ""}"${th ? ` style="background-image:url(${th})"` : ""}></span><span class="sstt">${esc(o.text)}</span></button>`).join("")}</div>`; };
-  const sheetHtml = (i: number, sels: (HTMLSelectElement | null)[]) => {
-    const st = S()!, e = st.edit[i], th = thumbOf(e.src), names = ["Transition", "Effect", "Speed"];
-    const tiles = (k: number) => tilesHtml(k, sels, th);
-    // Speed: the ready ones as chips, and any speed on a slider (as the pro editors: 0.2× … 4×, 1× near the middle)
-    const cv = st.shotCs()?.curve, flat = cv && ["a", "b", "c", "d", "e"].every((k) => cv[k as "a"] === cv.a) ? cv.a : null;
-    const num = flat ?? (+((e.sp?.label || "").match(/([\d.]+)×/)?.[1] || "") || 1);
-    const speed = !sels[2] ? "" : `<div class="sslab">Speed</div><div class="chips sschips">${[...sels[2]!.options].map((o) => `<button type="button" class="${Chip}" data-c="2" data-v="${esc(o.value)}" aria-pressed="${o.value === sels[2]!.value}">${esc(o.text)}</button>`).join("")}</div>`
-      + `<div class="ssspd"><div class="ssspdh"><span>Custom speed</span><output id="ssspdv">${spdTxt(num)}</output></div><input type="range" id="ssspd" min="0" max="100" step="0.5" value="${spdPos(num).toFixed(1)}" aria-label="Speed">`
-      + `<div class="ssspdt" aria-hidden="true">${[0.2, 0.5, 1, 2, 4].map((v) => `<span style="left:${spdPos(v).toFixed(1)}%">${v}×</span>`).join("")}</div></div>`;
-    const act = (op: string, n: string, extra = "") => `<button type="button" class="ssact" data-op="${op}"${extra}>${sign(op)}<span>${n}</span></button>`;
-    const actions = st.kind === "talk" ? "" : `<div class="sslab">Actions</div><div class="ssacts">${act("split", "Split")}${act("dup", "Duplicate")}${act("freeze", "Freeze")}${act("delete", "Delete", st.edit.length < 2 ? " disabled" : "")}`
-      + `<button type="button" class="ssact" data-other="1">${sign("other")}<span>Other moment</span></button>`
- + `</div>`;
-    const pick = true; // as on the phone: only what was tapped (Transition, Effect or Speed), not every tool at once
-    const shot = "Shot " + String(i + 1).padStart(2, "0"); setText($("ssfoot"), "Preview selection · " + shot);
-    return `<div class="ssh sheetHeader"><span class="sheetHeading"><span class="sheetIcon">${Glyph(names[Math.min(shotTab, 2)], 18)}</span><span><small>${shot.toUpperCase()} · ${(e.end - e.start).toFixed(2)} S</small><b>${names[Math.min(shotTab, 2)]}</b></span></span><span class="ssnav"><button type="button" data-snav="-1" aria-label="The shot before"${i ? "" : " disabled"}>‹</button><button type="button" data-snav="1" aria-label="The next shot"${i < st.edit.length - 1 ? "" : " disabled"}>›</button></span></div>`
-      + `<p class="sheetDescription">Choose an option for your Reel. Your selection is ready to preview.</p>`
-      + (shotTab < 2 ? tiles(shotTab) : shotTab === 2 ? speed : "") + (pick ? "" : (shotTab < 2 ? speed : "") + actions
-      + (st.kind === "talk" ? "" : `<div class="sslab">Clip Tools <small>(scroll)</small></div><div class="cliptools"></div>`));
-  };
-  // the clip tools (rotate, fit, adjust, mosaic…): drawn again when the shot's settings change, never during a slider drag
-  const clipUI = (force = false) => {
-    const st = S(), boxes = root.querySelectorAll<HTMLElement>("#shotcard .cliptools, #inspector .cliptools, #ssbody .cliptools"); if (!st || !boxes.length) return;
-    if (!force && root.querySelector(".cliptools input[type=range]:focus")) return;
-    const c = st.shotCs(); if (!c) return;
-    const key = JSON.stringify(c) + ctOpen; if (!force && key === ctKey) return; ctKey = key;
-    boxes.forEach((b) => { b.innerHTML = clipToolsHtml(c, ctOpen); });
-  };
   const forward = (c: number, v: string) => { const st = S(); if (!st) return; const s = rowOf(st.segAt(st.now))?.children[c + 3]?.querySelector("select") as HTMLSelectElement | null; if (s && s.value !== v) { s.value = v; s.dispatchEvent(new Event("change")); } };
   const other = () => { const st = S(); if (!st) return; rowOf(st.segAt(st.now))?.children[2]?.querySelector<HTMLButtonElement>("button")?.click(); };
-  for (const id of ["shotcard", "inspector", "ssbody"]) {
+  for (const id of ["shotcard", "inspector"]) {
     $(id).addEventListener("click", (e) => { const t = e.target as HTMLElement; const c = t.closest<HTMLButtonElement>(".chip"), tb = t.closest<HTMLButtonElement>(".shtab");
       if (c && c.dataset.c) forward(+c.dataset.c, c.dataset.v!); else if (tb) { shotTab = +tb.dataset.tab!; shotKey = ""; } else if (t.closest("[data-other]")) other();
       else { const op = t.closest<HTMLButtonElement>("[data-op]"); if (op) { S()?.shotOp(op.dataset.op as "split" | "dup" | "delete" | "freeze"); shotKey = ""; } } }, sig);
-    clipToolsEvents($(id), () => S(), () => ctOpen, (k) => { ctOpen = k; }, () => clipUI(true), sig);
     $(id).addEventListener("change", (e) => { const s = e.target as HTMLSelectElement; if (s.dataset.c) forward(+s.dataset.c, s.value);
       else if (s.dataset.rep && s.value !== "") { S()?.shotOp("replace", +s.value); shotKey = ""; } }, sig);
   }
@@ -414,7 +410,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   const ZMAX = 40, RUL = 18, EDGE = 12; // the most zoom, the time ruler's height, how near an edge counts (css px)
   let zoom = 1, t0 = 0; // the view: the song from t0, a 1/zoom part of it
   let trim: Trim | null = null; // a shot's end (or, on a phone, its start) being dragged
-  const labW = () => (lanes.clientWidth > 700 ? 132 : 58); // the tracks' heads: icon, name, a round + (a phone: the icon and the +, the timeline gets the room)
+  const labW = () => 58; // the tracks' heads, phone and computer (boards Desk-9 / Phone-6): the icon in its box and a gold +, the timeline gets the room
   // the song's loudness, measured once per song part: the louder of its samples every 5 ms (the waveform under the beats)
   const PEAK_DT = 0.005;
   let peaksOf: AudioBuffer | null = null, peaks = new Float32Array(0);
@@ -431,7 +427,11 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // phones, as VN: the playhead stands in the middle of the tracks and the Reel slides under it (a swipe scrubs); at the
   // start the Reel sits right beside the tracks' icons, with no empty stretch, and the playhead walks to the middle
   const vn = () => !wide();
-  const centre = () => { if (!vn()) return; const st = S(); if (st) t0 = Math.max(0, st.now - span() / 2); };
+  // the chosen shot's two handles (VN): phones, and computers in the new editor (a computer had only the cuts, so a shot's
+  // start could not be trimmed, 2026-12-11)
+  const handles = () => vn() || root.classList.contains("edx");
+  let lineDrag = false;   // a phone: the line held by a finger leaves the middle and follows it; let go, it is back in the middle
+  const centre = () => { if (!vn() || lineDrag) return; const st = S(); if (st) t0 = Math.max(0, st.now - span() / 2); };
   const fix = () => {
     const D = S()?.dur || 1; zoom = Math.max(vn() ? 0.6 : 1, Math.min(ZMAX, zoom)); if (vn()) centre(); else t0 = Math.max(0, Math.min(D - D / zoom, t0)); lanesKey = "";
     setText($("tlz"), Math.round((zoom / (vn() ? Math.max(1, D / 6) : 1)) * 100) + "%"); // 100% = the view it opens with (a phone: 6 s)
@@ -449,7 +449,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   // the tracks from the top (css px): the ruler, Effects, Video, Text, Voice, Music
   const FXH = 28, GAP = 6, VTOP = RUL + FXH + GAP;
   // the tracks' heights (css px): video, text, voice, music; phones get tall ones, easy to hit with a finger (as VN)
-  const ROWS = () => (lanes.clientWidth > 700 ? [46, 32, 32, 42] : [56, 30, 30, 48]);
+  const ROWS = () => (lanes.clientWidth > 700 ? [46, 32, 32, 42, 30] : [48, 28, 28, 40, 28]); // video, text, voice, music, photo (phones: low, as VN, so every track fits under the picture)
   const vidH = () => ROWS()[0];
   // phones: a tap selects a clip (its toolbar opens under the timeline); a second tap on it opens its picker
   let phoneZoomed = false, sel = -1, move: { from: number; x: number } | null = null, press: { k: number; x: number; y: number; tm: ReturnType<typeof setTimeout> } | null = null;
@@ -475,11 +475,14 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (yy >= VTOP && yy < VTOP + vidH()) {
       const near = st.edit.findIndex((s, j) => j > 0 && Math.abs(xOf(s.start) - x) < 10);
       if (near > 0 && st.edit[near].tr && st.edit[near].tr !== "hard") return "Transition: " + nameOf("tr", st.edit[near].tr);
-      return "Shot " + (k + 1) + " · " + (e.end - e.start).toFixed(2) + " s" + (e.sp && e.sp.label !== "1×" ? " · speed " + e.sp.label : "") + (e.acc && e.acc.length ? " · " + e.acc.length + " hit" + (e.acc.length > 1 ? "s" : "") + " on the beat" : "");
+      return "Shot " + (k + 1) + " · " + (e.end - e.start).toFixed(2) + " s" + (e.sp && e.sp.label !== "1×" ? " · speed " + spShow(e) : "") + (e.acc && e.acc.length ? " · " + e.acc.length + " hit" + (e.acc.length > 1 ? "s" : "") + " on the beat" : "");
     }
     return "";
   };
   // what a tap opens: a transition (on the cut, the shot it leads into), an effect (its box) or a speed (its badge)
+  // the song on the Music track: a tap selects it (outlined as a chosen shot is; the new editor shows its settings)
+  let songSel = -1;   // the part of the song chosen (the song split at its cuts: 0 when it is whole)
+  const songParts = (st: Studio) => { const c = st.songCuts ?? [], p = [0, ...c, st.dur]; return p.slice(0, -1).map((a, k) => [a, p[k + 1]] as [number, number]); };
   const hitAt = (x: number, y: number): { k: number; tab: number } | null => {
     const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st) return null;
     if (yy >= VTOP && yy < VTOP + vidH()) {
@@ -507,24 +510,41 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (vn() && editing && !phoneZoomed) { phoneZoomed = true; zoom = Math.max(1, D / 6); fix(); }
     if (vn()) centre();
     else if (st.playing && (now < t0 || now > t0 + span())) { t0 = now - span() * 0.1; fix(); } // follow the playhead
-    const key = [lanes.clientWidth, zoom, t0, sel, st.ovSel, ovDrag ? ovDrag.i + ":" + st.overlays[ovDrag.i]?.t0 + ":" + st.overlays[ovDrag.i]?.t1 : "", (st.sources[0]?.strip?.length ?? 0), move ? move.from + ":" + Math.round(move.x) : "", (root.querySelector<HTMLInputElement>("#mvol")?.value ?? ""), st.audio ? st.audio.length : 0, st.beats.length, trim ? trim.i + ":" + trim.to : "", st.editGen, st.edit.length, (now * 20) | 0, st.overlays.map((o) => o.t0 + "/" + o.t1 + o.text).join(), !!st.vo, st.hook, st.capsOn, st.edit.reduce((a, e) => a + (e.uk ? e.uk.length : 0), 0), root.querySelectorAll("#edl tr").length].join("|");
+    const key = [lanes.clientWidth, zoom, t0, sel, st.ovSel, st.layerSel, songSel, JSON.stringify([st.songCuts, st.songOff]), (st.layers ?? []).map((L) => L.t0.toFixed(2) + "-" + L.t1.toFixed(2)).join(","), ovDrag ? ovDrag.i + ":" + st.overlays[ovDrag.i]?.t0 + ":" + st.overlays[ovDrag.i]?.t1 : "", (st.sources[0]?.strip?.length ?? 0), move ? move.from + ":" + Math.round(move.x) : "", (root.querySelector<HTMLInputElement>("#mvol")?.value ?? ""), st.audio ? st.audio.length : 0, st.beats.length, trim ? trim.i + ":" + trim.to : "", st.editGen, st.edit.length, (now * 20) | 0, st.overlays.map((o) => o.t0 + "/" + o.t1 + o.text).join(), !!st.vo, st.hook, st.capsOn, st.edit.reduce((a, e) => a + (e.uk ? e.uk.length : 0), 0), root.querySelectorAll("#edl tr").length].join("|");
     if (key === lanesKey) return; lanesKey = key;
     const dpr = window.devicePixelRatio || 1, wide = lanes.clientWidth > 700, lab = labW() * dpr;
     const rows = ROWS().map((h) => h * dpr), gap = GAP * dpr, rul = RUL * dpr;
-    const fxh = FXH * dpr, W = Math.round(lanes.clientWidth * dpr), H = Math.round(rul + fxh + gap + rows.reduce((a, b) => a + b, 0) + gap * 3);
+    const fxh = FXH * dpr, W = Math.round(lanes.clientWidth * dpr), H = Math.round(rul + fxh + gap + rows.reduce((a, b) => a + b, 0) + gap * 4);
     if (lanes.width !== W) lanes.width = W; if (lanes.height !== H) { lanes.height = H; lanes.style.height = H / dpr + "px"; }
     const g = lanes.getContext("2d")!; g.clearRect(0, 0, W, H);
-    const ink = css("--foreground", "#f6f4ff"), muted = css("--muted", "#a3a1c9"), acc = css("--accent", "#b05cff"), chip = css("--surface-2", "#1c1c3f");
+    // the new editor on a computer (.edx): the Beat Sync boards' colours (texts violet, the song green, the voice cyan,
+    // the chosen shot in gold with its handles, each shot's length on it); the old editor keeps its own
+    const ex = root.classList.contains("edx") && (matchMedia("(min-width: 1024px)").matches || root.classList.contains("editing")), exLight = document.documentElement.dataset.theme === "light";
+    const EXC = { gold: exLight ? "#8f600c" : "#ebc66e", text: "rgba(139,108,255,.42)", textLine: "rgba(139,108,255,.75)", textInk: exLight ? "#3f2f9e" : "#e6deff",
+      song: "rgba(46,230,176,.16)", songLine: "rgba(46,230,176,.45)", songBars: exLight ? "rgba(21,128,61,.55)" : "rgba(46,230,176,.55)", songInk: exLight ? "#14532d" : "#9ff3d8",
+      voice: "rgba(47,214,240,.2)", voiceLine: "rgba(47,214,240,.55)", voiceBars: "rgba(47,214,240,.75)" };
+    const ink = css("--foreground", "#f6f4ff"), muted = css("--muted", "#a3a1c9"), acc = css("--accent", "#b05cff"), chip = ex ? (exLight ? "rgba(0,0,0,.04)" : "rgba(255,255,255,.04)") : css("--surface-2", "#1c1c3f");
     const pps = (W - lab) / (D / zoom); // pixels per second
     const X = (t: number) => lab + (t - t0) * pps;
     g.font = `${11 * dpr}px system-ui, sans-serif`; g.textBaseline = "middle";
     const track = (draw: () => void) => { g.save(); g.beginPath(); g.rect(lab, 0, W - lab, H); g.clip(); draw(); g.restore(); };
+    // a chosen text, photo or the song: lit up, a gold frame, and (when it can be stretched) a gold grip at each end, as a chosen shot
+    const picked = (x0: number, x1: number, yy: number, h: number, ends: boolean) => {
+      const gold = EXC.gold, hw = 9 * dpr;
+      g.save(); g.fillStyle = "rgba(255,255,255,.16)"; rr(x0, yy + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill();
+      g.lineWidth = 2.5 * dpr; g.strokeStyle = gold; g.stroke();
+      if (ends) for (const [ex0, r] of [[x0 - hw / 2, 1], [x1 - hw / 2, -1]] as const) {
+        g.fillStyle = gold; rr(ex0, yy, hw, h, 3 * dpr); g.fill();
+        g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(ex0 + hw / 2 - dpr, yy + h * 0.3, 2 * dpr, h * 0.4); void r;
+      }
+      g.restore();
+    };
     // the ruler: a tick every 0.25 s to 1 min, as many as fit
     const step = [0.25, 0.5, 1, 2, 5, 10, 30, 60].find((s) => s * pps >= 56 * dpr) ?? 60;
     // the ruler, as the design: "TRACKS" over the heads, then 00:05 marks over a hairline
     const mmss = (t: number) => String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(Math.floor(t % 60)).padStart(2, "0");
     const line = css("--border", "rgba(0,0,0,.12)");
-    g.font = `800 ${8.5 * dpr}px system-ui, sans-serif`; g.fillStyle = muted; g.fillText("T R A C K S", 8 * dpr, rul / 2);
+    if (lab >= 90 * dpr) { g.font = `800 ${8.5 * dpr}px system-ui, sans-serif`; g.fillStyle = muted; g.fillText("T R A C K S", 8 * dpr, rul / 2); }
     g.fillStyle = line; g.fillRect(lab, rul - dpr, W - lab, dpr);
     g.font = `600 ${9.5 * dpr}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     track(() => { g.fillStyle = muted; for (let t = Math.max(0, Math.floor(t0 / step) * step); t <= Math.min(D, t0 + D / zoom + step); t += step) { if (X(t) < lab) continue; g.fillRect(X(t), rul - 6 * dpr, dpr, 6 * dpr); g.fillText(step < 1 ? fmt(t) : mmss(t), X(t) + 3 * dpr, rul / 2 - dpr); } });
@@ -536,7 +556,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       g.save(); g.translate(x, cy - (s * dpr) / 2); g.scale((s * dpr) / 24, (s * dpr) / 24);
       g.strokeStyle = col; g.lineWidth = 1.8; g.lineCap = "round"; g.lineJoin = "round"; g.stroke(new Path2D(d)); g.restore();
     };
-    const SIGN_OF: Record<string, string> = { Effects: "Effect", Video: "Shots", Text: "Text", Voice: "Voice", Music: "Music" };
+    const SIGN_OF: Record<string, string> = { Effects: "Effect", Video: "Shots", Photo: "Media", Text: "Text", Voice: "Voice", Music: "Music" };
     // a track's head: its sign and name, and a round + on a computer (a tap there adds to that track: see laneTap)
     const label = (s: string, h: number, _sign = "") => {
       const my = y + h / 2;
@@ -551,12 +571,14 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
         g.beginPath(); g.arc(cx, my, r, 0, 7); g.fillStyle = css("--surface", "#fff"); g.fill(); g.lineWidth = dpr; g.strokeStyle = line; g.stroke();
         g.fillStyle = muted; g.fillRect(cx - 4 * dpr, my - 0.6 * dpr, 8 * dpr, 1.2 * dpr); g.fillRect(cx - 0.6 * dpr, my - 4 * dpr, 1.2 * dpr, 8 * dpr);
       } else {
-        // a phone's narrow heads: the track's icon and its round + (Music: its speaker, red when the song is off)
-        glyph(SIGN_OF[s] ?? "Shots", 4 * dpr, my, 14, acc);
-        const cx = lab - 14 * dpr;
-        if (s === "Music") { const off = muted0(); glyph("Volume", cx - 7 * dpr, my, 13, off ? "#d9534f" : muted); if (off) { g.fillStyle = "#d9534f"; g.fillRect(cx - 7 * dpr, my - 0.5 * dpr, 14 * dpr, 1.5 * dpr); } }
-        else if (s !== "Effects") { g.beginPath(); g.arc(cx, my, 8 * dpr, 0, 7); g.fillStyle = css("--surface", "#fff"); g.fill(); g.lineWidth = dpr; g.strokeStyle = line; g.stroke();
-          g.fillStyle = muted; g.fillRect(cx - 4 * dpr, my - 0.6 * dpr, 8 * dpr, 1.2 * dpr); g.fillRect(cx - 0.6 * dpr, my - 4 * dpr, 1.2 * dpr, 8 * dpr); }
+        // the narrow heads (boards Desk-9 / Phone-6): the track's icon in a small box and a gold + (a phone's Music: its
+        // speaker, red when the song is off)
+        const bs = 26 * dpr; g.fillStyle = chip; rr(5 * dpr, my - bs / 2, bs, bs, 8 * dpr); g.fill();
+        glyph(SIGN_OF[s] ?? "Shots", 11 * dpr, my, 14, acc);
+        const cx = lab - 13 * dpr;
+        if (s === "Music" && !wide) { const off = muted0(); glyph("Volume", cx - 7 * dpr, my, 13, off ? "#d9534f" : muted); if (off) { g.fillStyle = "#d9534f"; g.fillRect(cx - 7 * dpr, my - 0.5 * dpr, 14 * dpr, 1.5 * dpr); } }
+        else if (s !== "Effects") { g.beginPath(); g.arc(cx, my, 7 * dpr, 0, 7); g.fillStyle = acc; g.fill();
+          g.fillStyle = css("--on-accent", "#1a1405"); g.fillRect(cx - 3.5 * dpr, my - 0.7 * dpr, 7 * dpr, 1.4 * dpr); g.fillRect(cx - 0.7 * dpr, my - 3.5 * dpr, 1.4 * dpr, 7 * dpr); }
       }
       g.font = `${11 * dpr}px system-ui, sans-serif`;
     };
@@ -565,7 +587,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     // where each shot is drawn: while an end is dragged that shot stretches and the shots after it move with it; while a
     // start is dragged (a phone) the cut moves: the shot before ends there, this one starts there
     const at = (k: number) => { const e = st.edit[k];
-      if (trim && trim.left) return [k === trim.i ? trim.to : e.start, k === trim.i - 1 ? trim.to : e.end];
+      if (trim && trim.left) return [k === trim.i ? trim.to : e.start, e.end];   // (the left edge trims this shot: shotTrimIn)
       const sh = trim && k > trim.i ? dt : 0; return [e.start + sh, trim && k === trim.i ? trim.to : e.end + sh]; };
     // a small box with a word in it (an effect, a speed), as the pro editors show them on their tracks
     const tag = (x: number, yy: number, maxW: number, h: number, text: string, bg: string, fg = "#fff") => {
@@ -613,28 +635,36 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
         g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(x0, y, x1 - x0, h);
         g.restore();
       }
-      if (k === cur || (trim && k === trim.i)) { g.lineWidth = 2 * dpr; g.strokeStyle = acc; g.stroke(); }
+      if (ex && k === sel && !vn()) { g.lineWidth = 2.5 * dpr; g.strokeStyle = EXC.gold; rr(x0, y, x1 - x0, h, 5 * dpr); g.stroke();
+        const hw = 8 * dpr; g.fillStyle = EXC.gold; rr(x0 - hw + 2 * dpr, y, hw, h, 4 * dpr); g.fill(); rr(x1 - 2 * dpr, y, hw, h, 4 * dpr); g.fill();
+        g.fillStyle = "rgba(10,9,16,.6)"; g.fillRect(x0 - hw / 2 - dpr, y + h * 0.32, 1.5 * dpr, h * 0.36); g.fillRect(x1 + hw / 2 - 2 * dpr, y + h * 0.32, 1.5 * dpr, h * 0.36); }
+      else if (k === cur || (trim && k === trim.i)) { g.lineWidth = 2 * dpr; g.strokeStyle = ex ? "rgba(255,255,255,.55)" : acc; g.stroke(); }
       // as the design: where the shot starts in a small dark chip at the top left, a play mark at the bottom right
       const vis = x1 - Math.max(x0, lab);
       if (vis > 24 * dpr) { g.save(); rr(x0, y, x1 - x0, h, 5 * dpr); g.clip();
-        const lx = Math.max(x0, lab) + 4 * dpr, txt = vis > 44 * dpr ? mmss(a) : String(k + 1);
+        const lx = Math.max(x0, lab) + 4 * dpr, txt = ex ? ((e as { lock?: boolean }).lock ? "🔒 " : "") + (b - a).toFixed(1) + "s" : vis > 44 * dpr ? mmss(a) : String(k + 1);
         g.font = `700 ${8.5 * dpr}px ui-monospace, SFMono-Regular, Menlo, monospace`; const tw = g.measureText(txt).width + 8 * dpr;
-        g.fillStyle = "rgba(0,0,0,.42)"; rr(lx, y + 4 * dpr, tw, 13 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#fff"; g.fillText(txt, lx + 4 * dpr, y + 10.5 * dpr);
-        if (vis > 56 * dpr && x1 - 14 * dpr > lab) { const px = x1 - 12 * dpr, py = y + h - 11 * dpr; g.beginPath(); g.moveTo(px, py - 4 * dpr); g.lineTo(px + 6 * dpr, py); g.lineTo(px, py + 4 * dpr); g.closePath(); g.fillStyle = "rgba(255,255,255,.9)"; g.fill(); }
+        if (ex) { g.font = `800 ${9 * dpr}px Manrope, system-ui, sans-serif`; g.fillStyle = "#fff"; g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 4 * dpr; g.fillText(txt, lx, y + h - 8 * dpr); g.shadowBlur = 0; }
+        else { g.fillStyle = "rgba(0,0,0,.42)"; rr(lx, y + 4 * dpr, tw, 13 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#fff"; g.fillText(txt, lx + 4 * dpr, y + 10.5 * dpr); }
+        if (!ex && vis > 56 * dpr && x1 - 14 * dpr > lab) { const px = x1 - 12 * dpr, py = y + h - 11 * dpr; g.beginPath(); g.moveTo(px, py - 4 * dpr); g.lineTo(px + 6 * dpr, py); g.lineTo(px, py + 4 * dpr); g.closePath(); g.fillStyle = "rgba(255,255,255,.9)"; g.fill(); }
         g.font = `${11 * dpr}px system-ui, sans-serif`; g.restore(); }
       // speed: a small box at the bottom left
-      if (e.sp && e.sp.label && e.sp.label !== "1×" && x1 - Math.max(x0, lab) > 56 * dpr) tag(Math.max(x0, lab) + 4 * dpr, y + h - 16 * dpr, x1 - Math.max(x0, lab) - 8 * dpr, 13 * dpr, "⏱ " + e.sp.label, "rgba(0,0,0,.55)");
+      if (e.sp && e.sp.label && e.sp.label !== "1×" && x1 - Math.max(x0, lab) > 56 * dpr) tag(Math.max(x0, lab) + 4 * dpr, y + h - 16 * dpr, x1 - Math.max(x0, lab) - 8 * dpr, 13 * dpr, "⏱ " + spShow(e), "rgba(0,0,0,.55)");
       // keyframes: yours (light blue), Shubix's camera moves (violet), the hits on the beat (gold)
       const ky = y + h - 8 * dpr, r = 4 * dpr;
       for (const q of e.ak || []) diamond(X(a + q.t), ky, r, "#e3cfa4");
       for (const q of e.acc || []) diamond(X(a + q.at), y + 9 * dpr, r, "#f2bb1d");
       for (const q of e.uk || []) diamond(X(a + q.t), ky, r, "#6FA8FF");
       // the handle on the right edge (the last shot ends with the song)
-      if (vn() && k === sel) {
-        g.lineWidth = 3 * dpr; g.strokeStyle = "#fff"; rr(x0, y - dpr, x1 - x0, h + 2 * dpr, 5 * dpr); g.stroke();
+      if (handles() && k === sel) {
+        // the chosen shot: outlined (gold in the new editor), a handle at each end; an end off the screen keeps its handle
+        // at the screen's edge, so both can always be held (see edgeX)
+        const col = ex ? EXC.gold : "#fff";
+        g.lineWidth = 3 * dpr; g.strokeStyle = col; rr(x0, y - dpr, x1 - x0, h + 2 * dpr, 5 * dpr); g.stroke();
         const hw = 10 * dpr; lanes.dataset.selx = Math.round(x0 / dpr) + "," + Math.round(x1 / dpr);
-        if (k > 0) { g.fillStyle = "#fff"; rr(x0 - hw + 2 * dpr, y - dpr, hw, h + 2 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#555"; g.fillRect(x0 - hw / 2 - dpr, y + h * 0.35, 2 * dpr, h * 0.3); }
-        if (k < st.edit.length - 1) { g.fillStyle = "#fff"; rr(x1 - 2 * dpr, y - dpr, hw, h + 2 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#555"; g.fillRect(x1 + hw / 2 - 3 * dpr, y + h * 0.35, 2 * dpr, h * 0.3); }
+        const hx0 = Math.max(x0, lab + hw - 2 * dpr), hx1 = Math.min(x1, W - hw + 2 * dpr);
+        if (hx0 < x1) { g.fillStyle = col; rr(hx0 - hw + 2 * dpr, y - dpr, hw, h + 2 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#555"; g.fillRect(hx0 - hw / 2 - dpr, y + h * 0.35, 2 * dpr, h * 0.3); }
+        if (k < st.edit.length - 1 && hx1 > x0) { g.fillStyle = col; rr(hx1 - 2 * dpr, y - dpr, hw, h + 2 * dpr, 4 * dpr); g.fill(); g.fillStyle = "#555"; g.fillRect(hx1 + hw / 2 - 3 * dpr, y + h * 0.35, 2 * dpr, h * 0.3); }
       } else if (k < st.edit.length - 1 && (k === cur || (trim && k === trim.i))) { g.fillStyle = "#fff"; rr(x1 - 5 * dpr, y + h * 0.52, 4 * dpr, h * 0.4, 2 * dpr); g.fill(); }
     }));
     // transitions: a small box on the cut (a bow tie: one shot into the next), named on hover
@@ -651,6 +681,15 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (trim && dt > 0) track(() => { g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(X(D), y, W, rows[0]); }); // past the song's end: cut
     if (vn()) track(() => { const bx = X(D) + 10 * dpr, s = rows[0] - 12 * dpr; if (bx > W) return; g.fillStyle = "#fff"; rr(bx, y + 6 * dpr, s, s, 8 * dpr); g.fill();
       g.fillStyle = "#111"; g.fillRect(bx + s / 2 - 1.5 * dpr, y + 6 * dpr + s * 0.28, 3 * dpr, s * 0.44); g.fillRect(bx + s * 0.28, y + 6 * dpr + s / 2 - 1.5 * dpr, s * 0.44, 3 * dpr); });
+    // the new editor on a phone, as VN: "Cover" at the start of the timeline, left of the first shot (see coverAt)
+    if (vn() && ex) track(() => { const s = rows[0], bx = X(0) - 8 * dpr - s; if (bx + s < lab || bx > W) return;
+      const th = st.sources[st.edit[0]?.src ?? 0]?.card?.querySelector<HTMLCanvasElement>(".th");
+      g.save(); rr(bx, y, s, s, 6 * dpr); g.clip();
+      if (th && th.width) { const sw = Math.min(th.width, th.height); g.drawImage(th, (th.width - sw) / 2, (th.height - sw) / 2, sw, sw, bx, y, s, s); }
+      else { g.fillStyle = "#333"; g.fillRect(bx, y, s, s); }
+      g.fillStyle = "rgba(0,0,0,.5)"; g.fillRect(bx, y + s * 0.6, s, s * 0.4);
+      g.fillStyle = "#fff"; g.font = `800 ${9 * dpr}px Manrope, system-ui, sans-serif`; g.textAlign = "center"; g.fillText("Cover", bx + s / 2, y + s - 6 * dpr); g.textAlign = "left";
+      g.restore(); g.lineWidth = 1.5 * dpr; g.strokeStyle = "rgba(255,255,255,.7)"; rr(bx, y, s, s, 6 * dpr); g.stroke(); });
     if (move && st.edit[move.from]) {
       const e = st.edit[move.from], h = rows[0], to = dropAt(move.x), px = (move.x - lanes.getBoundingClientRect().left) * dpr;
       track(() => { const lx = X(st.edit[to].start) + (to > move!.from ? X(st.edit[to].end) - X(st.edit[to].start) : 0); g.fillStyle = "#fff"; g.fillRect(lx - 1.5 * dpr, y - 4 * dpr, 3 * dpr, h + 8 * dpr); });
@@ -661,30 +700,45 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       g.lineWidth = 2.5 * dpr; g.strokeStyle = acc; rr(gx, y - 6 * dpr, w, h + 12 * dpr, 7 * dpr); g.stroke();
     }
     y += rows[0] + gap;
-    const bar = (a: number, b: number, s: string, col: string, h: number) => track(() => { const x0 = X(a), x1 = X(b); g.fillStyle = col; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, h); g.clip(); g.fillStyle = "#fff"; g.fillText(s, Math.max(x0, lab) + 6 * dpr, y + h / 2); g.restore(); });
+    // Photo: the photos and videos on top (Layers), each moved or stretched here as a text is
+    // an empty track says what a tap on it adds (as VN: "Tap to add music"); the tap: see the timeline's tap (emptyAt)
+    const hint = (t: string, h: number) => { g.save(); g.fillStyle = muted; g.globalAlpha = 0.85; g.font = `600 ${11 * dpr}px Manrope, system-ui, sans-serif`; g.textBaseline = "middle"; g.fillText(t, lab + 10 * dpr, y + h / 2); g.restore(); };
+    label("Photo", rows[4], "▣");
+    if (!(st.layers ?? []).length) hint(root.classList.contains("edx") ? "Tap + to add a photo or sticker" : "Tap to add a photo or sticker", rows[4]);
+    (st.layers ?? []).forEach((L, i) => {
+      const M = st.lmedia?.[L.m], name = M ? (M.kind === "photo" ? "▣  " : "▶  ") + M.name.replace(/\.[^.]+$/, "") : "Missing file";
+      const a0 = L.t0, b0 = L.t1, h = rows[4];
+      track(() => { const x0 = X(a0), x1 = X(b0); g.fillStyle = "#c97a2e"; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill();
+        g.save(); rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.clip(); g.fillStyle = "#fff"; g.font = `700 ${10 * dpr}px Manrope, system-ui, sans-serif`; g.fillText(name, Math.max(x0, lab) + 6 * dpr, y + h / 2 + 3.5 * dpr); g.restore();
+        if (i === st.layerSel) picked(x0, x1, y, h, true); });
+    });
+    y += rows[4] + gap;
+    const bar = (a: number, b: number, s: string, col: string, h: number) => track(() => { const x0 = X(a), x1 = X(b); g.fillStyle = ex ? EXC.text : col; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); if (ex) { g.lineWidth = dpr; g.strokeStyle = EXC.textLine; g.stroke(); } g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, h); g.clip(); g.fillStyle = ex ? EXC.textInk : "#fff"; g.fillText(s, Math.max(x0, lab) + 6 * dpr, y + h / 2); g.restore(); });
     label("Text", rows[1], "T");
+    if (!st.hook && !st.overlays.length && !st.capsOn) hint(root.classList.contains("edx") ? "Tap + to add text" : "Tap to add text", rows[1]);
     if (st.hook) bar(0, Math.min(D, 2.2), "T  " + st.hook, "#9b7443", rows[1]);
     st.overlays.forEach((o, i) => { const a0 = o.all ? 0 : o.t0, b0 = o.all ? D : o.t1; bar(a0, b0, (o.emoji ? "" : "T  ") + o.text, acc, rows[1]);
-      if (i === st.ovSel) track(() => { const xa = X(a0), xb = X(b0); g.lineWidth = 2.5 * dpr; g.strokeStyle = "#fff"; rr(xa, y + dpr, xb - xa, rows[1] - 2 * dpr, 5 * dpr); g.stroke();
-        g.fillStyle = "#fff"; rr(xa - 3 * dpr, y + dpr, 7 * dpr, rows[1] - 2 * dpr, 3 * dpr); g.fill(); rr(xb - 4 * dpr, y + dpr, 7 * dpr, rows[1] - 2 * dpr, 3 * dpr); g.fill(); }); });
+      if (i === st.ovSel) track(() => picked(X(a0), X(b0), y, rows[1], !o.all)); });
     if (st.capsOn) bar(Math.min(D, 2.4), D, "CC  Captions", "#6f5a3a", rows[1]);
     y += rows[1] + gap;
     label("Voice", rows[2], "◉");
+    if (!st.vo && st.kind !== "talk") hint(root.classList.contains("edx") ? "Tap + to add a voice or sound" : "Tap to add your voice", rows[2]);
     // the voice, as the design: a light teal band of short bars, its name on it
     if (st.vo || st.kind === "talk") track(() => { const h = rows[2], x0 = X(0), x1 = X(D), mid = y + h / 2;
-      g.fillStyle = "rgba(95,148,136,.22)"; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); g.lineWidth = dpr; g.strokeStyle = "rgba(95,148,136,.45)"; g.stroke();
-      g.fillStyle = "rgba(95,148,136,.75)"; for (let px = Math.max(lab, x0) + 6 * dpr, i = 0; px < Math.min(W, x1) - 4 * dpr; px += 5 * dpr, i++) { const hh = (0.25 + Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.37)) * 0.6) * (h / 2 - 3 * dpr); g.fillRect(px, mid - hh, 2 * dpr, hh * 2); }
+      g.fillStyle = ex ? EXC.voice : "rgba(95,148,136,.22)"; rr(x0, y + dpr, x1 - x0, h - 2 * dpr, 5 * dpr); g.fill(); g.lineWidth = dpr; g.strokeStyle = ex ? EXC.voiceLine : "rgba(95,148,136,.45)"; g.stroke();
+      g.fillStyle = ex ? EXC.voiceBars : "rgba(95,148,136,.75)"; for (let px = Math.max(lab, x0) + 6 * dpr, i = 0; px < Math.min(W, x1) - 4 * dpr; px += 5 * dpr, i++) { const hh = (0.25 + Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.37)) * 0.6) * (h / 2 - 3 * dpr); g.fillRect(px, mid - hh, 2 * dpr, hh * 2); }
       g.font = `600 ${10 * dpr}px system-ui, sans-serif`; g.fillStyle = ink; g.fillText(st.kind === "talk" ? "Your voice · pauses cut" : "Voiceover", Math.max(x0, lab) + 6 * dpr, mid); g.font = `${11 * dpr}px system-ui, sans-serif`; });
     y += rows[2] + gap;
     label("Music", rows[3], "♫");
+    if (!(st.songName && st.audio)) hint(root.classList.contains("edx") ? "Tap + to add music" : "Tap to add music", rows[3]);
     if (st.songName && st.audio) {
       // the song as a waveform (louder = taller), its beats as marks, zoomed with every other track (they stay in sync)
       const h = rows[3], mid = y + h / 2, pk = songPeaks(st.audio);
       track(() => {
         // as the design: a warm band with a border, the song's loudness as thin spaced bars, the name at the top left
-        g.fillStyle = chip; rr(X(0), y + dpr, X(D) - X(0), h - 2 * dpr, 5 * dpr); g.fill();
-        g.save(); g.globalAlpha = 0.16; g.fillStyle = acc; g.fill(); g.restore(); g.lineWidth = dpr; g.strokeStyle = line; g.stroke();
-        g.save(); g.globalAlpha = 0.6; g.fillStyle = acc;
+        g.fillStyle = ex ? EXC.song : chip; rr(X(0), y + dpr, X(D) - X(0), h - 2 * dpr, 5 * dpr); g.fill();
+        if (!ex) { g.save(); g.globalAlpha = 0.16; g.fillStyle = acc; g.fill(); g.restore(); } g.lineWidth = dpr; g.strokeStyle = ex ? EXC.songLine : line; g.stroke();
+        g.save(); g.globalAlpha = ex ? 1 : 0.6; g.fillStyle = ex ? EXC.songBars : acc;
         const bw = 2 * dpr, bs = 4 * dpr, wmid = mid + 4 * dpr, wh = h / 2 - 9 * dpr;
         for (let px = Math.max(lab, X(0)) + 2 * dpr; px < Math.min(W, X(D)) - bw; px += bs) {
           const a = Math.max(0, Math.floor((t0 + (px - lab) / pps) / PEAK_DT)), b = Math.min(pk.length, Math.ceil((t0 + (px + bs - lab) / pps) / PEAK_DT));
@@ -692,20 +746,29 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
           const hh = Math.max(dpr, m * wh); g.fillRect(px, wmid - hh, bw, hh * 2);
         }
         g.restore();
-        g.fillStyle = acc;
-        for (const bt of st.beats) if (bt >= t0 && bt <= t0 + D / zoom) g.fillRect(Math.round(X(bt)), y + h - 5 * dpr, dpr, 3 * dpr);
+        g.fillStyle = ex ? EXC.gold : acc;
+        // the beats as gold dots along the song (boards Desk-9 / Phone-6); when zoomed out, never closer than 6 px
+        let lastDot = -1e9;
+        for (const bt of st.beats) if (bt >= t0 && bt <= t0 + D / zoom) { const bx = X(bt); if (bx < lab || bx - lastDot < 6 * dpr) continue; lastDot = bx; g.beginPath(); g.arc(bx, y + h - 7 * dpr, 2 * dpr, 0, 7); g.fill(); }
         g.font = `600 ${10 * dpr}px system-ui, sans-serif`;
-        const nm = "♪ " + st.songName + (muted0() ? "  ·  muted" : ""), nx = Math.max(X(0), lab) + 6 * dpr, nw = Math.min(g.measureText(nm).width + 4 * dpr, W - nx - 4 * dpr);
-        g.save(); g.beginPath(); g.rect(nx, y, nw, h); g.clip(); g.fillStyle = ink; g.fillText(nm, nx, y + 10 * dpr); g.restore();
+        const nm = "♪ " + st.songName + (muted0() ? "  ·  muted" : " · beats"), nx = Math.max(X(0), lab) + 6 * dpr, nw = Math.min(g.measureText(nm).width + 4 * dpr, W - nx - 4 * dpr);
+        g.save(); g.beginPath(); g.rect(nx, y, nw, h); g.clip(); g.fillStyle = ex ? EXC.songInk : ink; g.fillText(nm, nx, y + 10 * dpr); g.restore();
         if (muted0()) { g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(Math.max(X(0), lab), y + dpr, X(D) - Math.max(X(0), lab), h - 2 * dpr); }
         g.font = `${11 * dpr}px system-ui, sans-serif`;
       });
     } else if (st.songName) bar(0, D, "♪ " + st.songName, "#8a6a3f", rows[3]);
     else track(() => { g.fillStyle = chip; rr(lab, y + dpr, W - lab, rows[3] - 2 * dpr, 5 * dpr); g.fill(); });
+    // the song split into parts: a gap at each cut, a part taken out greyed with "Off" on it
+    if (st.songName) { const parts = songParts(st), off = st.songOff ?? [];
+      track(() => { parts.forEach(([a, b], k) => {
+        if (k > 0) { g.fillStyle = css("--background", "#111"); g.fillRect(X(a) - 1.5 * dpr, y, 3 * dpr, rows[3]); }
+        if (off.some((r) => Math.abs(r[0] - a) < 0.01)) { g.fillStyle = "rgba(0,0,0,.5)"; rr(X(a) + 2 * dpr, y + dpr, X(b) - X(a) - 4 * dpr, rows[3] - 2 * dpr, 5 * dpr); g.fill();
+          g.font = `700 ${10 * dpr}px Manrope, system-ui, sans-serif`; g.fillStyle = "#fff"; g.fillText("Off", Math.max(X(a), lab) + 8 * dpr, y + rows[3] / 2 + 4 * dpr); g.font = `${11 * dpr}px system-ui, sans-serif`; } });
+        const p = parts[songSel]; if (p) picked(X(p[0]) + (songSel ? 2 * dpr : 0), X(p[1]) - (songSel < parts.length - 1 ? 2 * dpr : 0), y, rows[3], false); }); }
     // the playhead: a line through every track and a marker on the ruler
     if (now >= t0 && now <= t0 + D / zoom) {
       // as the design: a thin line through every track with a dot on the ruler
-      const px = Math.round(X(now)); g.fillStyle = css("--accent-hover", acc); g.fillRect(px - 0.75 * dpr, rul - 6 * dpr, 1.5 * dpr, H);
+      const px = Math.round(X(now)); g.fillStyle = ex ? ink : css("--accent-hover", acc); g.fillRect(px - 0.75 * dpr, rul - 6 * dpr, 1.5 * dpr, H);
       g.beginPath(); g.arc(px, rul - 6 * dpr, 4 * dpr, 0, 7); g.fill();
     }
   };
@@ -728,50 +791,93 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   let ovDrag: { i: number; part: "body" | "l" | "r"; x0: number; a: number; b: number; moved: boolean } | null = null;
   const ovAt = (x: number, y: number) => {
     const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st) return null;
-    const [vh, th] = ROWS(), top = VTOP + vh + GAP; if (yy < top || yy > top + th || x < r.left + labW()) return null;
+    const [vh, th, , , ph] = ROWS(), top = VTOP + vh + GAP + ph + GAP; if (yy < top || yy > top + th || x < r.left + labW()) return null;
     for (let i = st.overlays.length - 1; i >= 0; i--) { const o = st.overlays[i], a = o.all ? 0 : o.t0, b = o.all ? st.dur : o.t1, xa = xOf(a), xb = xOf(b);
       if (x < xa - 10 || x > xb + 10) continue;
-      return { i, part: (i === st.ovSel && Math.abs(x - xa) < 14 ? "l" : i === st.ovSel && Math.abs(x - xb) < 14 ? "r" : "body") as "body" | "l" | "r", a, b }; }
+      const e = i === st.ovSel ? 14 : 8; return { i, part: (Math.abs(x - xa) < e ? "l" : Math.abs(x - xb) < e ? "r" : "body") as "body" | "l" | "r", a, b }; }
     return null;
   };
+  const lyAt = (x: number, y: number) => {
+    const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st?.layers?.length) return null;
+    const [vh, , , , ph] = ROWS(), top = VTOP + vh + GAP; if (yy < top || yy > top + ph || x < r.left + labW()) return null;
+    for (let i = st.layers.length - 1; i >= 0; i--) { const L = st.layers[i], xa = xOf(L.t0), xb = xOf(L.t1);
+      if (x < xa - 10 || x > xb + 10) continue;
+      const e = i === st.layerSel ? 14 : 8; return { i, part: (Math.abs(x - xa) < e ? "l" : Math.abs(x - xb) < e ? "r" : "body") as "body" | "l" | "r", a: L.t0, b: L.t1 }; }
+    return null;
+  };
+  let lyDrag: { i: number; part: "body" | "l" | "r"; x0: number; a: number; b: number; moved: boolean } | null = null;
+  const songAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st?.songName || x < r.left + labW()) return -1;
+    const [vh, th, oh, mh, ph] = ROWS(), top = VTOP + vh + GAP + ph + GAP + th + GAP + oh + GAP; if (yy < top || yy >= top + mh) return -1;
+    const t = tAt(x); return Math.max(0, songParts(st).findIndex(([a, b]) => t >= a && t < b)); };
   // the selected clip's start (phones: a handle at each end)
+  // where a handle is drawn (an end off the screen: at the screen's edge)
+  const edgeX = (t: number) => { const r = lanes.getBoundingClientRect(); return Math.max(r.left + labW() + 8, Math.min(r.right - 8, xOf(t))); };
   const leftEdgeAt = (x: number, y: number) => {
-    const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn() || sel < 1 || !st.edit[sel]) return false;
-    return yy >= VTOP - 4 && yy <= VTOP + vidH() + 4 && x <= xOf(st.edit[sel].start) + 6 && x >= xOf(st.edit[sel].start) - 18;
+    const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !handles() || sel < 0 || !st.edit[sel]) return false;
+    const hx = edgeX(st.edit[sel].start); return yy >= VTOP - 4 && yy <= VTOP + vidH() + 4 && x <= hx + 6 && x >= hx - 18;
   };
   const rightEdgeAt = (x: number, y: number) => {
-    const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn() || sel < 0 || sel >= st.edit.length - 1) return false;
-    return yy >= VTOP - 4 && yy <= VTOP + vidH() + 4 && x >= xOf(st.edit[sel].end) - 6 && x <= xOf(st.edit[sel].end) + 18;
+    const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !handles() || sel < 0 || sel >= st.edit.length - 1) return false;
+    const hx = edgeX(st.edit[sel].end); return yy >= VTOP - 4 && yy <= VTOP + vidH() + 4 && x >= hx - 6 && x <= hx + 18;
   };
+  const coverAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn() || !root.classList.contains("edx")) return false;
+    const s = vidH(), bx = xOf(0) - 8 - s; return yy >= VTOP && yy <= VTOP + s && x >= bx && x <= bx + s && x > r.left + labW(); };
   const plusAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || !vn()) return false;
     const bx = xOf(st.dur) + 10; return yy >= VTOP && yy <= VTOP + vidH() && x >= bx && x <= bx + vidH(); };
+  // the playhead: on a computer drag its line, or press and drag on the time ruler, and it follows (the picture with it)
+  let head = false, lineHeld: { x: number; id: number } | null = null;
+  const headAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(); if (!st || x < r.left + labW()) return false;
+    return y - r.top < RUL || Math.abs(x - xOf(st.now)) < (vn() ? 16 : 9); };
+  const onLine = (x: number) => { const st = S(); return !!st && Math.abs(x - xOf(st.now)) < (vn() ? 16 : 9); };   // the line itself: over any bar too
   lanes.addEventListener("pointerdown", (e) => {
     const st = S(); if (!st || !st.dur) return;
+    lineHeld = null;
+    if (vn() && e.isPrimary && e.clientY - lanes.getBoundingClientRect().top >= RUL && onLine(e.clientX)) lineHeld = { x: e.clientX, id: e.pointerId };
+    else if (e.button === 0 && e.isPrimary && headAt(e.clientX, e.clientY) && (onLine(e.clientX) || (!ovAt(e.clientX, e.clientY) && !lyAt(e.clientX, e.clientY)))) {
+      cancelAnimationFrame(glide); try { lanes.setPointerCapture(e.pointerId); } catch { /* gone */ } pts.clear(); pts.set(e.pointerId, e.clientX); head = true; if (vn()) { centre(); lineDrag = true; } scrub(tAt(e.clientX)); return; }
     cancelAnimationFrame(glide);
     if (e.isPrimary) { pts.clear(); pinch = null; } // a new gesture: nothing left over from one that never ended
     try { lanes.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
     pts.set(e.pointerId, e.clientX);
     if (pts.size === 2) { const { d, m } = spread(), r = lanes.getBoundingClientRect(); trim = null; pan = null; ovDrag = null; if (press) { clearTimeout(press.tm); press = null; } move = null; pinch = { d0: d, z0: zoom, tm: tAt(m), f: (m - r.left - labW()) / (r.width - labW()) }; return; }
-    if (leftEdgeAt(e.clientX, e.clientY)) { trim = { i: sel, to: st.edit[sel].start, left: true }; lanesKey = ""; return; }
-    if (rightEdgeAt(e.clientX, e.clientY)) { trim = { i: sel, to: st.edit[sel].end }; lanesKey = ""; return; }
+    // a direct edit on the timeline: an open popup (Speed, Volume…) closes first, its own unkept changes put back, so the
+    // edit is not undone when it closes later (a trim went when Volume was opened after the Speed that opened itself)
+    const before = () => root.dispatchEvent(new CustomEvent("edx-before-edit"));
+    if (leftEdgeAt(e.clientX, e.clientY)) { before(); trim = { i: sel, to: st.edit[sel].start, left: true, off: xOf(st.edit[sel].start) - e.clientX }; lanesKey = ""; return; }
+    if (rightEdgeAt(e.clientX, e.clientY)) { before(); trim = { i: sel, to: st.edit[sel].end, off: xOf(st.edit[sel].end) - e.clientX }; lanesKey = ""; return; }
     const k = vn() ? -1 : edgeAt(e.clientX, e.clientY);
-    if (k >= 0) { trim = { i: k, to: st.edit[k].end }; lanesKey = ""; return; }
+    if (k >= 0) { before(); trim = { i: k, to: st.edit[k].end }; lanesKey = ""; return; }
     const oh = ovAt(e.clientX, e.clientY);
     if (oh) { ovDrag = { ...oh, x0: e.clientX, moved: false }; return; }
+    const lh = lyAt(e.clientX, e.clientY);
+    if (lh) { lyDrag = { ...lh, x0: e.clientX, moved: false }; return; }
     pan = { x: e.clientX, t0, now: st.now, moved: false, vx: 0, lt: performance.now(), lx: e.clientX };
     const pk = st.kind === "talk" ? -1 : shotAt(e.clientX, e.clientY);
     if (pk >= 0 && st.edit.length > 1) { const x0 = e.clientX; press = { k: pk, x: x0, y: e.clientY, tm: setTimeout(() => { press = null; pan = null; move = { from: pk, x: x0 }; lanesKey = ""; try { navigator.vibrate?.(12); } catch { /* no vibration */ } }, 380) }; }
   }, sig);
   lanes.addEventListener("pointermove", (e) => {
-    if (!pts.has(e.pointerId)) { lanes.style.cursor = edgeAt(e.clientX, e.clientY) >= 0 ? "col-resize" : hitAt(e.clientX, e.clientY) ? "pointer" : "default"; const t = infoAt(e.clientX, e.clientY); if (lanes.title !== t) lanes.title = t; return; }
+    if (!pts.has(e.pointerId)) { const bh = ovAt(e.clientX, e.clientY) ?? lyAt(e.clientX, e.clientY); lanes.style.cursor = (onLine(e.clientX) || !bh) && headAt(e.clientX, e.clientY) ? "col-resize" : edgeAt(e.clientX, e.clientY) >= 0 || leftEdgeAt(e.clientX, e.clientY) || rightEdgeAt(e.clientX, e.clientY) || (bh && bh.part !== "body") ? "ew-resize" : bh ? "grab" : hitAt(e.clientX, e.clientY) || songAt(e.clientX, e.clientY) >= 0 ? "pointer" : "default"; const t = infoAt(e.clientX, e.clientY); if (lanes.title !== t) lanes.title = t; return; }
     pts.set(e.pointerId, e.clientX);
     const st = S(); if (!st) return;
+    if (lineHeld && lineHeld.id === e.pointerId && pts.size === 1 && Math.abs(e.clientX - lineHeld.x) > 6) {
+      // the finger took the line: it follows from here (nothing else of this touch goes on)
+      lineHeld = null; if (press) { clearTimeout(press.tm); press = null; } pan = null; move = null; ovDrag = null; trim = null; cancelAnimationFrame(glide);
+      centre(); lineDrag = true; head = true;
+    }
+    if (head) { const r = lanes.getBoundingClientRect(), by = e.clientX < r.left + labW() + 20 ? -1 : e.clientX > r.right - 20 ? 1 : 0;
+      if (by) { t0 = Math.max(0, t0 + by * span() * 0.02); fix(); } scrub(tAt(e.clientX)); return; }
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.tm); press = null; }
     if (move) { move.x = e.clientX; lanesKey = ""; const r = lanes.getBoundingClientRect(); // near an end: the tracks scroll along
       const by = e.clientX < r.left + labW() + 24 ? -1 : e.clientX > r.right - 24 ? 1 : 0;
       if (by && vn()) scrub(st.now + by * span() * 0.03); else if (by) { t0 += by * span() * 0.03; fix(); }
       return; }
     if (pinch && pts.size === 2) { const { d } = spread(); zoom = pinch.z0 * (d / pinch.d0); fix(); if (!vn()) { t0 = pinch.tm - pinch.f * span(); fix(); } return; }
+    if (lyDrag) { const L = st.layers?.[lyDrag.i]; if (!L) return; const dt = (e.clientX - lyDrag.x0) / pxs(); if (Math.abs(e.clientX - lyDrag.x0) > 4) lyDrag.moved = true; if (!lyDrag.moved) return;
+      const D = st.dur, len = lyDrag.b - lyDrag.a;
+      if (lyDrag.part === "body") { const a = Math.max(0, Math.min(D - len, lyDrag.a + dt)); L.t0 = a; L.t1 = a + len; }
+      else if (lyDrag.part === "l") L.t0 = Math.max(0, Math.min(lyDrag.b - 0.3, lyDrag.a + dt));
+      else L.t1 = Math.max(lyDrag.a + 0.3, Math.min(D, lyDrag.b + dt));
+      lanesKey = ""; drawLanes(); return; }
     if (ovDrag) { const o = st.overlays[ovDrag.i]; if (!o) return; const dt = (e.clientX - ovDrag.x0) / pxs(); if (Math.abs(e.clientX - ovDrag.x0) > 4) ovDrag.moved = true; if (!ovDrag.moved) return;
       const D = st.dur, len = ovDrag.b - ovDrag.a; o.all = false;
       if (ovDrag.part === "body") { const a = Math.max(0, Math.min(D - len, ovDrag.a + dt)); o.t0 = a; o.t1 = a + len; }
@@ -779,7 +885,8 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       else o.t1 = Math.max(ovDrag.a + 0.3, Math.min(D, ovDrag.b + dt));
       lanesKey = ""; return; }
     if (trim) { const i = trim.i;
-      trim.to = trim.left ? Math.max(st.edit[i - 1].start + 0.3, Math.min(st.edit[i].end - 0.3, tAt(e.clientX))) : Math.max(st.edit[i].start + 0.3, Math.min(st.dur - 0.3, tAt(e.clientX)));
+      const tx = tAt(e.clientX + (trim.off ?? 0));   // (a handle held at the screen's edge: the end moves as far as the finger)
+      trim.to = trim.left ? Math.max(i > 0 ? st.edit[i - 1].start + 0.3 : 0, Math.min(st.edit[i].end - 0.3, tx)) : Math.max(st.edit[i].start + 0.3, Math.min(st.dur - 0.3, tx));
       lanesKey = ""; return; }
     if (pan) { const r = lanes.getBoundingClientRect(), dx = e.clientX - pan.x; if (Math.abs(dx) > 4) pan.moved = true;
       const now = performance.now(), dtm = Math.max(1, now - pan.lt); pan.vx = 0.7 * pan.vx + 0.3 * ((e.clientX - pan.lx) / dtm); pan.lt = now; pan.lx = e.clientX;
@@ -788,18 +895,23 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   }, sig);
   const up = (e: PointerEvent) => {
     if (!pts.delete(e.pointerId)) return;
+    lineHeld = null;
+    if (head) { head = false; lineDrag = false; lanesKey = ""; return; }
     const st = S();
     if (press) { clearTimeout(press.tm); press = null; }
     if (move) { const m = move; move = null; lanesKey = ""; pan = null; trim = null;
       if (st && e.type === "pointerup") { const to = dropAt(e.clientX); if (to !== m.from && st.shotMove(m.from, to)) { shotKey = ""; if (phone()) selectClip(to); } else if (phone()) selectClip(m.from); }
       return; }
     if (pinch) { if (pts.size < 2) pinch = null; pan = null; return; }
-    if (ovDrag) { const d = ovDrag; ovDrag = null; lanesKey = "";
+    if (lyDrag) { const d = lyDrag; lyDrag = null; lanesKey = ""; songSel = -1;
+      if (st && e.type === "pointerup") { if (d.moved) st.layerTimes?.(); else { void st.layerSelect?.(d.i); if (sel >= 0) selectClip(-1, false); if (!wide() && tool !== "layers") { tool = "layers"; apply(); } } }
+      return; }
+    if (ovDrag) { const d = ovDrag; ovDrag = null; lanesKey = ""; songSel = -1;
       if (st && e.type === "pointerup") { if (d.moved) st.ovRefresh(); else { st.ovSelect(d.i); if (sel >= 0) selectClip(-1, false); if (!wide() && tool !== "text") { tool = "text"; apply(); } } }
       return; }
     if (trim && st && e.type === "pointerup") {
       const t = trim; trim = null;
-      if (t.left && Math.abs(t.to - st.edit[t.i].start) >= 0.02) { if (st.shotRoll(t.i, t.to)) { shotKey = ""; if (vn()) selectClip(t.i, false); } }
+      if (t.left && Math.abs(t.to - st.edit[t.i].start) >= 0.02) { if (st.shotTrimIn(t.i, t.to)) { shotKey = ""; if (vn()) selectClip(t.i, false); } }
       else if (!t.left && Math.abs(t.to - st.edit[t.i].end) >= 0.02) { st.shotRipple(t.i, t.to); shotKey = ""; if (vn()) selectClip(t.i, false); }
       else if (!vn()) pan = { x: e.clientX, t0, now: st.now, moved: false, vx: 0, lt: 0, lx: e.clientX }; // pressed, not dragged: a tap
     }
@@ -807,10 +919,19 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     if (pan && !pan.moved && st && e.type === "pointerup") {
       // a tap on a shot (its transition, effect or speed: that tab) opens the shot sheet over it; elsewhere: the playhead
       if (e.clientX - lanes.getBoundingClientRect().left < labW()) { laneTap(e.clientY, e.clientX - lanes.getBoundingClientRect().left); trim = null; pan = null; lanesKey = ""; return; }
+      if (coverAt(e.clientX, e.clientY)) { root.dispatchEvent(new Event("edx-cover")); trim = null; pan = null; return; }
       if (plusAt(e.clientX, e.clientY)) { $("addv").click(); trim = null; pan = null; return; }
       const hit = hitAt(e.clientX, e.clientY), k = hit ? hit.k : shotAt(e.clientX, e.clientY);
-      if (k >= 0 && phone() && !hit) { if (sel !== k) selectClip(k, false); else openShot(k, shotTab, e.clientX); } // a phone: tap = select, again = its picker
+      songSel = k < 0 ? songAt(e.clientX, e.clientY) : -1;
+      if (songSel >= 0) { if (sel >= 0) selectClip(-1, false); if (st.ovSel >= 0) st.ovSelect(-1); if ((st.layerSel ?? -1) >= 0) void st.layerSelect?.(-1); lanesKey = ""; }
+      // the new editor on a computer (.edx, the Beat Sync boards): a click selects the shot, its settings are on the right; no popup, a second click too
+      if (k >= 0 && root.classList.contains("edx") && wide()) { if (sel !== k) selectClip(k, false); }
+      // a phone: tap = select; again = the new editor's small menu on the shot (board BS-Phone 5: Replace, Keyframe, Lock,
+      // Duplicate, Delete, as a right-click on a computer), the old editor's picker
+      else if (k >= 0 && phone() && !hit) { if (sel !== k) selectClip(k, false); else if (root.classList.contains("edx")) root.dispatchEvent(new CustomEvent("edx-shotmenu", { detail: { x: e.clientX, y: e.clientY, k } })); else openShot(k, shotTab, e.clientX); }
+      else if (k >= 0 && hit?.tab === 2) { if (sel !== k) selectClip(k, false); speedOpen(k); } // its speed label: Speed
       else if (k >= 0) { if (phone()) selectClip(k, false); openShot(k, hit ? hit.tab : shotTab, e.clientX); }
+      else if (k < 0 && songSel < 0 && !root.classList.contains("edx") && emptyAt(e.clientY)) { laneTap(e.clientY, 0); trim = null; pan = null; return; } // "Tap to add ..." (an empty track)
       else if (vn()) { if (sel >= 0) selectClip(-1); if (st.ovSel >= 0) st.ovSelect(-1); } // VN: a tap beside the clips lets go
       else void st.kfSeek(Math.max(0, Math.min(st.dur - 0.01, tAt(e.clientX))));
     }
@@ -828,13 +949,33 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   }, { passive: false, signal: ac.signal });
 
   // a tap on a track's head ("+ Add"): Effects → the shot's effects, Video → more clips, Text / Voice / Music → that tool
+  // Speed (the new editor's panel, NewEditor's SpeedPanel): the playhead into the shot first, then "edx-speed"
+  const speedOpen = (k: number) => { const st = S(); if (!st || k < 0 || !st.edit[k]) return;
+    void Promise.resolve(st.segAt(st.now) !== k ? st.kfSeek(st.edit[k].start + 0.05) : undefined).then(() => root.dispatchEvent(new Event("edx-speed"))); };
+  // the empty track under y (the photo, text, voice or music one with nothing on it): it says "Tap to add ..."
+  const emptyAt = (y: number) => {
+    const st = S(), yy = y - lanes.getBoundingClientRect().top; if (!st) return false;
+    const [vh, th, oh, mh, ph] = ROWS(), photo = VTOP + vh + GAP, text = photo + ph + GAP, voice = text + th + GAP, music = voice + oh + GAP;
+    if (yy >= photo && yy < photo + ph) return !(st.layers ?? []).length;
+    if (yy >= text && yy < text + th) return !st.hook && !st.overlays.length && !st.capsOn;
+    if (yy >= voice && yy < voice + oh) return !st.vo && st.kind !== "talk";
+    if (yy >= music && yy < music + mh) return !(st.songName && st.audio);
+    return false;
+  };
   const laneTap = (y: number, x = 0) => {
     const st = S(), yy = y - lanes.getBoundingClientRect().top; if (!st) return;
-    const [vh, th, oh] = ROWS(), text = VTOP + vh + GAP, voice = text + th + GAP, music = voice + oh + GAP;
+    const [vh, th, oh, , ph] = ROWS(), photo = VTOP + vh + GAP, text = photo + ph + GAP, voice = text + th + GAP, music = voice + oh + GAP;
+    // the new editor on a phone: the boards' Add music (30) and Add a sound (31) sheets
+    const ins = (k: string) => root.dispatchEvent(new CustomEvent("edx-insert", { detail: { k } }));
+    if (root.classList.contains("edx") && (wide() || !(st.songName && st.audio)) && yy >= music) { ins("music"); return; }   // (a computer: its + always, boards 29)
+    if (root.classList.contains("edx") && yy >= voice && yy < music) { ins("sound"); return; }   // (boards 30)
+    if (yy >= music && !(st.songName && st.audio)) { const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="music"]'); if (b && tool !== "music") b.click(); return; } // no song yet: add one
     // the Music head: its sound on / off (a computer: the speaker; "+ Add" there opens Music)
-    if (yy >= music && (!wide() || (x > labW() - 54 && x < labW() - 34))) { muteMusic(); return; } // phones: the whole lane; computers: its speaker
+    if (yy >= music && !wide()) { muteMusic(); return; } // phones: the whole lane
+    if (yy >= music) { const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="music"]'); if (b && tool !== "music") b.click(); return; } // computers: its + opens Music (Remove music is there)
     if (yy >= RUL && yy < RUL + FXH) { const k = Math.max(0, st.segAt(st.now)); openShot(k, 1, xOf((st.edit[k].start + st.edit[k].end) / 2)); }
-    else if (yy >= VTOP && yy < text) $("addv").click();
+    else if (yy >= VTOP && yy < photo) $("addv").click();
+    else if (yy >= photo && yy < text) { const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="layers"]'); if (b && tool !== "layers") b.click(); }
     else { const t = yy < voice ? "text" : yy < music ? "voice" : "music"; const b = root.querySelector<HTMLButtonElement>(`.tool[data-tool="${t}"]`); if (b && tool !== t) b.click(); }
   };
   // the music on / off (the Music track's head): its volume to 0 and back to what it was
@@ -875,6 +1016,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const st = st0, on = cur >= 0 && !!st && !!st.edit[cur] && editing && made();
     if (clipbar.hidden === on) clipbar.hidden = !on;
     root.classList.toggle("clipsel", on);
+    root.classList.toggle("shotpick", on && sel >= 0);   // a shot clicked (not only the one under the playhead): the new editor shows its settings, else "Nothing selected"
     dockIn(on && wide());
     if (!on || !st) { if (!ctpop.hidden) { ctpop.hidden = true; ctPopKey = ""; } return; }
     const e = st.edit[cur], c = st.segAt(st.now) === cur ? st.shotCs() : null;
@@ -901,7 +1043,30 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
   }
   // a tool on the selected clip works on that clip (the playhead goes into it first, if it was elsewhere)
   const into = async (k: number) => { const st = S(); if (st && st.edit[k] && st.segAt(st.now) !== k) await st.kfSeek(st.edit[k].start + 0.05); };
-  const ctPopRender = () => { const st = S(), c = st?.shotCs(); if (!c || !ctPopKey) return; $("ctpopb").innerHTML = clipToolsHtml(c, ctPopKey); };
+  // the new editor's right-click menu (components/editor/NewEditor.tsx): what is under the pointer on the timeline (a text,
+  // a photo, a shot's effect or a shot), and a shot's effect changed the studio's own way
+  (root as HTMLElement & { __lanes?: unknown }).__lanes = {
+    hit(x: number, y: number): { kind: "text" | "photo" | "effect" | "move" | "shot" | "music" | "voice"; i: number } | null {
+      const st = S(); if (!st || !made()) return null;
+      const o = ovAt(x, y); if (o) return { kind: "text", i: o.i };
+      const l = lyAt(x, y); if (l) return { kind: "photo", i: l.i };
+      const r = lanes.getBoundingClientRect(), yy = y - r.top, k = st.edit.findIndex((e) => xOf(e.start) <= x && x < xOf(e.end));
+      { const [vh, th, oh, mh, ph] = ROWS(), voice = VTOP + vh + GAP + ph + GAP + th + GAP, music = voice + oh + GAP;
+        if (x >= r.left + labW() && yy >= music && yy < music + mh) return { kind: "music", i: Math.max(0, songAt(x, y)) };
+        if (x >= r.left + labW() && yy >= voice && yy < voice + oh) return { kind: "voice", i: 0 }; }
+      if (k < 0 || x < r.left + labW()) return null;
+      const e = st.edit[k];
+      if (yy >= RUL && yy < RUL + FXH && e.efx && e.efx !== "none") return { kind: "effect", i: k };
+      if (yy >= RUL && yy < RUL + FXH && e.ak && e.ak.length) return { kind: "move", i: k };
+      if (yy >= VTOP && yy < VTOP + vidH()) return { kind: "shot", i: k };
+      return null;
+    },
+    get songSel() { return songSel; }, tAt(x: number) { return tAt(x); }, songPick(k: number) { songSel = k; if (k >= 0) { if (sel >= 0) selectClip(-1, false); const st = S(); if (st && st.ovSel >= 0) st.ovSelect(-1); if (st && (st.layerSel ?? -1) >= 0) void st.layerSelect?.(-1); } lanesKey = ""; },
+    async effect(k: number, v: string) { await into(k); forward(1, v); lanesKey = ""; },
+    async motion(k: number) { await into(k); const b = root.querySelector<HTMLButtonElement>('.tool[data-tool="motion"]'); if (b && tool !== "motion") b.click(); },
+    openEffect(k: number) { void into(k).then(() => openShot(k, 1, xOf((S()!.edit[k].start + S()!.edit[k].end) / 2))); },
+  };
+  const ctPopRender = () => { /* the tool is drawn by the new editor (components/editor/ClipPanel.tsx) */ };
   // computers: the mouse wheel moves the clip's tools sideways (one row, as on the phone)
   clipbar.addEventListener("wheel", (ev) => { const row = wide() ? clipbar : clipbar.querySelector<HTMLElement>(".cbrow"); if (row && Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) { row.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false, signal: sig.signal });
   clipbar.addEventListener("click", (ev) => {
@@ -914,9 +1079,12 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     const st = S(); if (!st) return;
     if (sel < 0 && orCurrent) selectClip(st.segAt(st.now), false);
     if (sel < 0) return;
-    await into(sel);
-    if (k === "tr" || k === "fx" || k === "sp") { openShot(sel, { tr: 0, fx: 1, sp: 2 }[k], xOf((st.edit[sel].start + st.edit[sel].end) / 2)); return; }
-    if (k === "split" || k === "dup" || k === "freeze" || k === "delete") { if (st.shotOp(k)) { shotKey = ""; selectClip(Math.max(0, st.segAt(st.now)), false); } return; }
+    // Split / Freeze, as VN: exactly at the line, on the shot under it (the playhead never jumps to the chosen shot first)
+    if (k === "split" || k === "freeze") { const u = st.segAt(st.now); if (u >= 0 && u !== sel) selectClip(u, false); }
+    else await into(sel);
+    if (k === "sp") { speedOpen(sel); return; }
+    if (k === "tr" || k === "fx") { openShot(sel, { tr: 0, fx: 1 }[k], xOf((st.edit[sel].start + st.edit[sel].end) / 2)); return; }
+    if (k === "split" || k === "dup" || k === "freeze" || k === "delete") { root.dispatchEvent(new CustomEvent("edx-before-edit")); if (st.shotOp(k)) { shotKey = ""; selectClip(Math.max(0, st.segAt(st.now)), false); } return; }
     if (k === "other") { other(); clipbar.dataset.k = ""; renderClipBar(); return; }
     if (k === "reset") { st.shotSet(null); clipbar.dataset.k = ""; renderClipBar(); return; }
     const c = st.shotCs(); if (!c) return;
@@ -926,7 +1094,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
     }
     // every other tool: its own controls, alone, over the timeline
     const name = CLIP_TOOLS.find((x) => x[0] === k)?.[1] ?? "", shot = "Shot " + String(sel + 1).padStart(2, "0");
-    ctPopKey = k; $("ctpoph").textContent = name; $("ctpopic").innerHTML = Glyph(name, 18); setText($("ctpopsub"), shot.toUpperCase()); setText($("ctpopfoot"), "Preview selection · " + shot);
+    ctPopKey = k; void name; void shot;
     ctPopRender(); if (ctpop.hidden) ctSnap = st.snap(); ctpop.hidden = false;
   }
   // the inspector's Clip Controls: the same tools as the clip bar, on the selected clip
@@ -956,125 +1124,40 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       b.classList.toggle("on", !!c && (k === "rot" ? c.rot !== 0 : k === "fh" ? c.fh : k === "fv" ? c.fv : k === "fit" ? c.fit : k === "rev" ? c.rev : false));
     });
   }
-  clipToolsEvents(ctpop, () => S(), () => ctPopKey, (k) => { if (k) ctPopKey = k; }, () => { ctPopRender(); clipbar.dataset.k = ""; renderClipBar(); }, sig);
   // computers: ✓ keeps what was tried in the pop-up, ✕ puts the clip back as it was when it opened
   let ctSnap: unknown = null;
   $("ctpopok").addEventListener("click", () => { ctpop.hidden = true; ctPopKey = ""; ctSnap = null; }, sig);
   $("ctpopx").addEventListener("click", () => { const st = S(); if (st && ctSnap) st.unsnap(ctSnap); ctSnap = null; ctpop.hidden = true; ctPopKey = ""; clipbar.dataset.k = ""; renderClipBar(); }, sig);
   document.addEventListener("pointerdown", (e) => {
     const t = e.target as Node;
-    if (!ctpop.hidden && !ctpop.contains(t) && !stGrid?.contains(t)) {
+    const inNew = !!(t as Element).closest?.("[data-neweditor]");   // the new editor: only its ✕ / ✓ close a popup
+    if (!ctpop.hidden && !ctpop.contains(t) && !stGrid?.contains(t) && !inNew) {
       $("ctpopx").click(); // only Done keeps what was tried
     }
     const pnl = $("panels");
-    if (tool && pnl && !pnl.hidden && !pnl.contains(t) && !$("dock")?.contains(t)) {
+    // (the new editor on a computer, .edx: the panel sits in its own column and stays open, as on the Beat Sync boards)
+    if (tool && pnl && !pnl.hidden && !pnl.contains(t) && !$("dock")?.contains(t) && !inNew && !(root.classList.contains("edx") && wide())) {
       tool = ""; apply();
     }
   }, { capture: true, ...sig });
   // the shot sheet (like CapCut / VN): over the clip on a computer (an arrow points at it), from the bottom on a phone;
   // its chips show every choice with the shot's own one selected; ✕, Escape or a tap outside closes it
   const sheet = $("shotsheet");
-  let sheetX = 0;
   const shotAt = (x: number, y: number) => { const st = S(), r = lanes.getBoundingClientRect(), yy = y - r.top; if (!st || yy < VTOP || yy > VTOP + vidH()) return -1; return st.edit.findIndex((e) => xOf(e.start) <= x && x < xOf(e.end)); };
-  // moved or resized by the person (drag its head, its corner or an edge): it stays where they put it, this visit and the
-  // next (a double-click on its head puts it back over the clip)
-  const FREE_KEY = "studio-shotsheet";
-  let free: { x: number; y: number; w: number; h: number } | null = null;
-  try { const j = JSON.parse(localStorage.getItem(FREE_KEY) || "null"); if (j && [j.x, j.y, j.w, j.h].every((v) => typeof v === "number")) free = j; } catch { /* private mode */ }
-  const keepFree = () => { try { if (free) localStorage.setItem(FREE_KEY, JSON.stringify(free)); else localStorage.removeItem(FREE_KEY); } catch { /* private mode */ } };
-  const placeFree = () => {
-    const f = free!, W = window.innerWidth, H = window.innerHeight;
-    f.w = Math.max(300, Math.min(W - 16, f.w)); f.h = Math.max(220, Math.min(H - 16, f.h));
-    f.x = Math.max(8, Math.min(W - f.w - 8, f.x)); f.y = Math.max(8, Math.min(H - f.h - 8, f.y));
-    Object.assign(sheet.style, { left: f.x + "px", top: f.y + "px", width: f.w + "px", height: f.h + "px", right: "auto", bottom: "auto", maxHeight: "none" });
-    sheet.classList.add("free");
-  };
-  const placeSheet = () => {
-    if (sheet.hidden) return;
-    if (free) { placeFree(); return; }
-    sheet.classList.remove("free"); sheet.style.top = sheet.style.height = sheet.style.right = "";
-    if (!wide()) { sheet.classList.remove("docked"); for (const k of ["left", "bottom", "width", "maxHeight"] as const) sheet.style[k] = ""; return; } // a phone: the CSS sheet
-    // a computer: at the bottom, as on the phone: right above the bar there (the clip's toolbar or the tools), the same width
-    sheet.classList.remove("docked"); sheet.classList.add("atbottom");
-    const cb = $("clipbar"), dk = root.querySelector<HTMLElement>(".dock"), bar = !cb.hidden ? cb : dk && dk.offsetParent ? dk : null;
-    const br = bar ? bar.getBoundingClientRect() : null, w = br ? br.width : Math.min(980, window.innerWidth - 300);
-    sheet.style.width = w + "px"; sheet.style.left = (br ? br.left : (window.innerWidth - w) / 2) + "px";
-    sheet.style.bottom = (br ? window.innerHeight - br.top + 8 : 12) + "px";
-    sheet.style.maxHeight = Math.max(220, Math.min(window.innerHeight * 0.46, (br ? br.top : window.innerHeight) - 90)) + "px";
-  };
   let sheetSnap: unknown = null;
   const openShot = (k: number, tab: number, x: number) => {
     const st = S(); if (!st || !st.edit[k]) return;
     void st.kfSeek(st.edit[k].start + 0.05);
-    shotTab = tab; shotKey = ""; sheetX = xOf((st.edit[k].start + st.edit[k].end) / 2) || x;
+    shotTab = tab; shotKey = ""; void x;
     if (sheet.hidden) sheetSnap = st.snap(); // what ✕ puts back
-    sheet.hidden = false; root.classList.add("sheeton"); placeSheet();
+    sheet.hidden = false; root.classList.add("sheeton");
   };
-  const closeShot = () => { if (sheet.hidden) return; sheet.hidden = true; root.classList.remove("sheeton"); markTabs(); };
-  // the left panel's tabs while the shot's Transition / Effect is open there
-  function markTabs() {
-    const on = !sheet.hidden && sheet.classList.contains("docked") ? (shotTab === 1 ? "effects" : shotTab === 0 ? "transitions" : "") : "";
-    if (on) root.querySelectorAll<HTMLButtonElement>("#ptabs [data-pt]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pt === on)));
-  }
-  // dragging: its head moves it; its corner or an edge resizes it (a mouse, a finger or a pen)
-  let drag: { mode: string; px: number; py: number; f: { x: number; y: number; w: number; h: number } } | null = null;
-  const EDGE_PX = 8;
-  const edgeOf = (e: PointerEvent) => {
-    const r = sheet.getBoundingClientRect(), t = e.target as HTMLElement;
-    if (sheet.classList.contains("docked")) return "";
-    if (t.closest(".ss-rs")) return "se";
-    const l = e.clientX - r.left < EDGE_PX, rt = r.right - e.clientX < EDGE_PX, b = r.bottom - e.clientY < EDGE_PX, tp = e.clientY - r.top < EDGE_PX;
-    const m = (tp ? "n" : b ? "s" : "") + (l ? "w" : rt ? "e" : "");
-    if (m) return m;
-    if (t.closest(".ssh, .ss-head") && !t.closest("button, select, input, a")) return "move";
-    return "";
-  };
-  sheet.addEventListener("pointermove", (e) => {
-    if (drag) return;
-    const m = edgeOf(e), c = m === "move" ? "move" : m ? m + "-resize" : "";
-    if (sheet.style.cursor !== c) sheet.style.cursor = c;
-  }, sig);
-  sheet.addEventListener("pointerdown", (e) => {
-    const mode = edgeOf(e); if (!mode) return;
-    e.preventDefault();
-    const r = sheet.getBoundingClientRect();
-    if (!free) free = { x: r.left, y: r.top, w: r.width, h: r.height };
-    drag = { mode, px: e.clientX, py: e.clientY, f: { ...free } };
-    try { sheet.setPointerCapture(e.pointerId); } catch { /* gone */ }
-    sheet.classList.add("dragging");
-  }, sig);
-  sheet.addEventListener("pointermove", (e) => {
-    if (!drag || !free) return;
-    const dx = e.clientX - drag.px, dy = e.clientY - drag.py, o = drag.f, m = drag.mode;
-    if (m === "move") { free.x = o.x + dx; free.y = o.y + dy; }
-    else {
-      if (m.includes("e")) free.w = o.w + dx;
-      if (m.includes("s")) free.h = o.h + dy;
-      if (m.includes("w")) { free.w = o.w - dx; free.x = o.x + Math.min(dx, o.w - 300); }
-      if (m.includes("n")) { free.h = o.h - dy; free.y = o.y + Math.min(dy, o.h - 220); }
-    }
-    placeFree();
-  }, sig);
-  const dragEnd = () => { if (!drag) return; drag = null; sheet.classList.remove("dragging"); keepFree(); };
-  sheet.addEventListener("pointerup", dragEnd, sig);
-  sheet.addEventListener("pointercancel", dragEnd, sig);
-  sheet.addEventListener("dblclick", (e) => { const t = e.target as HTMLElement; if (!t.closest(".ssh, .ss-head") || t.closest("button, select, input")) return; free = null; keepFree(); placeSheet(); }, sig);
+  const closeShot = () => { if (sheet.hidden) return; sheet.hidden = true; root.classList.remove("sheeton"); };
   // computers: ✕ puts the shot back as it was when the picker opened, ✓ keeps the choice (phones: ✕ closes, as before)
   $("ssx").addEventListener("click", () => { const st = S(); if (st && sheetSnap) st.unsnap(sheetSnap); sheetSnap = null; closeShot(); }, sig);
   $("ssok").addEventListener("click", () => { sheetSnap = null; closeShot(); }, sig);
-  // the custom speed: the number while dragging, the shot's speed when let go (a constant speed curve, the engine's own)
-  $("ssbody").addEventListener("input", (e) => { const t = e.target as HTMLInputElement; if (t.id === "ssspd") { const o = $("ssspdv"); o.textContent = spdTxt(spdOf(+t.value)); } }, sig);
-  $("ssbody").addEventListener("change", (e) => {
-    const t = e.target as HTMLInputElement, st = S(); if (t.id !== "ssspd" || !st) return;
-    const v = spdOf(+t.value); st.shotSet({ curve: { a: v, b: v, c: v, d: v, e: v } }); shotKey = "";
-  }, sig);
-  // ‹ › : the shot before / after, in the same sheet
-  $("ssbody").addEventListener("click", (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-snav]"); const st = S(); if (!b || !st) return;
-    const k = Math.max(0, Math.min(st.edit.length - 1, st.segAt(st.now) + +b.dataset.snav!)); openShot(k, shotTab, xOf((st.edit[k].start + st.edit[k].end) / 2)); }, sig);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) $("ssx").click(); }, sig);
-  document.addEventListener("pointerdown", (e) => { const t = e.target as Node; if (!sheet.hidden && !sheet.contains(t) && !lanes.contains(t)) $("ssx").click(); }, { capture: true, ...sig });
-  window.addEventListener("scroll", placeSheet, { passive: true, ...sig });
-  window.addEventListener("resize", placeSheet, sig);
+  document.addEventListener("pointerdown", (e) => { const t = e.target as Node; if (!sheet.hidden && !sheet.contains(t) && !lanes.contains(t) && !(t as Element).closest?.("[data-neweditor]")) $("ssx").click(); }, { capture: true, ...sig });
 
   // the times, the shot, the lanes: kept up to date while the page is open (each redraws only on a change)
   let raf = 0;
@@ -1084,7 +1167,7 @@ export function initViews(root: HTMLElement, onView: (v: StudioView) => void) {
       setText($("tcur"), fmt2(st.now)); setText($("ttot"), fmt2(st.dur));
       const prg = $("prog"); if (prg && st.dur > 0) prg.style.width = Math.min(100, Math.max(0, (st.now / st.dur) * 100)).toFixed(2) + "%";
       if (root.classList.contains("playing") !== st.playing) { root.classList.toggle("playing", st.playing); $("playov").setAttribute("aria-label", st.playing ? "Pause preview" : "Play preview"); }
-      shotUI(); clipUI(); drawLanes(); paintGrid();
+      shotUI(); drawLanes(); paintGrid();
       if (sel >= 0 && (sel >= st.edit.length || !editing)) selectClip(-1, false); else if (sel >= 0 || wide() || dock.parentElement === clipbar || clipbar.parentElement === create) renderClipBar(); // (a narrowed window: the bars go back to the phone's places)
     }
     raf = requestAnimationFrame(tick);

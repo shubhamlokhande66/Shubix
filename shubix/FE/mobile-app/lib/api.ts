@@ -51,6 +51,8 @@ export const mobileApi = {
   resetPassword: (email: string, code: string, password: string) => api.auth.reset(email, code, password),
   signOut: () => api.auth.logout(),
   reels: () => json<{ reels: CloudReel[]; usage: CloudUsage }>("/api/studio/reels"),
+  /** a Reel's review after its export (the website's ReviewPrompt): stars, what they liked (Home may show it), what to improve */
+  sendReview: (d: { reelId: string; rating: number; comment: string; improvement: string }) => json<{ ok: boolean }>("/api/reviews", { method: "POST", body: JSON.stringify(d) }),
   shareReel: (id: string, on: boolean) => json<CloudReel>(`/api/studio/reels/${encodeURIComponent(id)}/share`, { method: "POST", body: JSON.stringify({ on }) }),
   deleteReel: (id: string) => json(`/api/studio/reels/${encodeURIComponent(id)}`, { method: "DELETE" }),
   notifications: () => json<{ items: Notice[]; unread: number }>("/api/notifications"),

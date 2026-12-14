@@ -6,6 +6,9 @@
   color:var(--ink); font-family:var(--body); font-size:15px; line-height:1.5;
 }
 .brs *{box-sizing:border-box}
+/* Beat / Photo pages: the old Create flow is not shown while the new Beat Sync screens load (components/beat) */
+.brs.bnew-wait>:is(.wrap,#fcrumbs,#chatfab){visibility:hidden}
+.brs.bnew-wait{min-height:calc(100dvh - 120px)}
 .brs .wrap{display:grid;gap:18px}
 .brs h1{font-family:var(--display);font-weight:600;font-size:clamp(24px,3.4vw,28px);line-height:1.15;margin:0;letter-spacing:-.01em}
 .brs .sub{color:var(--muted);margin:6px 0 0;max-width:62ch}
@@ -48,7 +51,7 @@
 .brs th{position:sticky;top:0;background:var(--surface);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .brs td.t{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .brs tr.cur td{background:color-mix(in srgb,var(--drop) 14%,var(--surface))}
-.brs .pill{display:inline-block;padding:1px 7px;border-radius:999px;font:600 11px var(--mono);color:#fff}
+.brs .pill{display:inline-block;padding:1px 7px;border-radius:8px;font:600 11px var(--mono);color:#fff}
 .brs .note{font-size:14px;color:var(--muted);margin:0}
 .brs .msg{font-size:14px;border-radius:10px;padding:10px 12px;background:var(--chip);border:1px solid var(--line)}
 .brs .msg.err{border-color:var(--drop)}
@@ -62,67 +65,53 @@
 .brs .step{background:linear-gradient(180deg,var(--sheen),transparent),var(--surface)}
 
 /* "Copy a Reel": what was read from the reference, and a button to change it */
-.brs .refbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;grid-column:1/-1}
-.brs .refbox .fname{white-space:normal;line-height:1.4}
+
 .brs .lenrow{align-items:center;gap:10px}
 .brs .lenc{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
 .brs .lenc input{width:70px;font:600 14px var(--mono);padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .brs .sinfo{font:13px var(--mono);color:var(--muted)}
 .brs .hint{margin:0;font-size:13px;color:var(--muted)}
 .brs canvas.wave.drag{touch-action:none;cursor:grab}
-.brs .kindrow{margin:0 0 14px;align-items:center;gap:10px}
 .brs .talkrow{align-items:center;gap:10px}
 .brs.talkmode #s1 .legend,.brs.talkmode #s1 .stats span:not(:first-child){display:none}
-.brs .ovadd{gap:8px;align-items:center}
-.brs .ovadd select,.brs .ov select{font:600 13px var(--body);padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:100%}
-.brs .emojis{display:flex;flex-wrap:wrap;gap:4px}
-.brs .emojis .em{font-size:24px;line-height:1;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
-.brs .ovlist{display:grid;gap:8px}
+
+.brs .ov select{font:600 13px var(--body);padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:100%}
+
 .brs .ov{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .brs .ov.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.brs .ovtop{display:flex;gap:6px}
+
 .brs .ovt{flex:1;min-width:0;font:600 15px var(--body);padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .brs .ovt.emoji{font-size:22px;padding:4px 8px}
 .brs .ovdel{border:0;background:transparent;color:var(--muted);font-size:22px;cursor:pointer;padding:0 6px}
-.brs .ovctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
 .brs .ovc{display:inline-flex;gap:4px}
 .brs .sw{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
 .brs .sw.on{outline:2px solid var(--accent);outline-offset:1px}
 .brs .ovsz{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .brs .ovsz input{width:90px}
 .brs #out.ovdrag{touch-action:none}
-.brs.talkmode #vorow{display:none}
+
 .brs .tplrow{margin:0 0 14px;align-items:center;gap:10px}
 .brs .recent{display:grid;gap:6px}
 .brs .rlist{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
-.brs .rsong{display:flex;align-items:center;flex:0 0 auto;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+.brs .rsong{display:flex;align-items:center;flex:0 0 auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .brs .rsong.cur{border-color:var(--accent)}
 .brs .rpick{display:flex;gap:8px;align-items:baseline;border:0;background:transparent;color:var(--ink);padding:7px 4px 7px 12px;cursor:pointer;font:600 13px var(--body);max-width:220px}
 .brs .rn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brs .rd{font:12px var(--mono);color:var(--muted)}
 .brs .rdel{border:0;background:transparent;color:var(--muted);font-size:16px;padding:0 10px 0 4px;cursor:pointer}
 
-.brs .learnrow{align-items:center;gap:8px}
 /* the styles are the administrator's (FastStudio.tsx sets .admin): creators never see the learning. Their Reels use the
    learned styles by themselves (engine.ts styleForTemplate) */
-.brs:not(.admin) #stsaverow,.brs:not(.admin) #teach,.brs:not(.admin) #stmine,.brs:not(.admin) #learnrow{display:none !important}
-.brs .stdetails{flex-basis:100%;font-size:13px;color:var(--muted)}
-.brs .stdetails ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
-.brs .stdetails.teachtop{display:block;margin:0 0 14px;padding:14px 16px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-.brs .stdetails.teachtop .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.brs:not(.admin) #stsaverow,.brs:not(.admin) #teach,.brs:not(.admin) #stmine{display:none !important}
+
 /* ◆ keyframes */
-.brs .kfbox{border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:grid;gap:8px}
-.brs .kfbox summary{cursor:pointer;font-weight:600}
-.brs .kfbox[open]{display:grid}
-.brs .kfhead{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
-.brs .kftl{width:100%;height:34px;display:block;touch-action:none;cursor:pointer}
-.brs .kfbtns{gap:6px;flex-wrap:wrap}
+
 .brs #kfadd.on{background:#FFD54A;color:#111;border-color:#FFD54A}
-.brs .kfsliders{display:grid;gap:4px}
+
 .brs .kfsl{display:grid;grid-template-columns:5.5em 1fr 3.6em;gap:8px;align-items:center;font-size:13px}
 .brs .kfsl input{width:100%;min-width:0}
 .brs .kfsl b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
-.brs .kfbox.none .kfsliders,.brs .kfbox.none .kfbtns,.brs .kfbox.none .kftl{opacity:.4;pointer-events:none}
 
 /* ================= Layout (the design "D · Combined"): top bar, the editor ================= */
 .brs{min-height:100vh;background:var(--background);
@@ -132,28 +121,19 @@
 .brs [hidden]{display:none !important}
 
 /* ---- top bar ---- */
-.brs .tb-name{font-family:var(--display);font-size:21px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brs .tb-sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brs .tb-brand,.brs .tb-nav,.brs .tb-right,.brs .tb-gap{display:none}
+
 /* the administrator's View as Free (views.ts): the studio as a free plan sees it, tags and crowns */
-.brs .cliptools{display:grid;gap:10px}
-.brs .ctrow{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.brs .ctrow::-webkit-scrollbar{display:none}
-@media (min-width:760px){ .brs .ctrow{flex-wrap:wrap;overflow:visible} }
-.brs .ctbody{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+
 .brs .cslide{display:grid;grid-template-columns:92px 1fr 52px;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
 .brs .cslide input{width:100%;accent-color:var(--accent)}
 .brs .cslide output{font:12px var(--mono);color:var(--ink);text-align:right}
-.brs .cswatch{display:flex;gap:8px;flex-wrap:wrap}
-.brs .cswatch button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);cursor:pointer}
-.brs .cswatch button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+
 .brs .cnote{margin:0;font-size:12px;color:var(--muted)}
 .brs .shtools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .brs .shtools select{height:36px;max-width:190px}
 
 /* ---- the page ---- */
 .brs .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 140px;gap:16px}
-
 
 /* templates: one row of chips (in the Style panel once the Reel is made) */
 .brs .tplrow{display:grid;gap:8px;margin:0;min-width:0}
@@ -202,35 +182,26 @@
 .brs .panel.on{display:grid}
 .brs .ph{display:flex;align-items:center;gap:10px;margin:0;font:600 15px var(--body)}
 .brs .ph svg{color:var(--accent)}
-.brs .panel .refbox{grid-column:auto}
+
 .brs .panel input[type=text]{font:600 15px var(--body);padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--background);color:var(--ink);width:100%}
-.brs .kfbox{border:0;padding:0}
-.brs .kfbox > summary{display:none}
+
 .brs #capwrap:not([hidden]) ~ .capnone{display:none}
 .brs:not(.talkmode) .talkonly{display:none}
 .brs.talkmode .musiconly{display:none}
-.brs .ttsbox{display:grid;gap:8px;margin:12px 0}
-.brs .autocard{grid-column:1/-1;background:var(--gold-gradient,var(--chipbg));border-color:transparent}
-.brs .autocard small{color:inherit;opacity:.8}
 .brs #aogo{width:100%}
-.brs.autoing [data-tasks],.brs.autoing .toasts{display:none}   /* Auto Reel: its own progress only */
 .brs .aitog{display:flex;gap:8px;align-items:flex-start;margin-bottom:12px;font-size:13px;color:var(--muted)}
-.brs .lylist{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+
 .brs .lyitem{display:grid;text-align:left;gap:2px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:13px var(--body)}
 .brs .lyitem[aria-pressed=true]{border-color:var(--accent);background:var(--chipbg)}
 .brs .lyitem .lt{font-size:11.5px;color:var(--muted)}
-.brs .lyedit{display:grid;gap:10px}
-.brs .lyedit .label{margin-top:6px}
+
 .brs #lymaskopts{display:grid;gap:10px}
-.brs .ttsbox textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:14px var(--body);padding:10px;resize:vertical}
-.brs .ttsbox select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:13.5px var(--body);padding:0 8px;min-width:0;flex:1}
-.brs .ttslist{display:grid;gap:6px}
+
 .brs .ttsitem{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line)}
 .brs .ttsitem .tt{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brs .ttsitem .tm{grid-row:2;font-size:11.5px;color:var(--muted)}
 .brs .ttsitem button{grid-row:1/3;grid-column:2}
-.brs .ausliders{display:grid;gap:10px;margin-top:12px}
-.brs .ausliders select{height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:13.5px var(--body);padding:0 8px}
+
 .brs .panel[data-panel="shots"]{padding:0;border:0;background:transparent}
 .brs .allshots > summary{cursor:pointer;font:600 14px var(--body);color:var(--muted);padding:6px 2px}
 .brs .allshots[open]{display:grid;gap:10px}
@@ -241,7 +212,6 @@
 .brs .shh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .brs .shh b{font-size:14px}
 .brs .shh span{font-size:12px;color:var(--muted)}
-.brs .chipset{display:grid;gap:6px}
 .brs .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .brs .chips::-webkit-scrollbar{display:none}
 .brs .inspector{gap:8px;align-content:start;min-width:0}
@@ -260,17 +230,6 @@
 /* ---- computers ---- */
 @media (min-width:760px){ .brs .wrap{padding:24px 24px 120px} }
 @media (min-width:1000px){
-  .brs .tb-menu{display:none}
-  .brs .tb-brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font:600 20px var(--display);white-space:nowrap}
-  .brs .tb-logo{width:34px;height:34px;border-radius:10px;background:var(--accent);color:var(--background);display:grid;place-items:center;font:600 18px var(--display)}
-  .brs .tb-nav{display:flex;gap:2px;flex-wrap:nowrap;overflow:hidden}
-  .brs .tbl{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;font-size:14px;color:var(--muted);text-decoration:none;white-space:nowrap}
-  .brs .tbl:hover{color:var(--ink);background:var(--surface-2)}
-  .brs .tbl svg{display:none}
-  .brs .tb-gap{display:block;flex:1}
-  .brs .tb-right{display:flex;align-items:center;gap:10px}
-  .brs .tbcred{font-size:13.5px;color:var(--muted);text-decoration:none;white-space:nowrap}
-  .brs .tbavatar{width:42px;height:42px;border-radius:21px;border:0;background:var(--surface-2);color:var(--ink);font:600 15px var(--body);cursor:pointer}
 
   /* the preview beside the tools (the editor's own grid, v-one at the end, takes over from 1024px) */
   .brs.made .create{grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:28px;align-items:start}
@@ -295,7 +254,7 @@
 @media (min-width:760px){ .brs .wrap{padding:0 0 24px} }
 
 /* the Reel's own row: its name and "saved", undo / redo and Export (the app's top bar is above) */
-.brs .tb-name{font-size:26px}
+
 
 /* cards and panels: the app's corners and shadow */
 .brs .panel,.brs .shotcard{border-radius:16px;box-shadow:var(--shadow)}
@@ -339,7 +298,7 @@
 .brs .toast:before{content:"";display:block;flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent),0 0 16px color-mix(in srgb,var(--accent) 40%,transparent)}
 .brs .toast.in{opacity:1;transform:translateY(0) scale(1)}
 .brs .toast.resume{pointer-events:auto;flex-wrap:wrap}.brs .toast.resume span{flex:1 1 180px}
-.brs .toast.resume a,.brs .toast.resume button{font:700 12.5px/1 var(--body);border-radius:999px;padding:9px 14px;cursor:pointer;text-decoration:none}
+.brs .toast.resume a,.brs .toast.resume button{font:700 12.5px/1 var(--body);border-radius:14px;padding:9px 14px;cursor:pointer;text-decoration:none}
 .brs .toast.resume a{color:var(--on-accent,#fff);background:var(--gold-gradient,var(--accent))}.brs .toast.resume button{color:var(--ink);background:transparent;border:1px solid var(--line)}
 .brs .toast.ok{border-color:color-mix(in srgb,var(--ok) 30%,var(--line))}
 .brs .toast.ok:before{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 14%,transparent),0 0 16px color-mix(in srgb,var(--ok) 38%,transparent)}
@@ -363,170 +322,16 @@
 .brs .xsh-size{margin:4px 0;font-size:13.5px;color:var(--muted)}
 .brs .xsh-note{margin:-2px 0 0;font-size:12.5px;color:var(--muted);text-align:center}
 @media (min-width:600px){ .brs .xsheet{place-items:center} .brs .xsh{border-radius:22px} }
-
-/* ---- Story -> Reel (components/studio/auto.ts): a page inside the app, like every other page (the app's
-   header, menu and footer stay); the studio's own content steps aside while it is open ---- */
-/* (kept rendered, just out of sight: the engine still reads sizes and draws its frames) */
-.brs.autoing{background:transparent !important;border-color:transparent !important;box-shadow:none !important;padding-left:0;padding-right:0}
-.brs.autoing > :not(.autoov){position:fixed !important;left:-200vw !important;top:0 !important;width:100vw !important;opacity:0 !important;pointer-events:none !important}
-.brs .autoov{display:block;padding:4px 0 24px}
-.brs .autoov > div{width:min(560px,100%);margin:0 auto;display:grid;gap:14px}
-.brs .aoback{justify-self:start;display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--muted);font:600 14px var(--body);padding:6px 0;cursor:pointer}
-.brs .aoback[hidden]{display:none}
-.brs .aoback svg{width:18px;height:18px}
-.brs .aohead{display:grid;gap:6px}
-.brs .autoov h1{margin:0;font:600 clamp(24px,5vw,28px)/1.15 var(--display);letter-spacing:-.02em;color:var(--ink)}
-.brs .autoov h2{margin:0;font:600 18px/1.25 var(--display);color:var(--ink)}
-.brs .autoov .sub{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
-.brs .aolabel{font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.brs .aostory{gap:8px}
-.brs .aostory textarea{width:100%;border-radius:14px;border:1px solid var(--line);background:var(--background);color:var(--ink);font:15px var(--body);padding:12px;resize:vertical}
-.brs .aostory select{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--background);color:var(--ink);font:14px var(--body);padding:0 10px}
-/* Story Maker: the story on the left, its pictures and voice on the right (one column on phones) */
-.brs .autoov > .aopick.aowide{width:min(980px,100%)}
-.brs .aostory{display:grid;gap:14px}
-.brs .aostory:not([hidden]){display:grid}
-.brs .aocol{display:grid;gap:14px;align-content:start;min-width:0}
-.brs .aorow{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.brs .aocount{font:600 12px var(--body);color:var(--muted);background:var(--chip);border-radius:999px;padding:3px 9px;font-variant-numeric:tabular-nums}
-.brs .aolabel{display:inline-flex;align-items:center;gap:6px}
-.brs .aolabel svg{width:15px;height:15px;color:var(--accent)}
-.brs .aowrite textarea{min-height:190px;line-height:1.55}
-.brs .aowrite textarea:focus,.brs .aostory select:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:1px;border-color:var(--accent)}
-.brs .aoex{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
-.brs .aochip{border:1px solid var(--line);background:var(--background);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 12.5px var(--body);cursor:pointer;transition:border-color .15s,background .15s}
-.brs .aochip:hover{border-color:var(--accent)}
-.brs .aochip em{font:600 10px var(--body);font-style:normal;color:var(--accent);margin-left:2px}
-.brs .aochip[aria-checked=true]{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:var(--accent);color:var(--accent)}
-.brs .aochip:disabled{opacity:.45;cursor:not-allowed}
-.brs .aostyles{display:flex;flex-wrap:wrap;gap:6px}
-.brs .aohint{margin:0;font-size:12.5px;color:var(--muted)}
-.brs .aopics{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;width:100%}
-.brs .aopic{aspect-ratio:9/16;border-radius:10px;background:var(--chip) center/cover no-repeat;border:1px solid var(--line);display:grid;place-items:end start;padding:4px;transition:opacity .3s}
-.brs .aopic b{font:600 10px var(--body);color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:1px 5px}
-.brs .aopic:not(.ok):not(.same){animation:aopulse 1.2s ease-in-out infinite}
-.brs .aopic.same{opacity:.5}
-@keyframes aopulse{50%{opacity:.5}}
-/* Story Maker's look: Pictures or Text & shapes, each with a small drawing of what it makes */
-.brs .aolooks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.brs .aolook{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto auto;column-gap:10px;row-gap:2px;align-items:center;text-align:left;padding:10px;border-radius:14px;border:1px solid var(--line);background:var(--background);color:var(--ink);cursor:pointer;font:13px var(--body);transition:border-color .15s,background .15s}
-.brs .aolook:hover{border-color:var(--accent)}
-.brs .aolook[aria-checked=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:0 0 0 1px var(--accent) inset}
-.brs .aolook b{font:700 14px var(--body)}
-.brs .aolook small{grid-column:2;color:var(--muted);font-size:11.5px;line-height:1.35}
-.brs .aolookart{grid-row:span 2;width:44px;height:72px;border-radius:9px;overflow:hidden;position:relative;display:grid}
-.brs .aolookpic{grid-template-rows:repeat(3,1fr);gap:2px}
-.brs .aolookpic i{background:linear-gradient(135deg,#f6a35c,#b5487a)}
-.brs .aolookpic i:nth-child(2){background:linear-gradient(135deg,#4aa3c9,#1d3c6e)}
-.brs .aolookpic i:nth-child(3){background:linear-gradient(135deg,#6cc58a,#2f6b47)}
-.brs .aolooktx{background:radial-gradient(circle at 40% 30%,#5b2bb0,#120a33 75%);place-items:center;align-content:center;gap:5px}
-.brs .aolooktx i{font:800 13px var(--display,var(--body));font-style:normal;color:#141414;background:#c4b5fd;border-radius:4px;padding:0 4px}
-.brs .aolooktx em{width:26px;height:6px;border-radius:9px;background:#8b5cf6}
-.brs .aolooktx u{width:8px;height:8px;border-radius:50%;background:#ffd60a}
-@media (prefers-reduced-motion:no-preference){.brs .aolook[aria-checked=true] .aolooktx i{animation:aolookpop 1.6s ease-in-out infinite}}
-@keyframes aolookpop{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
-.brs .aoprice{margin:0;font:600 12.5px var(--body);color:var(--ink);background:var(--chip);border-radius:10px;padding:8px 12px}
+/* Story Maker (components/story/StoryMaker.tsx): everything of the studio but its screens is moved off screen (the editor that opens once the story is made, the work popup), as Auto Reel does above */
+.brs.smxing > :not(.smx){position:fixed !important;left:-200vw !important;top:0 !important;width:100vw !important;opacity:0 !important;pointer-events:none !important}
+.brs.smxing [data-tasks],.brs.smxing .toasts{display:none}
 .brs select:disabled{opacity:.6}
-@media (prefers-reduced-motion:reduce){.brs .aopic{animation:none !important}}
-@media (min-width:900px){
-  .brs .aopick.aowide > .aostory{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);column-gap:22px}
-  .brs .aopick.aowide .aowrite textarea{min-height:300px}
-}
-.brs .aobig{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:14px var(--body);box-shadow:var(--shadow);transition:border-color .15s}
-.brs .aobig:hover,.brs .aobig:focus-visible{border-color:var(--accent)}
-.brs .aoic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff}
-.brs .aoic1{background:var(--gold-gradient)}.brs .aoic2{background:linear-gradient(135deg,#7187a1,#33445a)}
-.brs .aotx{flex:1;min-width:0;display:grid;gap:3px}
-.brs .aotx b{font:600 15px var(--body)}
-.brs .aotx b em{font:600 11px var(--body);font-style:normal;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px}
-.brs .aotx > span{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.brs .aochev{color:var(--muted);flex:none}
-.brs .aonote{display:flex;align-items:center;gap:8px;margin:0;color:var(--muted);font-size:13px}
-.brs .aonote svg{color:var(--accent);flex:none;width:18px;height:18px}
-.brs .aogo{width:100%;justify-content:center;min-height:52px;font-size:16px;background:var(--gold-gradient);color:var(--on-accent)}
-.brs .aogo:disabled{cursor:not-allowed;filter:grayscale(.75);color:var(--muted)}
 .brs .aoring{position:relative;width:150px;height:150px;display:grid;place-items:center}
 .brs .aoring svg{position:absolute;inset:0;transform:rotate(-90deg)}
 .brs .aoring circle{fill:none;stroke-width:8}
 .brs .aoring .bg{stroke:var(--line)}
 .brs .aoring .fg{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .4s}
 .brs .aoring b{font:500 34px var(--display);color:var(--ink)}
-@keyframes aospin{to{transform:rotate(360deg)}}
-/* making the Reel: a 9:16 poster (the pictures as they arrive, or a soft glow) with the ring, the steps beside it */
-.brs .autoov > .aorun{width:min(920px,100%);gap:22px;justify-items:center;padding:8px 0 20px}
-.brs .aoposter{position:relative;width:min(300px,62vw);aspect-ratio:9/16;border-radius:24px;overflow:hidden;display:grid;place-items:center;isolation:isolate;
-  background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 28%,#29251b),#111110 70%);box-shadow:0 30px 60px -30px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,255,255,.08)}
-.brs .aoposterimg{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transform:scale(1.02);z-index:-2}
-.brs .aoposterimg.on{opacity:1;animation:aokb 7s ease-out forwards;transition:opacity .6s}
-.brs .aoglow{position:absolute;inset:0;z-index:-1;background:radial-gradient(60% 40% at 50% 50%,rgba(17,17,16,.25),rgba(17,17,16,.7)),linear-gradient(transparent 55%,rgba(0,0,0,.55))}
-.brs .aoposterimg:not(.on) + .aoglow{background:radial-gradient(50% 35% at 50% 45%,color-mix(in srgb,var(--accent) 45%,transparent),transparent 70%);animation:aobreath 3s ease-in-out infinite}
-@keyframes aokb{to{transform:scale(1.12)}}
-@keyframes aobreath{50%{opacity:.55}}
-.brs .aorun .aoring{width:132px;height:132px;border-radius:50%;background:rgba(10,8,20,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.brs .aorun .aoring circle{stroke-width:7}
-.brs .aorun .aoring .bg{stroke:rgba(255,255,255,.16)}
-.brs .aorun .aoring .fg{stroke:url(#aograd);filter:drop-shadow(0 0 6px rgba(192,132,252,.7))}
-.brs .aorun .aoring b{font:600 28px var(--display);color:#fff;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.brs .aoinfo{display:grid;gap:12px;width:100%;max-width:440px;align-content:start}
-.brs .aoeyebrow{display:inline-flex;align-items:center;gap:6px;font:600 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
-.brs .aoeyebrow svg{width:15px;height:15px}
-.brs .aorun h2{min-height:1.25em}
-.brs .aobar{height:6px;border-radius:999px;background:var(--chip);overflow:hidden}
-.brs .aobar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--gold-gradient);transition:width .4s}
-.brs .aolist{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:0;text-align:left;width:100%}
-.brs .aolist li{position:relative;display:flex;align-items:center;gap:12px;padding:8px 0;color:var(--muted);font-size:13.5px}
-.brs .aolist li:not(:last-child)::after{content:"";position:absolute;left:8px;top:30px;bottom:-6px;width:2px;border-radius:2px;background:var(--line)}
-.brs .aolist li.ok:not(:last-child)::after{background:var(--accent)}
-.brs .aolist li::before{content:"";flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);box-sizing:border-box;background:var(--surface)}
-.brs .aolist li.now{color:var(--ink);font-weight:600}
-.brs .aolist li.now::before{border-color:var(--accent);border-right-color:transparent;animation:aospin .8s linear infinite}
-.brs .aolist li.ok{color:var(--ink)}
-.brs .aolist li.ok::before{border:0;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/12px no-repeat}
-.brs .aokeep{margin:0;font-size:12.5px;color:var(--muted)}
-@media (max-width:899px){
-  .brs .aoposter{width:min(220px,56vw)}
-  .brs .aorun .aoring{width:104px;height:104px}
-  .brs .aorun .aoring b{font-size:22px}
-}
-@media (min-width:900px){
-  .brs .autoov > .aorun{grid-template-columns:auto minmax(0,440px);justify-content:center;align-items:center;column-gap:44px;padding-top:24px}
-}
-@media (prefers-reduced-motion:reduce){.brs .aoposterimg.on,.brs .aoglow{animation:none !important}}
-@media (prefers-reduced-motion:reduce){.brs .aolist li.now::before{animation:none}}
-/* the finished Reel: the video large, a slim panel beside it (under it on phones) with small buttons */
-.brs .autoov > .aodone{width:min(1000px,100%)}
-.brs .aodonebox{display:grid;gap:18px;justify-items:center}
-.brs .aovidwrap{display:grid;place-items:center;width:100%;padding:14px;border-radius:24px;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%),var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
-.brs .aodone video{display:block;height:min(72vh,680px);max-width:100%;aspect-ratio:9/16;border-radius:16px;background:#000;box-shadow:0 24px 50px -24px rgba(0,0,0,.55)}
-.brs .aoside{display:grid;gap:8px;width:100%;align-content:start}
-.brs .aoready{justify-self:start;display:inline-flex;align-items:center;gap:5px;font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--success,#16a34a);background:color-mix(in srgb,var(--success,#16a34a) 13%,transparent);border-radius:999px;padding:4px 10px 4px 8px}
-.brs .aoready svg{width:13px;height:13px;stroke-width:2.6}
-.brs .aodone h1{font-size:clamp(22px,4vw,26px)}
-.brs .aometa{margin:0;font:600 12.5px var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
-.brs .aometa:empty{display:none}
-.brs .aoacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.brs .aobtn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 14px var(--body);cursor:pointer;white-space:nowrap;transition:border-color .15s,transform .15s,box-shadow .15s}
-.brs .aobtn svg{width:17px;height:17px;flex:none}
-.brs .aobtn:hover{border-color:var(--accent)}
-.brs .aobtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.brs .aobtn.pri{border:0;background:var(--gold-gradient);color:var(--on-accent);box-shadow:0 10px 22px -12px color-mix(in srgb,var(--accent) 80%,transparent)}
-.brs .aobtn.pri:hover{transform:translateY(-1px)}
-.brs .aobtn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
-.brs .aobtn.ghost:hover{color:var(--ink);border-color:var(--line)}
-.brs .aocredits{margin-top:8px;font-size:12px;color:var(--muted)}
-.brs .aocredits summary{cursor:pointer;font-weight:600}
-.brs .aocredits ol{margin:6px 0 0;padding-left:0;list-style:none;display:grid;gap:3px;max-height:140px;overflow:auto}
-@media (max-width:899px){
-  .brs .aovidwrap{padding:0;border:0;background:none;box-shadow:none}
-  .brs .aodone video{width:100%;height:auto;max-height:70vh}
-  .brs .aoacts{display:grid;grid-template-columns:1fr 1fr}
-  .brs .aoacts .aobtn.pri{grid-column:1 / -1}
-}
-@media (min-width:900px){
-  .brs .aodonebox{grid-template-columns:auto minmax(240px,320px);align-items:center;justify-content:center;column-gap:36px}
-  .brs .aoacts{flex-direction:column;align-items:stretch}
-  .brs .aobtn{justify-content:flex-start}
-}
 /* the clips' own sound under the song (Fast Studio -> Music) */
 .brs .clipsnd{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--background)}
 .brs .clipsnd b{font:600 14px var(--body)}
@@ -599,7 +404,7 @@
 .brs.fopen .clips{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
 .brs.fopen .clip{border-radius:14px;border:0;background:transparent;position:relative}
 .brs.fopen .clip .th{aspect-ratio:1/1;border-radius:14px;object-fit:cover}
-.brs.fopen .clip .meta{position:absolute;inset:auto 6px 6px auto;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.65);display:block}
+.brs.fopen .clip .meta{position:absolute;inset:auto 6px 6px auto;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.65);display:block}
 .brs.fopen .clip .meta :is(.nm,canvas){display:none}
 .brs.fopen .clip .dd{font:600 11px var(--body);color:#fff}
 .brs.fopen .clip .del{width:24px;height:24px;font-size:14px;background:rgba(0,0,0,.7)}
@@ -642,7 +447,6 @@
 .brs .fgen svg{width:19px;height:19px}
 .brs .fnote{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;color:var(--muted);font-size:12.5px;text-align:center}
 .brs .fnote svg{width:15px;height:15px;flex:none}
-.brs .fsmall{font-size:11.5px}
 
 /* the phones' intro and Analysing screens */
 .brs .fan{display:grid;justify-items:center;gap:16px;text-align:center;padding:8px 0}
@@ -698,7 +502,6 @@
 }
 /* the waveform in the brand colour (the chosen part is outlined by the engine) */
 
-
 /* the made Reel in the preview card: the engine canvas fills it, its play button on top */
 .brs .fprevbox .pvbox{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;display:grid;place-items:center;background:#000}
 .brs .fprevbox .pvbox #out{width:100%;height:100%;max-height:none;object-fit:contain;border-radius:0}
@@ -714,11 +517,6 @@
 .brs .xsh{gap:12px;border:1px solid var(--line)}
 .brs .xsh-h h2{font:600 22px var(--display)}
 .brs .xsh-l{letter-spacing:.02em;text-transform:none;font:600 14px var(--body);color:var(--ink)}
-.brs .xsh #xres [data-r="720"]::after{content:"Fast export"}
-.brs .xsh #xres [data-r="1080"]::after{content:"Best quality"}
-.brs .xsh #xres [data-r="4k"]::after{content:"Pro (slow)"}
-.brs .xsh #xfps [data-f="30"]::after{content:"Smaller size"}
-.brs .xsh #xfps [data-f="60"]::after{content:"Smoother"}
 /* until the flow has written the kind (Talking / Photo words), its place stays empty: never anything else first */
 .brs.fopen:not(.flive) :is(.fgrid,.fan){visibility:hidden}
 
@@ -804,7 +602,6 @@
   .brs.fpost .bar{order:0}
   .brs.fpost .transport{order:1;display:flex;justify-content:space-between;padding:0 2px}
   .brs.fpost .transport :is(#pshot,#nshot,#cover){display:none}
-  .brs.fpost :is(.tlbar,.lanesbox){order:2}
   .brs.fpost .lanes{display:block;width:100%}
   .brs.fpost .tl{height:54px;border-radius:12px}
   .brs.fpost :is(#xmsg,#saverow){order:4}
@@ -847,28 +644,6 @@
   .brs .xsh #xfps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .brs .xsh #xgo{margin-top:18px;min-height:56px;border-radius:16px}
 
-  /* ---- 9 Exporting and 10 Reel Exported: full screens over the Reel ---- */
-  .brs .fexp,.brs .fdone{position:fixed;inset:0;z-index:96;background:var(--background);color:var(--ink);overflow-y:auto;display:grid;justify-items:center;align-content:start;text-align:center;padding:max(18px,env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))}
-  .brs .fexp{gap:22px;padding-top:max(60px,env(safe-area-inset-top))}
-  .brs .fexp h2,.brs .fdone h2{margin:0;font:600 22px var(--display)}
-  .brs .fexp .aoring{width:190px;height:190px}
-  .brs .fexp .aoring b{font:600 38px var(--body)}
-  .brs .fexp .fanst b{font:600 20px var(--body)}
-  .brs .fexp .fanList{max-width:320px}
-  .brs .fdone{gap:12px}
-  .brs .fdhead{justify-self:stretch;display:flex}
-  .brs .fconf{font-size:30px;line-height:1;margin-top:-30px}
-  .brs .fdvid{width:min(100%,260px);aspect-ratio:9/16;max-height:44svh;border-radius:18px;overflow:hidden;background:#000}
-  .brs .fdvid video{width:100%;height:100%;object-fit:cover;display:block}
-  .brs .fdsaved{display:grid;gap:2px;margin:4px 0}
-  .brs .fdsaved b{font:600 15px var(--body)}
-  .brs .fdsaved small{color:var(--muted);font-size:13px}
-  .brs .fdcap{width:100%;display:grid;gap:8px;text-align:left;margin-top:8px}
-  .brs .fdcap > b{font:600 15px var(--body)}
-  .brs .fdcap .postcap{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
-  .brs .fdcap .postcap label{display:none}
-  .brs .fdcap textarea{width:100%;border:0;background:transparent;color:var(--ink);font:14px/1.5 var(--body);resize:none}
-  .brs .fdcap:not(:has(.postcap)){display:none}
 }
 /* phones: the flow screens are the whole screen (no legal links under them, as designed) */
 @media (max-width:1023px){ body:has(.brs.fopen) nav[aria-label="Legal"],body:has(.brs.fpost) nav[aria-label="Legal"]{display:none} }
@@ -913,9 +688,9 @@
 .brs .xtog input:focus-visible + i{outline:2px solid var(--accent);outline-offset:2px}
 .brs .xtog input:disabled + i{opacity:.45}
 /* the Create flow before it has its words (a moment while the studio starts): the loader in the middle of the screen */
-.brs.fopen:not(.flive)::before{content:"";position:fixed;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid color-mix(in srgb,var(--accent) 18%,transparent);border-top-color:var(--accent);border-right-color:var(--accent-hover);animation:busy-spin .8s linear infinite;z-index:40}
+.brs.fopen:not(.flive)::before{content:"";position:fixed;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;background:url(/brand/loader-s.webp) center/contain no-repeat;filter:drop-shadow(0 6px 18px rgba(235,198,110,.35));animation:sxlin .25s ease .3s both,sxlbeat 1s ease-in-out .3s infinite;z-index:40}
 /* Remove Watermark is for paid plans: a small "Pro" tag (to the plans) while it is locked */
-.brs .xpro{display:inline-flex;align-items:center;margin-left:6px;padding:1px 8px;border-radius:999px;font:600 11px var(--body);color:#1a1205;background:#f5c84c;vertical-align:1px;text-decoration:none}
+.brs .xpro{display:inline-flex;align-items:center;margin-left:6px;padding:1px 8px;border-radius:8px;font:600 11px var(--body);color:#1a1205;background:#f5c84c;vertical-align:1px;text-decoration:none}
 .brs .xpro[hidden]{display:none}
 .brs .xtog:has(input:disabled){cursor:default}
 
@@ -944,7 +719,7 @@
 .brs .protag b{font:inherit}   /* its plan (or the administrator): the tool is simply there */
 /* Edit (the full editor) on a plan below its own: the big button carries the plan's tag at its corner, and opens the plans */
 .brs #fedit{position:relative}
-.brs #fedit .protag{position:static;margin-left:2px;padding:3px 8px;border-radius:999px;font-size:11px;line-height:1.2;letter-spacing:.06em;background:#10100f;color:#e8cf8f;box-shadow:inset 0 0 0 1px rgba(232,207,143,.45)}   /* inside the button, after "Edit" (the button clips its edges) */
+.brs #fedit .protag{position:static;margin-left:2px;padding:3px 8px;border-radius:8px;font-size:11px;line-height:1.2;letter-spacing:.06em;background:#10100f;color:#e8cf8f;box-shadow:inset 0 0 0 1px rgba(232,207,143,.45)}   /* inside the button, after "Edit" (the button clips its edges) */
 .brs.v-one:not(.fopen) #out{max-height:min(52vh,520px)}
 .brs.v-one label.safe{display:none}
 
@@ -1025,12 +800,10 @@
 .brs.made.v-one #xmsg.err:not([hidden]){background:color-mix(in srgb,var(--warning) 10%,var(--surface));border-color:color-mix(in srgb,var(--warning) 45%,var(--line))}
 .brs.made.v-one #xmsg.err:not([hidden])::before{content:"!";background:var(--warning)}
 /* the timeline's bar: a beat where the playhead is, zoom */
-.brs .tlbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}
-.brs .tlbar .tlzs{margin-left:auto;display:inline-flex;align-items:center;gap:4px}
+
 .brs .tlscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;min-width:0}
 .brs .tlscroll > canvas{min-width:100%;max-width:none}
 .brs .lanesbox{min-width:0}
-.brs .tlbar #tlz{min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
 /* an item of a higher plan: a crown; it can be tried, the export asks */
 .brs .crowned::after{content:" 👑";font-size:.85em}
 .brs .ask .gl{margin:6px 0 10px;padding-left:18px;font-size:14px;line-height:1.5}
@@ -1049,7 +822,7 @@
    Top bar: ← Back, the Reel's name, ↶ ↷, Export · the preview (9:16, ▶ inside) · the play bar: ▶/⏸, 0:03.20 / 0:15.00,
    Change Reel · the timeline · the tools (a rail on a computer, a bar at the bottom of a phone) · a tool's panel (on the
    right on a computer, a sheet over the editor on a phone) · the shot sheet (a shot tapped on the timeline). */
-.brs.made:not(.fopen) .tb-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 
 /* the play bar: ▶/⏸ · the time (current / total) · previous / next shot · Change Reel at the end */
 .brs.made.v-one .transport{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0}
@@ -1068,31 +841,18 @@
 .brs.made.v-one .transport #remix svg{width:16px;height:16px}
 
 /* the shot sheet */
-.brs .shotsheet{position:fixed;z-index:70;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--surface);color:var(--ink);
-  border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px -18px rgba(0,0,0,.65)}
-.brs .shotsheet[hidden]{display:none}
-.brs .ss-head{position:relative;display:flex;justify-content:center;align-items:center;min-height:34px;padding:6px 44px 0}
-.brs .ss-grip{width:38px;height:4px;border-radius:2px;background:var(--line)}
-.brs .ss-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 16px !important;border:0 !important;border-radius:0 !important;background:none !important;box-shadow:none !important;gap:12px}
+
 /* every choice in sight (it wraps), the shot's own one lit */
-.brs .ss-body .chips{flex-wrap:wrap;overflow:visible;padding:0;-webkit-mask-image:none;mask-image:none}
-.brs .ss-body .shh{position:sticky;top:0;z-index:1;margin:0 -16px;padding:4px 16px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
-.brs .ss-body .shtab{font-size:14px}
-.brs .ss-body .shtab[aria-pressed=true]{background:var(--gold-gradient);color:var(--on-accent,#fff)}
-.brs .ss-body .ctrow{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none}
-.brs .ss-body .ctrow::-webkit-scrollbar{display:none}
+
 @media (min-width:1024px){
-  .brs .ss-grip{display:none}
+
   /* the arrow under it, pointing at the clip */
-  .brs .shotsheet::after{content:"";position:absolute;left:var(--ax,50%);bottom:-7px;width:14px;height:14px;margin-left:-7px;transform:rotate(45deg);
-    background:var(--surface);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+
 }
 
 @media (max-width:1023px){
   /* ---- the phone editor (the finished Reel) ---- */
   body:has(.brs.fpost) .brs .fcrumbs{display:none}
-  .brs.fpost .tb-name{font-size:16px;font-weight:600}
-  .brs.fpost .tb-sub{font-size:11px}
   /* the old "Your Reel is ready" screen: its title, line and big buttons go (the top bar has Export, the play bar Change Reel) */
   .brs.fpost :is(.sumh,.sumi,.summary > button){display:none !important}
   .brs.fpost #export{display:none !important}
@@ -1115,7 +875,7 @@
   .brs.fpost[data-tool]:not([data-tool=""]) .pvbox{height:28svh;min-height:180px}
   .brs.fpost[data-tool]:not([data-tool=""]) .wrap{padding-bottom:calc(50svh + 80px)}
   /* the shot sheet from the bottom, over the tool bar */
-  .brs .shotsheet{left:0;right:0;bottom:0;max-height:64svh;border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+
 }
 @media (min-width:1024px){ .brs.made.v-one:not(.fopen) .transport{padding:8px 20px 10px;justify-content:flex-start} }
 
@@ -1150,7 +910,6 @@
 .brs #pvfull{display:none}
 .brs .pvbox:fullscreen{display:grid;place-items:center;background:#000;padding:0}
 .brs .pvbox:fullscreen #out{max-height:100vh !important;max-width:100vw;height:100vh;width:auto;border-radius:0}
-.brs .tlbar #tlfit svg{width:15px;height:15px}
 @media (max-width:1023px){ .brs.fpost .transport :is(#pvfull){display:none} }
 @media (max-width:1023px){ .brs.fpost .transport #play{order:0} .brs.fpost .transport #remix{margin-left:auto} }
 
@@ -1189,85 +948,45 @@
 }
 
 /* ---- the shot sheet, as the design (frame 3) ---- */
-.brs .shotsheet{width:min(460px,calc(100vw - 24px))}
-.brs .ss-head{position:absolute;top:0;right:0;left:auto;min-height:0;padding:0;z-index:3}
-.brs .ss-body{padding:14px 16px 16px !important;display:grid;align-content:start}
-.brs .ss-body .ssh{display:flex;align-items:center;gap:10px;padding-right:40px}
-.brs .ss-body .ssth{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;box-shadow:0 0 0 1px var(--line)}
-.brs .ss-body .ssh b{font:600 15.5px var(--body);flex:1;min-width:0}
-.brs .ss-body .ssnav{display:inline-flex;gap:4px}
-.brs .ss-body .ssnav button{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:600 16px/1 var(--body);cursor:pointer}
-.brs .ss-body .ssnav button:disabled{opacity:.35;cursor:default}
-.brs .ss-body .sstabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
-.brs .ss-body .sstabs .shtab{height:34px;padding:0 6px;border-radius:9px;font:600 12.5px var(--body);color:var(--muted);white-space:nowrap}
-.brs .ss-body .sstabs .shtab[aria-pressed=true]{background:var(--gold-gradient);color:var(--on-accent,#fff)}
+
 /* the choices as picture tiles: the shot's own frame, the name under it */
-.brs :is(.ss-body,.shtilebox) .sstiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
-.brs :is(.ss-body,.shtilebox) .sstile{display:grid;gap:5px;height:auto;padding:0;border:0;border-radius:0;background:none;color:var(--muted);font:600 10.5px var(--body);text-align:center;white-space:normal}
-.brs :is(.ss-body,.shtilebox) .sstile[aria-pressed=true]{background:none;color:var(--ink)}
-.brs :is(.ss-body,.shtilebox) .sstimg{display:block;aspect-ratio:1/1;border-radius:10px;background:var(--surface-2) center/cover no-repeat;box-shadow:inset 0 0 0 1px var(--line)}
-.brs :is(.ss-body,.shtilebox) .sstile[aria-pressed=true] .sstimg{box-shadow:0 0 0 2px var(--accent),0 6px 16px -8px var(--brand-glow,rgba(168,139,78,.5))}
-.brs :is(.ss-body,.shtilebox) .sstimg.none{background:var(--surface-2) !important;position:relative}
-.brs :is(.ss-body,.shtilebox) .sstimg.none::after{content:"×";position:absolute;inset:0;display:grid;place-items:center;font:400 22px var(--body);color:var(--muted)}
-.brs :is(.ss-body,.shtilebox) .sstt{line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.brs .ss-body .sslab{font:600 12.5px var(--body);color:var(--ink);margin-top:2px}
-.brs .ss-body .sslab small{font-weight:500;color:var(--muted)}
-.brs .ss-body .ssacts{display:flex;flex-wrap:wrap;gap:6px}
-.brs .ss-body .ssact{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:600 12.5px var(--body);cursor:pointer}
-.brs .ss-body .ssact:hover{border-color:var(--accent)}
-.brs .ss-body .ssact[data-op="delete"]{color:var(--danger,#f87171)}
-.brs .ss-body .ssact:disabled{cursor:default;filter:grayscale(.75);color:var(--muted)}
-.brs .ss-body .ssrep{height:34px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:600 12.5px var(--body);padding:0 8px;max-width:160px}
-@media (max-width:1023px){ .brs .shotsheet{width:auto} .brs :is(.ss-body,.shtilebox) .sstiles{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))} }
 
 /* ---- Adjust (the design's frame 4): a sign, the name, the slider, the value; Reset ---- */
-.brs .cslide.csi{grid-template-columns:18px 84px minmax(0,1fr) 40px}
-.brs .cslide.csi svg{color:var(--muted)}
+
 .brs .cslide span{color:var(--ink);font-weight:500}
 .brs .cslide output{color:var(--muted);font-weight:600}
 .brs .cslide input[type=range]{accent-color:var(--accent);height:4px}
-.brs .ctbody{gap:12px;padding:14px;border-radius:14px}
 
 /* ---- the text / sticker editor (the design's frame 5) ---- */
 .brs .ov{display:grid;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2)}
 .brs .ov.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.brs .ov .ovtop{display:flex;gap:8px}
+
 .brs .ov .ovt{flex:1;min-width:0;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 15px var(--body)}
 .brs .ov .ovdel{width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:600 18px/1 var(--body);cursor:pointer}
-.brs .ov .ovtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
-.brs .ov .ovtabs button{height:32px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:600 12.5px var(--body);cursor:pointer}
-.brs .ov .ovtabs button[aria-pressed=true]{background:var(--gold-gradient);color:var(--on-accent,#fff)}
-.brs .ov .ovpane{display:grid;gap:10px}
-.brs .ov .ovpane[hidden]{display:none}
-.brs .ov .ovfrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+
 .brs .ov .ovf{height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 13px var(--body);padding:0 8px;min-width:0}
 .brs .ov .ovsz{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .brs .ov .ovsz input{width:90px;accent-color:var(--accent)}
-.brs .ov .ovcrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.brs .ov .ovclab,.brs .ov .ovtl{font:600 12px var(--body);color:var(--muted)}
+
+.brs .ov .ovclab{font:600 12px var(--body);color:var(--muted)}
 .brs .ov .ovc{display:inline-flex;gap:6px;flex-wrap:wrap}
 .brs .ov .ovc .sw{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);cursor:pointer}
 .brs .ov .ovc .sw.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
 .brs .ov .ovpick{position:relative;width:26px;height:26px;border-radius:8px;overflow:hidden;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);cursor:pointer}
 .brs .ov .ovpick input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.brs .ov .ovchips{display:flex;flex-wrap:wrap;gap:6px}
+
 /* Follow the person… as switches */
-.brs .ov .ovflags{display:grid;gap:6px}
+
 .brs .ov .tog.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 13px var(--body);color:var(--ink);cursor:pointer}
 .brs .ov .tog.switch input{appearance:none;-webkit-appearance:none;order:2;width:38px;height:22px;border-radius:11px;background:var(--line);position:relative;cursor:pointer;transition:background .15s;flex:none;margin:0}
 .brs .ov .tog.switch input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
 .brs .ov .tog.switch input:checked{background:var(--accent)}
 .brs .ov .tog.switch input:checked::after{transform:translateX(16px)}
-.brs .ov .ovtime{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.brs .ov .ovtime .ovtm{padding:6px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font:600 12px var(--mono);color:var(--ink)}
 .brs .ov .ovdel2{margin-left:auto;color:var(--danger,#f87171);border-color:color-mix(in srgb,var(--danger,#f87171) 45%,var(--line))}
 
 /* ---- Layers (the design's frame 6): Layout and Mask as tiles with a small drawing; green screen colours; Remove ---- */
-.brs .lyedit .chips:has(> [data-lay]),.brs #lymask{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;overflow:visible;flex-wrap:wrap}
-.brs .lyedit :is([data-lay],[data-m]).chip{display:grid;justify-items:center;gap:5px;height:auto;padding:8px 4px;border-radius:12px;font-size:11px;white-space:nowrap}
-.brs .lyedit :is([data-lay],[data-m]).chip[aria-pressed=true],.brs .lyedit :is([data-lay],[data-m]).chip.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink)}
-.brs .lyic{position:relative;display:block;width:30px;height:22px;border:1.5px solid currentColor;border-radius:4px;opacity:.85}
-.brs .lyic::after{content:"";position:absolute;background:currentColor;border-radius:2px;opacity:.75}
+.brs #lymask{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;overflow:visible;flex-wrap:wrap}
+
 .brs .lay-full::after{inset:2px}
 .brs .lay-left::after{inset:2px 50% 2px 2px}
 .brs .lay-right::after{inset:2px 2px 2px 50%}
@@ -1294,15 +1013,12 @@
 .brs [data-lykey]{display:inline-flex;align-items:center;flex-direction:row-reverse;gap:6px}
 .brs [data-lykey] .keydot{margin:0}
 .brs [data-lydel]{color:var(--danger,#f87171);border:1px solid color-mix(in srgb,var(--danger,#f87171) 45%,var(--line)) !important;border-radius:10px;justify-self:start}
-.brs .lyedit .label{font:600 12.5px var(--body);color:var(--ink);text-transform:none;letter-spacing:0;margin-top:4px}
 
 /* ---- Motion / Keyframes (the design's frame 7): the keyframe buttons as one row, the ready-made moves as tiles ---- */
-.brs .kfbtns{display:flex;flex-wrap:wrap;gap:6px}
+
 .brs #kfadd{background:var(--gold-gradient);color:var(--on-accent,#fff);border:0}
 .brs #kfclear{color:var(--danger,#f87171)}
-.brs .kfhead #kfpreset{display:none}
-.brs .kfml{font:600 12.5px var(--body);color:var(--ink);text-transform:none;letter-spacing:0}
-.brs .kfmoves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+
 .brs .kfmove{display:grid;gap:5px;padding:0;border:0;background:none;color:var(--muted);font:600 11px var(--body);cursor:pointer;text-align:center}
 .brs .kfmove:hover{color:var(--ink)}
 .brs .kfmimg{display:block;aspect-ratio:4/3;border-radius:10px;background:var(--surface-2) center/cover no-repeat;box-shadow:inset 0 0 0 1px var(--line)}
@@ -1328,48 +1044,26 @@
 .brs .ask.lockpop .askrow{justify-self:stretch;margin-top:6px}
 
 /* the shot sheet moved / resized by the person (views.ts): where they put it, no arrow; a corner to drag */
-.brs .shotsheet.free{border-radius:18px !important;border-bottom:1px solid var(--line) !important}
-.brs .shotsheet.free::after{display:none}
-.brs .shotsheet.dragging{user-select:none;-webkit-user-select:none;box-shadow:0 30px 70px -18px rgba(0,0,0,.75)}
-.brs .ss-body .ssh{cursor:move;touch-action:none}
-.brs .ss-head{touch-action:none}
-.brs .ss-rs{position:absolute;right:3px;bottom:3px;width:16px;height:16px;cursor:se-resize;touch-action:none;z-index:4;
-  background:linear-gradient(135deg,transparent 0 45%,var(--muted) 45% 52%,transparent 52% 64%,var(--muted) 64% 71%,transparent 71%)}
-@media (max-width:1023px){ .brs .ss-grip{cursor:move} .brs .ss-head{position:relative;min-height:22px;padding:8px 44px 0} }
 
 /* the shot sheet's custom speed: a slider with its marks (0.2× 0.5× 1× 2× 4×) and the number as it moves */
-.brs .ss-body .ssspd{display:grid;gap:6px;padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
-.brs .ss-body .ssspdh{display:flex;justify-content:space-between;align-items:baseline;font:600 12.5px var(--body);color:var(--ink)}
-.brs .ss-body .ssspdh output{font:600 16px var(--mono);color:var(--accent)}
-.brs .ss-body #ssspd{width:100%;accent-color:var(--accent);height:22px;margin:0;cursor:pointer;touch-action:none}
-.brs .ss-body .ssspdt{position:relative;height:14px;margin:0 8px}
-.brs .ss-body .ssspdt span{position:absolute;transform:translateX(-50%);font:600 10px var(--mono);color:var(--muted)}
-.brs .ss-body .ssspdt span::before{content:"";position:absolute;left:50%;top:-5px;width:1px;height:4px;background:var(--muted)}
 
 /* a saved Reel opening: a loader where the editor will be (never a blank page); if it cannot open, why and the way back */
 .brs .openload{display:none}
-.brs.opening .openload,.brs.openfail .openload{display:grid;justify-items:center;align-content:center;gap:10px;min-height:60vh;padding:40px 20px;text-align:center}
-.brs .openspin{width:46px;height:46px;border-radius:50%;border:4px solid color-mix(in srgb,var(--accent) 22%,transparent);border-top-color:var(--accent);animation:aospin .8s linear infinite}
+/* a saved Reel opening, or not opened: the Opening your Reel page (components/beat/OpeningScreen.tsx) over all; the
+ * studio's own popup (reading the clips) is on that page, not over it */
+.brs.opening > [data-tasks]{display:none!important}
 .brs .openload b{font:600 19px var(--display,var(--body));color:var(--ink)}
 .brs .openload small{font-size:13.5px;color:var(--muted);max-width:420px}
 .brs .openload #openback{display:none;margin-top:6px}
-.brs.openfail .openspin{display:none}
 /* back from Pricing: the whole screen says the Reel is coming back until Make Reel's popup opens (2-3 s of a page that
    looked done and could be clicked, 2026-11-28) */
 .brs.askwait .openload{display:grid;justify-items:center;align-content:center;gap:10px;position:fixed;inset:0;z-index:80;min-height:0;padding:40px 20px;text-align:center;
   background:color-mix(in srgb,var(--paper,var(--bg,#fff)) 88%,transparent);backdrop-filter:blur(6px)}
-.brs.openfail .openload #openback{display:inline-flex}
-.brs.openfail .openload small{color:var(--ink)}
 
 /* the shot's Transition / Effect / Speed in the computer's left panel (views.ts placeSheet: .docked) */
-@media (min-width:1024px){
-  .brs .shotsheet.docked{border-radius:0 0 16px 16px;box-shadow:none;border-top:0}
-  .brs .shotsheet.docked::after,.brs .shotsheet.docked .ss-rs{display:none}
-}
+
 /* every choice the same square, whatever the length of its name (a two-line name used to stretch its row's pictures) */
-.brs :is(.ss-body,.shtilebox) .sstiles{align-items:start}
-.brs :is(.ss-body,.shtilebox) .sstile{align-content:start;grid-template-rows:auto auto}
-.brs :is(.ss-body,.shtilebox) .sstimg{width:100%;height:auto;align-self:start}
+
 /* the play bar's time on one line on a phone ("0:02.90 / 0:20.00" used to wrap) */
 .brs.made.v-one .transport :is(#tcur,#ttot){white-space:nowrap;font-variant-numeric:tabular-nums}
 @media (max-width:1023px){
@@ -1387,8 +1081,7 @@
 }
 
 /* the Shots tool (a phone's panel, the computer's inspector): Transition / Effect as the same square tiles as the sheet */
-.brs .shtilebox{margin:4px 0 10px}
-.brs .shtilebox .sstiles{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
+
 /* a phone's play bar: room between the time and the Play button */
 @media (max-width:1023px){
   .brs.made.v-one .transport{gap:12px}
@@ -1406,7 +1099,7 @@
 .brs.review .feditbar small{color:var(--muted);font-size:12.5px}
 .brs.made.editing:not(.fopen) .feditdone{display:inline-flex;align-items:center;gap:6px;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .brs.made.editing:not(.fopen) .feditdone svg{width:15px;height:15px}
-.brs.review :is(.tlbar,.lanesbox,.dock,.ptabs,.panels,.fapply,#shotsheet,.timelineCard,.inspector,.tools){display:none !important}
+
 /* editing: "Done editing" always in reach (the timeline's head), phones and computers */
 .brs.made.editing .feditdone{display:inline-flex !important;align-items:center;gap:6px;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .brs.made.editing .feditdone svg{width:15px;height:15px}
@@ -1526,19 +1219,12 @@
 .brs .chatfab:not([hidden]){display:inline-flex}
 .brs.made.fpost .chatfab{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 72px)}
 /* the panel: a floating card on computers, a bottom sheet on phones */
-.brs .chatbox{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:86;width:min(400px,calc(100vw - 36px));
-  height:min(620px,calc(100dvh - 36px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:22px;
-  box-shadow:0 30px 70px -20px rgba(30,10,70,.45),0 0 0 1px rgba(255,255,255,.04) inset;overflow:hidden;animation:chatin .22s ease-out}
+
 @keyframes chatin{from{opacity:0;transform:translateY(12px) scale(.98)}}
-.brs .chatbox[hidden]{display:none}
-.brs .chatgrab{display:none}
-.brs .chath{display:flex;align-items:center;gap:12px;padding:14px 12px 14px 16px;border-bottom:1px solid var(--line);
-  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 9%,transparent),transparent)}
+
 .brs .chatorb{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--on-accent);background:var(--gold-gradient);box-shadow:0 8px 18px -8px color-mix(in srgb,var(--accent) 80%,transparent)}
 .brs .chatorb svg{width:19px;height:19px}
-.brs .chatttl{flex:1;min-width:0;display:grid;gap:1px}
-.brs .chatttl b{font:600 15.5px var(--display);letter-spacing:-.01em}
-.brs .chatttl small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 .brs .chatlog{flex:1;overflow:auto;padding:16px 16px 10px;display:flex;flex-direction:column;gap:10px;min-height:120px;overscroll-behavior:contain}
 .brs .chatlog p{margin:0;padding:9px 13px;border-radius:16px;max-width:85%;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .brs .chatlog .me{align-self:flex-end;background:var(--gold-gradient);color:var(--on-accent);border-bottom-right-radius:5px;box-shadow:0 8px 18px -12px color-mix(in srgb,var(--accent) 80%,transparent)}
@@ -1546,11 +1232,7 @@
 .brs .chatlog .ai::before{content:"";position:absolute;left:-30px;bottom:0;width:22px;height:22px;border-radius:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'/%3E%3C/svg%3E") center/13px no-repeat,var(--gold-gradient)}
 .brs .chatlog .ai.wait::after{content:"…";animation:chatdots 1.2s steps(3) infinite}
 @keyframes chatdots{0%{opacity:.2}50%{opacity:1}100%{opacity:.2}}
-.brs .chatideas{padding:0 16px 6px;font:600 10.5px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.brs .chatideas a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
-.brs .chatchips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px;max-height:76px;overflow:auto;scrollbar-width:none}
-.brs .chatchips button{flex-shrink:0;font:600 12.5px var(--body);padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--background);color:var(--ink);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
-.brs .chatfield{position:relative}
+
 .brs .slashmenu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:2px;max-height:min(300px,50vh);overflow:auto;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 18px 40px -18px rgba(0,0,0,.55)}
 .brs .slashmenu.down{bottom:auto;top:calc(100% + 6px)}
 .brs .slashmenu[hidden]{display:none}
@@ -1560,25 +1242,18 @@
 .brs .slashmenu button small{font:12px/1.35 var(--body);color:var(--muted)}
 .brs .slashmenu button.on,.brs .slashmenu button:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .brs .slashmenu button.on b{color:var(--accent)}
-.brs .chatchips .slashchip{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent);font-weight:700}
-.brs .chatchips button:hover{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
-.brs .chatform{display:grid;gap:6px;padding:12px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--surface)}
-.brs .chatfield{display:flex;align-items:flex-end;gap:8px;padding:6px 6px 6px 14px;border:1px solid var(--line);border-radius:16px;background:var(--background);transition:border-color .15s,box-shadow .15s}
-.brs .chatfield:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
-.brs .chatform textarea{flex:1;resize:none;border:0;outline:0;background:transparent;font:14px/1.45 var(--body);color:var(--ink);padding:7px 0;min-height:22px;max-height:120px}
-.brs .chatform textarea::placeholder{color:var(--muted)}
-.brs .chathint{font-size:11px;color:var(--muted);padding-left:4px}
+
 @media (max-width:599px){
-  .brs .chatbox{right:0;left:0;bottom:0;width:100%;height:auto;max-height:86dvh;border-radius:22px 22px 0 0;border-bottom:0;box-shadow:0 -20px 60px -10px rgba(20,8,50,.4),0 0 0 100vmax rgba(10,6,25,.42);animation:chatup .25s ease-out}
+
   @keyframes chatup{from{transform:translateY(40px);opacity:0}}
-  .brs .chatgrab{display:block;width:40px;height:4px;border-radius:4px;background:var(--line);margin:8px auto -4px}
-  .brs .chath{background:none}
+
+  
   .brs .chatlog{min-height:180px}
-  .brs .chathint{display:none}
+
   .brs .chatfab{padding:14px}
   .brs .chatfab span{display:none}
 }
-@media (prefers-reduced-motion:reduce){.brs .chatbox{animation:none}}
+
 .brs .chatfab.news::after{content:"";position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--drop);border:2px solid var(--bg)}
 .brs .chatfab{position:fixed}
 .brs .chatlog .rep{align-self:stretch;max-width:100%;background:var(--chip);border-radius:14px;padding:10px 12px;display:grid;gap:6px;font-size:13.5px}
@@ -1589,26 +1264,21 @@
 .brs .chatlog .rep li{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.35}
 .brs .chatlog .rep .repgo{justify-self:start;margin-top:4px}
 .brs .chatlog .repkeep{display:flex;gap:8px;align-self:flex-start}
-.brs .chatvers{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0 16px 8px}
-.brs .chatvers .verst{font:600 12px var(--body);color:var(--accent);background:none;border:0;padding:2px 0;cursor:pointer}
-.brs .chatvers .versb{font:500 12.5px var(--body);color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:6px 10px;cursor:pointer;text-align:left}
-.brs .chatvers .versb:hover{border-color:var(--accent)}
+
 @media (min-width:600px){ .brs.fopen .chatfab{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 84px)} }
 
 /* ===================== the phones' editor, like VN: one screen, no page scroll =====================
    top bar (back = done, the Reel's name, format, Ask Shubix, Export) · the preview · time, undo / redo, play, full screen ·
    tall tracks · the tools at the bottom, or the selected clip's own toolbar (views.ts .clipsel) */
-.brs .tr-undo,.brs .clipbar,.brs .ctpop{display:none}
-.brs .beatmarks{display:grid;gap:6px;margin-top:6px}
-.brs .beatmarks .hint{margin:0}
+.brs .tr-undo,.brs .clipbar{display:none}
+
 @media (max-width:1023px){   /* an administrator's check, for a computer */
-  .brs.fpost.editing .tb-name{font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-  .brs.fpost.editing .tb-sub{display:none}
+
   .brs.fpost.editing .chatfab{display:none !important}
   /* the preview: big, with nothing over the picture (play is in the bar under it) */
   .brs.fpost.editing .pvbox{height:40svh !important;min-height:220px}
   .brs.fpost.editing .playov{display:none !important}
-  .brs.fpost.editing .stage .bar,.brs.fpost.editing .tlbar,.brs.fpost.editing .tog.safe,.brs.fpost.editing #xmsg,.brs.fpost.editing .feditbar{display:none !important}
+  .brs.fpost.editing .stage .bar,.brs.fpost.editing .tog.safe,.brs.fpost.editing #xmsg,.brs.fpost.editing .feditbar{display:none !important}
   .brs.fpost.editing .transport{display:flex !important;align-items:center;gap:6px;padding:4px 2px;margin:0;border:0;flex-wrap:nowrap}
   .brs.fpost.editing .transport :is(#pshot,#nshot,#cover){display:none !important}
   .brs.fpost.editing .transport .tc{font:600 12.5px var(--mono);color:var(--ink)}
@@ -1642,13 +1312,7 @@
   .brs .cb:disabled{opacity:.35}
   .brs .cb[data-cb="delete"]{color:#ff6a7a}
   /* one clip tool's controls, over the timeline (✓ closes) */
-  .brs.fpost.editing .ctpop:not([hidden]){display:grid;position:fixed;left:0;right:0;bottom:calc(112px + env(safe-area-inset-bottom));z-index:47;max-height:44svh;overflow-y:auto;
-    padding:10px 16px 14px;gap:8px;background:var(--surface);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -14px 34px -14px rgba(0,0,0,.55)}
-  .brs .ctpoph{display:flex;align-items:center;justify-content:space-between}
-  .brs .ctpoph b{font:600 15px var(--display)}
-  .brs .ctpopok{width:36px;height:36px;border-radius:50%;border:0;background:var(--ink-btn);color:var(--ink-btn-fg);display:grid;place-items:center;cursor:pointer}
-  .brs .ctpop :is(.ctrow,[data-act="reset"]){display:none !important}
-  .brs .ctpop .ctbody{display:grid;gap:10px}
+
   /* a tool's panel: "Done" is a small ✓ at its top right, not a bar over the controls */
   .brs.fpost[data-tool]:not([data-tool=""]) .panels{padding-top:12px}
   .brs.fpost[data-tool]:not([data-tool=""]) .fapply{position:absolute !important;top:10px;right:12px;left:auto !important;bottom:auto !important;width:auto !important;min-height:34px !important;height:34px;
@@ -1656,7 +1320,7 @@
   .brs.fpost[data-tool]:not([data-tool=""]) .fapply svg{width:15px;height:15px}
   .brs.fpost[data-tool]:not([data-tool=""]) .panel .ph{padding-right:96px}
   /* the shot's picker from a clip's toolbar: just the tiles */
-  .brs .shotsheet{max-height:58svh}
+
 }
 /* Look: square tiles, each the shot's own picture in that look (a close preview; the Reel shows the real one) */
 .brs #look{display:grid !important;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:10px 8px;padding:4px;background:none;border:0}
@@ -1707,7 +1371,6 @@
 .brs .cconfa{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}
 .brs .chatlog .up{align-self:flex-start;display:inline-flex;margin-top:-2px}
 .brs .chatlog .rep li.chg{border-left:3px solid var(--accent);padding-left:6px}
-@media (max-width:767px){.brs .aopick.aowide .aohead h1{display:none}}
 
 /* computers: Ask Shubix as a card in the Reel Preview column (not a pill over the preview) */
 .brs .chatcard{display:none}
@@ -1742,7 +1405,7 @@
 .brs .askfield input::placeholder{color:var(--muted)}
 .brs .askchips{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;font-size:12.5px;color:var(--muted)}
 .brs .askchips::-webkit-scrollbar{display:none}
-.brs .askchips button{flex-shrink:0;font:600 12.5px var(--body);padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--background);color:var(--ink);cursor:pointer;transition:border-color .15s,color .15s}
+.brs .askchips button{flex-shrink:0;font:600 12.5px var(--body);padding:6px 11px;border-radius:10px;border:1px solid var(--line);background:var(--background);color:var(--ink);cursor:pointer;transition:border-color .15s,color .15s}
 .brs .askchips button:hover{border-color:var(--accent);color:var(--accent)}
 @media (max-width:1023px){
   .brs.fopen .askbar{margin:12px 0 4px;padding:14px}
@@ -1899,9 +1562,8 @@
 /* the editor's format menu (9:16 ▾): a button and a small list with each shape drawn */
 @keyframes aspin{from{opacity:0;transform:translateY(-4px)}}
 /* the Reel's name in the editor's top bar: a quiet title, cut with … when long */
-.brs .tb-name{font-size:18px;letter-spacing:-.01em;max-width:min(420px,100%)}
-.brs .tb-sub{font-size:11.5px}
-@media (max-width:1023px){ .brs .tb-name,.brs.fpost .tb-name,.brs.fpost.editing .tb-name{font-size:14.5px} }
+
+
 
 /* the editor on a computer, laid out like the phone: the Reel first and large, the play bar, the timeline, the tools at the
    bottom; a tool's panel opens beside the Reel (✕ or the tool again closes it) */
@@ -1935,13 +1597,7 @@
   .brs.made.v-one:not(.fopen) .cb.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
   .brs.made.v-one:not(.fopen) .cb:disabled{opacity:.35;cursor:default}
   .brs.made.v-one:not(.fopen) .cb[data-cb="delete"]{color:#ff6a7a}
-  .brs.made.v-one:not(.fopen) .ctpop:not([hidden]){display:grid;position:fixed;bottom:150px;left:calc(240px + (100vw - 240px) / 2);transform:translateX(-50%);z-index:47;
-    width:min(460px,calc(100vw - 300px));max-height:50vh;overflow-y:auto;padding:12px 16px 16px;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 26px 60px -24px rgba(20,8,50,.6)}
-  .brs.made.v-one:not(.fopen) .ctpoph{display:flex;align-items:center;justify-content:space-between}
-  .brs.made.v-one:not(.fopen) .ctpoph b{font:600 15px var(--display)}
-  .brs.made.v-one:not(.fopen) .ctpopok{width:34px;height:34px;border-radius:50%;border:0;background:var(--gold-gradient);color:var(--on-accent);display:grid;place-items:center;cursor:pointer}
-  .brs.made.v-one:not(.fopen) .ctpop :is(.ctrow,[data-act="reset"]){display:none !important}
-  .brs.made.v-one:not(.fopen) .ctpop .ctbody{display:grid;gap:10px}
+
 }
 /* computers: the clip's tools in one bar at the bottom, as on the phone: "✕ Shot 13" then every tool in a row that scrolls */
 @media (min-width:1024px){
@@ -1952,7 +1608,7 @@
   .brs.made.v-one:not(.fopen) .cbrow{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;padding:0 4px 2px;
     -webkit-mask-image:linear-gradient(to right,transparent,#000 12px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(to right,transparent,#000 12px,#000 calc(100% - 24px),transparent)}
   .brs.made.v-one:not(.fopen) .cb{flex:0 0 70px;scroll-snap-align:start}
-  .brs.made.v-one:not(.fopen) .ctpop:not([hidden]){bottom:104px}
+
 }
 /* computers, as on the phone: the tools in a bar pinned at the bottom; whatever opens (a tool, a clip's picker, its controls)
    opens right above that bar, the same width; the Reel and the timeline keep the page */
@@ -1965,9 +1621,7 @@
     width:min(980px,calc(100vw - 300px));max-height:min(46vh,440px);overflow-y:auto;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:18px;
     box-shadow:0 26px 60px -24px rgba(20,8,50,.6);grid-column:auto;grid-row:auto;animation:sheetup .18s ease-out}
   @keyframes sheetup{from{opacity:0;transform:translate(-50%,8px)}}
-  .brs.made.v-one:not(.fopen) .ctpop:not([hidden]){bottom:100px;width:min(980px,calc(100vw - 300px));max-height:min(46vh,440px)}
-  .brs.made.v-one:not(.fopen) .shotsheet.atbottom{border-radius:18px;border:1px solid var(--line);box-shadow:0 26px 60px -24px rgba(20,8,50,.6)}
-  .brs.made.v-one:not(.fopen) .shotsheet.atbottom::after{display:none}
+
 }
 
 /* computers: the bottom never changes: the tools (row 1, at the very bottom) and the clip's tools (row 2, above them) are always
@@ -1975,7 +1629,7 @@
 @media (min-width:1024px){
   .brs.made.v-one:not(.fopen).clipsel .dock{visibility:visible}
   .brs.made.v-one:not(.fopen) .clipbar:not([hidden]){bottom:96px}
-  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels,.brs.made.v-one:not(.fopen) .ctpop:not([hidden]){bottom:184px;max-height:min(40vh,420px)}
+  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels{bottom:184px;max-height:min(40vh,420px)}
   .brs.made.v-one:not(.fopen) .create{margin-bottom:180px}
 }
 
@@ -1988,7 +1642,7 @@
   .brs.made.v-one:not(.fopen) .cbin .cbhead{flex:none;border-right:0;padding:0 8px 0 0}
   .brs.made.v-one:not(.fopen) .cbin .cbrow{flex:none;overflow:visible;-webkit-mask-image:none;mask-image:none;padding:0}
   .brs.made.v-one:not(.fopen) .cbin .cbrow .cb{flex:0 0 70px}
-  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels,.brs.made.v-one:not(.fopen) .ctpop:not([hidden]){bottom:100px}
+  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels{bottom:100px}
   .brs.made.v-one:not(.fopen) .create{margin-bottom:96px}
 }
 /* the tool's panel at the bottom: its own height (the side column's size containment made it collapse) */
@@ -2013,12 +1667,9 @@
 }
 
 /* a clip pop-up's ✕ (cancel: back as it was) and ✓ (apply); the ✕ in the clip-tool pop-up and ✓ in the picker are for computers */
-.brs .ctpopbtns{display:flex;align-items:center;gap:8px}
-@media (min-width:1024px){
-  .brs .ss-head{display:flex !important;align-items:center;justify-content:flex-end;gap:8px;padding:10px 12px 0}
-}
+
 /* computers: no zoom buttons (− 1× +) or "whole Reel" square on the timeline (Ctrl + wheel still zooms) */
-@media (min-width:1024px){ .brs.made.v-one:not(.fopen) .tlzs{display:none !important} }
+
 /* Export (computers): a calm two-column dialog: the Reel on the left, compact choices on the right */
 @media (min-width:1024px){
   .brs .xsheet .xsh{width:min(760px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow-y:auto;padding:22px 24px;gap:10px;border-radius:22px;
@@ -2028,7 +1679,7 @@
     background:#000;box-shadow:0 24px 50px -24px rgba(0,0,0,.75),0 0 0 6px color-mix(in srgb,var(--accent) 10%,transparent)}
   .brs .xsheet .xsh-h h2{font:600 19px var(--display);letter-spacing:-.01em}
   .brs .xsheet .xsh-l{margin:8px 0 0;font:600 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-  .brs .xsheet .xsh-size{justify-self:start;margin:2px 0 0;padding:4px 10px;border-radius:999px;background:var(--surface-2);font:600 12px var(--body);color:var(--muted)}
+  .brs .xsheet .xsh-size{justify-self:start;margin:2px 0 0;padding:4px 10px;border-radius:8px;background:var(--surface-2);font:600 12px var(--body);color:var(--muted)}
   .brs .xsheet .xsh-size:empty{display:none}
   .brs .xsheet .xtog{min-height:46px;padding:4px 12px;margin:0;font:600 13.5px var(--body);border:1px solid var(--line);border-radius:0;background:var(--surface)}
   .brs .xsheet .xtog + .xtog{border-top:0}
@@ -2045,7 +1696,6 @@
 @media (min-width:1024px){
   .brs.made.v-one:not(.fopen) .create{margin-bottom:84px}
   .brs.made.v-one:not(.fopen) .lanesbox{margin-bottom:4px}
-  .brs.made.v-one:not(.fopen) .tlbar{padding-top:6px;padding-bottom:2px}
   .brs.made.v-one:not(.fopen) .savebar{display:none !important}
 }
 
@@ -2055,7 +1705,7 @@
   .brs.made.v-one:not(.fopen) .create{position:relative;margin-bottom:0}
   .brs.made.v-one:not(.fopen) .create > .clipbar:not([hidden]){position:static;transform:none;left:auto;bottom:auto;width:auto;grid-column:1 / -1;grid-row:7;
     margin:0 16px 12px;box-shadow:none;border-radius:16px;z-index:auto}
-  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels,.brs.made.v-one:not(.fopen) .create > .ctpop:not([hidden]){position:absolute;left:16px;right:16px;bottom:104px;
+  .brs.made.v-one:not(.fopen)[data-tool]:not([data-tool=""]) .panels{position:absolute;left:16px;right:16px;bottom:104px;
     transform:none;width:auto;animation:none}
 }
 /* the editor's note under the play bar (e.g. "6 shots repeat…"): a slim amber line with its icon and, for the repeat note, "Add clips →" */
@@ -2073,7 +1723,6 @@
 @media (min-width:1024px){
   .brs.made.v-one:not(.fopen) .create{height:max(calc(100vh - 85px),705px)}
   .brs.made.v-one:not(.fopen) :is(.stage .msg,#xmsg){grid-column:2;grid-row:5;justify-self:end;align-self:center;margin:0 16px 0 0;z-index:2}
-  .brs.made.v-one:not(.fopen) .tlbar{min-height:44px}
 }
 /* phones: under the timeline only the room of the bar that is showing (the tools, or a selected clip's two-row toolbar) */
 @media (max-width:1023px){
@@ -2103,7 +1752,7 @@
 .brs .cconf.upsell #cconfno{min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:14px}
 .brs .cconf.upsell #cconfno:hover{background:var(--surface-2)}
 
-.brs .cconfbal{font:600 12.5px var(--body) !important;color:var(--muted) !important;background:var(--surface-2);padding:5px 10px;border-radius:999px}
+.brs .cconfbal{font:600 12.5px var(--body) !important;color:var(--muted) !important;background:var(--surface-2);padding:5px 10px;border-radius:8px}
 .brs .cconfbal:empty{display:none}
 .brs .cconfl{width:auto;justify-self:center}
 /* a pop-up open (the AI / credits question, Export): the page behind it does not scroll */
@@ -2165,25 +1814,15 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 .brs .ptabs button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 13%,var(--surface));border-color:color-mix(in srgb,var(--accent) 32%,var(--line));color:var(--accent-hover)}
 .brs .panel.on{animation:studio-panel-in .22s ease-out both}
 .brs .feditbar #fedit{min-height:50px;border-radius:14px;font-size:14.5px;box-shadow:0 14px 28px -18px var(--brand-glow),0 1px 0 rgba(255,255,255,.12) inset}
-.brs.openfail .openload{width:min(calc(100% - 32px),560px);min-height:unset;margin:clamp(28px,7vh,72px) auto;padding:clamp(26px,5vw,44px);border:1px solid color-mix(in srgb,var(--accent) 24%,var(--line));border-radius:26px;
-  background:linear-gradient(145deg,color-mix(in srgb,var(--surface) 96%,var(--accent)),var(--surface));box-shadow:0 30px 80px -48px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.65) inset;animation:studio-panel-in .32s ease-out both}
-.brs.openfail .openload::before{content:"♫";display:grid;place-items:center;width:54px;height:54px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:18px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent);font:600 24px var(--display);box-shadow:0 10px 28px -20px var(--brand-glow)}
-.brs.openfail .openload b{font-size:21px;letter-spacing:-.025em}
-.brs.openfail .openload small{line-height:1.65}
-.brs.openfail .openload #openback{min-height:44px;margin-top:8px;padding:0 18px;border:0;border-radius:12px;background:var(--gold-gradient);color:var(--on-accent);font-weight:700;box-shadow:0 12px 26px -16px var(--brand-glow);transition:transform .18s ease,filter .18s ease}
-.brs.openfail .openload #openback:hover{transform:translateY(-1px);filter:brightness(1.06)}
 @keyframes studio-panel-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media (max-width:599px){
   .brs .wrap{padding-left:12px;padding-right:12px;gap:12px}
   .brs .stage{padding:10px;border-radius:19px}
   .brs .step{padding:14px;border-radius:17px}
-  .brs.openfail .openload{width:calc(100% - 24px);margin:24px auto;padding:26px 20px;border-radius:22px}
-  .brs .openfail .openload b{font-size:19px}
 }
 @media (prefers-reduced-motion:reduce){
-  .brs .panel.on,.brs.openfail .openload{animation:none}
-  .brs :is(.step,.panel,.tool,.ptabs button,.ct,#out,#openback){transition:none}
-  .brs .step:not(.locked):hover,.brs.openfail .openload #openback:hover{transform:none}
+  .brs .panel.on{animation:none}
+  .brs .step:not(.locked):hover{transform:none}
 }
 
 /* ==================== Modern Reactor UI Design System for FastStudio ==================== */
@@ -2649,10 +2288,9 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   font-style: normal;
 }
 
-/* Option popups (the shot sheet, a clip tool, a dock tool's panel): the new design's centred sheet over a shade */
-.brs:has(#shotsheet:not([hidden]))::before,
-.brs:has(#ctpop:not([hidden]))::before,
-.brs:has(.panels:not([hidden]) .panel.on)::before {
+/* Option popups of the old editor (the shot sheet, a clip tool, a dock tool's panel): a centred sheet over a shade.
+   Not in the new editor (.edx): its tools are its own sheets, and this shade dimmed and blurred them on phones (2026-12-14) */
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on)::before{
   content: "";
   position: fixed;
   inset: 0;
@@ -2667,22 +2305,20 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 /* Keep the shade and the sheet in the same root stacking context.
    A z-index on .create/.tools creates nested contexts that can trap the sheet
    underneath the dimmer, making the popup look blacked out. */
-.brs:has(.panels:not([hidden]) .panel.on) .create,
-.brs:has(.panels:not([hidden]) .panel.on) .tools,
-.brs:has(.panels:not([hidden]) .panel.on) .workbench {
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on) .create,
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on) .tools,
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on) .workbench {
   isolation: auto !important;
   z-index: auto !important;
 }
-.brs:has(.panels:not([hidden]) .panel.on) .tools {
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on) .tools {
   position: static !important;
 }
-.brs:has(.panels:not([hidden]) .panel.on) .panels:not([hidden]):has(.panel.on) {
+.brs:not(.edx):has(.panels:not([hidden]) .panel.on) .panels:not([hidden]):has(.panel.on) {
   z-index: 10001 !important;
 }
 
-.brs.sheeton #shotsheet:not([hidden]),
-.brs #ctpop:not([hidden]),
-.brs .panels:not([hidden]):has(.panel.on) {
+.brs .panels:not([hidden]):has(.panel.on){
   position: fixed !important;
   z-index: 9999 !important;
   inset: 50% auto auto 50% !important;
@@ -2702,8 +2338,7 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   box-shadow: 0 36px 100px -35px rgba(0,0,0,.82), 0 1px 0 rgba(255,255,255,.08) inset !important;
   animation: sheetIn .24s cubic-bezier(.2,.8,.25,1) both !important;
 }
-.brs.sheeton #shotsheet:not([hidden])::after { display: none !important; } /* no arrow to a clip: the sheet is centred */
-.brs #shotsheet .ss-rs, .brs #shotsheet .ss-grip { display: none !important; }
+ /* no arrow to a clip: the sheet is centred */
 
 /* header: the tool's sign in a square, the shot over the tool's name, ✕ at the right */
 .brs .sheetHeader {
@@ -2740,110 +2375,10 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 .brs .sheetDescription { margin: 12px 0 18px !important; color: var(--muted); font-size: 12px; line-height: 1.5; }
 
 /* the shot sheet: ✕ beside the title row's ‹ › */
-.brs.sheeton #shotsheet .ss-head {
-  position: absolute !important;
-  inset: 24px 20px auto auto !important;
-  display: flex !important;
-  min-height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  z-index: 2;
-}
-.brs.sheeton #shotsheet .ssh { padding-right: 46px !important; }
-.brs #shotsheet .ssnav { display: flex; gap: 6px; margin-left: auto; }
-.brs #shotsheet .ssnav button {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-  border: 1px solid var(--ed-line);
-  border-radius: 11px;
-  background: var(--surface-2);
-  font-size: 18px;
-  cursor: pointer;
-}
-.brs #shotsheet .ssnav button:disabled { opacity: .4; cursor: default; }
 
 /* the body scrolls between the header and the footer */
-.brs #shotsheet .ss-body,
-.brs #ctpop .ctpopb {
-  flex: 1 1 auto !important;
-  min-height: 0;
-  overflow-y: auto !important;
-  padding: 2px 2px 8px !important;
-  scrollbar-color: color-mix(in srgb, var(--accent) 36%, var(--muted)) transparent !important;
-  scrollbar-width: thin !important;
-}
-.brs #shotsheet .ss-body { display: flex; flex-direction: column; overflow: hidden !important; padding: 0 !important; }
-.brs #shotsheet .ss-body > :not(.ssh, .sheetDescription) { overflow-y: auto; }
-.brs #shotsheet .sstiles { min-height: 0; padding: 2px 2px 8px; }
 
 /* choices as the design's option cards: a framed preview, the name, a ✓ on the chosen one */
-.brs #shotsheet .sstiles {
-  display: grid !important;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)) !important;
-  gap: 10px !important;
-}
-.brs #shotsheet .sstile {
-  position: relative;
-  min-width: 0;
-  min-height: 100px;
-  height: auto !important;
-  display: flex !important;
-  flex-direction: column;
-  align-items: stretch !important;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px !important;
-  color: var(--muted) !important;
-  border: 1px solid var(--ed-line) !important;
-  border-radius: 14px !important;
-  background: color-mix(in srgb, var(--surface-2) 70%, var(--surface)) !important;
-  text-align: left;
-  box-shadow: none !important;
-  cursor: pointer;
-  transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
-}
-.brs #shotsheet .sstile:hover { color: var(--foreground) !important; border-color: color-mix(in srgb, var(--accent) 42%, var(--border)) !important; transform: translateY(-2px); }
-.brs #shotsheet .sstile[aria-pressed="true"] {
-  color: var(--foreground) !important;
-  border-color: color-mix(in srgb, var(--accent) 65%, var(--border)) !important;
-  background: color-mix(in srgb, var(--accent) 11%, var(--surface)) !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent) inset, 0 10px 22px -18px var(--brand-glow) !important;
-}
-.brs #shotsheet .sstile[aria-pressed="true"]::after {
-  content: "✓";
-  position: absolute;
-  right: 9px;
-  bottom: 8px;
-  color: var(--accent-hover);
-  font-size: 12px;
-  font-weight: 800;
-}
-.brs #shotsheet .sstimg {
-  width: 100% !important;
-  height: 56px !important;
-  aspect-ratio: auto !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--border)) !important;
-  border-radius: 9px !important;
-  background-color: color-mix(in srgb, var(--background) 65%, var(--surface)) !important;
-  background-size: cover;
-  background-position: center;
-}
-.brs #shotsheet .sstt {
-  overflow: hidden;
-  padding-right: 14px;
-  font-size: 10px !important;
-  font-weight: 650;
-  line-height: 1.25;
-  text-align: left !important;
-  white-space: normal !important;
-  display: -webkit-box !important;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
 
 /* footer: where the choice is, and Done */
 .brs .sheetFooter {
@@ -2858,27 +2393,6 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 }
 .brs .sheetFooter > span { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; }
 .brs .sheetFooter > span i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-.brs #ctpop .ctpopok, .brs #shotsheet #ssok {
-  position: static !important;
-  width: auto !important;
-  min-height: 38px;
-  height: auto !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center;
-  gap: 8px !important;
-  padding: 0 14px !important;
-  color: var(--on-accent) !important;
-  border: 0 !important;
-  border-radius: 11px !important;
-  background: var(--gold-gradient) !important;
-  box-shadow: 0 9px 18px -13px var(--brand-glow);
-  font: 650 11px var(--font-body), sans-serif !important;
-  cursor: pointer !important;
-  transition: transform .18s ease, filter .18s ease;
-}
-.brs #ctpop .ctpopok svg, .brs #shotsheet #ssok svg { width: 15px; height: 15px; }
-.brs #ctpop .ctpopok:hover, .brs #shotsheet #ssok:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
 /* a dock tool's panel: its tabs under the sheet's top edge, ✕ in the corner */
 .brs .panels:not([hidden]):has(.panel.on) .panel.on {
@@ -2977,9 +2491,7 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 
 /* phones: every popup is the design's bottom sheet (full width, round top, a grip), as the editor preview */
 @media (max-width: 680px) {
-  .brs.sheeton #shotsheet:not([hidden]),
-  .brs #ctpop:not([hidden]),
-  .brs .panels:not([hidden]):has(.panel.on) {
+  .brs .panels:not([hidden]):has(.panel.on){
     inset: auto 0 0 0 !important;
     transform: none !important;
     width: 100% !important;
@@ -2992,9 +2504,7 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
     border-radius: 23px 23px 0 0 !important;
     animation: sheetUp .26s cubic-bezier(.2,.8,.25,1) both !important;
   }
-  .brs.sheeton #shotsheet:not([hidden])::before,
-  .brs #ctpop:not([hidden])::before,
-  .brs .panels:not([hidden]):has(.panel.on)::before {
+  .brs .panels:not([hidden]):has(.panel.on)::before{
     content: "";
     position: absolute;
     top: 9px;
@@ -3005,21 +2515,14 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
     border-radius: 99px;
     background: color-mix(in srgb, var(--muted) 42%, transparent);
   }
-  .brs.sheeton #shotsheet .ss-head { inset: 28px 16px auto auto !important; }
+
   .brs .sheetIcon { width: 38px; height: 38px; border-radius: 12px; }
   .brs .sheetHeading b, .brs .panels .panel.on > .ph { font-size: 19px !important; }
   .brs .sheetDescription { margin: 9px 0 14px !important; font-size: 11px; }
-  .brs #shotsheet .ssnav button { width: 30px; height: 30px; }
-  .brs.sheeton #shotsheet .ssh { padding-right: 40px !important; gap: 8px; }
-  .brs #shotsheet .sstiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
-  .brs #shotsheet .sstile { min-height: 86px; padding: 8px !important; border-radius: 12px !important; }
-  .brs #shotsheet .sstimg { height: 43px !important; }
-  .brs #shotsheet .sstt { font-size: 9px !important; }
+
   .brs .sheetFooter { margin-top: 10px; padding-top: 10px; }
 }
-@media (max-width: 380px) {
-  .brs #shotsheet .sstiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-}
+
 @keyframes sheetUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 
 /* phones and tablets: the preview card as the design: its header, the video in the middle, the play bar, the progress line
@@ -3463,8 +2966,6 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   .brs.made.v-one:not(.fopen) .inspector { padding: 9px !important; }
 }
 
-
-
 /* Laptop tools rail: stay within the preview column's height; scroll the tool list inside it. */
 @media (min-width: 1024px) {
   .brs.made.v-one:not(.fopen) .tools {
@@ -3551,7 +3052,6 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   color: var(--foreground) !important;
 }
 
-
 /* Desktop editor toolbar safety net: never inherit the mobile contents layout on laptops. */
 @media (min-width: 1024px) {
   .brs.made:not(.fopen) .create {
@@ -3600,7 +3100,6 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
   }
   .brs.made:not(.fopen) .timelineCard { grid-area: timeline !important; min-width: 0 !important; }
 }
-
 
 /* Desktop editor side rails: both side panels stay aligned to the preview height.
    Their contents scroll independently, without visible scrollbar tracks. */
@@ -3723,7 +3222,7 @@ html:has(.brs .cconf:not([hidden])) body,html:has(.brs .xsheet:not([hidden])) bo
 html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-behavior:none}
 .brs.fopen #clips{overscroll-behavior-x:contain}
 /* "Done editing" keeps its words in the timeline's small head (its round 26 px buttons are for − + only) */
-.brs.made.editing .timelineActions button.feditdone{width:auto !important;height:auto !important;min-height:28px;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.brs.made.editing .timelineActions button.feditdone{width:auto !important;height:auto !important;min-height:28px;padding:4px 10px;border-radius:10px;font-size:12.5px;font-weight:700;white-space:nowrap}
 .brs .lockbar{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--background));font:500 12.5px var(--body);color:var(--ink)}
 .brs .lockbar[hidden]{display:none}
 .brs .lockbar span{flex:1;min-width:0}
@@ -3823,7 +3322,7 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
   .brs.fopen:not(.made) #fsub{display:none}
   /* the steps: pills like the mockup's "1 Clips · 2 Song · 3 Style" */
   .brs #fsteps{gap:8px;align-items:center}
-  .brs #fsteps li{display:inline-flex!important;flex-direction:row;align-items:center;gap:6px;min-width:0;height:34px;padding:0 14px 0 6px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);color:var(--muted);font-size:13px}
+  .brs #fsteps li{display:inline-flex!important;flex-direction:row;align-items:center;gap:6px;min-width:0;height:34px;padding:0 14px 0 6px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);color:var(--muted);font-size:13px}
   .brs #fsteps li::before{display:none!important}
   .brs #fsteps li i{width:22px!important;height:22px!important;font-size:11px;box-shadow:none!important}
   .brs #fsteps li[data-s=on]{background:#ebc66e;border-color:#ebc66e;color:#1a1405}
@@ -3841,7 +3340,7 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
   .brs #s2 .drop b{font:800 24px/1.15 var(--display);letter-spacing:-.02em;color:var(--ink)}
   .brs #s2 .drop span{font-size:14px;color:var(--muted)}
   .brs #s2 .drop small{display:none}
-  .brs #s2 .drop .dropbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;margin-top:4px;border-radius:999px;font:700 15px var(--body);color:#1a1405;background:linear-gradient(180deg,#f5d88e,#ebc66e 55%,#c99a3b);box-shadow:0 10px 30px -10px rgba(235,198,110,.6)}
+  .brs #s2 .drop .dropbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;margin-top:4px;border-radius:14px;font:700 15px var(--body);color:#1a1405;background:linear-gradient(180deg,#f5d88e,#ebc66e 55%,#c99a3b);box-shadow:0 10px 30px -10px rgba(235,198,110,.6)}
   .brs #s2 .drop:hover{transform:translateY(-2px)}
   /* the song card: a gradient music tile and beat bars, like the mockup */
   .brs .fsong{display:flex;align-items:center;gap:16px}
@@ -3854,7 +3353,7 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
   /* the side panel: "Your Reel", the preview, the big gold Make my Reel and a line under it */
   .brs .fprev{padding:20px;border-radius:22px;border:1px solid color-mix(in srgb,var(--ink) 9%,transparent);background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(14px)}
   .brs .fprevh b{font:800 17px var(--display)!important}
-  .brs .fgen{min-height:56px!important;border-radius:999px!important;font-size:17px!important}
+  .brs .fgen{min-height:56px!important;border-radius:14px!important;font-size:17px!important}
   .brs .fgen::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.5) 50%,transparent 70%);transform:translateX(-120%);animation:sx-sheen 3.2s ease-in-out infinite;pointer-events:none}
   .brs .fgen{position:relative;overflow:hidden}
   .brs .fprev::after{content:"About 1 minute · you can change every cut after";display:block;text-align:center;font-size:12px;color:var(--muted);order:3}
@@ -3891,7 +3390,7 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
 
 /* the create flow's Look chips and Smooth slow motion switch (2026 design) */
 .brs .flook{display:flex;flex-wrap:wrap;gap:8px}
-.brs .flook>button{height:36px;padding:0 16px;border-radius:999px;border:1px solid color-mix(in srgb,var(--foreground) 15%,transparent);background:transparent;color:var(--muted);font-weight:700;font-size:13px;transition:transform .15s,background .2s,color .2s}
+.brs .flook>button{height:36px;padding:0 16px;border-radius:10px;border:1px solid color-mix(in srgb,var(--foreground) 15%,transparent);background:transparent;color:var(--muted);font-weight:700;font-size:13px;transition:transform .15s,background .2s,color .2s}
 .brs .flook>button:hover{transform:translateY(-1px);color:var(--foreground)}
 .brs .flook>button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a1206)}
 .brs .fsmooth{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--foreground) 10%,transparent);background:color-mix(in srgb,var(--surface) 70%,transparent);cursor:pointer}
@@ -3905,7 +3404,7 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
 .brs .fstyle{display:grid;gap:10px;padding:16px;border-radius:20px;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,#ff4f9a 14%,transparent),transparent 60%),color-mix(in srgb,var(--surface) 80%,transparent)}
 .brs .fstyle[hidden]{display:none}
 .brs .fsty-h{display:flex;align-items:center;justify-content:space-between;gap:10px}.brs .fsty-h b{font-size:16px;font-weight:800}
-.brs .fsty-m{padding:4px 12px;border-radius:999px;background:linear-gradient(90deg,#ebc66e,#ff4f9a);color:#1a1206;font-weight:800;font-size:12.5px}
+.brs .fsty-m{padding:4px 12px;border-radius:10px;background:linear-gradient(90deg,#ebc66e,#ff4f9a);color:#1a1206;font-weight:800;font-size:12.5px}
 .brs .fsty-rows{display:grid;gap:6px;margin:0}.brs .fsty-rows>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--foreground) 8%,transparent)}
 .brs .fsty-rows dt{color:var(--muted);font-size:13px}.brs .fsty-rows dd{margin:0;font-weight:700;font-size:13px;text-align:right}
 .brs .fsty-n{color:var(--muted);font-size:12px}
@@ -3955,35 +3454,20 @@ html:has(.brs .clip.dragging),html:has(.brs .clip.dragging) body{overscroll-beha
   .brs .chatfabo svg{width:22px;height:22px}
 }
 /* the popup */
-.brs .chatbox{border:1.5px solid transparent;border-radius:26px;
-  background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(140deg,rgba(235,198,110,.75),rgba(255,79,154,.55) 45%,rgba(139,108,255,.8)) border-box;
-  box-shadow:0 40px 90px -30px rgba(60,20,140,.6),0 20px 50px -30px rgba(255,79,154,.45);animation:chatin .28s cubic-bezier(.2,.9,.3,1.2);transform-origin:bottom right}
+
 @keyframes chatin{from{opacity:0;transform:translateY(16px) scale(.94)}}
-.brs .chath{padding:16px 14px 14px 16px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);
-  background:radial-gradient(90% 140% at 0% 0%,rgba(139,108,255,.20),transparent 60%),radial-gradient(70% 120% at 100% 0%,rgba(255,79,154,.14),transparent 60%)}
-.brs .chath .chatorb{width:44px;height:44px;border-radius:14px;animation:askglow 2.8s ease-in-out infinite}
-.brs .chatttl b{font:800 17px var(--display);display:inline-flex;align-items:center;gap:7px}
-.brs .chatttl b em{font:800 10px var(--body);font-style:normal;letter-spacing:.08em;padding:2px 6px;border-radius:6px;background:linear-gradient(120deg,#8b6cff,#ff4f9a);color:#fff}
-.brs .chatttl small{display:flex;align-items:center;gap:6px}
+
 .brs .chatlive{flex:none;width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.2)}
 .brs .chatlog .ai::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'/%3E%3C/svg%3E") center/13px no-repeat,conic-gradient(from 210deg,#8b6cff,#ff4f9a,#ebc66e,#2fd6f0,#8b6cff)}
 .brs .chatlog .ai{border:1px solid color-mix(in srgb,var(--line) 80%,transparent)}
-.brs .chatchips{flex-wrap:nowrap;overflow-x:auto;max-height:none}
-.brs .chatchips button{padding:7px 13px;font-weight:700;background:transparent;transition:border-color .15s,color .15s,transform .15s,background .15s}
-.brs .chatchips button:hover{transform:translateY(-1px)}
-.brs .chatfield{border-color:color-mix(in srgb,var(--accent) 45%,transparent);border-radius:18px}
-@media (max-width:599px){
-  .brs .chatbox{border-radius:26px 26px 0 0;border-bottom:0;animation:chatup .3s cubic-bezier(.2,.9,.3,1.1)}
-}
-@media (prefers-reduced-motion:reduce){.brs .chatfab,.brs .chatfabo,.brs .chath .chatorb{animation:none}}
+
+@media (prefers-reduced-motion:reduce){.brs .chatfab,.brs .chatfabo{animation:none}}
 /* the Home footer under every page (AppShell .shell-foot): not under the phone's Create steps or the editor */
 @media (max-width:1023px){ body:has(.brs.fopen) .shell-foot,body:has(.brs.fpost) .shell-foot{display:none} }
 body:has(.brs.editing) .shell-foot,body:has(.brs.fpost.made) .shell-foot{display:none}
 /* computers: Ask Shubix in the corner, the Help button above it (globals.css) */
 @media (min-width:1024px){ .brs.fopen .chatfab{right:24px;bottom:24px !important} }
 /* the chat's typing box grows with the text (engine chatFit): no scrollbar beside one line */
-.brs .chatform textarea{scrollbar-width:none;overflow-y:auto}
-.brs .chatform textarea::-webkit-scrollbar{display:none}
+
 /* the hint in the empty box stays on one line (it ends in … on a narrow phone) */
-.brs .chatform textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brs .chatform textarea:placeholder-shown{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+

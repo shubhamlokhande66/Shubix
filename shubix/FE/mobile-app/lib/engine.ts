@@ -1,4 +1,5 @@
 import { safeMessage } from "@mobile/utils";
+import type { CapLine, TalkDone } from "@mobile/core/lib/talk-style";
 import { AppRegistry, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { askAction, tasks, tell, type TaskKind } from "@mobile/ui-mobile";
@@ -10,7 +11,7 @@ import { API_URL } from "./session";
 import { fitShot } from "./shotFit";
 import { fetch as nativeFetch } from "expo/fetch";
 import { File } from "expo-file-system";
-import { createNativeEngine } from "./nativeEngine";
+import { createNativeEngine, pcmOf } from "./nativeEngine";
 
 /** The phone's own engine makes its Reels: the brain in the app's own JS (lib/nativeEngine.ts, engine/brain), with the
  * phone's code doing the heavy work through the app's little server (modules/shubix-video FileServer.kt). It does not
@@ -61,6 +62,7 @@ const native = files ? createNativeEngine({
   clipDone: (name, ok, best) => clipRead?.(name, ok, best),
   readBytes: async (path, at, length) => { const h = new File(`file://${path}`).open(); try { h.offset = at; return h.readBytes(length); } finally { h.close(); } },
   tell: (text) => tell(text, "danger"),
+  freeSpace: () => ShubixVideo?.freeSpace?.() ?? -1,
   task: (state, id, title, detail, kind, p) => onTask({ event: "task", id, state, p: p ?? null, title, detail, kind: kind as TaskKind | undefined }),
 }) : null;
 
@@ -96,14 +98,20 @@ export function textsOf(list: unknown): ReelProject["overlays"] | undefined {
 }
 const pathOf = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\//, ""));
 
+/** Match a Reel's Style: the Reel to match as read (nativeEngine.ts refSummary, the website's __studio.copy) */
+export type RefMatch = { total: number; rhythm: number; transitions: number; moves: number; look: number | null };
+export interface RefNow { dur: number; onBeat: number; sound: boolean; rows: [string, string][]; texts: { text: string; t0: number; t1: number }[] | null; stickers: number; textsBusy: boolean; textsLater?: boolean; words: boolean; match: RefMatch | null }
 export const engine = {
   /** the song: the website analyses it (beats, drops, breaks) and checks its beats */
-  song: (uri: string, name: string) => call<SongAnalysis>("song", { path: pathOf(uri), name }),
+  /** keepCuts: a new song in the editor, "Keep my cuts" (boards Phone-7 / Desk-11): the shots keep their lengths */
+  song: (uri: string, name: string, keepCuts = false) => call<SongAnalysis>("song", { path: pathOf(uri), name, keepCuts }),
   /** Copy a Reel: the Reel to match is read (its cuts, transitions, moves and look: video-engine refReader.ts, as the website) */
   /** Copy a Reel's "Copy its texts": on, its texts with their words; off, none of them */
   refWords: (on: boolean) => call("refWords", { on }).catch(() => undefined),
   smoothSlow: (on: boolean) => call("smoothSlow", { on }).catch(() => undefined),
-  ref: (uri: string, name: string) => call<{ cuts: number; shots: number; bpm: number; trans: Record<string, number> }>("ref", { path: pathOf(uri), name }),
+  ref: (uri: string, name: string) => call<{ cuts: number; shots: number; bpm: number; trans: Record<string, number> } & RefNow>("ref", { path: pathOf(uri), name }),
+  /** Match a Reel: what was read of it, its texts once read, the match of the Reel made (null: none yet) */
+  refNow: () => call<RefNow>("refNow", {}),
   /** the Reel's choices, as the website's buttons: length (0 = the whole song), clip order, format, style */
   choose: (c: { length?: number; order?: "mix" | "order"; text?: "auto" | "none"; aspect?: string; mode?: "auto" | "smooth" | "fast"; template?: string }) => call<{ start: number }>("choose", c),
   /** the song's part moved on the waves: the Reel uses the song from `start` */
@@ -113,8 +121,12 @@ export const engine = {
   /** the clips: the website reads them (motion, scenes, faces) and makes the Reel on the beats */
   clips: (list: { uri: string; name: string }[]) => call<{ clips: number; names: string[] }>("clips", { paths: list.map((c) => ({ path: pathOf(c.uri), name: c.name })) }),
   /** a Talking Reel, as the website makes it: the clips' voice with its pauses cut, the song quietly under it, captions */
-  talk: (o: { pace?: "tight" | "natural" | "relaxed" | "off"; music?: number; captions?: boolean; lang?: string; words?: boolean; dub?: string } = {}) =>
-    call<{ duration: number; shots: number; parts: number; retakes: number; mute: number; captions: boolean }>("talk", o),
+  talk: (o: { pace?: "tight" | "natural" | "relaxed" | "off"; music?: number; captions?: boolean; lang?: string; words?: boolean; dub?: string; aiCaps?: boolean; script?: string } = {}) =>
+    call<{ duration: number; shots: number; parts: number; retakes: number; mute: number; captions: boolean; done?: TalkDone | null; caps?: CapLine[] }>("talk", o),
+  /** the caption lines as the phone's renderer draws them (kept in the Reel as settings.caps) */
+  caps: () => call<CapLine[]>("caps").catch(() => [] as CapLine[]),
+  /** Story Maker: the scenes laid on the narration (loaded as the song), the story's words as captions */
+  story: (o: { scenes: { a: number; b: number; text: string }[]; words: { text: string; start: number; end: number }[]; dur: number; per: number; captions: boolean }) => call<EngineReel>("story", o),
   /** a Talking Reel's sound (its voice and the song under it) as a WAV file on the phone; null: not a Talking Reel */
   talkMix: (name: string) => call<{ path: string | null }>("talkMix", { name }).then((r) => r.path),
   /** once the Reel is made: its shots (`id`: the phone's draft, which the studio now holds) */
@@ -155,6 +167,15 @@ export const engine = {
       t += len;
     }
     return (await call<{ ok: boolean }>("edit", { shots: list, overlays: p.overlays })).ok;
+  },
+  /** a tool opened in the editor: the studio keeps the Reel as it is now (its ✕ brings it back); false: an older website */
+  keepPoint: async () => { if (!held) return false; try { return (await call<{ ok: boolean }>("keepPoint")).ok; } catch { return false; } },
+  /** the tool's ✕: the studio's Reel back as it was when the tool opened (shots with their own looks, texts, layers) */
+  backToPoint: async () => {
+    if (!held) return { ok: false as const };
+    const result = await call<{ ok: boolean; state?: { edit?: EngineShot[]; overlays?: ReelProject["overlays"] } }>("backToPoint").catch(() => ({ ok: false, state: undefined }));
+    if (!result.ok || !Array.isArray(result.state?.edit)) return { ok: false as const };
+    return { ok: true as const, clips: shotsOf(result.state.edit, sources), overlays: textsOf(result.state.overlays) };
   },
   /** Studio history (including advanced tools) mapped back into the phone's clip model. */
   undo: async () => {
@@ -208,7 +229,8 @@ export const engine = {
   /** The popup's Cancel: the studio stops what is running; what is done stays done */
   cancel: () => call<{ ok: boolean }>("cancel"),
   /** Next after the clips: Shubix AI's question, then its work; false when the person closed the question or cancelled */
-  ai: () => call<{ went: boolean }>("ai").then((r) => r.went),
+  /** Shubix AI edits the Reel; `free`: the Free edit chosen before Make (board BS-Phone 2): the phone's own cut on the beat, no credits */
+  ai: (free = false) => call<{ went: boolean }>("ai", { free }).then((r) => r.went),
   /** Make new Reel: charged as a new Reel; Keep old Reel: the studio holds that Reel again */
   newReel: () => call<{ ok: boolean }>("newReel"),
   keptOldReel: () => call<{ ok: boolean }>("keptOldReel"),
@@ -271,7 +293,21 @@ export function shotsOf(shots: EngineShot[], list: ProjectClip[]): ProjectClip[]
 // the studio's task cards ("studio-task") on the phone's
 type TaskEvent = { event: "task"; id: string; kind?: TaskKind; state: "start" | "progress" | "done" | "fail" | "clear"; p: number | null; title?: string; detail?: string };
 const shown = new Set<string>(); // the studio's cards on screen now (cleared when it starts again)
+/** the editor's own screens show the reading of the song and the clips (Opening your Reel, the timeline): no "Reading your
+ * clips" popup over a Reel opened from My Reels (QA 2026-12-14). The AI's and the export's cards still show. */
+let readQuiet = false;
+export function quietReading(on: boolean) { readQuiet = on; }
+/** Match a Reel's own screens follow the Reel's reading (its "ref" task) and show it themselves: no task popup for it */
+type RefTask = { id: string; state: string; p: number | null; detail: string };
+const refWatch = new Set<(t: RefTask) => void>();
+export function watchRef(cb: (t: RefTask) => void) { refWatch.add(cb); return () => { refWatch.delete(cb); }; }
 function onTask(t: TaskEvent) {
+  if ((t.id === "ref" || t.id === "reflook") && refWatch.size) {
+    refWatch.forEach((f) => f({ id: t.id, state: t.state, p: t.p ?? null, detail: t.detail ?? t.title ?? "" }));
+    if (shown.delete(t.id)) tasks.clear(t.id);
+    return;
+  }
+  if (readQuiet && (t.kind === "clips" || t.kind === "music" || t.id === "clips" || t.id === "song")) { if (shown.delete(t.id)) tasks.clear(t.id); return; }
   if (t.state === "start" || t.state === "progress") shown.add(t.id); else shown.delete(t.id);
   if (t.state === "start") tasks.start(t.id, t.kind ?? "ai", t.title ?? "", t.detail ?? "");
   else if (t.state === "progress") tasks.update(t.id, t.p, t.detail, t.title);
@@ -282,4 +318,88 @@ function onTask(t: TaskEvent) {
 // everything starts again: what it was doing stops, no card stays
 function restart() {
   native?.fresh(); held = ""; shown.forEach((id) => tasks.clear(id)); shown.clear(); tasks.unlock();
+}
+
+/* Several Reels from a long video (the website's ClipsFinder, board TV-Phone 5-6): the voice is read on this phone part by
+ * part (FileServer /voice16), each part transcribed by Shubix (/api/studio/transcribe), then Shubix AI finds the moments
+ * that stand on their own (/api/studio/moments). A moment is cut out on the phone (/copy with a and z) and made as a
+ * Talking Reel. */
+export type Moment = { start: number; end: number; text: string; score: number; title: string; hook: string; reason: string };
+export type MomentLength = "short" | "medium" | "long";
+export const MOMENT_LENGTHS: readonly (readonly [MomentLength, string])[] = [["short", "15–35 s"], ["medium", "30–60 s"], ["long", "55–90 s"]];
+type Word = { text: string; start: number; end: number };
+const PART_SECONDS = 170;
+/** an answer that is not a Reel: our words only, and the status (401 sign in, 402/403 the plan) */
+class MomentError extends Error { constructor(msg: string, public status = 0) { super(msg); } }
+export const momentStatus = (e: unknown) => (e instanceof MomentError ? e.status : 0);
+const heard = new Map<string, Word[]>();   // a video's words per language: a new length or number does not read it again
+export async function serverCall(path: string, init: { method: string; headers: Record<string, string>; body: unknown }, signal?: AbortSignal) {
+  if (!files) throw new MomentError("Making Reels needs the Shubix app (not Expo Go).");
+  const token = await tokenStore.get();
+  for (let n = 1; ; n++) {
+    let r: Response | null = null;
+    try { r = await nativeFetch(`http://127.0.0.1:${files.port}${path}`, { ...init, headers: { ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal } as never) as unknown as Response; }
+    catch (e) { if ((e as { name?: string })?.name === "AbortError") throw e; }
+    if (r && (r.ok || !(r.status === 408 || r.status === 429 || r.status >= 500))) {
+      if (r.ok) return r.json();
+      const j = await r.json().catch(() => ({})) as { error?: string; message?: string };
+      throw new MomentError(r.status === 401 ? "Please sign in to find the moments." : safeMessage(j.error || j.message || "", "Our team is working on it. Please try again in a little while. No credits were used."), r.status);
+    }
+    if (n >= 3) throw new MomentError("Our team is working on it. Please try again in a little while. No credits were used.", r?.status ?? 0);
+    await new Promise((ok) => setTimeout(ok, 1000 * n));
+  }
+}
+export async function findMoments(o: { uri: string; seconds: number; lang: string; length: MomentLength; count: number; onStage: (label: string, pct: number) => void; signal?: AbortSignal }) {
+  if (!files) throw new MomentError("Making Reels needs the Shubix app (not Expo Go).");
+  const path = pathOf(o.uri), wkey = `${path}|${o.lang}`, fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  keepAwake(true, "Shubix is finding your best moments");
+  try {
+    let words = heard.get(wkey);
+    if (!words) {
+      const all: Word[] = [], parts = Math.max(1, Math.ceil(o.seconds / PART_SECONDS));
+      o.onStage("Listening to the video…", 2);
+      for (let i = 0; i < parts; i++) {
+        const a = i * PART_SECONDS, z = Math.min(o.seconds, a + PART_SECONDS);
+        if (z - a < 0.5) break;
+        const res = await nativeFetch(`http://127.0.0.1:${files.port}/voice16?k=${files.key}&p=${encodeURIComponent(path)}&a=${a.toFixed(2)}&z=${z.toFixed(2)}`, { signal: o.signal } as never) as unknown as Response;
+        if (!res.ok) throw new MomentError("The voice of this video could not be read. Please try another video.");
+        const wav = new Uint8Array(await res.arrayBuffer());
+        const r = await serverCall(`/api/studio/transcribe?lang=${encodeURIComponent(o.lang)}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav }, o.signal) as { words?: Word[] };
+        for (const w of r.words ?? []) all.push({ text: w.text, start: +(w.start + a).toFixed(2), end: +(w.end + a).toFixed(2) });
+        o.onStage(`Listening to the video… ${fmt(z)} of ${fmt(o.seconds)}`, 2 + ((i + 1) / parts) * 78);
+      }
+      if (all.length < 20) throw new MomentError("Hardly any talking was found in this video. Clips are found from what people say.");
+      words = all; heard.set(wkey, all);
+    }
+    o.onStage("Shubix AI is finding the best moments…", 85);
+    const r = await serverCall("/api/studio/moments", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ words, duration: o.seconds, length: o.length, count: o.count, key: wkey }) }, o.signal) as { clips: Moment[]; by: "ai" | "simple" };
+    return r;
+  } finally { keepAwake(false); }
+}
+/** a moment cut out of the video on this phone, its sound kept, at the video's own size (up to 1080 on the short side) */
+export async function cutMoment(uri: string, m: { start: number; end: number }) {
+  if (!files) throw new MomentError("Making Reels needs the Shubix app (not Expo Go).");
+  const pr = await nativeFetch(`http://127.0.0.1:${files.port}/probe?k=${files.key}&p=${encodeURIComponent(pathOf(uri))}`) as unknown as Response;
+  if (!pr.ok) throw new MomentError("This moment could not be cut. Please try again.");
+  const size = await pr.json() as { w: number; h: number };
+  const sc = Math.min(1, 1080 / Math.max(1, Math.min(size.w, size.h)));
+  const w = Math.max(2, Math.round(size.w * sc / 2) * 2), h = Math.max(2, Math.round(size.h * sc / 2) * 2);
+  const b = Math.round(Math.min(20e6, Math.max(4e6, w * h * 30 * 0.2)));
+  keepAwake(true, "Shubix is cutting your moment");
+  try {
+    const res = await nativeFetch(`http://127.0.0.1:${files.port}/copy?k=${files.key}&p=${encodeURIComponent(pathOf(uri))}&w=${w}&h=${h}&fps=30&b=${b}&gop=0.5&a=${m.start.toFixed(2)}&z=${m.end.toFixed(2)}`, { method: "POST" } as never) as unknown as Response;
+    if (!res.ok) throw new MomentError("This moment could not be cut. Please try again.");
+    const p = (await res.json() as { path: string }).path;
+    return { uri: p.startsWith("file://") ? p : `file://${p}`, w, h, seconds: m.end - m.start };
+  } finally { keepAwake(false); }
+}
+
+/** a file's sound, one channel (Story Maker's song under the narration), read by the phone */
+export async function readMono(uri: string) {
+  if (!files) throw new Error("Making Reels needs the Shubix app (not Expo Go).");
+  const res = await nativeFetch(`http://127.0.0.1:${files.port}/sound?k=${files.key}&p=${encodeURIComponent(pathOf(uri))}&mono=1`) as unknown as Response;
+  if (!res.ok) throw new Error("This song has no sound we can read. Try an MP3, M4A or WAV.");
+  const p = pcmOf(await res.arrayBuffer());
+  return { mono: p.mono, sr: p.sampleRate };
 }

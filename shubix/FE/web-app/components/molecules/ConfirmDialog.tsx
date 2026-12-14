@@ -9,7 +9,8 @@ import { cn } from "@/lib/cn";
  * project…). Call `confirmAction({...})` from anywhere: it resolves true when the person confirms, false otherwise
  * (Cancel, the backdrop, Escape). The one <ConfirmHost/> (components/templates/Providers, on every page) shows it;
  * never the browser's own confirm box. */
-export interface ConfirmAsk { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean }
+/** keep: the safe choice (cancel) is the gold button and ok the plain one ("Keep making" / "Stop", boards Desk-8 / Phone-4) */
+export interface ConfirmAsk { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean; keep?: boolean }
 type Pending = ConfirmAsk & { resolve: (v: boolean) => void };
 
 let pending: Pending | null = null;
@@ -65,11 +66,11 @@ export function ConfirmHost() {
         )}
         <b id="confirm-title" className="text-[17px] leading-snug">{ask.title}</b>
         {ask.body && <p id="confirm-body" className="m-0 text-[12.5px] text-muted">{ask.body}</p>}
-        <div className="mt-1 flex gap-2">
-          <button ref={cancelRef} type="button" className={buttonClass({ variant: "secondary", className: "flex-1" })} onClick={() => close(false)}>
+        <div className={cn("mt-1 flex gap-2", ask.keep && "flex-row-reverse")}>
+          <button ref={cancelRef} type="button" className={buttonClass({ variant: ask.keep ? "primary" : "secondary", className: "flex-1" })} onClick={() => close(false)}>
             {ask.cancel ?? text("common.cancel")}
           </button>
-          <button type="button" className={buttonClass({ variant: ask.danger ? "danger" : "primary", className: cn("flex-1", ask.danger && "bg-danger text-white hover:bg-danger") })} onClick={() => close(true)}>
+          <button type="button" className={buttonClass({ variant: ask.danger ? "danger" : ask.keep ? "secondary" : "primary", className: cn("flex-1", ask.danger && "bg-danger text-white hover:bg-danger") })} onClick={() => close(true)}>
             {ask.ok ?? text("common.ok")}
           </button>
         </div>

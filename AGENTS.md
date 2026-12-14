@@ -20,6 +20,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   made in both; `FE/web-app/tests/shared-copies.test.ts` fails by name when they differ.
 - **Checks.** `npm run typecheck`, `npm test` in `shubix/`. CI (`.github/workflows/shubix-ci.yml`) runs only when
   started by hand, so run them before a pull request.
+- **GitHub Actions minutes are limited (the repository is private).** Every workflow is started by hand and costs
+  minutes from a monthly quota, so:
+  - Never add a `push`, `pull_request` or `schedule` trigger to a workflow, and never push a branch only to set one off.
+  - **Deploy website** (`deploy-cloudflare-web.yml`, ~2 min): once per batch of fixes, not after each fix. Test what
+    can be tested on the laptop first, then deploy the batch to `qa`.
+  - **Deploy to Cloudflare / Deploy Autopost**: only when the API or Autopost code changed.
+  - **Shubix CI**: run its checks on the laptop first (`npm run typecheck`, `npm test` in `shubix/`); start it on
+    GitHub only when the owner asks or before a release, and prefer its short "checks" job over the long ones.
+  - **Android Play bundle / Android test APK**: the owner starts these. Before telling the owner a bundle can be made,
+    make sure the Android app's typecheck and tests pass on the laptop (`FE/mobile-app`).
+  - Never start a workflow on `uat` or `main` without the owner's yes.
 - **Beats.** A change to `Shared/core/src/engine/studio/song.ts` is measured with the beat benchmark before and after
   (`FE/web-app/scripts/studio-beats/README.md`); its results are kept in `baseline.json`.
 - **The edit's own review.** `Shared/video-engine/src/review.ts` scores a finished edit and both engines act on it

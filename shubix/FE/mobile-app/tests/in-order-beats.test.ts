@@ -54,6 +54,8 @@ describe("shotWords", () => {
     expect(momentsFound([])).toBe("");
     expect(momentsFound([{ clip: 1, what: "" }])).toBe("");
     expect(momentsFound([{ clip: 1, what: "a" }, { clip: 2, what: "b" }, { clip: 3, what: "" }, { clip: 4, what: "c" }, { clip: 5, what: "d" }]))
-      .toBe("Moments found · Clip 5: d · Clip 4: c · Clip 2: b");
+      .toBe("Moments found · Clip 5: D · Clip 4: C · Clip 2: B");
+    expect(momentsFound([{ clip: 5, what: "The video starts with an exterior building, transitioning to a crowded street at night" }]))
+      .toBe("Moments found · Clip 5: An exterior building, transitioning to a…");
   });
 });

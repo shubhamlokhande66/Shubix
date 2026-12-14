@@ -50,7 +50,7 @@ export function InstallBanner({ className = "", compact = false }: { className?:
         <div className="flex h-10 items-center gap-1 rounded-full border border-accent/40 bg-accent/10 py-1 pl-3 pr-1" title={`${text("install.title")} · ${text("install.sub")}`}>
           <Icon name="download" size={16} className="shrink-0 text-accent" />
           <span className="hidden whitespace-nowrap text-[13px] font-semibold xl:inline">{text("install.title")}</span>
-          <Button size="sm" className="ml-1 h-8 rounded-full px-3" onClick={go}>{text("install.button")}</Button>
+          <Button size="sm" className="ml-1 h-8 rounded-[10px] px-3" onClick={go}>{text("install.button")}</Button>
           <IconButton icon="close" plain size={28} iconSize={14} label={text("install.notNow")} className="text-muted" onClick={notNow} />
         </div>
       )}

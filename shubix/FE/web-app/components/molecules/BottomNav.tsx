@@ -20,7 +20,7 @@ export function BottomNav({ tabs }: { tabs: NavTab[] }) {
         const Tag = t.full ? "a" : Link;
         if (t.primary)
           return (
-            <Tag key={t.href} href={t.href} aria-label={t.label} className={cn(item, "text-foreground")}>
+            <Tag key={t.href} href={t.href} aria-label={t.label} data-create="" className={cn(item, "text-foreground")}>
               <span className="-mt-8 grid h-[60px] w-[60px] place-items-center rounded-full border-4 border-background bg-gold text-on-accent shadow-[0_10px_24px_-8px_var(--brand-glow)]">
                 <Icon name="plus" size={26} stroke={2.4} />
               </span>

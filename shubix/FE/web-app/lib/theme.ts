@@ -2,7 +2,7 @@
  * Every page and editor surface follows it, including the timeline. Kept on this device (localStorage). */
 export type ThemePref = "light" | "dark" | "system";
 export const THEME_KEY = "shubix-theme";
-export const DEFAULT_PREF: ThemePref = "light";
+export const DEFAULT_PREF: ThemePref = "dark";   // (dark by default: owner 2026-12-12; a chosen look is kept)
 /** the browser / installed app bar colour for each look */
 export const BAR_COLOR = { light: "#f7f3ec", dark: "#0a0908" } as const;
 
@@ -40,4 +40,5 @@ export function setThemePref(pref: ThemePref) {
 }
 
 /** Runs before the page paints (inlined in the layout), so a page never flashes the other look. */
-export const THEME_SCRIPT = `(function(){var p="${DEFAULT_PREF}";try{var v=localStorage.getItem("${THEME_KEY}");if(v==="light"||v==="dark"||v==="system")p=v}catch(e){}var t=p==="system"?(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;document.documentElement.dataset.theme=t;var c=t==="dark"?"${BAR_COLOR.dark}":"${BAR_COLOR.light}";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();`;
+export const THEME_SCRIPT = `(function(){var p="${DEFAULT_PREF}";try{var v=localStorage.getItem("${THEME_KEY}");if(v==="light"||v==="dark"||v==="system")p=v}catch(e){}var t=p==="system"?(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;document.documentElement.dataset.theme=t;var c=t==="dark"?"${BAR_COLOR.dark}":"${BAR_COLOR.light}";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();(function(){try{if(sessionStorage.getItem("sx-built"))return;sessionStorage.setItem("sx-built","1")}catch(e){return}var h=document.documentElement;h.classList.add("sx-first");setTimeout(function(){h.classList.remove("sx-first")},6000)})();`;
+// (the second part: the Shubix loader's logo builds itself only on the first wait of a visit, html.sx-first; app/globals.css .sxl)

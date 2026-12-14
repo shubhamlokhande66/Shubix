@@ -7,14 +7,18 @@ import { Button, IconButton } from "@mobile/ui-mobile";
 
 /** Get songs (the website's #songsites): where to find a song, each opened outside the app (the browser, or the
  * Instagram app for Instagram). Shubix downloads nothing: the song is saved on the phone and picked with Add your song. */
-export function GetSongs({ disabled }: { disabled?: boolean }) {
+export function GetSongs({ disabled, link }: { disabled?: boolean; link?: boolean }) {
   const words = useStudioText(), [open, setOpen] = useState(false);
   // the places (Admin → Songs → Song sites): their names and notes are the administrator's
   const list = useQuery({ queryKey: ["song-sites"], queryFn: mobileApi.songSites, enabled: open, staleTime: 10 * 60_000 });
   const sites = (list.data?.sites ?? []).filter((s) => /^https:\/\//.test(s.url));
   return (
     <>
-      <Button full variant="secondary" icon="download" disabled={disabled} title={words("Get songs")} onPress={() => setOpen(true)} />
+      {link ? (
+        <Pressable onPress={() => setOpen(true)} disabled={disabled} accessibilityRole="button" className="self-center py-2">
+          <Text className="text-[12.5px] text-muted">{words("No song?")} <Text className="font-bold text-accent">{words("Get songs")}</Text></Text>
+        </Pressable>
+      ) : <Button full variant="secondary" icon="download" disabled={disabled} title={words("Get songs")} onPress={() => setOpen(true)} />}
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
         <Pressable className="flex-1 items-center justify-center bg-black/70 px-4" onPress={() => setOpen(false)} accessibilityLabel={words("Close")}>
           <Pressable className="max-h-[85%] w-full max-w-[480px] rounded-[28px] border border-accent/30 bg-surface p-5" onPress={() => undefined}>

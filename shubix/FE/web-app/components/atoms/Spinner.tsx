@@ -1,36 +1,52 @@
 import { cn } from "@/lib/cn";
 
-/** The app's one loader (a ring in the brand colour). Every wait looks the same:
- * <Spinner /> while a page or a section loads (centred, with a short line); <SpinnerIcon /> inside a button or a row. */
-export function SpinnerIcon({ size = 18, className }: { size?: number; className?: string }) {
+/** The app's one loader: the Shubix logo (app/globals.css .sxl; the "Shubix loader" design, 2026-12-09).
+ * <ShubixLogo /> the logo alone; <Spinner /> while a page or a section loads (the logo and a short line, shown only after
+ * 0.3 s so a fast page never flashes it); <SpinnerIcon /> inside a button or a row (the small logo, beat and shine only). */
+const LOGO = "/brand/loader-s.webp", LOGO_SM = "/brand/loader-s-64.webp";
+const PARTS = ["l", "r", "t", "y", "s"] as const;
+
+export function ShubixLogo({ size = 120, className }: { size?: number; className?: string }) {
   return (
-    <span
-      aria-hidden
-      className={cn("inline-block shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent opacity-90", className)}
-      style={{ width: size, height: size }}
-    />
+    <span aria-hidden className={cn("sxl", className)} style={{ "--sxl": `${size}px` } as React.CSSProperties}>
+      <i className="sxl-glow" />
+      <span className="sxl-hold">
+        {/* eslint-disable-next-line @next/next/no-img-element -- the logo in five parts that join (one small picture, cached once) */}
+        {PARTS.map((k) => <img key={k} className={`sxl-p sxl-${k}`} src={LOGO} alt="" width={size} height={size} decoding="async" fetchPriority="high" />)}
+        <i className="sxl-shine" />
+      </span>
+      <i className="sxl-burst" />
+    </span>
   );
 }
 
-/** The page and section loader: Shubix's beat, gold bars bouncing like a song's beat (big: around the S emblem). */
-export function Spinner({ label = "Loading…", size = "md", className }: { label?: string; size?: "sm" | "md" | "lg"; className?: string }) {
-  const h = size === "lg" ? 30 : size === "sm" ? 16 : 24, bars = size === "sm" ? 4 : 5;
+export function SpinnerIcon({ size = 18, className }: { size?: number; className?: string }) {
   return (
-    <div role="status" aria-live="polite" data-spinner="" className={cn("flex w-full flex-col items-center justify-center gap-3.5 text-center", size === "sm" ? "py-4" : "min-h-[30vh] py-10", className)}>
-      {size === "lg" && (
-        <span aria-hidden className="relative grid size-[72px] place-items-center">
-          <span className="absolute inset-0 animate-[spin_1.6s_linear_infinite] rounded-[24px] bg-[conic-gradient(from_0deg,transparent_0_55%,var(--accent))] motion-reduce:animate-none" />
-          <span className="absolute inset-[3px] rounded-[21px] bg-background" />
-          {/* eslint-disable-next-line @next/next/no-img-element -- the small S emblem */}
-          <img src="/icon.png" alt="" width={46} height={46} className="relative size-[46px] animate-pulse rounded-[14px] motion-reduce:animate-none" />
-        </span>
-      )}
-      <span aria-hidden className="flex items-end gap-[3px]" style={{ height: h }}>
-        {Array.from({ length: bars }, (_, i) => (
-          <i key={i} className="w-[4px] origin-bottom animate-sx-beat rounded-full [background:var(--gold-gradient)] motion-reduce:animate-none" style={{ height: `${[55, 100, 70, 90, 60][i]}%`, animationDelay: `${-i * 0.15}s` }} />
-        ))}
+    <span aria-hidden className={cn("sxl sxl-sm", className)} style={{ "--sxl": `${Math.max(16, size + 2)}px` } as React.CSSProperties}>
+      <span className="sxl-hold">
+        {/* eslint-disable-next-line @next/next/no-img-element -- the small Shubix logo */}
+        <img className="sxl-p" src={LOGO_SM} alt="" width={32} height={32} decoding="async" />
+        <i className="sxl-shine" />
       </span>
-      {label && <span className="text-sm font-semibold text-muted">{label}</span>}
+    </span>
+  );
+}
+
+/** The page and section loader: the logo (big on a page, small in a section) and what is opening. */
+export function Spinner({ label = "Loading…", size = "md", className }: { label?: string; size?: "sm" | "md" | "lg"; className?: string }) {
+  const text = label.replace(/[.…]+$/, "");
+  if (size === "sm") {
+    return (
+      <div role="status" aria-live="polite" data-spinner="" className={cn("sxl-wait flex w-full items-center justify-center gap-2.5 py-4 text-center", className)}>
+        <SpinnerIcon size={26} />
+        {label && <span className="text-sm font-semibold text-muted">{label}</span>}
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-live="polite" data-spinner="" className={cn("sxl-wait flex w-full flex-col items-center justify-center gap-4 text-center", "min-h-[30vh] py-10", className)}>
+      <ShubixLogo size={size === "lg" ? 128 : 88} />
+      {label && <span className="font-[family-name:var(--font-display)] text-[17px] font-extrabold text-foreground">{text}<span className="sxl-dots" aria-hidden><b>.</b><b>.</b><b>.</b></span></span>}
     </div>
   );
 }

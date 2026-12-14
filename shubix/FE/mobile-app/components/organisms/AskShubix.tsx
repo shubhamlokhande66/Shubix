@@ -28,15 +28,19 @@ function ShotThumb({ pic }: { pic: ShotPic }) {
   const t = useThumb(pic.uri, pic.kind, pic.at);
   return <View className="h-11 w-8 overflow-hidden rounded-md bg-black/70">{t ? <Image source={{ uri: t }} style={{ width: "100%", height: "100%" }} resizeMode="cover" /> : null}</View>;
 }
-export function AskShubix({ onAsk, plan, planned, log: kept, onLog, status, review, onKeep, onUndo, versions, onVersion, shotPics }: { onAsk: (text: string) => string | Promise<string>; plan?: { story: string; lines: string[] } | null; planned?: boolean; log?: ChatLine[]; onLog?: (add: (l: ChatLine[]) => ChatLine[]) => void;
+export function AskShubix({ onAsk, plan, planned, log: kept, onLog, status, review, onKeep, onUndo, versions, onVersion, shotPics, sheet, hi }: { onAsk: (text: string) => string | Promise<string>; plan?: { story: string; lines: string[] } | null; planned?: boolean; log?: ChatLine[]; onLog?: (add: (l: ChatLine[]) => ChatLine[]) => void;
   /** what Shubix is doing now (a change in the editor: no full-screen popup), `review`: the change just made, with Keep and Undo */
   status?: string; review?: boolean; onKeep?: () => void; onUndo?: () => void;
   /** the Reel before each change (this visit): one tap goes back to it */
   versions?: { at: number; label: string }[]; onVersion?: (i: number) => void;
   /** each shot's picture (its clip at the moment the shot starts), beside its line in the shot list, when they match */
-  shotPics?: ShotPic[] }) {
+  shotPics?: ShotPic[];
+  /** in the editor's sheet (board 36): open at once, "Chat with Shubix AI", the ideas over the box */
+  sheet?: boolean;
+  /** before the Reel is made: Shubix AI's hello at the top, and "Tell Shubix AI…" in the box */
+  hi?: string }) {
   const words = useStudioText(), look = useColors();
-  const [older, setOlder] = useState(false), [open, setOpen] = useState(false), [said, setSaid] = useState(""), [own, setOwn] = useState<ChatLine[]>([]), [busy, setBusy] = useState(false), [shots, setShots] = useState(false);
+  const [older, setOlder] = useState(false), [open, setOpen] = useState(!!sheet), [said, setSaid] = useState(""), [own, setOwn] = useState<ChatLine[]>([]), [busy, setBusy] = useState(false), [shots, setShots] = useState(false);
   const log = kept ?? own, setLog = onLog ?? setOwn;
   // Ask Shubix by voice (the 🎤): what is said becomes the message, as if typed; the phone hears it, no credits for that
   const [hearing, setHearing] = useState(false), [vlang, setVlang] = useState("hi-IN"), canHear = !!ShubixVideo?.listen;
@@ -65,17 +69,22 @@ export function AskShubix({ onAsk, plan, planned, log: kept, onLog, status, revi
     try { const answer = await onAsk(text); setLog((l) => [...l, { at: Date.now(), me: false, text: answer }]); } finally { setBusy(false); }
   }
   return (
-    <View className="overflow-hidden rounded-[18px] border border-accent/25 bg-surface">
-      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} className="flex-row items-center gap-3 p-3.5">
+    <View className={sheet ? "" : "overflow-hidden rounded-[18px] border border-accent/25 bg-surface"}>
+      {sheet ? <View className="flex-row items-center gap-2.5 pb-1">
+        <View className="h-9 w-9 items-center justify-center overflow-hidden rounded-full"><Gold /><Icon name="sparkle" size={16} color="#fff" /></View>
+        <Text className="flex-1 text-[16px] font-extrabold text-foreground">{words("Chat with Shubix AI")}</Text>
+      </View> : <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} className="flex-row items-center gap-3 p-3.5">
         <View className="h-10 w-10 items-center justify-center overflow-hidden rounded-full"><Gold /><Icon name="sparkle" size={18} color="#fff" /></View>
         <View className="min-w-0 flex-1">
           <Text className="text-[14.5px] font-bold text-foreground">{words("Ask Shubix")} <Text className="text-accent">AI</Text></Text>
           <Text numberOfLines={open ? undefined : 2} className="text-[12px] leading-[17px] text-muted">{words("Say how you want your Reel: the pace, the moments, zooms, transitions, slow-mo, text… Shubix edits it for you.")}</Text>
         </View>
         <View style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}><Icon name="down" size={20} color="muted" /></View>
-      </Pressable>
+      </Pressable>}
+      {/* before the Reel is made (boards BS-Phone 1-2): Shubix AI says hello first */}
+      {sheet && hi && <View className="mt-1 flex-row items-start gap-2"><View className="h-7 w-7 items-center justify-center overflow-hidden rounded-full"><Gold /><Text className="text-[12px] font-black text-[#1a1405]">✦</Text></View><View className="flex-1 rounded-2xl rounded-tl-md border border-foreground/10 bg-foreground/5 px-3 py-2"><Text className="text-[13.5px] leading-[19px] text-foreground">{words(hi)}</Text></View></View>}
       {open && (
-        <View className="gap-3 border-t border-border px-3.5 pb-3.5 pt-3">
+        <View className={sheet ? "gap-3" : "gap-3 border-t border-border px-3.5 pb-3.5 pt-3"}>
           {plan ? (
             <View className="gap-1.5 rounded-2xl border border-accent/25 bg-surface-2 p-3">
               <Text className="text-[13px] font-bold text-foreground">{words("Shubix's plan for this Reel")}</Text>
@@ -126,19 +135,24 @@ export function AskShubix({ onAsk, plan, planned, log: kept, onLog, status, revi
               </View>
             ) : null;
           })()}
+          {sheet && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
+            {IDEAS.map(([label, say]) => <ChatChip key={label} label={words(label)} onPress={() => void ask(words(say))} />)}
+          </ScrollView>}
           <View className="flex-row items-center gap-2 rounded-2xl border border-border bg-surface-2 pl-3.5 pr-1.5">
-            <TextInput value={said} onChangeText={setSaid} onSubmitEditing={() => void ask(said)} returnKeyType="send" maxLength={300} placeholder={hearing ? words("Listening… speak now") : words("e.g. Fast cuts, or type / for commands")} placeholderTextColor={look.muted} className="h-11 flex-1 text-[14px] text-foreground" />
+            <TextInput value={said} onChangeText={setSaid} onSubmitEditing={() => void ask(said)} returnKeyType="send" maxLength={300} placeholder={hearing ? words("Listening… speak now") : words(hi ? "Tell Shubix AI…" : sheet ? "Say what to change…" : "e.g. Fast cuts, or type / for commands")} placeholderTextColor={look.muted} className="h-11 flex-1 text-[14px] text-foreground" />
             {canHear ? <>
               <Pressable onPress={nextLang} disabled={hearing} accessibilityRole="button" accessibilityLabel={words("Voice language")} className="h-7 items-center justify-center rounded-full border border-border px-2"><Text className="text-[11px] font-semibold text-muted">{VOICE_LANGS.find(([k]) => k === vlang)?.[1]}</Text></Pressable>
               <Pressable onPress={() => void hear()} disabled={busy} accessibilityRole="button" accessibilityLabel={words(hearing ? "Stop listening" : "Speak to Shubix")} accessibilityState={{ busy: hearing }} className={`h-9 w-9 items-center justify-center rounded-full ${hearing ? "bg-red-500" : "border border-border"} ${busy ? "opacity-40" : ""}`}><Icon name="mic" size={17} color={hearing ? "#ffffff" : "foreground"} /></Pressable>
             </> : null}
             <Pressable onPress={() => void ask(said)} disabled={!said.trim() || busy} accessibilityLabel={words("Ask Shubix")} className={`h-9 w-9 items-center justify-center overflow-hidden rounded-full ${!said.trim() || busy ? "opacity-40" : ""}`}><Gold /><Icon name="arrow" size={17} color="onAccent" /></Pressable>
           </View>
+          {!sheet && <>
           <View className="flex-row flex-wrap items-center gap-1.5">
             <Text className="text-[12px] text-muted">{words("Try:")}</Text>
             <ChatChip label={words("/ Commands")} onPress={() => setSaid("/")} />
             {IDEAS.map(([label, say]) => <ChatChip key={label} label={words(label)} onPress={() => void ask(words(say))} />)}
           </View>
+          </>}
         </View>
       )}
     </View>
