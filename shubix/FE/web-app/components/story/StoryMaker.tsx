@@ -77,10 +77,12 @@ export function StoryMaker({ root }: { root: HTMLElement }) {
   }, [root, host]);
   const on = view !== null;
   useLayoutEffect(() => {
-    for (const c of X.ROOT_ON) root.classList.toggle(c, on);
+    // (everything else of the studio off screen, studio.css .smxing: the editor that opens once the story is made and the
+    // studio's work popup came up over these screens; its export shows here, in Making)
+    root.classList.toggle("smxing", on);
     const html = document.documentElement.style;
     if (on) html.setProperty("overflow", "hidden", "important"); else html.removeProperty("overflow");
-    return () => { for (const c of X.ROOT_ON) root.classList.remove(c); html.removeProperty("overflow"); };
+    return () => { root.classList.remove("smxing"); html.removeProperty("overflow"); };
   }, [root, on]);
   useEffect(() => { try { localStorage.setItem(TEXT_KEY, text); } catch { /* private mode */ } }, [text]);
 
@@ -316,7 +318,7 @@ export function StoryMaker({ root }: { root: HTMLElement }) {
   );
   const costLine = storyCostLine(cost, scenes);
   const makeBtn = <button type="button" className={X.BTN("gold", "lg")} onClick={() => void make()}>✦ Make the story Reel</button>;
-  const under = `${scenes} scenes${costLine ? ` · ${cost.total} credits` : ""}${balance !== null && cost.total ? ` · you have ${balance}` : ""} · if it fails, the credits come back`;
+  const under = `${scenes} scenes${costLine ? ` · ${cost.total} credits` : ""}${balance !== null && cost.total ? ` · you have ${balance}` : ""}`;
   const lookScreen = (
     <Screen title={STORY_START.title} heading="Look and voice" onBack={back} step={1} names={STORY_STEP_NAMES}
       side={<><p className={X.EYEBROW}>Your story Reel</p><AiStrip title={`${scenes} scenes, ${look === "text" ? "Text & shapes" : clips.length ? "your own clips" : `${styleRow?.name ?? ""} pictures`}`} sub={`${voiceRow ? `Narrated by ${voiceRow.label}` : "Choose a narrator"}${look === "pictures" && caps ? " · captions in" : ""}${song ? " · your song under it" : ""}`} />

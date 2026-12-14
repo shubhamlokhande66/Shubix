@@ -329,6 +329,9 @@
 /* (kept rendered, just out of sight: the engine still reads sizes and draws its frames) */
 .brs.autoing{background:transparent !important;border-color:transparent !important;box-shadow:none !important;padding-left:0;padding-right:0}
 .brs.autoing > :not(.autoov){position:fixed !important;left:-200vw !important;top:0 !important;width:100vw !important;opacity:0 !important;pointer-events:none !important}
+/* Story Maker (components/story/StoryMaker.tsx): everything of the studio but its screens is moved off screen (the editor that opens once the story is made, the work popup), as Auto Reel does above */
+.brs.smxing > :not(.smx){position:fixed !important;left:-200vw !important;top:0 !important;width:100vw !important;opacity:0 !important;pointer-events:none !important}
+.brs.smxing [data-tasks],.brs.smxing .toasts{display:none}
 .brs .autoov{display:block;padding:4px 0 24px}
 .brs .autoov > div{width:min(560px,100%);margin:0 auto;display:grid;gap:14px}
 .brs .aoback{justify-self:start;display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--muted);font:600 14px var(--body);padding:6px 0;cursor:pointer}
