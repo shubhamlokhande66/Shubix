@@ -55,12 +55,11 @@ const TONES = ["#3a3a44,#22222a", "#5a7aa0,#2a3550", "#EBC66E,#8a6a20", "#c2307a
 function Tiles({ items, cols = 4 }: { items: HTMLButtonElement[]; cols?: number }) {
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-      {items.map((b, i) => (
+      {items.map((b, i) => { const pic = b.querySelector<HTMLElement>(".kfmimg")?.style.backgroundImage; return (   // (a ready-made move: the shot's own picture)
         <button key={i} type="button" disabled={b.disabled} aria-pressed={pressed(b)} onClick={() => b.click()} className="grid min-w-0 justify-items-center gap-1.5 text-[11.5px] font-bold disabled:opacity-40">
-          <i className={`block aspect-square w-full rounded-[12px] ${pressed(b) ? "outline-2 outline-offset-1 outline-accent" : ""}`} style={{ background: `linear-gradient(135deg,${TONES[i % TONES.length]})` }} />
-          <span className={`max-w-full truncate ${pressed(b) ? "text-accent" : ""}`}>{txt(b.querySelector("span") ?? b)}</span>
-        </button>
-      ))}
+          <i className={`block aspect-square w-full rounded-[12px] bg-cover bg-center ${pressed(b) ? "outline-2 outline-offset-1 outline-accent" : ""}`} style={{ background: pic || `linear-gradient(135deg,${TONES[i % TONES.length]})`, backgroundSize: "cover" }} />
+          <span className={`max-w-full truncate ${pressed(b) ? "text-accent" : ""}`}>{txt(b.querySelector(".kfmt") ?? b.querySelector("span:last-child") ?? b) || txt(b)}</span>
+        </button>); })}
     </div>
   );
 }
@@ -118,13 +117,13 @@ function ShotsPanel({ root }: { root: HTMLElement }) {
       {rows.map((tr, i) => {
         const cur = tr.classList.contains("cur"), [t, ty, clip, trc, fx, sp] = [...tr.children];
         const s = [trc, fx, sp].map((c) => c?.querySelector("select") ?? null), other = clip?.querySelector("button");
-        const time = txt(t).split(" ")[0];
+        const time = `${(t?.childNodes[0]?.textContent ?? "").trim()} · ${txt(t?.querySelector("span")).replace(/s$/, " s")}`;   // its start (before the <br>) and its length
         return (
           <div key={i} className={`grid gap-2 rounded-[13px] p-2 ${cur ? "bg-accent/12 shadow-[inset_0_0_0_1.5px_var(--accent)]" : "bg-foreground/5"}`}>
             <button type="button" onClick={() => tr.click()} className="flex items-center gap-2.5 text-left">
               <span className="grid size-10 flex-none place-items-center rounded-[10px] bg-foreground/10 text-[12px] font-extrabold">{i + 1}</span>
               <span className="min-w-0 flex-1"><b className="block text-[13px]">Shot {i + 1} · {time}</b>
-                <small className="block truncate text-[11px] text-muted">{[txt(ty), val(s[0]), val(s[1])].filter((x) => x && x !== "—").join(" · ")}</small></span>
+                <small className="block truncate text-[11px] text-muted">{[txt(ty).replace(/[^\p{L}\p{N} &-]/gu, "").trim(), val(s[0]), val(s[1])].filter((x) => x && x !== "—").join(" · ")}</small></span>
               <span className="text-[11px] text-muted">{val(s[2])}</span>
             </button>
             {cur && <div className="grid gap-2">
@@ -244,7 +243,7 @@ function MotionPanel({ p }: { p: HTMLElement }) {
           <button key={id} type="button" disabled={b(id)?.disabled} onClick={click(id)} className="text-[12.5px] font-bold text-muted hover:text-foreground disabled:opacity-40">{n}</button>))}
       </div>
       {q(p, "#kfsliders") && q(p, "#kfsliders")!.children.length > 0 && <div className="grid gap-2">{walk(q(p, "#kfsliders")!, p, "kfs")}</div>}
-      <Note el={q(p, "#kfinfo")?.parentElement ?? null} />
+      <Note el={q(p, "#kfinfo")} />
     </div>
   );
 }
