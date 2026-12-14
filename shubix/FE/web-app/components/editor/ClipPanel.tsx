@@ -42,7 +42,7 @@ function Row({ items, on, pick }: { items: [string, number][]; on?: number; pick
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {items.map(([n, v]) => <button key={n} type="button" aria-pressed={near(on, v)} onClick={() => pick(v)}
-        className="h-10 min-w-0 rounded-[12px] border border-transparent bg-foreground/6 px-1 text-[12.5px] font-bold aria-pressed:border-accent aria-pressed:bg-accent/15 aria-pressed:text-accent">{n}</button>)}
+        className="h-10 min-w-0 truncate rounded-[12px] border border-transparent bg-foreground/6 px-1 text-[11.5px] font-bold sm:text-[12px] aria-pressed:border-accent aria-pressed:bg-accent/15 aria-pressed:text-accent">{n}</button>)}
     </div>
   );
 }
