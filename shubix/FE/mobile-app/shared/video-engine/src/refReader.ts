@@ -37,7 +37,7 @@ export function refStyleRows(R: any): [string, string][] {
     ['Moves', R.zoomShare > 0.15 ? 'Zooms in ' + Math.round(R.zoomShare*100) + '% of shots' : 'Few camera moves'],
     ['Transitions', tr.length ? cap(tr.join(', ')) : 'Hard cuts'],
     ['Speed', ramps || frz ? [ramps ? 'Speed ramps in ' + ramps + ' shot' + (ramps > 1 ? 's' : '') : '', frz ? frz + ' freeze' + (frz > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : 'Normal speed'],
-    ['Colour', colour.length ? colour.join(', ') : 'Natural'],
+    ['Colour', colour.length ? cap(colour.join(', ')) : 'Natural'],
   ];
 }
 

@@ -562,9 +562,9 @@ function StyleFound({ root, s, c, next, onward }: { root: HTMLElement; s: Studio
   const nTexts = c.texts?.length ?? 0;
   const panel = (
     <div className={X.MATCH_PANEL}>
-      {(c.texts || c.textsBusy) && <div className={X.OPTROW(true, false)}>
+      {(c.texts || c.textsBusy || c.textsLater) && <div className={X.OPTROW(true, false)}>
         <b className={X.OPTROW_B(true)}>Its texts</b>
-        <small className={X.MUTED_SM + " flex-1"}>{c.textsBusy ? "Reading…" : `${nTexts} found${c.stickers ? ` · ${plural(c.stickers, "sticker")}` : ""}`}</small>
+        <small className={X.MUTED_SM + " flex-1"}>{c.textsLater ? "Read when Shubix AI makes your Reel" : c.textsBusy ? "Reading…" : `${nTexts} found${c.stickers ? ` · ${plural(c.stickers, "sticker")}` : ""}`}</small>
         {nTexts > 0 && <button type="button" className={X.LINK} onClick={() => setTexts(true)}>See them</button>}
         <button type="button" role="switch" aria-checked={c.words} aria-label="Copy its texts" className={X.SWITCH(c.words)} onClick={() => press(root, "#refwords")} />
       </div>}

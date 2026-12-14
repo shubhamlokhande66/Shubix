@@ -411,7 +411,9 @@ export function createNativeEngine(io: NativeIo) {
   async function readRefLook(path: string, R: Record<string, any>) {   // eslint-disable-line @typescript-eslint/no-explicit-any
     const ES = host.ES, V = host.values as Record<string, any>;   // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!ES.aiOn) return;
-    if (!V.aiReelOk?.() && !(await V.aiGate?.())) return;   // Shubix AI only after the Reel's gate (Use), as everything else
+    // Shubix AI only after the Reel's gate: asked once, at Match with Shubix AI (its texts wait for it, nothing is asked while
+    // the Reel is read, none for a Free edit: owner, 2026-12-14); `ready` reads them then
+    if (!V.aiReelOk?.()) { R.lookWait = true; return; }
     try {
       io.task?.("start", "reflook", "Reading its texts and stickers", "Shubix AI looks at 10 frames", "ai");
       const N = 10, ts = Array.from({ length: N }, (_, i) => +((i + 0.5) * R.dur / N).toFixed(2)), sc = Math.min(1, 512 / Math.max(R.w, R.h));
@@ -456,13 +458,13 @@ export function createNativeEngine(io: NativeIo) {
   }
   /** Match a Reel's new screens (components/organisms/MatchStyle.tsx): what was read of the Reel, its texts (once Shubix AI
    * read them), and how close the Reel made came (the website's __studio.copy) */
-  let refLookBusy = false;
+  let refLookBusy = false, refPath = "";
   function refSummary() {
     const ES = host.ES, R = ES.refProfile && !ES.refProfile.learned ? ES.refProfile : null, D = R?.design;
     let match = null; try { match = R && ES.mode === "copy" && !R.silent ? host.brain.copyMatch() : null; } catch { match = null; }
     return { dur: R ? R.dur : 0, onBeat: R ? R.onBeat || 0 : 0, sound: !!R?.audio, rows: R ? refStyleRows(R) : [],
       texts: D ? (D.texts || []).map((x: { text?: string; t0: number; t1: number }) => ({ text: x.text || "", t0: x.t0, t1: x.t1 })) : null,
-      stickers: D ? (D.stickers || []).length : 0, textsBusy: refLookBusy, words: ES.refWords !== false, match };
+      stickers: D ? (D.stickers || []).length : 0, textsBusy: refLookBusy, textsLater: !!R?.lookWait, words: ES.refWords !== false, match };
   }
   /** Copy a Reel: the Reel picked is read as the website reads it (video-engine refReader.ts): its cuts and what kind each
    * is, its shots, moves, speeds and look, on its own music's beats. The Reel made next copies its format, never its words. */
@@ -503,7 +505,7 @@ export function createNativeEngine(io: NativeIo) {
       if (V.GRADES) V.GRADES.copy = { con: 1, sat: 1, bri: 1, warm: 0, teal: 0, mono: read.look && read.look.sat < 0.05 ? 1 : 0, lift: 0, vig: 0, grain: 0 };
       ES.copyLookKey = ""; ES.copyLookScore = null; ES.look = "copy"; ES.mode = "copy";
       io.task?.("done", "ref", "Reel read");
-      refLookBusy = !!ES.aiOn; refLook = readRefLook(path, ES.refProfile).finally(() => { refLookBusy = false; });   // its texts and stickers, while the clips are added
+      refPath = path; refLookBusy = !!ES.aiOn; refLook = readRefLook(path, ES.refProfile).finally(() => { refLookBusy = false; });   // its texts and stickers, while the clips are added
       return { cuts: read.cuts.length, shots: read.moments.length, bpm: Math.round(read.bpm), trans: read.trans, ...refSummary() };
     } catch (e) { io.task?.(stops !== g ? "clear" : "fail", "ref", safeMessage(e instanceof Error ? e.message : "", "We could not read that Reel. Please try another video.")); throw e; }
   }
@@ -651,7 +653,10 @@ export function createNativeEngine(io: NativeIo) {
     },
     part: async (a) => { host.sec.start = Number(a.start); host.sec.auto = false; await host.useSection(); return { start: host.ES.secStart ?? 0 }; },
     // the Reel is made: what is written on the Reel being copied goes on it (its reading waited for, a minute at most)
-    ready: async () => { if (refLook) { const r = refLook; await Promise.race([r, new Promise((ok) => setTimeout(ok, 60_000))]); } applyRefLook(); await refBoxes(); return { work: work(), state: state() }; },
+    ready: async () => {
+      { const R = host.ES.refProfile, V = host.values as { aiReelOk?: () => boolean };
+        if (R?.lookWait && refPath && V.aiReelOk?.()) { R.lookWait = false; refLookBusy = true; refLook = readRefLook(refPath, R).finally(() => { refLookBusy = false; }); } }
+      if (refLook) { const r = refLook; await Promise.race([r, new Promise((ok) => setTimeout(ok, 60_000))]); } applyRefLook(); await refBoxes(); return { work: work(), state: state() }; },
     // the edit's own review (shared/video-engine review.ts) and how many takes and repairs it had: read only
     review: () => ({ review: host.brain.editReview?.() ?? null, takes: host.ES.editTakes ?? null }),
     // the finished video read back on this phone (its clip scan) and checked against the edit (video-engine

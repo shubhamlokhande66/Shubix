@@ -144,10 +144,10 @@ export function StyleFound({ info, ownSong, onChange, onSong, onWords }: { info:
         </View>
       </View>
       <View className="gap-2.5 rounded-[14px] border border-foreground/10 bg-surface p-3">
-        {(info.texts || info.textsBusy) && (
+        {(info.texts || info.textsBusy || info.textsLater) && (
           <View className="flex-row items-center gap-2">
             <Text className="text-[13px] font-bold text-foreground">{words("Its texts")}</Text>
-            <Text className="flex-1 text-[11.5px] text-muted">{info.textsBusy ? words("Reading…") : `${n} ${words("found")}${info.stickers ? ` · ${plural(info.stickers, "sticker")}` : ""}`}</Text>
+            <Text className="flex-1 text-[11.5px] text-muted">{info.textsLater ? words("Read when Shubix AI makes your Reel") : info.textsBusy ? words("Reading…") : `${n} ${words("found")}${info.stickers ? ` · ${plural(info.stickers, "sticker")}` : ""}`}</Text>
             {n > 0 && <Pressable onPress={() => setTexts(true)} accessibilityRole="button"><Text className="text-[12.5px] font-bold text-accent">{words("See them")}</Text></Pressable>}
             <Switch value={info.words} onValueChange={onWords} trackColor={{ true: look.accent }} accessibilityLabel={words("Copy its texts")} />
           </View>

@@ -53,12 +53,12 @@ export type CopyMatch = { total: number; rhythm: number; transitions: number; mo
 export interface CopyState {
   reading: boolean; failed: boolean; p: number; what: string; url: string; name: string; dur: number; shots: number; bpm: number;
   onBeat: number; sound: boolean; rows: [string, string][]; texts: { text: string; t0: number; t1: number }[] | null; stickers: number;
-  textsBusy: boolean; words: boolean; match: CopyMatch | null; own: boolean;
+  textsBusy: boolean; textsLater: boolean; words: boolean; match: CopyMatch | null; own: boolean;
 }
 
 type Studio = { copy?: { now: Omit<CopyState, "own"> }; aiPrice?: () => { on: boolean; cost: number; chat?: number; balance: number | null }; songName?: string; section?: { start: number; asked?: number; len: number; auto: boolean; whole: number }; part?: { drops: number[] }; sources?: { status?: string; dur?: number; removed?: boolean; card?: HTMLElement }[] };
 
-const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, waiting: false, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null }, kind: "beat", copy: { reading: false, failed: false, p: 0, what: "", url: "", name: "", dur: 0, shots: 0, bpm: 0, onBeat: 0, sound: false, rows: [], texts: null, stickers: 0, textsBusy: false, words: true, match: null, own: false } };
+const EMPTY: StudioSnapshot = { on: false, step: "intro", song: "none", songName: "", bpm: "", songLength: "", beats: "", partStart: 0, partLen: 0, whole: 0, drop: null, len: "0", custom: 45, auto: true, waiting: false, clips: summarizeClips([]), order: "order", hook: false, media: "videos", making: { on: false, tasks: {}, credit: "", left: "", acts: [] }, ai: { on: false, cost: 0, chat: 0, balance: null }, kind: "beat", copy: { reading: false, failed: false, p: 0, what: "", url: "", name: "", dur: 0, shots: 0, bpm: 0, onBeat: 0, sound: false, rows: [], texts: null, stickers: 0, textsBusy: false, textsLater: false, words: true, match: null, own: false } };
 
 export function createStudioStore(root: HTMLElement) {
   const $ = (id: string) => root.querySelector<HTMLElement>("#" + id);

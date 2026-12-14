@@ -2905,6 +2905,7 @@ async function aiRun(){
   // keepSaved: a Reel opened with its own edit is not looked at again by itself (a change, Make new Reel or the chat does)
   if(!aiOn || aiBusy || !sources.length || aiHeldBack() || keepSaved || manual) return;
   if(!aiReelOk()){ aiBusy = true; const go = await aiGate(); aiBusy = false; if(!go) return; }
+  refLookLater();   // Match a Reel: its texts, once Shubix AI is agreed
   sources.forEach(s=>{ if(!s.ai) aiRestore(s); });
   keepOneComparison(sources.filter(s=>!s.removed));
   const need = sources.filter(s=>!s.ai && !s.aiFailed && !s.removed);
@@ -8914,7 +8915,7 @@ async function copyLook(){
 }
 $('reffile').addEventListener('change', async e=>{
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return;
-  if(refUrl) URL.revokeObjectURL(refUrl); refUrl = URL.createObjectURL(f); refStage = { p: 0, what: '' }; refFailed = false;   // (the new design's screens play it and say how far the reading is)
+  if(refUrl) URL.revokeObjectURL(refUrl); refUrl = URL.createObjectURL(f); refFileKept = f; refStage = { p: 0, what: '' }; refFailed = false;   // (the new design's screens play it and say how far the reading is)
   $('refbox').hidden = false; $('refinfo').textContent = 'Reading the Reel…';
   const run = ++refRun;   // another Reel picked while this one is read: that one counts, read after it (one heavy job at a time)
   const before = refJob; let jobDone = () => {}; refJob = new Promise(r => { jobDone = r; });
@@ -8958,7 +8959,9 @@ $('refchange').addEventListener('click', ()=>$('reffile').click());
 let refLookBusy = false;
 async function refLookRun(file, R){
   if(!aiOn || !R || refLookBusy) return;
-  if(!aiReelOk() && !(await aiGate())) return;   // Shubix AI only after the Reel's gate (Use), as everything else
+  // Shubix AI only after the Reel's gate (Use). The new design asks it once, at Match with Shubix AI: its texts wait for
+  // that (no question while the Reel is read, and none at all for a Free edit: owner, 2026-12-14)
+  if(!aiReelOk()){ if(root.classList.contains('bnew')){ R.lookWait = true; return; } if(!(await aiGate())) return; }
   refLookBusy = true; const url = URL.createObjectURL(file), note = t => { if(refProfile === R) $('refinfo').textContent = '“' + R.name + '”: ' + describeRef(R) + (t ? ' · ' + t : ''); };
   try{
     note('Shubix is reading its texts and stickers…');
@@ -8991,6 +8994,9 @@ function refBoxesSoon(R){
     if(!edit.length || pending || !reelLen() || layers.some(L => L.boxes)){ if(!layers.some(L => L.boxes)) refBoxesSoon(R); return; }
     R.boxesDone = true; await photoBoxes(0, 'ref', R.boxes); }, 800);
 }
+// Shubix AI agreed for this Reel (Match with Shubix AI): the texts that waited for it are read now
+let refFileKept = null;
+function refLookLater(){ const R = refProfile; if(R && R.lookWait && refFileKept && aiReelOk()){ R.lookWait = false; void refLookRun(refFileKept, R); } }
 // once the new Reel has its edit (song part and clips in)
 function refLookApplySoon(R){
   clearTimeout(refLookApplySoon.h);
@@ -10233,7 +10239,7 @@ root.__studio.copy = {
     return { reading: refReading, failed: refFailed && !refReading, p: refStage.p, what: refStage.what, url: refUrl, name: R ? R.name.replace(/\.[^.]+$/, '') : '',
       dur: R ? R.dur : 0, shots: R ? R.cuts.length + 1 : 0, bpm: R && R.bpm ? Math.round(R.bpm) : 0, onBeat: R ? R.onBeat || 0 : 0, sound: !!(R && R.audio),
       rows: R ? styleRows(R) : [], texts: D ? (D.texts || []).map(x => ({ text: x.text || "", t0: x.t0, t1: x.t1 })) : null,
-      stickers: D ? (D.stickers || []).length : 0, textsBusy: refLookBusy, words: refWordsOn(),
+      stickers: D ? (D.stickers || []).length : 0, textsBusy: refLookBusy, textsLater: !!(R && R.lookWait), words: refWordsOn(),
       match: m && !silentStyle() ? m : null }; },
 };
 root.__studio.stopPreview = () => { if(!recording && !exporting && !exportBusy && (playing || starting)) stopAll(); };

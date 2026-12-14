@@ -99,7 +99,7 @@ const pathOf = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\//, "")
 
 /** Match a Reel's Style: the Reel to match as read (nativeEngine.ts refSummary, the website's __studio.copy) */
 export type RefMatch = { total: number; rhythm: number; transitions: number; moves: number; look: number | null };
-export interface RefNow { dur: number; onBeat: number; sound: boolean; rows: [string, string][]; texts: { text: string; t0: number; t1: number }[] | null; stickers: number; textsBusy: boolean; words: boolean; match: RefMatch | null }
+export interface RefNow { dur: number; onBeat: number; sound: boolean; rows: [string, string][]; texts: { text: string; t0: number; t1: number }[] | null; stickers: number; textsBusy: boolean; textsLater?: boolean; words: boolean; match: RefMatch | null }
 export const engine = {
   /** the song: the website analyses it (beats, drops, breaks) and checks its beats */
   /** keepCuts: a new song in the editor, "Keep my cuts" (boards Phone-7 / Desk-11): the shots keep their lengths */
