@@ -10028,6 +10028,8 @@ async function openProject(id){
     redrawFrame();
     const missing = (st.clips || []).length - clips.length + (st.song && !sf ? 1 : 0);
     const unreadable = (st.clips || []).length - sources.length;
+    // opened as it was left (board BS-Phone 10): the message; a Reel not made yet: on its steps, where it was left
+    if(!missing && !unreadable) notify(edit.length && savedMade ? 'Opened "' + p.name + '" · saved on this device' : 'Picked up where you left off', 'ok');
     say(missing ? missing + ' file(s) of this Reel are no longer on this phone' + ((st.clips || []).some(c => c.big) ? ' (clips over 1.5 GB are not kept with drafts: add them again)' : '') : unreadable ? unreadable + ' clip(s) could not be read on this device' : 'Opened "' + p.name + '" · saved on this phone');
   }catch(err){ console.warn('project not opened:', err); say('This Reel could not be opened.'); notify('This Reel could not be opened.', 'err'); }
   // (decided = made: a draft never made asks again on Make Reel, Free edit or Shubix AI)

@@ -12,7 +12,8 @@ export { DOCK_CATEGORIES_DEF, SHOT_TOOLS_DEF };
 import { Button, Chip, Segmented, Tile } from "./ui";
 import * as BX from "../beat/bx";
 
-/* Exporting and Reel Exported (phones, board BS-Phone 9): the Beat Sync screens' look */
+/* Exporting and Reel Exported (boards BS-Phone 9; a computer: BS-Desk 16, the ring and words in the middle, the Reel on
+ * the left of its buttons): the Beat Sync screens' look */
 const GLOW_BG = `<div class="${BX.AURORA}" aria-hidden="true">${BX.GLOWS.map((g) => `<i class="${g}"></i>`).join("")}</div>`;
 const DONE_H = "m-0! font-extrabold! text-[23px]! leading-tight! tracking-normal! font-[family-name:var(--font-display)]!";
 // the caption (the studio's own #postcap, moved in after an export): a card, its words, Copy caption as a link
@@ -692,25 +693,25 @@ export const STUDIO_HTML = `
 <section class="fexp fixed inset-0 z-[96] flex flex-col overflow-y-auto bg-[var(--bx-bg)] text-[var(--bx-fg)] ${BX.TOKENS}" id="fexp" hidden aria-live="polite" aria-labelledby="fexph">
   ${GLOW_BG}
   <header class="${BX.TOP}"><span class="w-2" aria-hidden="true"></span><h2 id="fexph" class="${BX.TITLE} m-0! tracking-normal!">Exporting</h2></header>
-  <div class="flex flex-1 flex-col gap-3.5 px-4 pb-4">
-    <div class="${BX.MK_RING} mx-auto mt-5 size-[200px]!" id="fexpring" style="--p:0"><div class="${BX.MK_IN} size-[176px]!"><i class="${BX.MK_SCENE}"></i><i class="${BX.MK_SCAN}"></i><b class="${BX.MK_PCT} text-[40px]!" id="fexppct">0%</b></div></div>
-    <div class="grid gap-1 text-center"><h2 class="${DONE_H}">Shubix is exporting your Reel</h2><p class="${BX.MUTED} lg:hidden">This may take a few moments. Please keep this screen open.</p><p class="${BX.MUTED} max-lg:hidden">This may take a few moments. Please keep this tab open.</p></div>
+  <div class="flex flex-1 flex-col gap-3.5 px-4 pb-4 lg:mt-auto lg:flex-none lg:items-center lg:pb-1 lg:text-center">
+    <div class="${BX.MK_RING} mx-auto mt-5 size-[200px]! lg:mt-0" id="fexpring" style="--p:0"><div class="${BX.MK_IN} size-[176px]!"><i class="${BX.MK_SCENE}"></i><i class="${BX.MK_SCAN}"></i><b class="${BX.MK_PCT} text-[40px]!" id="fexppct">0%</b></div></div>
+    <div class="grid gap-1 text-center"><h2 class="${DONE_H} lg:text-[30px]!">Shubix is exporting your Reel</h2><p class="${BX.MUTED} lg:hidden">This may take a few moments. Please keep this screen open.</p><p class="${BX.MUTED} max-lg:hidden lg:text-[15px]!">This may take a few moments. Please keep this tab open.</p></div>
     <p class="${BX.BADGE} mx-auto my-0 empty:hidden" id="fexpinfo"></p>
-    <div class="flex items-center gap-3 rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-card)] px-3 py-2.5"><span class="${BX.BEATS} h-5 w-9" aria-hidden="true">${[1, 2, 3, 4, 5].map((n) => `<i class="${BX.BEAT(n)}"></i>`).join("")}</span><p class="${BX.MUTED} flex-1 text-[12.5px]!">Written straight to your phone, any length: nothing is lost if it takes a while.</p></div>
+    <div class="flex items-center gap-3 rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-card)] px-3 py-2.5 lg:hidden"><span class="${BX.BEATS} h-5 w-9" aria-hidden="true">${[1, 2, 3, 4, 5].map((n) => `<i class="${BX.BEAT(n)}"></i>`).join("")}</span><p class="${BX.MUTED} flex-1 text-[12.5px]!">Written straight to your phone, any length: nothing is lost if it takes a while.</p></div>
     <ul class="faiList fanList" id="fexplist" hidden><li data-at="0.02">${IC.scan}<span>Preparing clips</span></li><li data-at="0.3">${IC.spark}<span>Applying effects</span></li><li data-at="0.85">${IC.image}<span>Rendering video</span></li><li data-at="1">${IC.music}<span>Finalizing audio</span></li></ul>
   </div>
-  <footer class="${BX.FOOT} lg:grid!"><button type="button" class="${BX.BTN("ghost", "lg")}" id="fexpcancel">Cancel export</button></footer>
+  <footer class="${BX.FOOT} lg:static! lg:mb-auto! lg:grid! lg:justify-items-center! lg:bg-none! lg:pt-2!"><button type="button" class="${BX.BTN("ghost", "lg")} lg:w-[220px]!" id="fexpcancel">Cancel export</button></footer>
 </section>
 <section class="fdone fixed inset-0 z-[96] flex flex-col overflow-y-auto bg-[var(--bx-bg)] text-[var(--bx-fg)] ${BX.TOKENS}" id="fdone" hidden aria-labelledby="fdoneh">
   ${GLOW_BG}
   <header class="${BX.TOP}"><button type="button" class="${BX.BACK}" data-fd="close" aria-label="Back to your Reel">${IC.back}</button><h2 id="fdoneh" class="${BX.TITLE} m-0! tracking-normal!">Reel Exported!</h2></header>
-  <p class="fdsaved pointer-events-none absolute inset-x-3 top-[60px] z-10 m-0 flex items-center gap-2 rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-sheet)] px-3 py-2.5 text-[13px] font-bold shadow-[0_10px_30px_-10px_rgba(0,0,0,.5)] animate-[bxtoast_3.6s_ease_forwards]" role="status"><span class="grid size-5 flex-none place-items-center rounded-full bg-[var(--bx-teal)] text-[11px] text-white" aria-hidden="true">✓</span><span class="flex-1">Saved to your phone</span><small class="font-semibold text-[var(--bx-dim)] empty:hidden" id="fdsize"></small></p>
-  <div class="flex flex-1 flex-col gap-3 px-4 pb-6" id="fdbody">
-    <div class="mx-auto mt-1 w-[min(196px,calc(46svh*9/16))] rounded-[22px] bg-[conic-gradient(#8b6cff,#ff4f9a,#ebc66e,#2fd6f0,#8b6cff)] p-[1.5px]"><div class="fdvid rounded-[20.5px] bg-[var(--bx-bg)] p-[3.5px]"><video id="fdvideo" class="block aspect-[9/16] w-full rounded-[17px] bg-black object-cover" playsinline controls preload="metadata"></video></div></div>
-    <h2 class="${DONE_H} text-center">Your Reel is ready</h2>
-    <div class="grid grid-cols-3 gap-2"><button type="button" class="${BX.BTN("gold")} w-full px-2!" data-fd="share">Share</button><button type="button" class="${BX.BTN("ghost")} w-full px-2!" data-fd="share" title="Share to Instagram">Instagram</button><button type="button" class="${BX.BTN("ghost")} w-full px-2!" data-fd="download">Download</button></div>
+  <p class="fdsaved pointer-events-none absolute inset-x-3 top-[60px] z-10 lg:inset-x-auto lg:top-auto lg:bottom-6 lg:left-1/2 lg:w-[360px] lg:-translate-x-1/2 m-0 flex items-center gap-2 rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-sheet)] px-3 py-2.5 text-[13px] font-bold shadow-[0_10px_30px_-10px_rgba(0,0,0,.5)] animate-[bxtoast_3.6s_ease_forwards]" role="status"><span class="grid size-5 flex-none place-items-center rounded-full bg-[var(--bx-teal)] text-[11px] text-white" aria-hidden="true">✓</span><span class="flex-1 lg:hidden">Saved to your phone</span><span class="flex-1 max-lg:hidden">Saved to your computer</span><small class="font-semibold text-[var(--bx-dim)] empty:hidden" id="fdsize"></small></p>
+  <div class="flex flex-1 flex-col gap-3 px-4 pb-6 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:content-center lg:items-center lg:gap-x-[50px] lg:gap-y-4 lg:px-[90px] lg:py-[30px]" id="fdbody">
+    <div class="mx-auto mt-1 w-[min(196px,calc(46svh*9/16))] rounded-[22px] lg:row-span-4 lg:m-0 lg:w-[280px] bg-[conic-gradient(#8b6cff,#ff4f9a,#ebc66e,#2fd6f0,#8b6cff)] p-[1.5px]"><div class="fdvid rounded-[20.5px] bg-[var(--bx-bg)] p-[3.5px]"><video id="fdvideo" class="block aspect-[9/16] w-full rounded-[17px] bg-black object-cover" playsinline controls preload="metadata"></video></div></div>
+    <h2 class="${DONE_H} text-center lg:text-left lg:text-[38px]!">Your Reel is ready</h2>
+    <div class="grid grid-cols-3 gap-2 lg:gap-2.5"><button type="button" class="${BX.BTN("gold")} w-full px-2! lg:h-[52px]!" data-fd="share">Share</button><button type="button" class="${BX.BTN("ghost")} w-full px-2! lg:h-[52px]!" data-fd="share" title="Share to Instagram">Instagram</button><button type="button" class="${BX.BTN("ghost")} w-full px-2! lg:h-[52px]!" data-fd="download">Download</button></div>
     <div class="fdcap ${CAP_CARD}" id="fdcap"></div>
-    <div class="grid grid-cols-2 gap-2"><button type="button" class="${BX.BTN("ghost")} h-[42px]! w-full px-2! text-[13px]!" data-fd="again">Make another Reel</button><button type="button" class="${BX.BTN("ghost")} h-[42px]! w-full px-2! text-[13px]!" data-fd="close">Back to your Reel</button></div>
+    <div class="grid grid-cols-2 gap-2 lg:gap-2.5"><button type="button" class="${BX.BTN("ghost")} h-[42px]! w-full px-2! text-[13px]! lg:h-11!" data-fd="again">Make another Reel</button><button type="button" class="${BX.BTN("ghost")} h-[42px]! w-full px-2! text-[13px]!" data-fd="close">Back to your Reel</button></div>
   </div>
 </section>
 <div class="xsheet max-lg:overflow-y-auto max-lg:overscroll-contain" id="xsheet" hidden>
