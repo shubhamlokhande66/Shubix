@@ -29,10 +29,10 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 180,
+          "imageWidth": 260,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
-          "dark": { "image": "./assets/splash-icon.png", "backgroundColor": "#ffffff" }
+          "backgroundColor": "#0A0910",
+          "dark": { "image": "./assets/splash-icon.png", "backgroundColor": "#0A0910" }
         }
       ],
       "expo-secure-store",
@@ -47,7 +47,7 @@
       "package": "in.shubix.reelmaker",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#0A0910"
       },
       "versionCode": 14,
       "blockedPermissions": [
