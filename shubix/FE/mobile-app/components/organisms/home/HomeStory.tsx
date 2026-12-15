@@ -95,11 +95,11 @@ export function SxButton({ title, onPress, ghost = false, large = false }: { tit
   );
 }
 
-const Eyebrow = ({ children, center = false }: { children: string; center?: boolean }) => <Text className={`text-[12px] font-extrabold uppercase tracking-[1.7px] text-accent ${center ? "text-center" : ""}`}>{children}</Text>;
-const H2 = ({ children, size = 28, center = false }: { children: string; size?: number; center?: boolean }) => (
+export const Eyebrow = ({ children, center = false }: { children: string; center?: boolean }) => <Text className={`text-[12px] font-extrabold uppercase tracking-[1.7px] text-accent ${center ? "text-center" : ""}`}>{children}</Text>;
+export const H2 = ({ children, size = 28, center = false }: { children: string; size?: number; center?: boolean }) => (
   <Text accessibilityRole="header" className={`font-display font-extrabold text-foreground ${center ? "text-center" : ""}`} style={{ fontSize: size, lineHeight: size * 1.12, letterSpacing: -0.5 }}>{children}</Text>
 );
-const Muted = ({ children, size = 16, center = false }: { children: string; size?: number; center?: boolean }) => <Text className={`text-muted ${center ? "text-center" : ""}`} style={{ fontSize: size, lineHeight: size * 1.65 }}>{children}</Text>;
+export const Muted = ({ children, size = 16, center = false }: { children: string; size?: number; center?: boolean }) => <Text className={`text-muted ${center ? "text-center" : ""}`} style={{ fontSize: size, lineHeight: size * 1.65 }}>{children}</Text>;
 /** sx.css .sx-panel: the surface card with a faint line */
 export const Panel = ({ children, className = "", style }: { children: ReactNode; className?: string; style?: object }) => {
   const look = useColors();
@@ -393,6 +393,26 @@ export function MoreSection({ features }: { features: Features }) {
         ))}
       </View>
     </View>
+  );
+}
+
+/** a list of questions (texts `${prefix}${i}Q` / `A`), the first open: the website's sx-faq details */
+export function FaqList({ prefix, count }: { prefix: string; count: number }) {
+  const text = useText(), [openOne, setOpen] = useState<number | null>(1);
+  return (
+    <>
+      {n(count).map((i) => (
+        <Pressable key={i} onPress={() => setOpen(openOne === i ? null : i)} accessibilityRole="button" accessibilityState={{ expanded: openOne === i }}>
+          <Panel className="px-5 py-4">
+            <View className="flex-row items-center justify-between gap-3">
+              <Text className="flex-1 font-bold text-foreground">{text(`${prefix}${i}Q`)}</Text>
+              <Text className="text-[22px] text-accent" style={{ transform: [{ rotate: openOne === i ? "45deg" : "0deg" }] }}>+</Text>
+            </View>
+            {openOne === i && <Text className="mt-2 text-[14px] leading-[24px] text-muted">{text(`${prefix}${i}A`)}</Text>}
+          </Panel>
+        </Pressable>
+      ))}
+    </>
   );
 }
 

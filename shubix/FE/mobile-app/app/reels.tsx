@@ -1,14 +1,14 @@
 import { safeMessage } from "@mobile/utils";
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { Modal, Pressable, Share, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useQuery } from "@tanstack/react-query";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { SMALL_BUFFER } from "../components/organisms/CreateFlow";
 import { useText } from "@mobile/hooks";
-import { Badge, Button, Card, EmptyState, Gold, Icon, IconButton, Page, ReelCover, Segmented, colors, confirmAction, tell, LoaderIcon, ShubixLoader } from "@mobile/ui-mobile";
+import { Badge, Button, Card, Chip, EmptyState, Gold, Icon, IconButton, Page, ReelCover, colors, confirmAction, tell, LoaderIcon, ShubixLoader } from "@mobile/ui-mobile";
 import type { CloudReel } from "@mobile/types";
 import { clock, formatRelative, megabytes, videoQuality } from "@mobile/utils";
 import { AdBanner } from "../components/molecules/AdBanner";
@@ -16,6 +16,7 @@ import { PublishPanel } from "../components/organisms/PublishPanel";
 import { mobileApi } from "../lib/api";
 import { useDraftThumbs } from "../lib/thumbs";
 import { useDraftActions, useDrafts } from "../lib/data";
+import { Beats, Panel } from "../components/organisms/home/HomeStory";
 import { open } from "../lib/navigate";
 import type { MobileProject } from "../lib/projects";
 
@@ -43,7 +44,7 @@ export default function ReelsScreen() {
         {/* the mockup "My Reels": welcome, the big title, three numbers, then the tabs; the trend band at the end */}
         <View className="gap-1">
           <Text className="text-[11px] font-extrabold uppercase tracking-[1.8px] text-accent">{text("reels.welcome")}</Text>
-          <Text className="font-display text-[30px] leading-[34px] tracking-[-0.8px] text-foreground">{text("nav.reels")}</Text>
+          <Text accessibilityRole="header" className="font-display text-[30px] font-extrabold leading-[31px] tracking-[-0.9px] text-foreground">{text("nav.reels")}</Text>
           <Text className="text-[13.5px] leading-[19.6px] text-muted">{text("reels.sub")}</Text>
         </View>
         <View className="flex-row gap-2.5">
@@ -52,20 +53,25 @@ export default function ReelsScreen() {
             [text("reels.saved"), saved.data ? String(saved.data.reels.length) : "–"],
             [text("reels.spaceTitle"), saved.data?.usage.limit ? `${saved.data.usage.used}/${saved.data.usage.limit}` : "–"],
           ] as const).map(([label, n]) => (
-            <View key={label} className="flex-1 gap-0.5 rounded-[18px] border border-foreground/10 bg-surface px-3 py-3">
-              <Text className="font-display text-[22px] text-foreground">{n}</Text>
+            <Panel key={label} className="flex-1 p-3">
               <Text numberOfLines={1} className="text-[11.5px] font-semibold text-muted">{label}</Text>
-            </View>
+              <Text className="font-display text-[15px] font-extrabold leading-tight text-foreground">{n}</Text>
+            </Panel>
           ))}
         </View>
         <AdBanner place="reels" />
-        <Segmented value={tab} onChange={setTab} options={[{ value: "all", label: text("reels.all"), count: drafts?.length }, { value: "ready", label: text("reels.ready"), count: ready?.length }, { value: "drafts", label: text("reels.drafts"), count: notMade?.length }, { value: "saved", label: text("reels.saved"), count: saved.data?.reels.length }]} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2" accessibilityRole="tablist">
+          {([{ value: "all", label: text("reels.all"), count: drafts?.length }, { value: "ready", label: text("reels.ready"), count: ready?.length }, { value: "drafts", label: text("reels.drafts"), count: notMade?.length }, { value: "saved", label: text("reels.saved"), count: saved.data?.reels.length }] as { value: Tab; label: string; count?: number }[]).map((o) => <Chip key={o.value} on={tab === o.value} onPress={() => setTab(o.value)} label={o.label} count={o.count} />)}
+        </ScrollView>
         {tab !== "saved" ? <Drafts drafts={shown ?? null} filtered={tab !== "all" && !!drafts?.length} /> : <Saved query={saved} />}
-        <Pressable onPress={() => open("/create/copy")} accessibilityRole="button" className="gap-2 overflow-hidden rounded-[22px] border border-accent/30 p-4 active:opacity-80">
-          <Fill colors={["rgba(139,108,255,.28)", "rgba(255,79,154,.2)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-          <Text className="text-[17px] font-extrabold text-foreground">{text("reels.trendTitle")}</Text>
-          <Text className="text-[13px] text-muted">{text("reels.trendText")}</Text>
-          <Text className="text-[13px] font-extrabold text-accent">{text("reels.trendButton")} →</Text>
+        {/* the trend band: the turning ring, beats, the title and line, the gold button (the website's sx-ring) */}
+        <Pressable onPress={() => open("/create/copy")} accessibilityRole="button" style={{ borderRadius: 26, padding: 1.5, overflow: "hidden" }} className="active:opacity-90">
+          <Fill colors={["#8b6cff", "#ff4f9a", "#ebc66e", "#2fd6f0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <View className="gap-4 bg-bar p-5" style={{ borderRadius: 24.5 }}>
+            <Beats count={8} />
+            <View className="gap-1"><Text className="font-display text-[18px] font-extrabold text-foreground">{text("reels.trendTitle")}</Text><Text className="text-[13.5px] text-muted">{text("reels.trendText")}</Text></View>
+            <View className="h-9 self-start justify-center overflow-hidden rounded-[14px] px-3.5"><Gold /><Text className="text-[13px] font-bold text-on-accent">{text("reels.trendButton")} →</Text></View>
+          </View>
         </Pressable>
       </View>
     </Page>

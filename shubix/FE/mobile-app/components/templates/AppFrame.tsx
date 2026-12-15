@@ -71,13 +71,16 @@ export function AppFrame({ children }: { children: ReactNode }) {
       {slow && <Button title={text("common.retry")} onPress={() => void refresh()} />}
     </View>
   );
+  // making a Reel takes the whole screen, as the website's Beat Reel screens (components/beat/bx.ts ROOT): no top bar,
+  // tabs or help button; the screen has its own Back
+  const whole = /^\/(create\/(music|photo|copy|talking|vlog)\b|editor\b|create\/story\b)/.test(pathname);
   return (
-    <View className="flex-1 bg-background" style={authPage ? { paddingTop: insets.top } : undefined}>
-      {!authPage && <TopBar pathname={pathname} onMenu={() => setMenu(true)} />}
+    <View className="flex-1 bg-background" style={authPage || whole ? { paddingTop: insets.top } : undefined}>
+      {!authPage && !whole && <TopBar pathname={pathname} onMenu={() => setMenu(true)} />}
       <View className="flex-1">{children}</View>
-      {!authPage && showTabs(pathname) && <BottomNav pathname={pathname} />}
+      {!authPage && !whole && showTabs(pathname) && <BottomNav pathname={pathname} />}
       {!authPage && <MenuDrawer open={menu} onClose={() => setMenu(false)} pathname={pathname} />}
-      {!authPage && <HelpChat pathname={pathname} bottom={showTabs(pathname) ? 84 : 16} />}
+      {!authPage && !whole && <HelpChat pathname={pathname} bottom={showTabs(pathname) ? 84 : 16} />}
       {feedback}
     </View>
   );

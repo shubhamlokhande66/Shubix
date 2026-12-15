@@ -48,7 +48,7 @@ export const FlowCard = ({ children, className = "" }: { children: ReactNode; cl
 const Label = ({ children }: { children: string }) => <Text className="text-[12.5px] font-bold text-muted">{children}</Text>;
 
 /** The head: back, the screen's name, the four steps (the one you are on gold, the ones done ticked); Skip on the intro. */
-export function FlowHead({ title, at, onBack, onSkip }: { title: string; at: number; onBack: () => void; onSkip?: () => void }) {
+export function FlowHead({ title, at, onBack, onSkip, credits }: { title: string; at: number; onBack: () => void; onSkip?: () => void; credits?: number | null }) {
   const words = useStudioText();
   // (board BS-Phone 1: back, the step's name, the four steps as thin bars, the ones done and this one gold)
   return (
@@ -57,10 +57,74 @@ export function FlowHead({ title, at, onBack, onSkip }: { title: string; at: num
         <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={words("Back")} className="h-[38px] w-[38px] items-center justify-center rounded-xl bg-foreground/[0.08] active:opacity-70"><Icon name="back" size={18} color="foreground" /></Pressable>
         <Text numberOfLines={1} accessibilityRole="header" className="flex-1 text-[17px] font-extrabold tracking-[-0.2px] text-foreground">{title}</Text>
         {onSkip ? <Button variant="ghost" size="sm" title={words("Skip")} onPress={onSkip} /> : null}
+        {credits != null && <View className="h-6 justify-center rounded-lg bg-accent/15 px-2.5"><Text className="text-[11.5px] font-extrabold text-accent">{credits} {words(credits === 1 ? "credit" : "credits")}</Text></View>}
       </View>
       <View accessibilityLabel={`${words("Step")} ${at} / ${DOTS.length}: ${words(DOTS[at - 1] ?? "")}`} className="flex-row gap-1.5">
         {DOTS.map((name, i) => <View key={name} className={`h-1 flex-1 rounded-sm ${i + 1 <= at ? "bg-accent" : "bg-foreground/10"}`} />)}
       </View>
+    </View>
+  );
+}
+
+/** Add your clips, as the website's (components/beat/BeatSync.tsx ClipsScreen, bx.ts; board BS-Phone 2): Videos ·
+ * Photos · Mix, the tall gold box (then the cards, 4 a row, and + Add more), what Shubix AI does with them, and one row
+ * with the order and the opening text. How to make it is under it, on the screen (FE/mobile-app app/create/[kind]). */
+function BeatClips({ kind, pick, onTab, media, states, onAdd, onRemove, onMove, play, settings, onSettings }: { kind: FlowKind; pick: MediaPick; states?: (ClipState | undefined)[]; onTab: (pick: MediaPick) => void; media: ImagePickerAsset[]; onAdd: () => void; onRemove: (i: number) => void; onMove: (from: number, to: number) => void; play: boolean; settings: ClipSettings; onSettings: (s: Partial<ClipSettings>) => void }) {
+  const words = useStudioText(), { width } = useWindowDimensions(), tile = (Math.min(width, 560) - 32 - 24) / 4, has = media.length > 0;
+  const reading = states?.filter((x) => x === "wait").length ?? 0, ready = states?.filter((x) => x === "ok").length ?? 0, hook = (settings.text ?? "none") !== "none";
+  const plural = (n: number, one: string) => `${n} ${words(n === 1 ? one : `${one}s`)}`;
+  const ai = !has ? ["Shubix AI reads every clip", "It finds the best moments as soon as you add them. 5 or more clips works well."]
+    : reading ? ["Shubix AI is reading your clips", words("Best moments found in {r} of {n}", { r: String(ready), n: String(media.length) })]
+    : ["Shubix AI read your clips", `${words("Best moments found in")} ${ready === media.length ? `${words("all")} ` : `${ready} ${words("of")} `}${plural(media.length, "clip")}`];
+  return (
+    <View className="gap-3">
+      <SmoothSlow hidden />
+      {kind !== "copy" && (
+        <View accessibilityRole="radiogroup" className="max-w-[360px] flex-row rounded-[14px] bg-foreground/[0.08] p-1">
+          {(["videos", "photos", "mix"] as const).map((p) => (
+            <Pressable key={p} onPress={() => onTab(p)} accessibilityRole="radio" accessibilityState={{ checked: pick === p }} className="h-[30px] flex-1 items-center justify-center overflow-hidden rounded-[11px]">
+              {pick === p && <Gold />}
+              <Text className={`text-[13px] font-bold ${pick === p ? "text-on-accent" : "text-foreground"}`}>{words(p === "photos" ? "Photos" : p === "mix" ? "Mix" : "Videos")}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {!has ? (
+        <Pressable onPress={onAdd} accessibilityRole="button" className="h-[300px] items-center justify-center gap-1.5 rounded-[22px] border-2 border-dashed border-accent/55 bg-accent/[0.06] px-4 active:opacity-80">
+          <View className="h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full"><Gold /><Text className="text-[30px] font-extrabold text-on-accent">+</Text></View>
+          <Text className="text-[19px] font-extrabold text-foreground">{words(pick === "photos" ? "Add your photos" : pick === "mix" ? "Add your videos and photos" : "Add your videos")}</Text>
+          <Text className="max-w-[260px] text-center text-[12.5px] text-muted">{words("Pick them in the order they should play.")}</Text>
+          <View className="mt-1 overflow-hidden rounded-[9px] px-2.5 py-[5px]"><Gold /><Text className="text-[11.5px] font-extrabold text-on-accent">{words(pick === "photos" ? "✦ Shubix AI moves each photo on the beat" : "✦ Shubix AI finds the best moment in each")}</Text></View>
+        </Pressable>
+      ) : (
+        <View className="flex-row flex-wrap gap-2">
+          {media.map((m, i) => <ClipTile key={`${m.uri}-${i}`} asset={m} n={i} of={media.length} size={tile} tall={118} perRow={4} playing={play && i < CARD_PLAYERS} state={states?.[i]} onMove={onMove} onRemove={onRemove} />)}
+          <Pressable onPress={onAdd} accessibilityLabel={words("Add more clips")} className="items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-accent/60 bg-accent/[0.06] active:opacity-80" style={{ width: tile, height: 118 }}><Text className="text-[12px] font-extrabold text-accent">{words("+ Add more")}</Text></Pressable>
+        </View>
+      )}
+      {has && media.length > 1 && <Text className="text-[12px] text-muted">{words("{r} of {n} read", { r: String(ready), n: String(media.length) })}</Text>}
+      {/* what Shubix AI does with them (bx.ts AISTRIP) */}
+      <View className="flex-row items-center gap-2.5 rounded-[14px] border border-accent/30 bg-accent/[0.08] px-3 py-2.5">
+        <View className="h-7 w-7 items-center justify-center overflow-hidden rounded-lg"><Gold /><Text className="text-[13px] font-black text-on-accent">✦</Text></View>
+        <View className="min-w-0 flex-1"><Text className="text-[13px] font-bold text-foreground">{words(ai[0])}</Text><Text className="text-[11.5px] text-muted">{words(ai[1])}</Text></View>
+      </View>
+      {/* Your Reel on a phone: one plain row, Order (In my order · Mix) and Opening text */}
+      {has && (
+        <View className="flex-row items-center gap-1.5">
+          <Text className="text-[12.5px] font-bold text-foreground">{words("Order")}</Text>
+          {(["order", "mix"] as const).map((q) => { const on = settings.order === q; return (
+            <Pressable key={q} onPress={() => onSettings({ order: q })} accessibilityRole="button" accessibilityState={{ selected: on }} className={`h-[30px] justify-center overflow-hidden rounded-[10px] border px-2.5 ${on ? "border-transparent" : "border-foreground/15"}`}>
+              {on && <Gold />}<Text className={`text-[12.5px] font-bold ${on ? "text-on-accent" : "text-foreground"}`}>{words(q === "order" ? "In my order" : "Mix")}</Text>
+            </Pressable>); })}
+          <View className="flex-1 flex-row items-center justify-end gap-1.5">
+            <Text className="text-[12.5px] font-bold text-foreground">{words("Opening text")}</Text>
+            <Pressable onPress={() => onSettings({ text: hook ? "none" : "auto" })} accessibilityRole="switch" accessibilityState={{ checked: hook }} accessibilityLabel={words("Opening text")}
+              className={`h-[26px] w-[44px] justify-center overflow-hidden rounded-full px-[3px] ${hook ? "" : "bg-foreground/15"}`}>
+              {hook && <Gold />}<View className={`h-5 w-5 rounded-full bg-white ${hook ? "self-end" : "self-start"}`} />
+            </Pressable>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -360,28 +424,28 @@ export const SMALL_BUFFER = { preferredForwardBufferDuration: 4, minBufferForPla
 /** A clip's card: it plays itself, muted and looping (a very big clip keeps its picture, for the same reason), and goes where it is
  * dragged after holding it a moment, so a quick swipe still scrolls the page. */
 export type ClipState = "wait" | "ok" | "bad";
-function ClipTile({ asset, n, of, size, playing, state, best, onMove, onRemove }: { asset: ImagePickerAsset; n: number; of: number; size: number; playing: boolean; state?: ClipState; best?: number; onMove: (from: number, to: number) => void; onRemove: (i: number) => void }) {
+function ClipTile({ asset, n, of, size, tall = size, perRow = 3, playing, state, best, onMove, onRemove }: { asset: ImagePickerAsset; n: number; of: number; size: number; tall?: number; perRow?: number; playing: boolean; state?: ClipState; best?: number; onMove: (from: number, to: number) => void; onRemove: (i: number) => void }) {
   const words = useStudioText(), shift = useRef(new Animated.ValueXY()).current, [held, setHeld] = useState(false);
   // a clip whose size the picker did not say is taken as big: three 4K HEVC clips played here closed the app (2026-11-20)
   const w = asset.width ?? 0, h = asset.height ?? 0, light = asset.type !== "image" && w > 0 && h > 0 && w * h <= 2_400_000, on = playing && light;
   const player = useVideoPlayer(on ? asset.uri : null, (p) => { p.bufferOptions = SMALL_BUFFER; p.loop = true; p.muted = true; p.play(); });
-  const step = size + 8, perRow = 3;
+  const step = size + 8, stepY = tall + 8;
   const drag = Gesture.Pan().runOnJS(true).activateAfterLongPress(220)
     .onStart(() => setHeld(true))
     .onUpdate((e) => shift.setValue({ x: e.translationX, y: e.translationY }))
-    .onEnd((e) => { const to = Math.max(0, Math.min(of - 1, n + Math.round(e.translationX / step) + Math.round(e.translationY / step) * perRow)); if (to !== n) onMove(n, to); })
+    .onEnd((e) => { const to = Math.max(0, Math.min(of - 1, n + Math.round(e.translationX / step) + Math.round(e.translationY / stepY) * perRow)); if (to !== n) onMove(n, to); })
     .onFinalize(() => { setHeld(false); shift.setValue({ x: 0, y: 0 }); });
   return (
     <GestureDetector gesture={drag}>
-      <Animated.View accessibilityLabel={words("Clip {n}", { n: String(n + 1) })} className="overflow-hidden rounded-[14px] bg-surface-2" style={{ width: size, height: size, zIndex: held ? 20 : 0, elevation: held ? 12 : 0, transform: [...shift.getTranslateTransform(), { scale: held ? 1.06 : 1 }] }}>
+      <Animated.View accessibilityLabel={words("Clip {n}", { n: String(n + 1) })} className="overflow-hidden rounded-[14px] bg-surface-2" style={{ width: size, height: tall, zIndex: held ? 20 : 0, elevation: held ? 12 : 0, transform: [...shift.getTranslateTransform(), { scale: held ? 1.06 : 1 }] }}>
         <Thumb uri={asset.uri} kind={asset.type === "image" ? "image" : "video"} />
         {on && <View pointerEvents="none" className="absolute inset-0"><VideoView player={player} style={{ width: "100%", height: "100%" }} contentFit="cover" nativeControls={false} /></View>}
-        <View className="absolute left-1.5 top-1.5 h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5"><Text className="text-[11px] font-bold text-background">{n + 1}</Text></View>
+        <View className="absolute left-1.5 top-1.5 z-10 h-5 min-w-5 items-center justify-center rounded-[7px] bg-accent px-[5px]"><Text className="text-[11px] font-extrabold text-on-accent">{n + 1}</Text></View>
         <View className="absolute bottom-1.5 right-1.5 rounded-full bg-black/65 px-2 py-0.5"><Text className="text-[11px] font-semibold text-white">{asset.type === "image" ? "3s" : clock((asset.duration ?? 0) / 1000)}</Text></View>
         {state === "wait" && <View pointerEvents="none" className="absolute inset-0 items-center justify-center gap-1 bg-black/45 px-1.5"><LoaderIcon size={20} /><Text className="text-center text-[10.5px] font-semibold text-white">{words("Finding the best moments…")}</Text></View>}
         {state === "ok" && <View pointerEvents="none" className="absolute bottom-1.5 left-1.5 flex-row items-center gap-0.5 rounded-full bg-black/65 px-1.5 py-0.5"><Icon name="check" size={11} stroke={2.6} color="#fff" /><Text className="text-[10.5px] font-semibold text-white">{best != null ? `${words("Ready")} · ${words("best")} ${clock(best)}` : words("Ready")}</Text></View>}
         {state === "bad" && <View pointerEvents="none" className="absolute inset-0 items-center justify-center bg-black/75 px-2"><Text className="text-center text-[11px] font-semibold text-white">{words(asset.type === "image" ? "Couldn't read this photo. Use JPG, PNG or WEBP." : "Couldn't read this video. Remove it or add another.")}</Text></View>}
-        <Pressable onPress={() => onRemove(n)} accessibilityLabel={words("Remove")} hitSlop={6} className="absolute right-1.5 top-1.5 h-6 w-6 items-center justify-center rounded-full bg-black/70"><Icon name="close" size={13} color="#fff" /></Pressable>
+        <Pressable onPress={() => onRemove(n)} accessibilityLabel={words("Remove")} hitSlop={6} className="absolute right-1.5 top-1.5 h-[22px] w-[22px] items-center justify-center rounded-[7px] bg-black/55"><Icon name="close" size={12} color="#fff" /></Pressable>
       </Animated.View>
     </GestureDetector>
   );
@@ -389,6 +453,7 @@ function ClipTile({ asset, n, of, size, playing, state, best, onMove, onRemove }
 
 export function FlowClips({ kind, pick, onTab, media, states, bests, onAdd, onRemove, onMove, play, settings, onSettings }: { kind: FlowKind; pick: MediaPick; states?: (ClipState | undefined)[]; bests?: (number | undefined)[]; onTab: (pick: MediaPick) => void; media: ImagePickerAsset[]; onAdd: () => void; onRemove: (i: number) => void; onMove: (from: number, to: number) => void; play: boolean; settings: ClipSettings; onSettings: (s: Partial<ClipSettings>) => void }) {
   const words = useStudioText(), look = useColors(), { width } = useWindowDimensions(), tile = (Math.min(width, 520) - 32 - 36 - 16) / 3, [more, setMore] = useState(false);
+  if (kind !== "talking") return <BeatClips kind={kind} pick={pick} onTab={onTab} media={media} states={states} onAdd={onAdd} onRemove={onRemove} onMove={onMove} play={play} settings={settings} onSettings={onSettings} />;
   return (
     <FlowCard>
       {kind !== "talking" && kind !== "copy" && (
@@ -535,11 +600,12 @@ export function FlowAnalyse({ pct, done, status, title = "Analysing Clips", step
 
 /** "Smooth slow motion" (the 2026 design's switch; the website's #fsmooth): on unless turned off, kept on the phone. Off,
  * slowed shots keep their real pictures (the brain's ES.smoothAuto). */
-function SmoothSlow() {
+function SmoothSlow({ hidden = false }: { hidden?: boolean }) {
   const words = useStudioText();
   const [on, setOn] = useState(true);
   useEffect(() => { void AsyncStorage.getItem("shubix.smoothSlow").then((v) => { const o = v !== "0"; setOn(o); void engine.smoothSlow(o); }).catch(() => undefined); }, []);
   const flip = (o: boolean) => { setOn(o); void engine.smoothSlow(o); void AsyncStorage.setItem("shubix.smoothSlow", o ? "1" : "0").catch(() => undefined); };
+  if (hidden) return null;
   return (
     <View className="flex-row items-center gap-3 rounded-2xl border border-foreground/10 bg-surface px-3.5 py-3">
       <View className="flex-1"><Text className="text-[14px] font-bold text-foreground">{words("Smooth slow motion")}</Text><Text className="text-[12px] text-muted">{words("Slowed shots glide instead of stepping")}</Text></View>
