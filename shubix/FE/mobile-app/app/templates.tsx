@@ -6,7 +6,7 @@ import { Text } from "@mobile/ui-mobile";
 import { useText } from "@mobile/hooks";
 import { StyleSheet } from "react-native";
 import { LinearGradient as Fill } from "expo-linear-gradient";
-import { Badge, Button, Chip, EmptyState, Icon, LockBadge, Page, SearchBox, TemplateCard, TemplatePoster, useColors } from "@mobile/ui-mobile";
+import { Badge, Button, Chip, EmptyState, Icon, LockBadge, Page, SearchBox, TemplateCard, TemplatePoster, useAfterFirstFrame, useColors } from "@mobile/ui-mobile";
 import { Eyebrow, FaqList, H2, Muted, Panel, SxBadge, SxButton } from "../components/organisms/home/HomeStory";
 import { groupsOf, lookName, templateMeta, templateTag, type StudioTemplate } from "@mobile/core/lib/studio-templates";
 import { PlanGate } from "../components/templates/PlanGate";
@@ -46,6 +46,7 @@ function Templates() {
       })}
     </View>
   );
+  const soon = useAfterFirstFrame();   // the grid and the rest right after the top is on the screen
   const hot = group === "all" && !s ? templates.find((x) => x.isNew) ?? templates[0] : undefined;
   return (
     <Page>
@@ -64,7 +65,7 @@ function Templates() {
           </ScrollView>
         </View>
         {hot && <HotTemplate t={hot} locked={!!need?.(hot.plan)} />}
-        {!shown.length ? (
+        {!soon ? null : !shown.length ? (
           <EmptyState icon="search" title={text("templates.none", { q: q.trim() || chips.find((c) => c.id === group)?.label || "" })} hint={text("templates.noneHint")}
             action={<Button variant="secondary" title={text("templates.clear")} onPress={() => { setQ(""); setGroup("all"); }} />} />
         ) : group === "all" && !s ? (
@@ -86,7 +87,7 @@ function Templates() {
             {grid(shown)}
           </View>
         )}
-        <TemplatesStory />
+        {soon && <TemplatesStory />}
       </View>
     </Page>
   );

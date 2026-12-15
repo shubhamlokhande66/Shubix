@@ -4,6 +4,7 @@ import { Animated, Linking, Pressable, ScrollView, StyleSheet, View, useWindowDi
 import { Text } from "@mobile/ui-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { mobileApi } from "../../lib/api";
+import { openTab } from "../../lib/navigate";
 import { SITE_URL } from "../../lib/engine";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApi, useSignOut, useText } from "@mobile/hooks";
@@ -40,7 +41,7 @@ export function MenuDrawer({ open, onClose, pathname }: { open: boolean; onClose
   }, [open, shown]);
   if (!mounted) return null;
   const email = me?.user?.email;
-  const go = (item: NavItem) => { onClose(); router.push(item.href as never); }; // Back comes here again (Android back, the top bar)
+  const go = (item: NavItem) => { onClose(); openTab(item.href, pathname); }; // (no pile of pages: see openTab)
   const link = (item: NavItem) => {
     const active = isActive(pathname, item.href);
     return (

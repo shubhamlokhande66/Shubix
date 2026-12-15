@@ -8,6 +8,7 @@ import { Gold, Icon, colors } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
 import { TABS, isActive } from "@mobile/core/lib/nav";
 import { CreateSheet } from "./CreateSheet";
+import { openTab } from "../../lib/navigate";
 
 /** The website's phone bottom bar (components/molecules/BottomNav.tsx): Home, Templates, the raised gold Create
  * button, My Reels and Account. The open tab is gold with a line under its name. */
@@ -30,7 +31,7 @@ export function BottomNav({ pathname }: { pathname: string }) {
           </View>
           <Text className="text-[11px] font-semibold text-foreground">{text(tab.tk)}</Text>
         </Pressable>
-      ) : item(text(tab.tk), isActive(pathname, tab.href), tab.icon as IconName, () => router.push(tab.href as never)))}
+      ) : item(text(tab.tk), isActive(pathname, tab.href), tab.icon as IconName, () => openTab(tab.href, pathname)))}
       <CreateSheet open={create} onClose={() => setCreate(false)} />
     </View>
   );

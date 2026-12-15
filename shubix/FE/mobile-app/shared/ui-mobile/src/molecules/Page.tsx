@@ -1,6 +1,7 @@
 import { useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
-import { ScrollView, View, useWindowDimensions } from "react-native";
-import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
+import { Image, ScrollView, View, useWindowDimensions } from "react-native";
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const SOFT = require("../../../../assets/glow/soft.png");
 import { useTheme } from "../theme";
 import { KeyboardScroll } from "./Keyboard";
 
@@ -10,21 +11,16 @@ import { KeyboardScroll } from "./Keyboard";
 export function PageGlow() {
   const { width: W, height: H } = useWindowDimensions(), light = useTheme().theme === "light", box = useRef<ComponentRef<typeof View>>(null), [top, setTop] = useState(0);
   const g1 = light ? 0.08 : 0.16, g2 = light ? 0.05 : 0.1;
+  // each glow: its colour from the middle, gone at 60% of the CSS size (720×360 and 540×300), as one soft picture
+  // stretched and tinted (an SVG gradient here was redrawn whenever anything on the page moved)
+  const glow = (cx: number, cy: number, rx: number, ry: number, color: string, opacity: number) => (
+    <Image source={SOFT} tintColor={color} fadeDuration={0} style={{ position: "absolute", left: cx - rx, top: cy - ry - top, width: rx * 2, height: ry * 2, opacity }} />
+  );
   return (
     <View ref={box} pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, overflow: "hidden" }}
       onLayout={() => box.current?.measureInWindow((_x, y) => setTop((t) => (Math.abs(t - y) > 1 ? y : t)))}>
-      <Svg width={W} height={H} style={{ position: "absolute", left: 0, top: -top }}>
-        <Defs>
-          <RadialGradient id="pg1" cx={W * 0.85} cy={-H * 0.1} rx={1200} ry={600} gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="#8b6cff" stopOpacity={g1} /><Stop offset="0.6" stopColor="#8b6cff" stopOpacity={0} />
-          </RadialGradient>
-          <RadialGradient id="pg2" cx={-W * 0.1} cy={H * 1.1} rx={900} ry={500} gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="#ff4f9a" stopOpacity={g2} /><Stop offset="0.6" stopColor="#ff4f9a" stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Ellipse cx={W / 2} cy={H / 2} rx={W} ry={H} fill="url(#pg1)" />
-        <Ellipse cx={W / 2} cy={H / 2} rx={W} ry={H} fill="url(#pg2)" />
-      </Svg>
+      {glow(W * 0.85, -H * 0.1, 720, 360, "#8b6cff", g1)}
+      {glow(-W * 0.1, H * 1.1, 540, 300, "#ff4f9a", g2)}
     </View>
   );
 }

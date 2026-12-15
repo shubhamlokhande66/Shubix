@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useText } from "@mobile/hooks";
@@ -62,14 +62,17 @@ function usePlanReach() {
 /** A page's lock (Shared/core plan-locks "page:…"): (address) => the plan it needs, or "" when open. */
 export function useLockCheck(): ((href: string) => PlanId | "") | null {
   const locked = useLocked();
-  return locked && ((href) => { const key = PAGE_LOCK[href]; return key ? locked(key) : ""; });
+  // the same check while the locks stay the same (a new one each time rebuilt Home's parts that use it)
+  return useMemo(() => locked && ((href: string) => { const key = PAGE_LOCK[href]; return key ? locked(key) : ""; }), [locked]);
 }
 /** A plan lock by its key (a studio tool: "motion", "bg"…): the plan it needs when out of reach, else "". */
 export function useLocked(): ((key: string) => PlanId | "") | null {
   const locks = useQuery({ queryKey: ["plan-locks"], queryFn: mobileApi.planLocks, staleTime: 60_000, retry: false }), reach = usePlanReach();
-  if (locks.isLoading || !reach) return null;
-  const need = needMap(locks.data ?? DEFAULT_LOCKS);
-  return (key) => (need[key] && lockedFor(need[key], reach) ? (need[key] as PlanId) : "");
+  return useMemo(() => {
+    if (locks.isLoading || !reach) return null;
+    const need = needMap(locks.data ?? DEFAULT_LOCKS);
+    return (key: string) => (need[key] && lockedFor(need[key], reach) ? (need[key] as PlanId) : "");
+  }, [locks.isLoading, locks.data, reach]);
 }
 /** Something with its own plan (a template): (plan) => true when it is out of reach. */
 export function usePlanNeed(): ((need: PlanId | undefined) => boolean) | null {
