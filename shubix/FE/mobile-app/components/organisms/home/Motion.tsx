@@ -14,7 +14,7 @@ function useLoop(ms: number, opts: { delay?: number; alternate?: boolean; ease?:
     const go = Animated.timing(v, { toValue: 1, duration: ms, easing: ease, useNativeDriver: true });
     const a = Animated.loop(opts.alternate ? Animated.sequence([go, Animated.timing(v, { toValue: 0, duration: ms, easing: ease, useNativeDriver: true })]) : go);
     // a negative CSS delay starts part-way through: set the value there first
-    if (opts.delay) v.setValue((opts.delay / ms) % 1);
+    if (opts.delay) v.setValue((((opts.delay / ms) % 1) + 1) % 1);
     a.start();
     return () => a.stop();
   }, [v, ms]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -161,6 +161,37 @@ export function TurningRing({ width, height, ms = 6000 }: { width: number; heigh
   return (
     <Animated.View pointerEvents="none" style={{ position: "absolute", left: (width - d) / 2, top: (height - d) / 2, width: d, height: d, transform: [{ rotate: t.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }}>
       <Conic size={d} />
+    </Animated.View>
+  );
+}
+
+/* the Create flow's moving parts (FE/web-app/app/globals.css bx*) */
+
+/** bxrise: up 12px and in, .6s, once (a card arriving) */
+export function RiseIn({ children, style, ms = 600 }: { children: ReactNode; style?: ViewStyle | ViewStyle[]; ms?: number }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(t, { toValue: 1, duration: ms, easing: Easing.out(Easing.ease), useNativeDriver: true }).start(); }, [t, ms]);
+  return <Animated.View style={[...(Array.isArray(style) ? style : style ? [style] : []), { opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}>{children}</Animated.View>;
+}
+
+/** bxpulse / bxglow: a gold ring breathing out to 6px round its parent (box-shadow 0 0 0 6px); `strength` .08 or .2 */
+export function GoldPulse({ radius, strength = 0.08, ms = 2400 }: { radius: number; strength?: number; ms?: number }) {
+  const t = useLoop(ms / 2, { alternate: true });
+  return <Animated.View pointerEvents="none" style={{ position: "absolute", left: -6, top: -6, right: -6, bottom: -6, borderRadius: radius + 6, borderWidth: 6, borderColor: `rgba(235,198,110,${strength})`, opacity: t }} />;
+}
+
+/** bxspin: turns once every `ms` */
+export function Spin({ ms = 4000, children, style }: { ms?: number; children: ReactNode; style?: ViewStyle }) {
+  const t = useLoop(ms, { ease: Easing.linear });
+  return <Animated.View style={[style, { transform: [{ rotate: t.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }]}>{children}</Animated.View>;
+}
+
+/** bxscan: a gold band of light moving down its parent every 2s (top -30% to 100%), the band 24% high */
+export function Scan({ height, ms = 2000 }: { height: number; ms?: number }) {
+  const t = useLoop(ms, { ease: Easing.linear });
+  return (
+    <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: height * 0.24, zIndex: 1, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [-0.3 * height, height] }) }] }}>
+      <LinearGradient colors={["transparent", "rgba(235,198,110,0.35)", "transparent"]} style={{ flex: 1 }} />
     </Animated.View>
   );
 }

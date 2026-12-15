@@ -21,6 +21,8 @@ import { useQuery } from "@tanstack/react-query";
 import { mobileApi } from "../../lib/api";
 import { fetchWithToken } from "../../lib/device";
 import { songLength } from "../../lib/songs";
+import { Beats, SxReel } from "./home/HomeStory";
+import { Floaty, GoldPulse, RiseIn, Scan, Spin } from "./home/Motion";
 
 /** The website's phone Create flow (FE/web-app/components/studio/flow.ts and markup.ts), one screen at a time: the
  * intro, Choose Music, Adjust Music, Add Your Clips and Analysing. The words are the studio's (Admin → CMS → Create
@@ -92,6 +94,7 @@ function BeatClips({ kind, pick, onTab, media, states, onAdd, onRemove, onMove, 
       )}
       {!has ? (
         <Pressable onPress={onAdd} accessibilityRole="button" className="h-[300px] items-center justify-center gap-1.5 rounded-[22px] border-2 border-dashed border-accent/55 bg-accent/[0.06] px-4 active:opacity-80">
+            <GoldPulse radius={22} />
           <View className="h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full"><Gold /><Text className="text-[30px] font-extrabold text-on-accent">+</Text></View>
           <Text className="text-[19px] font-extrabold text-foreground">{words(pick === "photos" ? "Add your photos" : pick === "mix" ? "Add your videos and photos" : "Add your videos")}</Text>
           <Text className="max-w-[260px] text-center text-[12.5px] text-muted">{words("Pick them in the order they should play.")}</Text>
@@ -156,29 +159,29 @@ export function FlowIntro({ kind }: { kind: FlowKind }) {
 /** Beat Reel's start (board BS-Phone 1 screen 1): three Reels fanned out, the beat, "Your clips, cut on the beat", what
  * happens, ticked */
 function BeatStart() {
-  const words = useStudioText();
-  const card = (colors: [string, string, string], style: object, big = false) => (
-    <View style={[{ position: "absolute", width: big ? 120 : 96, height: big ? 214 : 176, borderRadius: 18, overflow: "hidden", borderWidth: big ? 2 : 0, borderColor: "rgba(255,255,255,.55)" }, style]}>
-      <LinearGradient colors={colors} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }} style={{ flex: 1 }} />
-      <View style={{ position: "absolute", left: "19%", bottom: 0, width: "62%", height: "58%", borderTopLeftRadius: 60, borderTopRightRadius: 60, backgroundColor: "rgba(0,0,0,.35)" }} />
-    </View>
-  );
+  const words = useStudioText(), width = useWindowDimensions().width, W = Math.min(width - 32, 330);
+  // bx.ts HERO / SIDE_REEL / RING: two Reels tilted 9deg at the sides, the middle one in a gradient ring; all three float
   return (
-    <View className="items-center gap-4 pt-2">
-      <View style={{ width: 280, height: 230 }}>
-        {card(["#ffb36b", "#8a3a8f", "#1a0c26"], { left: 8, top: 22, transform: [{ rotate: "-9deg" }] })}
-        {card(["#ff7ab6", "#7a1d4f", "#14060f"], { right: 8, top: 22, transform: [{ rotate: "9deg" }] })}
-        {card(["#2fd6f0", "#0e3a4f", "#06121a"], { left: 80, top: 6 }, true)}
+    <View className="items-center gap-[22px] pt-2">
+      <View style={{ width: W, height: 300 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Floaty style={{ position: "absolute", left: 0, top: 46 }}><View style={{ transform: [{ rotate: "-9deg" }], borderRadius: 18, overflow: "hidden" }}><SxReel scene={1} width={112} person={false} /></View></Floaty>
+        <Floaty delay={-600} style={{ position: "absolute", right: 0, top: 46 }}><View style={{ transform: [{ rotate: "9deg" }], borderRadius: 18, overflow: "hidden" }}><SxReel scene={3} width={112} person={false} /></View></Floaty>
+        <Floaty delay={-300} style={{ position: "absolute", left: W / 2 - 81, top: 0, width: 162, padding: 2, borderRadius: 26, overflow: "hidden" }}>
+          <LinearGradient colors={["#8b6cff", "#ff4f9a", "#ebc66e"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }} />
+          <View style={{ borderRadius: 24, borderWidth: 4, borderColor: "#12101b", overflow: "hidden" }}><SxReel scene={2} width={150} /></View>
+        </Floaty>
       </View>
-      <View className="flex-row items-end gap-[3px]">{[10, 16, 8, 18, 12, 6, 14].map((h, i) => <View key={i} style={{ height: h }} className="w-[3px] rounded-full bg-accent" />)}</View>
-      <Text className="text-center text-[30px] font-extrabold leading-[34px] text-foreground">{words("Your clips,")}{"\n"}<Text className="text-accent">{words("cut on the beat")}</Text></Text>
-      <View className="gap-2 self-stretch px-4">
-        {KINDS.music.checks.map((c) => (
-          <View key={c} className="flex-row items-center gap-2.5">
-            <View className="h-[18px] w-[18px] items-center justify-center rounded-full bg-[#2ee6b0]"><Icon name="check" size={11} stroke={3.4} color="#0a0910" /></View>
-            <Text className="flex-1 text-[14px] text-foreground">{words(c)}</Text>
-          </View>
-        ))}
+      <View className="gap-3.5 self-stretch">
+        <View className="items-center"><Beats count={10} height={26} /></View>
+        <Text className="font-display text-center text-[30px] font-extrabold leading-[33px] text-foreground">{words("Your clips,")}{"\n"}<Text className="font-display text-accent">{words("cut on the beat")}</Text></Text>
+        <View className="gap-2 self-stretch px-4">
+          {KINDS.music.checks.map((c, i) => (
+            <RiseIn key={c} ms={500 + i * 80}><View className="flex-row items-center gap-2.5">
+              <View className="h-[18px] w-[18px] items-center justify-center rounded-full bg-[#2ee6b0]"><Icon name="check" size={11} stroke={3.4} color="#0a0910" /></View>
+              <Text className="flex-1 text-[14px] text-foreground">{words(c)}</Text>
+            </View></RiseIn>
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -469,6 +472,7 @@ export function FlowClips({ kind, pick, onTab, media, states, bests, onAdd, onRe
       )}
       {media.length === 0 ? (
         <Pressable onPress={onAdd} accessibilityRole="button" className="h-[186px] items-center justify-center gap-1.5 rounded-[22px] border-2 border-dashed border-accent/55 bg-accent/[0.06] px-4 active:opacity-80">
+            <GoldPulse radius={22} />
           <View className="h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full"><Gold /><Text className="text-[30px] font-extrabold text-[#1a1405]">+</Text></View>
           <Text className="text-[19px] font-extrabold text-foreground">{words(pick === "photos" ? "Add your photos" : pick === "mix" ? "Add videos and photos" : "Add your clips")}</Text>
           <Text className="max-w-[260px] text-center text-[12.5px] text-muted">{words("Pick them in the order they should play.")}</Text>

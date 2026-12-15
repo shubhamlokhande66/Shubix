@@ -2,6 +2,7 @@
  * Start, Hearing your video, Your Reel (every choice made before making) and What Shubix did on Your Reel is ready. The
  * website draws the same (web-app components/organisms/ClipsFinder.tsx), with the same words (Shared core
  * lib/talk-style.ts). The work is the engine's own Talking Reel (nativeEngine.ts talk). */
+import { GoldPulse } from "./home/Motion";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, Switch, View } from "react-native";
 import { Text, TextInput } from "@mobile/ui-mobile";
@@ -59,6 +60,7 @@ export function TalkStart({ onPick }: { onPick?: () => void }) {
       {/* the add box (the website's DROPREF): +, Add your video, its gold tag */}
       {onPick && (
         <Pressable onPress={onPick} accessibilityRole="button" className="h-[186px] items-center justify-center gap-1.5 self-stretch rounded-[22px] border-2 border-dashed border-accent/55 bg-accent/[0.06] px-4 active:opacity-80">
+            <GoldPulse radius={22} />
           <View className="h-[58px] w-[58px] items-center justify-center rounded-full bg-accent"><Text className="text-[30px] font-extrabold text-on-accent">+</Text></View>
           <Text className="text-[19px] font-extrabold text-foreground">{words(TALK_START.drop)}</Text>
           <View className="mt-1 rounded-[9px] bg-accent px-2.5 py-[5px]"><Text className="text-[11.5px] font-extrabold text-on-accent">{words(TALK_START.dropTag)}</Text></View>
