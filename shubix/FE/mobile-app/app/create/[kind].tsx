@@ -6,6 +6,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNetworkState } from "expo-network";
+import { reallyOffline } from "../../lib/net";
 import { makeButton, makeLine, type MakeHow } from "@mobile/core/lib/beat-sync";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
@@ -66,9 +67,9 @@ function CreateFlowScreen() {
     const on = net.isConnected !== false && net.isInternetReachable !== false;
     if (on) { online.current = true; return; }
     if (!online.current) return;
-    const t = setTimeout(() => { online.current = false; if (step === "choose" || step === "adjust" || step === "clips")
+    const t = setTimeout(() => void reallyOffline().then((off) => { if (!off) return; online.current = false; if (step === "choose" || step === "adjust" || step === "clips")
       tell(words(step === "clips" ? "No internet. Your clips are read on this device, so nothing stops. Shubix AI needs the internet to make the Reel." : reading ? "No internet. Taking the song from the video goes on: it happens on this device." : "No internet. Shubix AI needs the internet to make the Reel; you can still add your song and clips."), "info");
-    }, 3000);
+    }), 3000);
     return () => clearTimeout(t);
   }, [net.isConnected, net.isInternetReachable]); // eslint-disable-line react-hooks/exhaustive-deps   // the song is taken from a video (board BS-Phone 1: its own words)
   const photos = pick === "photos", choosing = kind !== "talking" && kind !== "copy";   // the clips step's choice: Videos, Photos or Mix
