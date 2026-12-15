@@ -12,6 +12,7 @@
 import { createTasks } from './tasks';
 import { confirmAction } from '@/components/molecules/ConfirmDialog';
 import { safeMessage } from '@shubix/utils';
+import { reelKey } from '@/lib/reelKey';
 import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, activity } from './dub';
 import { createDirectorPlan, createAutonomousReelPlan, validateAutonomousReelPlan, assessAutonomousRenderQuality, inferAutonomousMood, evaluateKeyframes, reviewAutonomousEdit, describeEditReview, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, shortReelFor, SHORT_REEL, ONE_TAKE, clearOfFaces, textBoxEstimate } from '@shubix/video-engine';
 import { frameTone, toneOf, matchTones } from '@shubix/video-engine';
@@ -8682,7 +8683,12 @@ async function analyzeReference(file, onP){
       rb, rr, rmap, describeCut, onP }); }
     finally { fs.close(); }
     if(v){ v.removeAttribute('src'); v.load(); }
-    return { name: file.name, key: refKeyOf(file), audio: refAudio, w, h, ...read };
+    // for the style library's reading (readingOf): the motion and light frame by frame, and the music as it was heard
+    const r3 = x => Number.isFinite(+x) ? +(+x).toFixed(3) : 0, r3s = a => Array.isArray(a) ? a.slice(0, 4000).map(r3) : [];
+    const samples = (ps.samples || []).slice(0, 6000).map(q => [r3(q.t), r3(q.m), r3(q.b), r3(q.sh)]);
+    const music = rr ? { bpm: rb ? r3(60 / ((rb[rb.length-1] - rb[0]) / Math.max(1, rb.length - 1))) : 0, beats: r3s(rr.beats), downbeats: r3s(rr.downbeats), accents: r3s(rr.beatAccents),
+      sections: r3s(rr.cuts), sectionKinds: Array.isArray(rr.cutType) ? rr.cutType.slice(0, 4000).map(String) : [], drums: r3s((rr.drumHits || []).map(h => h && typeof h === 'object' ? h.t : h)) } : null;
+    return { name: file.name, key: refKeyOf(file), audio: refAudio, w, h, size: file.size, samples, music, ...read };
   } finally { setTimeout(()=>URL.revokeObjectURL(url), 1000); }
 }
 function describeRef(R){
@@ -9060,6 +9066,12 @@ function fingerprintOf(R){
     shotBeats: (R.shotBeats || []).slice(0, 300).map(x => clip(x, 0, 64)), shotSec: (R.shotSec || []).slice(0, 300).map(x => clip(x, 0, 60)),
     moments: cleanMoments(R.moments, 200) };
 }
+// everything the reader measured in a Reel, for the style library (styles.ts Reading): kept beside its fingerprint, so
+// the styles are learned again from it without the Reel. Not its sound (refAudio) and never the video.
+const READER_VERSION = 'web-2026-12-15';
+function readingOf(R){ const { audio, learned, ...rest } = R || {}; return { v: READER_VERSION, ...rest }; }
+// a Reel's own key (lib/reelKey.ts): the same Reel under another name is the same Reel
+const fileKey = reelKey;
 async function api(path, opts){ const r = await fetch(path, { signal: ac.signal, ...opts, headers: { ...(opts && opts.headers) } }); const j = await r.json().catch(() => ({}));
   if(r.status === 401) throw new Error('sign in to keep a style library'); if(!r.ok) throw new Error((j.error && j.error.message) || ('error ' + r.status)); return j; }
 // only the administrator teaches the styles (FastStudio.tsx sets the 'admin' class): a creator's copied Reel is offered
@@ -9074,7 +9086,7 @@ async function busyBtn(b, run){ if(b.getAttribute('aria-busy') === 'true') retur
 $('stsave').addEventListener('click', () => busyBtn($('stsave'), async () => {
   if(!refProfile || refProfile.learned) return;
   $('ststat').textContent = 'Saving…';
-  try{ const r = await api('/api/studio/styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: (refProfile.name || 'Reel').slice(0, 120), category: $('stcat').value, shared: $('stshare').checked, fp: fingerprintOf(refProfile) }) });
+  try{ const r = await api('/api/studio/styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: (refProfile.name || 'Reel').slice(0, 120), category: $('stcat').value, shared: $('stshare').checked, fp: fingerprintOf(refProfile), reading: readingOf(refProfile) }) });
     $('ststat').textContent = 'Saved to your ' + STYLE_KINDS[r.category] + ' styles ✓'; loadKinds(); }
   catch(err){ console.warn('style not saved:', err); $('ststat').textContent = 'Could not save your style. Please try again.'; notify('Could not save your style. Please try again.', 'err'); }
 }), SIG);
@@ -9125,19 +9137,43 @@ let teachStop = false, teaching = false;
 $('tpick').addEventListener('click', () => { if(teaching){ teachStop = true; $('tpick').textContent = 'Stopping…'; return; } $('tfiles').click(); }, SIG);
 // one teaching run: each Reel read on this device (the video never leaves it), its numbers saved to the kind; the studio's
 // own "Choose Reels" and Admin -> My trends -> Learn a new trend (window.shubixTeach, the studio in a hidden frame) use it
-async function teachMany(files, cat, shared, say){
-  const admin = root.classList.contains('admin');
+// "Shubix decides" (cat 'auto'): a mixed bunch, each Reel's kind decided from 6 small frames and what was measured
+// (/api/admin/learning/kind, reelKind.ts); what the AI saw is kept in the Reel's reading
+async function reelKindOf(file, R){
+  const voices = (R.moments || []).map(m => m.voice).filter(v => Number.isFinite(v)), voice = voices.length ? voices.reduce((a, b) => a + b, 0) / voices.length : undefined;
+  const hints = { ...(voice !== undefined ? { voice: Math.min(1, Math.max(0, voice)) } : {}), ...(R.medianSec > 0 ? { medianSec: Math.min(60, R.medianSec) } : {}), ...(R.bpm > 0 ? { bpm: Math.min(300, R.bpm) } : {}) };
+  const url = URL.createObjectURL(file), frames = [];
+  try{
+    const N = 6, ts = Array.from({ length: N }, (_, i) => +((i + 0.5)*R.dur/N).toFixed(2));
+    const rd = await clipReader({ url, file, name: R.name, dur: R.dur, w: R.w, h: R.h }, 512);
+    const sc = Math.min(1, 384/Math.max(R.w, R.h)), w = Math.max(2, Math.round(R.w*sc)), h = Math.max(2, Math.round(R.h*sc));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+    let k = 0;
+    try{ for await (const v of rd.frames(ts)){ const t = ts[k++]; if(!v) continue; g.drawImage(v, 0, 0, w, h);
+      let q = 0.7, d = c.toDataURL('image/jpeg', q); while(d.length > 150000 && q > 0.35){ q -= 0.15; d = c.toDataURL('image/jpeg', q); }
+      frames.push({ t, image: d.slice(d.indexOf(',') + 1) }); } } finally { rd.close(); }
+  }catch(err){ console.warn('kind: frames not readable', err); }
+  finally { URL.revokeObjectURL(url); }
+  // no frames: the numbers alone (a voice most of the time is a talking Reel, else Other)
+  if(frames.length < 2) return { kind: voice >= 0.6 ? 'talking' : 'other', sure: 0, by: 'numbers' };
+  return api('/api/admin/learning/kind', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: (R.name || '').slice(0, 200), dur: Math.max(0.5, R.dur), frames, hints }) })
+    .catch(err => { console.warn('kind not decided:', err); return { kind: voice >= 0.6 ? 'talking' : 'other', sure: 0, by: 'numbers' }; });
+}
+async function teachMany(files, cat, shared, say, onReel){
+  const admin = root.classList.contains('admin'), auto = cat === 'auto', kinds = {};
   const nameOf = f => (f.name || 'Reel').replace(/\.[^.]+$/, '').slice(0, 120);
-  let ok = 0, bad = 0, skip = 0, cutsN = 0, oddN = 0, fxN = 0, done = new Set();
-  if(admin){ try{ done = new Set((await api('/api/admin/learning?names=' + encodeURIComponent(cat))).names || []); }catch(err){ /* no log: all are read */ } }
-  const log = d => admin ? api('/api/admin/learning', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category: cat, ...d }) }).catch(() => {}) : null;
+  let ok = 0, bad = 0, skip = 0, cutsN = 0, oddN = 0, fxN = 0, done = new Set(), doneKeys = new Set();
+  // learned already: by the video's key; Reels learned before keys (2026-12-15) by their name
+  if(admin){ try{ const l = await api('/api/admin/learning?names=' + encodeURIComponent(cat)); done = new Set(l.names || []); doneKeys = new Set(l.keys || []); }catch(err){ /* no log: all are read */ } }
+  const log = d => admin ? api('/api/admin/learning', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category: auto ? 'other' : cat, ...d }) }).catch(() => {}) : null;
   teaching = true; teachStop = false;
   const rest = stayAlive();   // it goes on in another tab and minimized
   try{
     for(const [i, f] of files.entries()){
       if(teachStop) break;
       const head = 'Reel ' + (i+1) + ' of ' + files.length + ': ', name = nameOf(f);
-      if(done.has(name)){ skip++; continue; }
+      const key = await fileKey(f);
+      if(key ? doneKeys.has(key) || done.has(name) : done.has(name)){ skip++; continue; }
       try{
         const read = () => analyzeReference(f, (p, what) => { say(head + what + ' ' + Math.round(p*100) + '%', (i + p)/files.length); titleProgress('learn', 'Learning Reels', (i + p)/files.length); });
         // the browser took the video decoder back while the page was hidden: the Reel is read again, not counted as bad
@@ -9145,17 +9181,24 @@ async function teachMany(files, cat, shared, say){
         // a Reel of one take (no cut, or one) still teaches its look, its camera move and its speed (2026-11-28: 8 of 48 were
         // "too few cuts" and taught nothing); only a very short one is left out
         if(!R.cuts || (R.cuts.length < 2 && !(R.dur >= 3 && (R.moments || []).length))) throw new Error('too short to learn from');
-        say(head + 'saving', (i + 1)/files.length);
-        await api('/api/studio/styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, category: cat, shared, fp: fingerprintOf(R) }) });
+        let kind = cat;
+        if(auto){ say(head + 'seeing what kind of Reel it is', (i + 0.97)/files.length); R.kindRead = await reelKindOf(f, R); kind = STYLE_KINDS[R.kindRead.kind] ? R.kindRead.kind : 'other'; }
+        say(head + 'saving' + (auto ? ' as ' + STYLE_KINDS[kind] : ''), (i + 1)/files.length);
+        const saved = await api('/api/studio/styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, category: kind, shared, fp: fingerprintOf(R), ...(key ? { key } : {}), reading: readingOf(R) }) });
+        kinds[kind] = (kinds[kind] || 0) + 1;
+        // the page's "Just learned" and "not sure" lists (Admin -> Learn a new trend)
+        if(onReel) try{ const K = R.kindRead || {}; onReel({ name: f.name, ok: true, id: saved && saved.id, kind, sure: auto ? (Number.isFinite(K.sure) ? K.sure : 0) : 1, by: auto ? (K.by || 'numbers') : 'you',
+          subjects: K.subjects || [], cuts: R.cuts.length, oneTake: R.cuts.length < 2 }); }catch(e){}
         // a cut known by its look (a light leak, a zoom out) counts under the studio's name for it
         const known = {}; R.cuts.forEach((c, k) => { if(!(c.kind === 'hard' && R.unread.cuts.some(o => Math.abs(o.at - c.t) < 0.02))){ const m = (R.moments || [])[k + 1], n = (m && m.trx) || c.kind; known[n] = (known[n] || 0) + 1; } });
-        await log({ name, ok: true, cuts: R.cuts.length, known, unread: R.unread });
-        ok++; done.add(name); cutsN += R.cuts.length; oddN += R.unread.cuts.length; fxN += R.unread.fx.length;
-      }catch(err){ console.warn('not learned from', f.name, err); bad++; await log({ name, ok: false, reason: String(err && err.message || err).slice(0, 200) }); }
+        await log({ name, category: kind, ok: true, cuts: R.cuts.length, known, unread: R.unread, ...(key ? { key } : {}) });
+        ok++; if(key) doneKeys.add(key); else done.add(name); cutsN += R.cuts.length; oddN += R.unread.cuts.length; fxN += R.unread.fx.length;
+      }catch(err){ console.warn('not learned from', f.name, err); bad++; await log({ name, ok: false, reason: String(err && err.message || err).slice(0, 200), ...(key ? { key } : {}) });
+        if(onReel) try{ onReel({ name: f.name, ok: false, reason: String(err && err.message || err).slice(0, 120) }); }catch(e){} }
     }
   } finally { teaching = false; rest(); titleDone('learn'); }
   void notifyDone('Shubix has learned your Reels', ok + ' of ' + files.length + ' learned', 'shubix-learn');
-  return { ok, bad, skip, cuts: cutsN, newCuts: oddN, effects: fxN, stopped: teachStop };
+  return { ok, bad, skip, cuts: cutsN, newCuts: oddN, effects: fxN, stopped: teachStop, kinds };
 }
 window.shubixTeach = { run: teachMany, stop: () => { teachStop = true; }, busy: () => teaching, kinds: STYLE_KINDS };
 $('tfiles').addEventListener('change', async e => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dropzone } from "@/components/molecules/Dropzone";
 import { ProgressBar } from "@/components/molecules/ProgressBar";
@@ -10,12 +10,16 @@ import { StatTile } from "@/components/molecules/StatTile";
 import { api, errorMessage } from "@/lib/api";
 import { askToNotify, stayAlive, titleDone, titleProgress } from "@/lib/background";
 import { PICKER_VIDEO, isVideoFile } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { reelKey } from "@/lib/reelKey";
 import type { LearningOdd, StyleSuggestion } from "@/types/api";
 
 /** The studio's own reader (components/studio/engine.ts, window.shubixTeach): the same reading as "Copy a Reel", so the
  * styles learned here are the ones every Reel is made with. */
-type TeachResult = { ok: number; bad: number; skip: number; cuts: number; newCuts: number; effects: number; stopped: boolean };
-type Teacher = { run: (files: File[], kind: string, shared: boolean, say: (text: string, part?: number) => void) => Promise<TeachResult>; stop: () => void; busy: () => boolean };
+type TeachResult = { ok: number; bad: number; skip: number; cuts: number; newCuts: number; effects: number; stopped: boolean; kinds?: Record<string, number> };
+/** a mixed bunch: Shubix decides each Reel's kind as it reads it (engine.ts reelKindOf, server/studio/reelKind.ts) */
+const AUTO = "auto";
+type Teacher = { run: (files: File[], kind: string, shared: boolean, say: (text: string, part?: number) => void, onReel?: (d: ReelDone) => void) => Promise<TeachResult>; stop: () => void; busy: () => boolean };
 type KindSkill = { n: number; accuracy: { n: number; learned: number; baseline: number } | null };
 const skillOf = async (kind: string): Promise<KindSkill> => {
   const r = await fetch(`/api/studio/styles/learned?category=${encodeURIComponent(kind)}&scope=all`, { credentials: "same-origin" });
@@ -25,21 +29,54 @@ const skillOf = async (kind: string): Promise<KindSkill> => {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const readerOf = (f: HTMLIFrameElement | null) => (f?.contentWindow as (Window & { shubixTeach?: Teacher }) | null | undefined)?.shubixTeach;
 
-/** Many Reels at once (any number: 400–500 is fine), each read on this device by the studio's reader in a frame no one
- * sees; the video never leaves the device, only its numbers go to the database, shared, so every creator's Reels of
- * that kind are made with them. Before and after: how close Shubix's style of the kind comes to a real Reel of it. */
-function TeachForm({ first = "wedding", onBusy }: { first?: string; onBusy?: (busy: boolean) => void }) {
+/** One Reel as the reader finished it (engine.ts teachMany's onReel): the "Just learned" and "not sure" lists */
+type ReelDone = { name: string; ok: boolean; id?: string; kind?: string; sure?: number; by?: string; subjects?: string[]; cuts?: number; oneTake?: boolean; reason?: string };
+/** below this Shubix's kind is shown for a check (the administrator may put it under another kind) */
+const NOT_SURE = 0.75;
+// what the reader says when it cannot learn a Reel, in plain words (never its error: safe-ui-messages)
+const whyNot = (r?: string) => (r && /short/i.test(r) ? "too short to learn from" : "this video could not be read");
+const kindName = (k?: string) => KINDS.find(([v]) => v === k)?.[1] ?? "Other";
+
+/** Many Reels at once (any number), each read on this device by the studio's reader in a frame no one sees; the video
+ * never leaves the device, only what was read goes to the database (all of it: styles.ts Reading). "Shubix decides":
+ * a mixed bunch, each Reel's kind seen by Shubix AI from 6 small pictures (server/studio/reelKind.ts); or one kind for
+ * all. Reels learned before (by their key, lib/reelKey.ts) are counted before the start and skipped. */
+function TeachForm({ first = AUTO, onBusy, onClose }: { first?: string; onBusy?: (busy: boolean) => void; onClose?: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const qc = useQueryClient();
-  const [kind, setKind] = useState(first);
+  const [auto, setAuto] = useState(first === AUTO);
+  const [one, setOne] = useState(first === AUTO ? "wedding" : first);
+  const kind = auto ? AUTO : one;
   const [files, setFiles] = useState<File[]>([]);
+  const [already, setAlready] = useState<number | null>(null);   // of the chosen Reels, how many are learned already
   const [load, setLoad] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [part, setPart] = useState(0);
-  const [result, setResult] = useState<{ r: TeachResult; before: KindSkill | null; after: KindSkill | null; kind: string } | null>(null);
+  const [done, setDone] = useState<ReelDone[]>([]);
+  const [result, setResult] = useState<{ r: TeachResult; before: Record<string, KindSkill | null>; after: Record<string, KindSkill | null>; kind: string } | null>(null);
+  const [moved, setMoved] = useState<Record<string, string>>({});
+  const [allUnsure, setAllUnsure] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const skill = useQuery({ queryKey: ["kind-skill", kind], queryFn: () => skillOf(kind), staleTime: 60_000, retry: 1 });
+  const skill = useQuery({ queryKey: ["kind-skill", one], queryFn: () => skillOf(one), staleTime: 60_000, retry: 1, enabled: !auto });
+
+  // the chosen Reels learned already (their keys in the learning log; older ones by name): counted before the start
+  useEffect(() => {
+    if (!files.length) { setAlready(null); return; }
+    let stop = false; setAlready(null);
+    (async () => {
+      const r = await fetch(`/api/admin/learning?names=${encodeURIComponent(kind)}`, { credentials: "same-origin" }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      const keys = new Set<string>(r?.keys ?? []), names = new Set<string>(r?.names ?? []);
+      let n = 0;
+      for (const f of files) {
+        if (stop) return;
+        const k = await reelKey(f);
+        if ((k && keys.has(k)) || names.has(f.name.replace(/\.[^.]+$/, "").slice(0, 120))) n++;
+      }
+      if (!stop) setAlready(n);
+    })();
+    return () => { stop = true; };
+  }, [files, kind]);
 
   // the reader: the studio page in a tiny frame (kept on screen: a frame that is not shown does not decode video)
   async function teacher(): Promise<Teacher> {
@@ -51,72 +88,165 @@ function TeachForm({ first = "wedding", onBusy }: { first?: string; onBusy?: (bu
     }
     throw new Error("Shubix's reader did not start. Reload the page and try again.");
   }
+  const skills = async (ks: string[]) => Object.fromEntries(await Promise.all(ks.map(async (k) => [k, await skillOf(k).catch(() => null)] as const)));
   async function start() {
-    setError(null); setResult(null); setBusy(true); setPart(0); setStatus("Starting Shubix's reader…"); onBusy?.(true);
+    setError(null); setResult(null); setDone([]); setMoved({}); setAllUnsure(false); setBusy(true); setPart(0); setStatus("Starting Shubix's reader…"); onBusy?.(true);
     const rest = stayAlive(); askToNotify();   // from this tap: it goes on in another tab, and minimized
     const ask = (e: BeforeUnloadEvent) => e.preventDefault(); window.addEventListener("beforeunload", ask);
     const k = kind, list = files;
     try {
-      const before = await skillOf(k).catch(() => null);
+      const before = await skills(k === AUTO ? KINDS.map(([v]) => v) : [k]);
       const t = await teacher();
-      const r = await t.run(list, k, true, (text, p) => { setStatus(text); if (p !== undefined) { setPart(p); titleProgress("learn", "Learning Reels", p); } });
-      const after = await skillOf(k).catch(() => null);
+      const r = await t.run(list, k, true, (text, p) => { setStatus(text); if (p !== undefined) { setPart(p); titleProgress("learn", "Learning Reels", p); } },
+        (d) => setDone((cur) => [...cur, d]));
+      const touched = k === AUTO ? Object.keys(r.kinds ?? {}) : [k];
+      const after = await skills(touched);
       setResult({ r, before, after, kind: k }); setFiles([]);
-      qc.invalidateQueries({ queryKey: ["kind-skill", k] });
+      qc.invalidateQueries({ queryKey: ["kind-skill"] });
       qc.invalidateQueries({ queryKey: ["learning-log"] }); qc.invalidateQueries({ queryKey: ["style-kinds"] });
     } catch (e) { setError(errorMessage(e)); }
     finally { rest(); titleDone("learn"); window.removeEventListener("beforeunload", ask); setBusy(false); setStatus(""); onBusy?.(false); }
   }
   const stop = () => { readerOf(frame.current)?.stop(); setStatus("Stopping after this Reel…"); };
-  const name = (k: string) => KINDS.find(([v]) => v === k)?.[1] ?? k;
-  const s = skill.data;
+  async function move(d: ReelDone, to: string) {
+    if (!d.id) return;
+    const r = await fetch(`/api/studio/styles/${encodeURIComponent(d.id)}`, { method: "PATCH", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ category: to }) });
+    if (!r.ok) { setError(`Could not move ${d.name}. Please try again.`); return; }
+    setMoved((m) => ({ ...m, [d.id!]: to })); qc.invalidateQueries({ queryKey: ["style-kinds"] });
+  }
+  const fresh = already === null ? files.length : files.length - already;
+  const learned = done.filter((d) => d.ok), bad = done.length - learned.length, kindsSoFar = new Set(learned.map((d) => d.kind)).size;
+  const unsure = result?.kind === AUTO ? done.filter((d) => d.ok && d.id && (d.sure ?? 0) < NOT_SURE) : [];
+  const box = "rounded-[14px] border border-border bg-surface";
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="m-0 text-[12.5px] text-muted">Choose the kind, then as many Reels of it as you like (400–500 at a time is fine). Each one is read here, on this device: its cuts, transitions, pace on the beat, zooms and look. The video never leaves the device; only those numbers are saved, and every {name(kind)} Reel Shubix makes follows them.</p>
-      <Card className="flex flex-col gap-3">
-        <Field label="Kind of Reel">
-          <Select aria-label="Kind of Reel" value={kind} disabled={busy} onChange={(e) => { setKind(e.target.value); setResult(null); }} className="h-10 text-[13px]">
-            {KINDS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-          </Select>
-        </Field>
-        <div className="rounded-xl border border-border bg-surface-2/50 p-3 text-[12.5px]" aria-live="polite">
-          {skill.isLoading ? <span className="text-muted">Reading what Shubix knows about {name(kind)} Reels…</span>
-            : !s || !s.n ? <span className="text-muted">Shubix has not learned any {name(kind)} Reel yet.</span>
-            : <span>Shubix knows <b>{s.n}</b> {name(kind)} Reel{s.n === 1 ? "" : "s"}{s.accuracy
-              ? <>: its {name(kind)} style comes <b>{pct(s.accuracy.learned)}</b> close to a real one (a style that knows nothing: {pct(s.accuracy.baseline)}).</>
-              : ". With three or more it shows how close it comes."}</span>}
+    <div className="flex min-h-full flex-col gap-4">
+      {!busy && !result && (<>
+        <p className="m-0 text-[13px] leading-relaxed text-muted">Drop Reels of any kind together, as many as you like. Shubix reads each one on this computer: its cuts, transitions, beat, zooms, effects and colours. Everything it reads is saved, so you never give a Reel twice.</p>
+        <div className="flex flex-col gap-2">
+          <span className="text-[12px] font-bold text-muted">Kind of Reel</span>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Kind of Reel">
+            <button type="button" aria-pressed={auto} onClick={() => setAuto(true)}
+              className={cn("flex min-h-16 flex-col gap-0.5 rounded-[14px] border px-3 py-2.5 text-left", auto ? "border-accent bg-[var(--chip-on)]" : "border-border bg-surface")}>
+              <span className={cn("text-[14px] font-extrabold", auto && "text-accent")}>✦ Shubix decides</span>
+              <span className="text-[11.5px] text-muted">A mixed bunch: each Reel goes to its kind</span>
+            </button>
+            <button type="button" aria-pressed={!auto} onClick={() => setAuto(false)}
+              className={cn("flex min-h-16 flex-col gap-0.5 rounded-[14px] border px-3 py-2.5 text-left", !auto ? "border-accent bg-[var(--chip-on)]" : "border-border bg-surface")}>
+              <span className={cn("text-[14px] font-bold", !auto && "text-accent")}>I choose one kind</span>
+              <span className="text-[11.5px] text-muted">All these Reels are Wedding, Food…</span>
+            </button>
+          </div>
+          {!auto && (<>
+            <Select aria-label="Kind of Reel" value={one} onChange={(e) => setOne(e.target.value)} className="h-10 text-[13px]">
+              {KINDS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+            </Select>
+            <span className="text-[12px] text-muted" aria-live="polite">{skill.isLoading ? `Reading what Shubix knows about ${kindName(one)} Reels…`
+              : !skill.data?.n ? `Shubix has not learned any ${kindName(one)} Reel yet.`
+              : `Shubix knows ${skill.data.n} ${kindName(one)} Reel${skill.data.n === 1 ? "" : "s"}${skill.data.accuracy ? `: its style comes ${pct(skill.data.accuracy.learned)} close to a real one.` : "."}`}</span>
+          </>)}
         </div>
-        <Dropzone label={`Drop ${name(kind)} Reels here`} hint="MP4, MOV, WEBM · as many as you like" accept={PICKER_VIDEO} multiple disabled={busy} validate={isVideoFile}
-          onReject={(n) => setError(`Not a video: ${n.join(", ")}`)} onFiles={(f) => { setError(null); setResult(null); setFiles((cur) => [...cur, ...f]); }} />
-        {files.length > 0 && (
-          <div className="flex items-center gap-2 text-[13px]">
-            <Icon name="video" size={15} className="shrink-0 text-accent" />
-            <span className="min-w-0 flex-1">{files.length} Reel{files.length === 1 ? "" : "s"} chosen ({Math.round(files.reduce((a, f) => a + f.size, 0) / 1e6)} MB)</span>
-            {!busy && <Button size="sm" variant="ghost" onClick={() => setFiles([])}>Clear</Button>}
+        <Dropzone label="Drop Reels here" hint="MP4, MOV, WEBM · any number" accept={PICKER_VIDEO} multiple validate={isVideoFile}
+          onReject={(n) => setError(`Not a video: ${n.join(", ")}`)} onFiles={(f) => { setError(null); setFiles((cur) => [...cur, ...f]); }} />
+        {files.length > 0 && (<>
+          <div className={cn(box, "flex items-center gap-2.5 px-3.5 py-2.5 text-[13px]")}>
+            <Icon name="video" size={17} className="shrink-0 text-accent" />
+            <span className="min-w-0 flex-1"><b>{files.length.toLocaleString()} Reel{files.length === 1 ? "" : "s"}</b> chosen · {(files.reduce((a, f) => a + f.size, 0) / 1e9).toFixed(1)} GB</span>
+            <Button size="sm" variant="ghost" onClick={() => setFiles([])}>Clear</Button>
+          </div>
+          <div className={cn(box, "flex flex-col gap-2 px-3.5 py-3 text-[12.5px]")} aria-live="polite">
+            <div className="flex justify-between"><span className="text-muted">Already learned (skipped)</span><b>{already === null ? "checking…" : already.toLocaleString()}</b></div>
+            <div className="flex justify-between"><span className="text-muted">New to learn</span><b>{already === null ? "…" : fresh.toLocaleString()}</b></div>
+            {auto && <div className="flex justify-between"><span className="text-muted">Shubix AI to see the kind</span><b>6 small pictures a Reel</b></div>}
+          </div>
+        </>)}
+        {auto && <p className="m-0 text-[12px] leading-relaxed text-muted">Only 6 small pictures of each Reel go to Shubix AI to see its kind. The video stays on this computer.</p>}
+      </>)}
+
+      {busy && (<>
+        <ProgressBar value={part * 100} label={status || "Reading"} showEta />
+        <div className="grid grid-cols-3 gap-2">
+          {[[learned.length, "learned"], [bad, "could not read"], ...(kind === AUTO ? [[kindsSoFar, "kinds so far"]] : [])].map(([n, l]) => (
+            <div key={l} className={cn(box, "flex flex-col gap-0.5 px-3 py-2.5")}><span className="text-[20px] font-extrabold">{n}</span><span className="text-[11.5px] text-muted">{l}</span></div>
+          ))}
+        </div>
+        {done.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="text-[12px] font-bold text-muted">Just learned</span>
+            <ul className="m-0 flex list-none flex-col gap-1.5 p-0" aria-label="Reels just learned">
+              {done.slice(-5).reverse().map((d, i) => (
+                <li key={done.length - i} className={cn(box, "flex items-center gap-2.5 px-3 py-2.5")}>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <b className="truncate text-[13px]">{d.name}</b>
+                    <span className={cn("truncate text-[11.5px]", d.ok ? "text-muted" : "text-danger")}>{d.ok ? [d.subjects?.slice(0, 3).join(", "), d.oneTake ? "one take" : `${d.cuts} cuts`].filter(Boolean).join(" · ") : `Could not read: ${whyNot(d.reason)}`}</span>
+                  </span>
+                  {d.ok ? <Badge tone="brand">{kindName(d.kind)}</Badge> : <Badge tone="neutral">Skipped</Badge>}
+                  {d.ok && kind === AUTO && <span className="w-9 text-right text-[11.5px] text-muted">{d.by === "ai" ? pct(d.sure ?? 0) : "—"}</span>}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
-      </Card>
+        <p className="m-0 text-[12px] leading-relaxed text-muted">You can use another tab or minimize this window: it goes on. Keep this tab open and the computer awake. Stopped or closed, it goes on where it was next time.</p>
+      </>)}
+
+      {result && !busy && (<>
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-success/15 text-success"><Icon name="check" size={20} /></span>
+          <span className="flex flex-col gap-0.5">
+            <b className="text-[16px]">{result.r.stopped ? "Stopped. " : ""}Learned from {result.r.ok.toLocaleString()} Reel{result.r.ok === 1 ? "" : "s"}</b>
+            <span className="text-[12px] text-muted">{[result.r.skip ? `${result.r.skip} already learned, skipped` : "", result.r.bad ? `${result.r.bad} could not be read` : ""].filter(Boolean).join(" · ") || "Every Reel was read"}</span>
+          </span>
+        </div>
+        {result.r.ok > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[12px] font-bold text-muted">{result.kind === AUTO ? "Sorted by Shubix into" : "Learned as"}</span>
+            <div className={cn(box, "overflow-hidden")}>
+              <div className="grid grid-cols-[minmax(0,1fr)_56px_130px] gap-2 border-b border-border px-3 py-2 text-[11px] font-bold text-muted"><span>Kind</span><span className="text-right">Reels</span><span className="text-right">Style comes close</span></div>
+              {Object.entries(result.r.kinds ?? { [result.kind]: result.r.ok }).sort((a, b) => b[1] - a[1]).map(([k, n]) => {
+                const a = result.after[k]?.accuracy, b = result.before[k]?.accuracy;
+                return (
+                  <div key={k} className="grid grid-cols-[minmax(0,1fr)_56px_130px] gap-2 border-b border-border/60 px-3 py-2 text-[13px] last:border-b-0">
+                    <b>{kindName(k)}</b><span className="text-right">{n}</span>
+                    <span className="text-right">{a ? <><b className="text-accent">{pct(a.learned)}</b> <span className="text-muted">{b ? `(was ${pct(b.learned)})` : "(new)"}</span></> : <span className="text-muted">needs 3 Reels</span>}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {result.r.cuts > 0 && <p className="m-0 text-[12px] text-muted">{result.r.cuts - result.r.newCuts} of {result.r.cuts} transitions known{result.r.newCuts ? `, ${result.r.newCuts} new ones Shubix cannot make yet` : ""}{result.r.effects ? `, ${result.r.effects} effects not learned yet` : ""}: see the Learning log.</p>}
+        {unsure.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[12px] font-bold text-muted">Shubix was not sure about {unsure.length}</span>
+              <span className="text-[11.5px] text-muted">Change the kind if it is wrong</span>
+            </div>
+            {(allUnsure ? unsure : unsure.slice(0, 2)).map((d) => (
+              <div key={d.id} className={cn(box, "flex items-center gap-2.5 py-2 pl-3 pr-2")}>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <b className="truncate text-[13px]">{d.name}</b>
+                  <span className="truncate text-[11.5px] text-muted">{[d.subjects?.slice(0, 3).join(", "), d.by === "ai" ? `${pct(d.sure ?? 0)} sure` : "decided without Shubix AI"].filter(Boolean).join(" · ")}</span>
+                </span>
+                <Select aria-label={`Kind of ${d.name}`} value={moved[d.id!] ?? d.kind} onChange={(e) => void move(d, e.target.value)} className="h-10 w-auto text-[13px] font-bold">
+                  {KINDS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                </Select>
+              </div>
+            ))}
+            {unsure.length > 2 && !allUnsure && <button type="button" className="self-start py-1.5 text-[12.5px] font-bold text-accent" onClick={() => setAllUnsure(true)}>See all {unsure.length}</button>}
+          </div>
+        )}
+      </>)}
+
       {error && <ErrorBanner title="Could not learn from these Reels" message={error} />}
-      {busy && <ProgressBar value={part * 100} label={status || "Reading"} showEta />}
-      {busy && <p className="m-0 text-[12px] text-muted">You can use another tab or app, or minimize this window: it goes on. Keep this tab open and the computer awake. Stopped or closed, it goes on where it was next time: Reels already learned are skipped.</p>}
-      {result && (
-        <Card className="flex flex-col gap-1.5 text-[13px]" aria-label="What was learned">
-          <p className="m-0 font-semibold">{result.r.stopped ? "Stopped. " : ""}Learned from {result.r.ok} {name(result.kind)} Reel{result.r.ok === 1 ? "" : "s"} ✓</p>
-          {result.r.skip > 0 && <p className="m-0 text-muted">{result.r.skip} already learned, skipped</p>}
-          {result.r.bad > 0 && <p className="m-0 text-muted">{result.r.bad} could not be read (too short, or no cuts): see the Learning log</p>}
-          {result.r.cuts > 0 && <p className="m-0 text-muted">{result.r.cuts - result.r.newCuts} of {result.r.cuts} transitions known{result.r.newCuts ? `, ${result.r.newCuts} new ones Shubix cannot make yet` : ""}{result.r.effects ? `, ${result.r.effects} effects not learned` : ""}</p>}
-          {result.after?.accuracy && (
-            <p className="m-0">Shubix&apos;s {name(result.kind)} style now comes <b>{pct(result.after.accuracy.learned)}</b> close to a real one
-              {result.before?.accuracy ? ` (before: ${pct(result.before.accuracy.learned)})` : ""}, from {result.after.n} Reels.</p>
-          )}
-        </Card>
-      )}
-      <div className="flex justify-end gap-2">
-        {busy && <Button variant="ghost" onClick={stop}>Stop</Button>}
-        <Button icon="trend" loading={busy} disabled={busy || files.length === 0} onClick={() => void start()}>
-          {busy ? "Learning…" : files.length ? `Teach Shubix ${files.length} Reel${files.length === 1 ? "" : "s"}` : "Teach Shubix"}
-        </Button>
+      <div className="sticky bottom-0 -mx-4 -mb-4 mt-auto flex justify-end gap-2 border-t border-border bg-[var(--bar)] px-5 py-3 md:-mx-5 md:-mb-5">
+        {busy && <><Button variant="secondary" onClick={stop}>Stop</Button><Button loading disabled>Learning…</Button></>}
+        {!busy && result && <><Button variant="secondary" onClick={() => { setResult(null); setDone([]); }}>Teach more</Button><Button onClick={onClose}>Done</Button></>}
+        {!busy && !result && (
+          <Button icon="trend" disabled={!files.length || already === null || fresh === 0} onClick={() => void start()}>
+            {!files.length ? "Teach Shubix" : already === null ? "Checking…" : fresh === 0 ? "All learned already" : `Teach Shubix ${fresh.toLocaleString()} Reel${fresh === 1 ? "" : "s"}`}
+          </Button>
+        )}
       </div>
       {load && <iframe ref={frame} src="/engine" title="Shubix's reader" aria-hidden tabIndex={-1} className="pointer-events-none fixed bottom-0 right-0 h-[4px] w-[4px] border-0 opacity-0" />}
     </div>
@@ -236,7 +366,7 @@ export function TrendLibrary({ embedded = false }: { embedded?: boolean } = {}) 
   const q = useQuery({ queryKey: ["style-kinds"], queryFn: kindsNow });
   const waiting = useQuery({ queryKey: ["style-suggestions"], queryFn: api.styleSuggestions });
   const [panel, setPanel] = useState<"learn" | "users" | "log" | null>(null);
-  const [startKind, setStartKind] = useState("wedding"), [teaching, setTeaching] = useState(false);
+  const [startKind, setStartKind] = useState(AUTO), [teaching, setTeaching] = useState(false);
   const cats = q.data?.categories ?? {}, waitingN = waiting.data?.total ?? 0;
   // what every creator's Reels use: the shared Reels of each kind (the app's own Reels, and the ones taught here)
   const known = KINDS.map(([k, n]) => ({ k, n, reels: cats[k]?.shared ?? 0 }));
@@ -252,10 +382,10 @@ export function TrendLibrary({ embedded = false }: { embedded?: boolean } = {}) 
       </div>
 
       <div className="grid gap-2 sm:grid-cols-3">
-        <button type="button" onClick={() => learn(startKind)} aria-haspopup="dialog"
+        <button type="button" onClick={() => learn(AUTO)} aria-haspopup="dialog"
           className="flex items-center gap-3 rounded-2xl border border-accent/50 bg-[linear-gradient(120deg,color-mix(in_srgb,var(--accent)_14%,var(--surface)),var(--surface))] px-4 py-3.5 text-left shadow-[var(--shadow)] transition-colors hover:border-accent">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-on-accent [background:var(--gold-gradient)]"><Icon name="plus" size={19} /></span>
-          <span className="min-w-0 flex-1"><Heading size="section" as="h2">Learn a new trend</Heading><span className="block truncate text-[12.5px] text-muted">Many Reels of a kind, read on this device</span></span>
+          <span className="min-w-0 flex-1"><Heading size="section" as="h2">Learn a new trend</Heading><span className="block truncate text-[12.5px] text-muted">Any Reels: Shubix sorts them by kind</span></span>
           <Icon name="chevron" size={18} className="shrink-0 text-muted" />
         </button>
         <button type="button" onClick={() => setPanel("log")} aria-haspopup="dialog"
@@ -292,7 +422,7 @@ export function TrendLibrary({ embedded = false }: { embedded?: boolean } = {}) 
         </div>
       )}
 
-      <SidePanel open={panel === "learn"} onClose={() => { if (!teaching) setPanel(null); }} title="Learn a new trend" where="My trends"><TeachForm onBusy={setTeaching} key={startKind} first={startKind} /></SidePanel>
+      <SidePanel open={panel === "learn"} onClose={() => { if (!teaching) setPanel(null); }} title="Learn a new trend" where="My trends"><TeachForm onBusy={setTeaching} key={startKind} first={startKind} onClose={() => setPanel(null)} /></SidePanel>
       <SidePanel open={panel === "log"} onClose={() => setPanel(null)} title="Learning log" where="My trends"><LearningLogView /></SidePanel>
       <SidePanel open={panel === "users"} onClose={() => setPanel(null)} title="Reels from users" where="My trends" badge={waitingN ? <Badge tone="brand">{waitingN} waiting</Badge> : undefined}><Suggestions /></SidePanel>
     </div>

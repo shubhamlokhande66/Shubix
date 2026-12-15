@@ -15,11 +15,13 @@ vi.mock("@/server/core/admin", async (orig) => {
   return { ...m, isAdmin, isPlanAdmin: isAdmin,
     requireAdmin: async (req: Request) => { if (!(await isAdmin(req))) throw new AppError("This part of the app is for the administrator.", { code: "ADMIN_ONLY", status: 403 }); } };
 });
+// the kind of a Reel (no AI in this test)
+vi.mock("@/server/studio/reelKind", async (orig) => ({ ...(await orig<typeof import("../../src/server/studio/reelKind")>()), reelKind: async () => ({ kind: "travel", sure: 1, by: "ai" }) }));
 vi.mock("@/server/trends/references", () => ({
   listReferences: async () => [], createReference: async () => ({ id: "t" }), updateReference: async () => ({}), deleteReference: async () => undefined,
   addVideos: async () => ({}), removeVideo: async () => ({}),
 }));
-vi.mock("@/server/studio/styles", async (orig) => ({ ...(await orig<typeof import("../../src/server/studio/styles")>()), saveStyle: async () => ({ id: "s" }), suggestStyle: async () => ({ ok: true }), listSuggestions: async () => ({ items: [], total: 0 }),
+vi.mock("@/server/studio/styles", async (orig) => ({ ...(await orig<typeof import("../../src/server/studio/styles")>()), saveStyle: async () => ({ id: "s" }), moveStyle: async () => ({ id: "s", category: "car", from: "travel" }), suggestStyle: async () => ({ ok: true }), listSuggestions: async () => ({ items: [], total: 0 }),
   // the learning log (no database in this test: it answered 500 for the administrator)
   learnReport: async () => ({ reels: 0 }), learnedNames: async () => ({ names: [] }), saveLearnLog: async () => ({ ok: true }) }));
 
@@ -36,6 +38,8 @@ describe("training is the administrator's", () => {
     const styles = await import("../../src/routes/api/studio/styles/route");
     const sugg = await import("../../src/routes/api/admin/style-suggestions/route");
     const learning = await import("../../src/routes/api/admin/learning/route");
+    const kind = await import("../../src/routes/api/admin/learning/kind/route");
+    const styleId = await import("../../src/routes/api/studio/styles/[id]/route");
     const id = "0123456789abcdef01234567";
     const calls: [string, (admin: boolean) => Promise<Response>][] = [
       ["new trend", (a) => refs.POST(req("/api/references", "POST", a), ctx() as never)],
@@ -47,6 +51,8 @@ describe("training is the administrator's", () => {
       ["list users' Reels", (a) => sugg.GET(req("/api/admin/style-suggestions", "GET", a), ctx() as never)],
       ["the learning log", (a) => learning.GET(req("/api/admin/learning", "GET", a), ctx() as never)],
       ["log a taught Reel", (a) => learning.POST(req("/api/admin/learning", "POST", a, { name: "x", category: "dance", ok: true, cuts: 3, known: { hard: 2 }, unread: { cuts: [{ at: 1.2, guess: "not known", ours: null, sig: "2 frames" }], fx: [] } }), ctx() as never)],
+      ["move a taught Reel to another kind", (a) => styleId.PATCH(req(`/api/studio/styles/${id}`, "PATCH", a, { category: "car" }), ctx({ id }) as never)],
+      ["decide a Reel's kind", (a) => kind.POST(req("/api/admin/learning/kind", "POST", a, { name: "x", dur: 10, frames: [{ t: 1, image: "/9j/AAAA" }, { t: 2, image: "/9j/AAAA" }] }), ctx() as never)],
     ];
     for (const [what, call] of calls) {
       expect((await call(false)).status, what + " (user)").toBe(403);
