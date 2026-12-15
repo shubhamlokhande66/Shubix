@@ -1,3 +1,4 @@
+import * as FileSystem from "expo-file-system/legacy";
 import { useEffect, useState } from "react";
 import { getThumbnailAsync } from "expo-video-thumbnails";
 
@@ -33,4 +34,19 @@ export function useDraftThumbs(drafts: { id: string; clips: { uri: string; kind:
     return () => { live = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return thumbs;
+}
+
+/** A finished Reel's picture for My Reels (the website sends one too): a frame as a small JPEG, as data, under the server's
+ * 80 KB; none when even the smallest is bigger (the card then has no picture, as before). */
+export async function reelThumbData(path: string): Promise<string | undefined> {
+  const uri = /^[a-z]+:/.test(path) ? path : `file://${path}`;
+  for (const quality of [0.25, 0.1, 0.03]) {
+    try {
+      const t = await getThumbnailAsync(uri, { time: 500, quality });
+      const data = `data:image/jpeg;base64,${await FileSystem.readAsStringAsync(t.uri, { encoding: FileSystem.EncodingType.Base64 })}`;
+      void FileSystem.deleteAsync(t.uri, { idempotent: true });
+      if (data.length < 79_000) return data;
+    } catch { return undefined; }
+  }
+  return undefined;
 }

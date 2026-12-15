@@ -126,7 +126,7 @@ export const mobileApi = {
   publish: (body: { reelId: string; platforms: SocialPlatform["id"][]; caption: string; title: string; at: string | null }) => json<{ posts: SocialPost[] }>("/api/social/posts", { method: "POST", body: JSON.stringify(body) }),
   cancelPost: (id: string) => json<{ ok: boolean }>(`/api/social/posts/${encodeURIComponent(id)}`, { method: "DELETE" }),
   writeCaption: (about: string, platform: SocialPlatform["id"]) => json<{ title: string; caption: string; charged: number }>("/api/social/caption", { method: "POST", body: JSON.stringify({ about, platform }) }),
-  absoluteAsset: (path: string) => path.startsWith("http") ? path : `${API_URL}${path}`,
+  absoluteAsset: (path: string) => /^(https?:|data:|file:|content:)/.test(path) ? path : `${API_URL}${path}`,   // (a saved Reel's picture comes as data: never a path)
   /** A saved Reel needs the sign-in token, which a video player cannot send: a copy to play (device.ts). */
   downloadReel: (id: string) => fetchWithToken(`${API_URL}/api/studio/reels/${encodeURIComponent(id)}/file`, `reel-${id}.mp4`),
 };

@@ -6,12 +6,14 @@ import { Text } from "@mobile/ui-mobile";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useStudioText } from "@mobile/hooks";
-import { Glyph, Icon, ThemeLayer } from "@mobile/ui-mobile";
+import { Glyph, Gold, Icon, ThemeLayer, useColors, useTheme } from "@mobile/ui-mobile";
+import { SvgXml } from "react-native-svg";
 import type { IconName } from "@mobile/ui-core";
 import { DOCK_CATEGORIES_DEF, PANEL_NOTE, SHOT_TOOLS_DEF } from "@mobile/core/lib/editor-tools";
 import { clipDuration, type ProjectClip, type ReelProject } from "@mobile/validations";
 import { buildSpeedRampSegments, type SpeedRampSegment } from "@mobile/video-engine";
 import { useThumb } from "../../lib/thumbs";
+import { FX_NAME } from "../../engine/brain/shared";
 
 /** The website's phone editor (FE/web-app/components/studio/markup.ts and views.ts), drawn natively: the studio's top
  * bar, the preview with its transport, the timeline's tracks (video, text, voice, music), the selected clip's tools
@@ -38,8 +40,8 @@ export function StudioBar({ title, onBack, onExport, mine = false, look, looks, 
   const words = useStudioText(), [open, setOpen] = useState(false);
   return (
     <View className="z-20 h-[52px] flex-row items-center gap-2 px-3">
-      <Sq icon="close" label={words("Close the editor")} onPress={onBack} />
-      <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-bold text-foreground">{title}</Text>
+      <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={words("Close the editor")} hitSlop={4} className="h-9 w-9 items-center justify-center rounded-[11px] bg-foreground/[0.08] active:opacity-70"><Line d={LINE.close} size={15} /></Pressable>
+      <Text numberOfLines={1} className="min-w-0 flex-1 px-1 font-display text-[21px] font-extrabold text-foreground" style={{ letterSpacing: -0.2 }}>{title}</Text>
       {mine && <View className="rounded-[8px] bg-[#2EE6B0]/15 px-2 py-[3px]"><Text className="text-[11px] font-extrabold text-[#2EE6B0]">{words("✎ My edit")}</Text></View>}
       {/* the look beside Export (the website's LookMenu, board Phone-5) */}
       {looks && looks.length > 0 && onLook && (
@@ -59,7 +61,7 @@ export function StudioBar({ title, onBack, onExport, mine = false, look, looks, 
           )}
         </View>
       )}
-      <Pressable onPress={onExport} accessibilityRole="button" accessibilityLabel={words("Export")} className="h-9 justify-center rounded-[11px] bg-accent px-3.5 active:opacity-80"><Text className="text-[13.5px] font-extrabold text-on-accent">{words("Export")}</Text></Pressable>
+      <Pressable onPress={onExport} accessibilityRole="button" accessibilityLabel={words("Export")} className="h-9 justify-center overflow-hidden rounded-[11px] px-3.5 active:opacity-80"><Gold /><Text className="text-[13.5px] font-extrabold text-on-accent">{words("Export")}</Text></Pressable>
     </View>
   );
 }
@@ -114,20 +116,20 @@ export function ReadyPanel({ two, on, dur, shots, onShow, onExport, onEdit, onCh
     </Pressable>
   );
   return (
-    <View className="gap-2.5 px-4 pb-3 pt-2">
-      {two && <View className="flex-row gap-1.5 rounded-[14px] bg-surface-2 p-1">{seg("ai", "✦ Shubix AI")}{seg("mine", "✎ My edit")}</View>}
+    <View className="gap-2.5 px-4 pb-3 pt-3">
+      {two && <View className="flex-row gap-1.5 rounded-[14px] bg-foreground/[0.06] p-1">{seg("ai", "✦ Shubix AI")}{seg("mine", "✎ My edit")}</View>}
       <View className="items-center gap-0.5">
-        <Text className="text-[21px] font-extrabold text-foreground">{words(two ? (mine ? "My edit" : "Shubix AI") : "Your Reel is ready")}</Text>
+        <Text className="font-display text-[21px] font-extrabold text-foreground">{words(two ? (mine ? "My edit" : "Shubix AI") : "Your Reel is ready")}</Text>
         <Text className="text-center text-[12.5px] text-muted">{mmss(dur, false)} · {words(talk ? "{n} shots" : "{n} shots on the beat", { n: String(shots) })} · {words(mine ? "Shubix AI's Reel is kept too" : two ? "as Shubix AI made it" : "made by Shubix AI")}</Text>
       </View>
       {talk && !mine && <TalkDoneCard d={talk} />}
-      <Pressable onPress={onExport} accessibilityRole="button" className="h-12 items-center justify-center rounded-[14px] bg-accent"><Text className="text-[15px] font-extrabold text-on-accent">{words(two ? (mine ? "Export my edit" : "Export this one") : "Export")}</Text></Pressable>
-      <Pressable onPress={onEdit} accessibilityRole="button" className="h-12 items-center justify-center rounded-[14px] border border-border"><Text className="text-[15px] font-extrabold text-foreground">{words(mine ? "✎ Edit again" : "✎ Edit in the editor")}</Text></Pressable>
+      <Pressable onPress={onExport} accessibilityRole="button" className="h-12 items-center justify-center overflow-hidden rounded-[14px]" style={{ shadowColor: "#d9a441", shadowOpacity: 0.7, shadowRadius: 11, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}><Gold /><Text className="text-[15px] font-extrabold text-on-accent">{words(two ? (mine ? "Export my edit" : "Export this one") : "Export")}</Text></Pressable>
+      <Pressable onPress={onEdit} accessibilityRole="button" className="h-12 items-center justify-center rounded-[14px] border border-foreground/15"><Text className="text-[15px] font-extrabold text-foreground">{words(mine ? "✎ Edit again" : "✎ Edit in the editor")}</Text></Pressable>
       <Text className="text-center text-[11.5px] text-muted">{words(!two ? "Editing makes your own copy. Shubix's Reel stays as it is." : mine ? "Both versions are kept. Pick one above to watch or export it." : "Keeping a new edit replaces My edit. Shubix's Reel stays as it is.")}</Text>
-      <View className="flex-row items-center gap-2.5 rounded-[14px] border border-accent/35 bg-accent/10 p-2.5">
-        <View className="h-8 w-8 items-center justify-center rounded-[10px] bg-accent"><Text className="text-[14px] font-extrabold text-on-accent">✦</Text></View>
+      <View className="flex-row items-center gap-2.5 rounded-[14px] border border-accent/35 bg-accent/[0.08] p-2.5">
+        <View className="h-8 w-8 items-center justify-center overflow-hidden rounded-[10px]"><Gold /><Text className="text-[14px] font-extrabold text-on-accent">✦</Text></View>
         <View className="flex-1"><Text className="text-[13px] font-bold text-foreground">{words("Want something changed?")}</Text><Text className="text-[11.5px] text-muted">{words("Tell Shubix AI in your words: \"slow the sunset\"")}</Text></View>
-        <Pressable onPress={onChat} accessibilityRole="button" className="h-8 items-center justify-center rounded-[10px] bg-accent px-3"><Text className="text-[12px] font-extrabold text-on-accent">{words("✦ Chat")}</Text></Pressable>
+        <Pressable onPress={onChat} accessibilityRole="button" className="h-8 items-center justify-center overflow-hidden rounded-[10px] px-3"><Gold /><Text className="text-[12px] font-extrabold text-on-accent">{words("✦ Chat")}</Text></Pressable>
       </View>
     </View>
   );
@@ -142,169 +144,211 @@ function rampTimelineAt(segments: SpeedRampSegment[], sourceTime: number) {
 
 /** The preview box: the editor's one player, as big as the space above the play row allows (`box`: that space), the
  * play sign over it while paused, which shot it is (01 / 08). */
-export function Preview({ playing, aspect, error, box, look, onChat, onToggle, children }: { playing: boolean; aspect: number; error?: string | null; box?: { w: number; h: number }; look?: string; onChat?: () => void; onToggle: () => void; children: ReactNode }) {
+export function Preview({ playing, aspect, error, box, look, onChat, onToggle, children, ready }: { ready?: string; playing: boolean; aspect: number; error?: string | null; box?: { w: number; h: number }; look?: string; onChat?: () => void; onToggle: () => void; children: ReactNode }) {
   const words = useStudioText(), screen = useWindowDimensions();
   const w = box ? Math.max(60, Math.min(box.w - 24, (box.h - 16) * aspect)) : Math.min(screen.width - 32, screen.height * 0.5 * aspect);
   return (
-    <Pressable onPress={onToggle} accessibilityLabel={words(playing ? "Pause" : "Play preview")} className="self-center overflow-hidden rounded-[12px] bg-black" style={{ width: w, aspectRatio: aspect }}>
+    <Pressable onPress={onToggle} accessibilityLabel={words(playing ? "Pause" : "Play preview")} className={`self-center overflow-hidden bg-black ${ready ? "rounded-[18px]" : "rounded-[12px]"}`} style={ready ? { width: w, aspectRatio: aspect, borderWidth: 2, borderColor: "rgba(235,198,110,0.55)", shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 25, shadowOffset: { width: 0, height: 18 }, elevation: 18 } : { width: w, aspectRatio: aspect }}>
       {children}
       {error ? <View pointerEvents="none" className="absolute inset-0 items-center justify-center bg-black/70 px-4"><Text className="text-center text-[12px] font-semibold text-white">{error}</Text></View>
-        : !playing && <View pointerEvents="none" className="absolute inset-0 items-center justify-center"><View className="h-[54px] w-[54px] items-center justify-center rounded-full bg-black/40"><Icon name="play" size={24} color="#ffffff" /></View></View>}
-      {look ? <View pointerEvents="none" className="absolute left-2 top-2 rounded-[6px] bg-black/55 px-[7px] py-[3px]"><Text className="text-[10px] font-extrabold text-white">{look}</Text></View> : null}
-      {onChat && <Pressable onPress={onChat} accessibilityRole="button" className="absolute bottom-2 right-2 h-7 justify-center rounded-[10px] bg-accent px-2.5 active:opacity-80"><Text className="text-[11.5px] font-extrabold text-on-accent">✦ {words("Chat with Shubix")}</Text></Pressable>}
+        : !playing && <View pointerEvents="none" className="absolute inset-0 items-center justify-center"><View className={`${ready ? "h-14 w-14 bg-black/55" : "h-[54px] w-[54px] bg-black/40"} items-center justify-center rounded-full`}><Icon name="play" size={ready ? 20 : 24} color="#ffffff" /></View></View>}
+      {ready || look ? <View pointerEvents="none" className="absolute left-2 top-2 rounded-[6px] bg-black/55 px-[7px] py-[3px]"><Text className="text-[10px] font-extrabold text-white">{ready || look}</Text></View> : null}
+      {onChat && !ready && <Pressable onPress={onChat} accessibilityRole="button" className="absolute bottom-2 right-2 h-7 justify-center rounded-[10px] bg-accent px-2.5 active:opacity-80"><Text className="text-[11.5px] font-extrabold text-on-accent">✦ {words("Chat with Shubix")}</Text></Pressable>}
     </Pressable>
   );
 }
 
 /** The play row (the website's phone editor): the time, the shot before, play, the shot after; undo, redo and the sound
  * as icons. */
-export function Transport({ now, total, playing, sound, canUndo, canRedo, onPrev, onToggle, onNext, onSound, onUndo, onRedo, onCover }: { onCover?: () => void; now: number; total: number; playing: boolean; sound: boolean; canUndo: boolean; canRedo: boolean; onPrev: () => void; onToggle: () => void; onNext: () => void; onSound: () => void; onUndo: () => void; onRedo: () => void }) {
+/** a line sign from the website's editor (NewEditor's I): drawn at `size`, in the text colour */
+export function Line({ d, size = 15, color }: { d: string; size?: number; color?: string }) {
+  const c = useColors() as unknown as Record<string, string>;
+  return <SvgXml xml={`<svg viewBox="0 0 24 24" fill="none" stroke="${color ?? c.foreground}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`} width={size} height={size} />;
+}
+export const LINE = {
+  close: "M6 6l12 12M18 6L6 18", undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3", redo: "M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3",
+  prev: "M6 5v14M18 6l-9 6 9 6z", next: "M18 5v14M6 6l9 6-9 6z", full: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+};
+const clockOf = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
+// the website's ICON_BTN: 30 px, no box, the sign a little faded
+const IconBtn = ({ d, label, onPress, disabled }: { d: string; label: string; onPress: () => void; disabled?: boolean }) => (
+  <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} hitSlop={4}
+    className="h-[30px] w-[30px] items-center justify-center rounded-[10px] active:bg-foreground/[0.08]" style={{ opacity: disabled ? 0.3 : 0.75 }}><Line d={d} size={15} /></Pressable>
+);
+
+/** The play row (the website's phone editor): the time, ⏮ ▶ ⏭, undo, redo, full screen */
+export function Transport({ now, total, playing, canUndo, canRedo, onPrev, onToggle, onNext, onUndo, onRedo, onFull }: { onCover?: () => void; now: number; total: number; playing: boolean; sound?: boolean; canUndo: boolean; canRedo: boolean; onPrev: () => void; onToggle: () => void; onNext: () => void; onSound?: () => void; onUndo: () => void; onRedo: () => void; onFull?: () => void }) {
   const words = useStudioText();
   return (
     <View className="h-11 flex-row items-center gap-1 px-3">
-      <Text className="text-[12px] font-semibold text-foreground">{mmss(now)}</Text><Text className="text-[12px] text-muted"> / {mmss(total)}</Text>
-      {/* as VN and the website: the Reel's cover, the picture where the playhead is, saved to the phone */}
-      {onCover ? <Pressable onPress={onCover} accessibilityRole="button" accessibilityLabel={words("Save the picture here as the cover")} className="ml-1.5 h-[30px] flex-row items-center gap-1 rounded-[9px] border border-border px-2 active:opacity-70">
-        <Glyph name="Border" size={13} /><Text className="text-[11.5px] font-bold text-foreground">{words("Cover")}</Text>
-      </Pressable> : null}
+      <Text className="text-[13px] font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>{clockOf(now)} <Text className="text-[13px] font-bold text-muted">/ {clockOf(total)}</Text></Text>
       <View className="flex-1" />
-      <Sq icon="prev" label={words("Previous shot")} size={32} onPress={onPrev} />
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={words(playing ? "Pause" : "Play preview")} className="h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-accent active:opacity-80">
-        <Icon name={playing ? "pause" : "play"} size={15} color="onAccent" />
+      <IconBtn d={LINE.prev} label={words("Previous shot")} onPress={onPrev} />
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={words(playing ? "Pause" : "Play")} className="h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-accent active:opacity-80">
+        <Icon name={playing ? "pause" : "play"} size={13} color="onAccent" />
       </Pressable>
-      <Sq icon="next" label={words("Next shot")} size={32} onPress={onNext} />
+      <IconBtn d={LINE.next} label={words("Next shot")} onPress={onNext} />
       <View className="flex-1" />
-      <Sq icon="undo" label={words("Undo")} size={32} disabled={!canUndo} onPress={onUndo} />
-      <Sq icon="redo" label={words("Redo")} size={32} disabled={!canRedo} onPress={onRedo} />
-      <Pressable onPress={onSound} accessibilityRole="switch" accessibilityLabel={words(sound ? "Sound on" : "Sound off")} accessibilityState={{ checked: sound }} hitSlop={4}
-        className={`h-8 w-8 items-center justify-center rounded-[11px] ${sound ? "bg-surface-2" : "bg-surface-2 opacity-60"}`}>
-        <Glyph name="Music" size={15} color={sound ? "accent" : "muted"} />
-      </Pressable>
+      <IconBtn d={LINE.undo} label={words("Undo")} disabled={!canUndo} onPress={onUndo} />
+      <IconBtn d={LINE.redo} label={words("Redo")} disabled={!canRedo} onPress={onRedo} />
+      {onFull && <IconBtn d={LINE.full} label={words("Full screen")} onPress={onFull} />}
     </View>
   );
 }
 
-const HEAD = 104; // the tracks' heads
-const Head = ({ glyph, name, h, onAdd }: { glyph: string; name: string; h: number; onAdd?: () => void }) => {
-  const words = useStudioText();
-  return (
-    <View className="flex-row items-center gap-1.5 pr-1.5" style={{ height: h }}>
-      <Glyph name={glyph} size={15} color="muted" /><Text numberOfLines={1} className="flex-1 text-[11px] font-semibold text-foreground">{words(name)}</Text>
-      {onAdd && <Pressable onPress={onAdd} accessibilityLabel={words("Add")} hitSlop={6} className="h-6 w-6 items-center justify-center rounded-full bg-surface-2"><Icon name="plus" size={13} /></Pressable>}
-    </View>
-  );
-};
-const LANES: [string, string, number][] = [["Media", "Video", 52], ["Text", "Text", 36], ["Voice", "Voice", 36], ["Music", "Music", 36]];
+// the website's phone timeline (views.ts, boards Phone-6): the heads 58 px, the ruler 18, Effects 28, then video 48,
+// photo 28, text 28, voice 28, music 40, 6 apart (248 in all); the playhead at the left, then in the middle as it goes
+const TL_LAB = 58, TL_RUL = 18, TL_FX = 28, TL_GAP = 6;
+const TL_H = { video: 48, photo: 28, text: 28, voice: 28, music: 40 };
+const TL_TOP = { video: TL_RUL + TL_FX + TL_GAP } as Record<keyof typeof TL_H, number>;
+TL_TOP.photo = TL_TOP.video + TL_H.video + TL_GAP; TL_TOP.text = TL_TOP.photo + TL_H.photo + TL_GAP;
+TL_TOP.voice = TL_TOP.text + TL_H.text + TL_GAP; TL_TOP.music = TL_TOP.voice + TL_H.voice + TL_GAP;
+const TL_ALL = TL_TOP.music + TL_H.music;
+const rulerTime = (t: number, step: number) => step < 1 ? `${t.toFixed(2).replace(/0$/, "")}s` : `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 // a clip's picture, drawn once (the timeline redraws on every frame of a zoom)
 const ClipPicture = memo(function ClipPicture({ uri, kind }: { uri: string; kind: ProjectClip["kind"] }) { const t = useThumb(uri, kind); return t ? <Image source={{ uri: t }} className="h-full w-full" resizeMode="cover" /> : null; });
-const ZoomButton = ({ label, text, onPress }: { label: string; text: string; onPress: () => void }) => (
-  <Pressable onPress={onPress} accessibilityLabel={label} className="h-8 min-w-8 items-center justify-center rounded-lg border border-border px-1.5"><Text className="text-[13px] font-bold text-foreground">{text}</Text></Pressable>
+
+/** a track's head (narrow, as the website's phone): its sign in a small box, a gold + (Music: its speaker) */
+const TrackHead = ({ glyph, top, h, onAdd, music, label }: { glyph: string; top: number; h: number; onAdd?: () => void; music?: boolean; label: string }) => (
+  <View pointerEvents="box-none" style={{ position: "absolute", left: 0, top, height: h, width: TL_LAB }} className="justify-center">
+    <View className="absolute left-[5px] h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-foreground/[0.04]"><Glyph name={glyph} size={14} color="accent" /></View>
+    {music ? <View className="absolute" style={{ left: 38 }}><Glyph name="Volume" size={13} color="muted" /></View>
+      : onAdd ? <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel={label} hitSlop={10} className="absolute h-[14px] w-[14px] items-center justify-center rounded-full bg-accent" style={{ left: 38 }}><Icon name="plus" size={10} color="onAccent" /></Pressable> : null}
+  </View>
 );
 
+/** The timeline (the website's phone timeline): the heads, the ruler, the tracks sliding under the playhead; a swipe
+ * scrubs (`onSeek`), two fingers zoom, a tap on a shot selects it, the chosen shot's gold ends trim it, a long press
+ * moves it. */
+export function Timeline({ clips, selected, overlays, studioLayers = [], song, now, playing, onSelect, onSeek, onTrim, onMove, onAddClip, onText, onVoice, onMusic, onSong, onLayer }: { onSong?: () => void; clips: ProjectClip[]; selected: number; overlays: { id: string; text: string; start: number; end: number }[]; studioLayers?: { index: number; t0: number; t1: number }[]; song?: string; now: number; playing: boolean; onSelect: (i: number) => void; onSeek: (t: number) => void; onTrim: (i: number, edge: "start" | "end", deltaSeconds: number) => void; onMove: (i: number, deltaSeconds: number) => void; onAddClip: () => void; onText: () => void; onVoice: () => void; onMusic: () => void; onLayer?: (index: number) => void }) {
+  const words = useStudioText(), light = useTheme().theme === "light", total = clips.reduce((t, c) => t + clipDuration(c), 0);
+  const gold = light ? "#8f600c" : "#ebc66e";
+  const [view, setView] = useState(0), [zoomPx, setZoomPx] = useState(0), nowRef = useRef(now), from = useRef(0), pinchFrom = useRef(0);
+  nowRef.current = now; void playing;
+  // the view opens on 6 s (the website's 100%)
+  const px = zoomPx || (view > 0 ? view / 6 : 40), span = view > 0 ? view / px : 6;
+  const t0 = Math.max(0, now - span / 2), X = (t: number) => (t - t0) * px;
+  const pan = Gesture.Pan().runOnJS(true).minDistance(6).onStart(() => { from.current = nowRef.current; })
+    .onUpdate((e) => { if (e.numberOfPointers > 1) return; onSeek(Math.max(0, Math.min(Math.max(0, total - 0.01), from.current - e.translationX / px))); });
+  const pinch = Gesture.Pinch().runOnJS(true).onStart(() => { pinchFrom.current = px; })
+    .onUpdate((e) => setZoomPx(Math.max(view > 0 && total > 0 ? Math.min(view / 6, (view * 0.6) / total) : 4, Math.min(160, pinchFrom.current * e.scale))));
+  const step = [0.25, 0.5, 1, 2, 5, 10, 30, 60].find((s) => s * px >= 56) ?? 60;
+  const ticks: number[] = [];
+  for (let t = Math.max(0, Math.floor(t0 / step) * step); t <= Math.min(total, t0 + span + step) + 1e-6 && ticks.length < 80; t += step) ticks.push(t);
+  let at = 0;
+  const shots = clips.map((c, i) => { const a = at; at += clipDuration(c); return { c, i, a, b: at }; });
+  const lane = (top: number, h: number) => <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: top + 1, height: h - 2 }} className="rounded-[6px] bg-foreground/[0.04]" />;
+  const hint = (top: number, h: number, text: string, onPress: () => void) => (
+    <Pressable onPress={onPress} accessibilityRole="button" style={{ position: "absolute", left: 0, right: 0, top, height: h }} className="justify-center pl-2.5">
+      <Text numberOfLines={1} className="text-[11px] font-semibold text-muted" style={{ opacity: 0.85 }}>{text}</Text>
+    </Pressable>
+  );
+  const bar = (key: string, a: number, b: number, top: number, h: number, text: string, bg: string, line: string | null, ink: string, onPress: () => void) => (
+    <Pressable key={key} onPress={onPress} style={{ position: "absolute", left: X(a), width: Math.max(4, (b - a) * px), top: top + 1, height: h - 2, backgroundColor: bg, borderRadius: 5, borderWidth: line ? 1 : 0, borderColor: line ?? "transparent" }} className="justify-center overflow-hidden px-1.5">
+      <Text numberOfLines={1} className="text-[10px] font-bold" style={{ color: ink }}>{text}</Text>
+    </Pressable>
+  );
+  const songW = Math.max(0, X(total) - X(0));
+  return (
+    <View style={{ height: TL_ALL }} onLayout={(e) => setView(Math.max(0, e.nativeEvent.layout.width - TL_LAB))}>
+      <TrackHead glyph="Effect" top={TL_RUL} h={TL_FX} label={words("Effects")} />
+      <TrackHead glyph="Shots" top={TL_TOP.video} h={TL_H.video} onAdd={onAddClip} label={words("Add clips")} />
+      <TrackHead glyph="Media" top={TL_TOP.photo} h={TL_H.photo} onAdd={() => onLayer?.(studioLayers[0]?.index ?? 0)} label={words("Add a photo or sticker")} />
+      <TrackHead glyph="Text" top={TL_TOP.text} h={TL_H.text} onAdd={onText} label={words("Add text")} />
+      <TrackHead glyph="Voice" top={TL_TOP.voice} h={TL_H.voice} onAdd={onVoice} label={words("Add a voice or sound")} />
+      <TrackHead glyph="Music" top={TL_TOP.music} h={TL_H.music} music label={words("Music")} />
+      <GestureDetector gesture={Gesture.Simultaneous(pan, pinch)}>
+        <View style={{ position: "absolute", left: TL_LAB, right: 0, top: 0, bottom: 0 }} className="overflow-hidden">
+          {/* the ruler: 00:02 marks over a hairline */}
+          <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: TL_RUL - 1, height: 1 }} className="bg-border" />
+          {ticks.map((t) => X(t) < 0 ? null : (
+            <View key={t} pointerEvents="none" style={{ position: "absolute", left: X(t), top: 0, height: TL_RUL }}>
+              <View style={{ position: "absolute", left: 0, top: TL_RUL - 6, width: 1, height: 6 }} className="bg-muted" />
+              <Text style={{ position: "absolute", left: 3, top: 2, fontFamily: "monospace", fontSize: 9.5, lineHeight: 12, fontWeight: "600" }} className="text-muted">{rulerTime(t, step)}</Text>
+            </View>
+          ))}
+          {lane(TL_RUL, TL_FX)}
+          {/* Effects: each shot's effect in a gold box (a camera move in brown), as the website */}
+          {shots.filter((s) => s.b >= t0 && s.a <= t0 + span).map(({ c, i, a, b }) => {
+            const name = c.effect && c.effect !== "none" ? `✦ ${(FX_NAME as Record<string, string>)[c.effect] ?? c.effect}` : c.keyframes?.length ? `◆ ${words("Camera move")}` : "";
+            if (!name) return null;
+            const w = (b - a) * px - 4, bg = c.effect && c.effect !== "none" ? "#ebc66e" : "#7d6a52";
+            if (w < 44) return w > 4 ? <View key={`fx${i}`} pointerEvents="none" style={{ position: "absolute", left: X(a) + 2, top: TL_RUL + TL_FX / 2 - 2, width: w, height: 4, borderRadius: 2, backgroundColor: bg }} /> : null;
+            return <View key={`fx${i}`} pointerEvents="none" style={{ position: "absolute", left: X(a) + 2, maxWidth: w, top: TL_RUL + 2, height: TL_FX - 4, borderRadius: 4, backgroundColor: bg, paddingHorizontal: 6 }} className="justify-center overflow-hidden">
+              <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: "600", color: "#ffffff" }}>{name}</Text></View>;
+          })}
+          {/* video: the shots, the chosen one in gold with its ends */}
+          {lane(TL_TOP.video, TL_H.video)}
+          {shots.filter((s) => s.b >= t0 && s.a <= t0 + span).map(({ c, i, a, b }) => (
+            <TimelineClip key={c.id} clip={c} index={i} selected={i === selected} last={i === clips.length - 1} left={X(a)} width={Math.max(4, (b - a) * px - 1)} px={px} gold={gold}
+              onSelect={() => onSelect(i)} onTrim={(edge, delta) => onTrim(i, edge, delta)} onMove={(delta) => onMove(i, delta)} />
+          ))}
+          {/* photo */}
+          {lane(TL_TOP.photo, TL_H.photo)}
+          {studioLayers.length ? studioLayers.map((l) => bar(`l${l.index}`, Math.max(0, l.t0), Math.max(l.t0 + 0.25, l.t1), TL_TOP.photo, TL_H.photo, `▣  ${words("Overlay")} ${l.index + 1}`, "#c97a2e", null, "#ffffff", () => onLayer?.(l.index)))
+            : hint(TL_TOP.photo, TL_H.photo, words("Tap + to add a photo or sticker"), () => onLayer?.(0))}
+          {/* text */}
+          {lane(TL_TOP.text, TL_H.text)}
+          {overlays.length ? overlays.map((o) => bar(o.id, o.start, o.end, TL_TOP.text, TL_H.text, `T  ${o.text}`, "rgba(139,108,255,0.42)", "rgba(139,108,255,0.75)", light ? "#3f2f9e" : "#e6deff", onText))
+            : hint(TL_TOP.text, TL_H.text, words("Tap + to add text"), onText)}
+          {/* voice */}
+          {lane(TL_TOP.voice, TL_H.voice)}
+          {hint(TL_TOP.voice, TL_H.voice, words("Tap + to add a voice or sound"), onVoice)}
+          {/* music: the song as a green band of bars, its name at the top */}
+          {lane(TL_TOP.music, TL_H.music)}
+          {song ? (
+            <Pressable onPress={onSong ?? onMusic} style={{ position: "absolute", left: X(0), width: songW, top: TL_TOP.music + 1, height: TL_H.music - 2, borderRadius: 5, borderWidth: 1, borderColor: "rgba(46,230,176,0.45)", backgroundColor: "rgba(46,230,176,0.16)" }} className="overflow-hidden">
+              <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 13, bottom: 3 }} className="flex-row items-center">
+                {Array.from({ length: Math.min(400, Math.ceil(Math.min(songW, view + 8) / 4)) }, (_, k) => { const i = k + Math.floor(Math.max(0, -X(0)) / 4);
+                  return <View key={k} style={{ position: "absolute", left: Math.max(0, -X(0)) + 2 + k * 4, width: 2, height: Math.max(1, (0.25 + Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.37)) * 0.7) * 22), backgroundColor: light ? "rgba(21,128,61,0.55)" : "rgba(46,230,176,0.55)" }} />; })}
+              </View>
+              <Text numberOfLines={1} style={{ position: "absolute", left: Math.max(0, -X(0)) + 6, top: 3, right: 4, fontSize: 10, fontWeight: "600", color: light ? "#14532d" : "#9ff3d8" }}>♪ {song} · {words("beats")}</Text>
+            </Pressable>
+          ) : hint(TL_TOP.music, TL_H.music, words("Tap + to add music"), onMusic)}
+          {/* the playhead: a thin line through every track, a dot on the ruler */}
+          {X(now) >= 0 && <View pointerEvents="none" style={{ position: "absolute", left: X(now) - 0.75, top: TL_RUL - 6, bottom: 0, width: 1.5 }} className="bg-foreground">
+            <View style={{ position: "absolute", left: -3.25, top: -4, width: 8, height: 8, borderRadius: 4 }} className="bg-foreground" />
+          </View>}
+        </View>
+      </GestureDetector>
+    </View>
+  );
+}
 
-/** A clip block with independent left/right trim gestures. */
-function TimelineClip({ clip, index, selected, width, px, onSelect, onTrim, onMove }: {
-  clip: ProjectClip; index: number; selected: boolean; width: number; px: number;
+/** a shot on the timeline: its picture, its length at the bottom; chosen: a gold frame and a gold end on each side (drag
+ * one to trim), a long press moves it */
+function TimelineClip({ clip, index, selected, last, left, width, px, gold, onSelect, onTrim, onMove }: {
+  clip: ProjectClip; index: number; selected: boolean; last: boolean; left: number; width: number; px: number; gold: string;
   onSelect: () => void; onTrim: (edge: "start" | "end", deltaSeconds: number) => void; onMove: (deltaSeconds: number) => void;
 }) {
   const words = useStudioText();
   const moveGesture = Gesture.Pan().activateAfterLongPress(250).runOnJS(true).onEnd((event) => {
     if (Math.abs(event.translationX) >= 8) onMove(event.translationX / Math.max(1, px));
   });
-  const trimGesture = (edge: "start" | "end") => Gesture.Pan()
-    .runOnJS(true)
-    .onEnd((event) => {
-      if (Math.abs(event.translationX) >= 3) onTrim(edge, event.translationX / Math.max(1, px));
-    });
+  const trimGesture = (edge: "start" | "end") => Gesture.Pan().minDistance(1).runOnJS(true).onEnd((event) => {
+    if (Math.abs(event.translationX) >= 3) onTrim(edge, event.translationX / Math.max(1, px));
+  });
+  const h = TL_H.video, end = (side: "start" | "end") => (
+    <GestureDetector gesture={trimGesture(side)}>
+      <View accessibilityLabel={words(side === "start" ? "Trim start" : "Trim end")} hitSlop={{ left: 8, right: 8 }}
+        style={{ position: "absolute", top: TL_TOP.video - 1, height: h + 2, width: 10, borderRadius: 4, backgroundColor: gold, left: side === "start" ? left - 8 : left + width - 2 }} className="items-center justify-center">
+        <View style={{ width: 2, height: h * 0.3, backgroundColor: "#555555" }} />
+      </View>
+    </GestureDetector>
+  );
   return (
-    <View className={`mr-[2px] h-[52px] overflow-hidden rounded-lg ${selected ? "border-2 border-accent" : ""}`} style={{ width: Math.max(24, width), backgroundColor: CLIP_COL[index % CLIP_COL.length] }}>
+    <>
       <GestureDetector gesture={moveGesture}>
-        <Pressable onPress={onSelect} accessibilityLabel={`${words("Shot")} ${index + 1}`} className="absolute inset-0 justify-end">
-          <View className="absolute inset-0 opacity-70"><ClipPicture uri={clip.uri} kind={clip.kind} /></View>
-          <Text numberOfLines={1} className="px-1.5 pb-1 text-[9px] font-semibold text-white">{clipDuration(clip).toFixed(1)}s{clip.speed !== 1 ? ` · ${clip.speed}×` : ""}</Text>
+        <Pressable onPress={onSelect} accessibilityLabel={`${words("Shot")} ${index + 1}`}
+          style={{ position: "absolute", left, width, top: TL_TOP.video, height: h, borderRadius: 5, backgroundColor: CLIP_COL[index % CLIP_COL.length] }} className="overflow-hidden">
+          <ClipPicture uri={clip.uri} kind={clip.kind} />
+          {width > 24 && <Text numberOfLines={1} style={{ position: "absolute", left: 4, bottom: 2, fontSize: 9, fontWeight: "800", color: "#ffffff", textShadowColor: "rgba(0,0,0,0.8)", textShadowRadius: 4 }}>{clipDuration(clip).toFixed(1)}s{clip.speed !== 1 ? ` · ${clip.speed}×` : ""}</Text>}
         </Pressable>
       </GestureDetector>
-      <GestureDetector gesture={trimGesture("start")}>
-        <View accessibilityLabel={words("Trim start")} className="absolute bottom-0 left-0 top-0 w-3 border-r-2 border-white/90 bg-black/35" />
-      </GestureDetector>
-      <GestureDetector gesture={trimGesture("end")}>
-        <View accessibilityLabel={words("Trim end")} className="absolute bottom-0 right-0 top-0 w-3 border-l-2 border-white/90 bg-black/35" />
-      </GestureDetector>
-    </View>
-  );
-}
-
-/** The timeline (the website's phone timeline, as VN): its head (the time, clips and layers, zoom − / + and Fit), the
- * tracks' heads, and the tracks sliding under the playhead in the middle: playing moves them, a swipe scrubs (`onSeek`),
- * two fingers or − / + zoom. A tap on a clip selects it. */
-export function Timeline({ clips, selected, overlays, studioLayers = [], song, now, playing, onSelect, onSeek, onTrim, onMove, onAddClip, onText, onVoice, onMusic, onSong, onLayer }: { onSong?: () => void; clips: ProjectClip[]; selected: number; overlays: { id: string; text: string; start: number; end: number }[]; studioLayers?: { index: number; t0: number; t1: number }[]; song?: string; now: number; playing: boolean; onSelect: (i: number) => void; onSeek: (t: number) => void; onTrim: (i: number, edge: "start" | "end", deltaSeconds: number) => void; onMove: (i: number, deltaSeconds: number) => void; onAddClip: () => void; onText: () => void; onVoice: () => void; onMusic: () => void; onLayer?: (index: number) => void }) {
-  const words = useStudioText(), total = clips.reduce((t, c) => t + clipDuration(c), 0), laneDefs = [...LANES, ...(studioLayers.length ? [["Layers", "Layers", 36] as [string, string, number]] : [])];
-  const [px, setPx] = useState(34), [view, setView] = useState(240), [snapEnabled, setSnapEnabled] = useState(true), scroller = useRef<ComponentRef<typeof ScrollView>>(null), dragging = useRef(false), pinchFrom = useRef(34);
-  const clamp = (to: number) => Math.max(8, Math.min(160, to)), frame = useRef(0), want = useRef(34);
-  // zooming follows the fingers once a frame, and − / + / Fit glide there over a few frames
-  const zoom = (to: number, glide = false) => {
-    want.current = clamp(to); cancelAnimationFrame(frame.current);
-    const step = () => setPx((x) => { const next = glide ? x + (want.current - x) * 0.35 : want.current; if (Math.abs(next - want.current) > 0.3) frame.current = requestAnimationFrame(step); return Math.abs(next - want.current) > 0.3 ? next : want.current; });
-    frame.current = requestAnimationFrame(step);
-  };
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  // the Reel follows the playhead while it plays, and when the time changes from elsewhere
-  useEffect(() => { if (!dragging.current) scroller.current?.scrollTo({ x: now * px, animated: false }); }, [now, px]);
-  const snapTime = (time: number) => {
-    if (!snapEnabled) return time;
-    let cursor = 0, nearest = time, distance = Math.max(0.06, 10 / px);
-    for (const item of clips) {
-      const end = cursor + clipDuration(item);
-      for (const edge of [cursor, end]) { const delta = Math.abs(edge - time); if (delta < distance) { distance = delta; nearest = edge; } }
-      cursor = end;
-    }
-    return nearest;
-  };
-  const pinch = Gesture.Pinch().runOnJS(true).onStart(() => { pinchFrom.current = px; }).onUpdate((e) => zoom(pinchFrom.current * e.scale));
-  return (
-    <View className="mx-4 mt-3 overflow-hidden rounded-[18px] border border-border bg-surface">
-      <View className="flex-row items-center gap-1.5 border-b border-border px-3 py-2.5">
-        <View className="h-8 w-8 items-center justify-center rounded-[10px] bg-accent/10"><Glyph name="Shots" size={16} color="accent" /></View>
-        <View className="min-w-0 flex-1"><Text className="text-[14px] font-semibold text-foreground">{words("Timeline")}</Text><Text numberOfLines={1} className="text-[11px] text-muted">{mmss(now)} / {mmss(total)} · {clips.length} {words(clips.length === 1 ? "clip" : "clips")}</Text></View>
-        <ZoomButton label={words("Zoom out")} text="−" onPress={() => zoom(px / 1.5, true)} />
-        <Text className="w-10 text-center text-[11px] font-semibold text-muted">{Math.round((px / 34) * 100)}%</Text>
-        <ZoomButton label={words("Zoom in")} text="+" onPress={() => zoom(px * 1.5, true)} />
-        <ZoomButton label={words("Toggle snapping")} text={snapEnabled ? "Snap ✓" : "Snap"} onPress={() => setSnapEnabled((value) => !value)} />
-        <ZoomButton label={words("Fit")} text={words("Fit")} onPress={() => { if (total) zoom((view - 24) / total, true); }} />
-      </View>
-      <View className="flex-row py-2.5 pl-3">
-        <View style={{ width: HEAD }} className="gap-1.5 border-r border-border">{laneDefs.map(([g, n, h], i) => <Head key={n} glyph={g} name={n} h={h} onAdd={[onAddClip, onText, onVoice, onMusic, () => onLayer?.(studioLayers[0]?.index ?? 0)][i]} />)}</View>
-        <GestureDetector gesture={pinch}>
-          <View className="flex-1" onLayout={(e) => setView(e.nativeEvent.layout.width)}>
-            <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} scrollEventThrottle={16} contentContainerStyle={{ paddingHorizontal: view / 2 }}
-              onScrollBeginDrag={() => { dragging.current = true; }} onMomentumScrollEnd={() => { dragging.current = false; }}
-              onScrollEndDrag={(e) => { if (!e.nativeEvent.velocity?.x) dragging.current = false; }}
-              onScroll={(e) => { if (dragging.current && !playing) onSeek(snapTime(Math.max(0, Math.min(total, e.nativeEvent.contentOffset.x / px)))); }}>
-              <View className="gap-1.5">
-                <View className="h-[52px] flex-row">{clips.map((c, i) => (
-                  <TimelineClip key={c.id} clip={c} index={i} selected={i === selected}
-                    width={Math.max(24, clipDuration(c) * px - 2)} px={px} onSelect={() => onSelect(i)}
-                    onTrim={(edge, delta) => onTrim(i, edge, delta)} onMove={(delta) => onMove(i, delta)} />
-                ))}</View>
-                <View className="h-9" style={{ width: total * px }}>{overlays.length ? overlays.map((o) => (
-                  <Pressable key={o.id} onPress={onText} className="absolute h-8 justify-center overflow-hidden rounded-md border border-[#665276] bg-[#5a4766]/50 px-1.5" style={{ left: o.start * px, width: Math.max(24, (o.end - o.start) * px) }}><Text numberOfLines={1} className="text-[10px] text-foreground">{o.text}</Text></Pressable>
-                )) : <Pressable onPress={onText} accessibilityRole="button" className="h-8 justify-center rounded-md bg-surface-2 px-2.5" style={{ width: Math.max(view / 2, total * px) }}><Text numberOfLines={1} className="text-[11px] font-semibold text-muted">{words("Tap to add text")}</Text></Pressable>}</View>
-                <View className="h-9"><Pressable onPress={onVoice} accessibilityRole="button" className="h-8 justify-center rounded-md bg-surface-2 px-2.5" style={{ width: Math.max(view / 2, total * px) }}><Text numberOfLines={1} className="text-[11px] font-semibold text-muted">{words("Tap to add your voice")}</Text></Pressable></View>
-                {studioLayers.length > 0 && <View className="h-9" style={{ width: total * px }}>{studioLayers.map((layer) => (
-                  <Pressable key={layer.index} onPress={() => onLayer?.(layer.index)} className="absolute h-8 justify-center overflow-hidden rounded-md border border-[#8a6b36] bg-[#8a6b36]/40 px-1.5" style={{ left: Math.max(0, layer.t0) * px, width: Math.max(24, (Math.max(layer.t0 + 0.25, layer.t1) - layer.t0) * px) }}>
-                    <Text numberOfLines={1} className="text-[10px] text-foreground">{words("Overlay")} {layer.index + 1}</Text>
-                  </Pressable>
-                ))}</View>}
-                <View className="h-9"><Pressable onPress={song && onSong ? onSong : onMusic} className={`h-8 flex-row items-center gap-1 overflow-hidden rounded-md px-2 ${song ? "border border-[#476452] bg-[#476452]/40" : "bg-surface-2"}`} style={{ width: Math.max(song ? 110 : view / 2, total * px) }}>
-                  {song ? <><Glyph name="Music" size={12} color="#9fc2a6" /><Text numberOfLines={1} className="text-[10px] text-foreground">{song}</Text></> : <Text numberOfLines={1} className="text-[11px] font-semibold text-muted">{words("Tap to add music")}</Text>}
-                </Pressable></View>
-              </View>
-            </ScrollView>
-            <View pointerEvents="none" className="absolute bottom-0 top-0 w-0.5 bg-accent" style={{ left: view / 2 - 1 }}><View className="-ml-[4px] h-2.5 w-2.5 rounded-full bg-accent" /></View>
-          </View>
-        </GestureDetector>
-      </View>
-    </View>
+      {selected && <View pointerEvents="none" style={{ position: "absolute", left, width, top: TL_TOP.video - 1, height: h + 2, borderRadius: 5, borderWidth: 3, borderColor: gold }} />}
+      {selected && end("start")}
+      {selected && !last && end("end")}
+    </>
   );
 }
 
@@ -312,13 +356,13 @@ export function Timeline({ clips, selected, overlays, studioLayers = [], song, n
 export function ToolRow({ items, on, onPress, onBack }: { items: { key: string; name: string; glyph?: string; icon?: IconName; accent?: boolean; tag?: string; danger?: boolean; gap?: boolean }[]; on?: string; onPress: (key: string) => void; onBack?: () => void }) {
   const words = useStudioText();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-center gap-0.5 px-1 py-1">
-      {onBack && <View className="mr-0.5"><Sq icon="back" label={words("Back to the tools")} size={40} onPress={onBack} /></View>}
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-center gap-0.5 px-1">
+      {onBack && <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={words("Back to the tools")} className="h-10 w-10 items-center justify-center rounded-[12px] bg-foreground/[0.08]"><Line d="M15 18l-6-6 6-6" size={18} /></Pressable>}
       {items.map((t) => {
         const lit = on === t.key;
         return (
-          <View key={t.key} className="flex-row items-center">{t.gap ? <View className="mx-1 h-9 w-px bg-border" /> : null}
-          <Pressable onPress={() => onPress(t.key)} accessibilityRole="button" accessibilityState={{ selected: lit }} className="min-h-[60px] w-[64px] items-center justify-center gap-1 rounded-[12px] px-1 active:bg-surface-2">
+          <View key={t.key} className="flex-row items-center">{t.gap ? <View className="mx-1 h-9 w-px bg-foreground/15" /> : null}
+          <Pressable onPress={() => onPress(t.key)} accessibilityRole="button" accessibilityState={{ selected: lit }} className="w-[62px] items-center justify-center gap-1 rounded-[12px] py-1 active:bg-foreground/[0.08]">
             {t.icon ? <Icon name={t.icon} size={24} color={lit || t.accent ? "accent" : "foreground"} /> : <Glyph name={t.glyph ?? t.name} size={24} color={lit || t.accent ? "accent" : "foreground"} />}
             <Text numberOfLines={1} className={`text-[11px] font-semibold ${lit || t.accent ? "text-accent" : "text-muted"}`}>{words(t.name)}</Text>
             {t.tag ? <View className="absolute right-0.5 top-0.5 rounded-[4px] bg-accent px-[3px]"><Text className="text-[7px] font-extrabold text-on-accent">{t.tag}</Text></View> : null}
