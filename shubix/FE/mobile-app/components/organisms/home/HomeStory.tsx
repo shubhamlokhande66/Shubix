@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from "react-native";
 import { Text } from "@mobile/ui-mobile";
 import { LinearGradient as Fill } from "expo-linear-gradient";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
+import MaskedViewClass from "@react-native-masked-view/masked-view";
+import type { ComponentType, ReactElement } from "react";
 import { useText } from "@mobile/hooks";
 import { Icon, useColors } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
@@ -10,7 +13,8 @@ import { open as openPage } from "../../../lib/navigate";
 import { SITE_URL } from "../../../lib/engine";
 import { useList } from "../../../lib/data";
 import { Logo } from "../../atoms/Logo";
-import { GradText } from "../HomeHero";
+import { FlowGrad } from "../HomeHero";
+import { Floaty, Rise, Sheen, TurningRing } from "./Motion";
 
 /** Home, the website's (FE/web-app/components/organisms/home/HomeStory.tsx and app/sx.css) on the phone, section by
  * section, the same words (Admin → CMS → Home) and order: hero, Reels going by, the ways to make a Reel, the problem,
@@ -22,13 +26,15 @@ import { GradText } from "../HomeHero";
 const APP_PAGES = /^\/(create\/|templates|reels|rewards|brands|voices|trends|explore|contact|privacy|terms|credits|account)/;
 const open = (href: string, locked = false) => (href.startsWith("/") && !APP_PAGES.test(href) ? openPage(`${SITE_URL}${href}`) : openPage(href, locked));
 const n = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+const MaskedView = MaskedViewClass as unknown as ComponentType<{ style?: object; maskElement: ReactElement; children: ReactElement }>;
 const VIOLET = "#8b6cff", PINK = "#ff4f9a", TEAL = "#2ee6b0", GOLD = "#ebc66e";
 
 /** sx.css .s1–.s6: a light in a coloured sky */
-const SCENES: Record<number, { light: string; at: [number, number]; sky: [string, string] }> = {
-  1: { light: "#ffb86b", at: [0.5, 0.3], sky: ["#3b1f5e", "#120a22"] }, 2: { light: "#2fd6f0", at: [0.4, 0.4], sky: ["#0e3a4f", "#06121a"] },
-  3: { light: "#ff6fae", at: [0.6, 0.35], sky: ["#4a1030", "#14060f"] }, 4: { light: "#c7f26b", at: [0.5, 0.45], sky: ["#1c3a12", "#08120a"] },
-  5: { light: "#ffd27a", at: [0.45, 0.3], sky: ["#5a3a0e", "#160e05"] }, 6: { light: "#9c86ff", at: [0.55, 0.4], sky: ["#221a55", "#0a0818"] },
+// sx.css .s1-.s6: radial-gradient(rx ry at x y, light, transparent) over linear-gradient(180deg, sky0, sky1 [70%])
+const SCENES: Record<number, { light: string; at: [number, number]; r: [number, number]; sky: [string, string]; end: number }> = {
+  1: { light: "#ffb86b", at: [0.5, 0.3], r: [0.6, 0.4], sky: ["#3b1f5e", "#120a22"], end: 0.7 }, 2: { light: "#2fd6f0", at: [0.4, 0.4], r: [0.5, 0.35], sky: ["#0e3a4f", "#06121a"], end: 1 },
+  3: { light: "#ff6fae", at: [0.6, 0.35], r: [0.55, 0.4], sky: ["#4a1030", "#14060f"], end: 1 }, 4: { light: "#c7f26b", at: [0.5, 0.45], r: [0.6, 0.4], sky: ["#1c3a12", "#08120a"], end: 1 },
+  5: { light: "#ffd27a", at: [0.45, 0.3], r: [0.55, 0.4], sky: ["#5a3a0e", "#160e05"], end: 1 }, 6: { light: "#9c86ff", at: [0.55, 0.4], r: [0.5, 0.4], sky: ["#221a55", "#0a0818"], end: 1 },
 };
 
 /** sx.css .sx-reel: a Reel drawn as a picture, with a caption (words, then the gold word), a time and a tag */
@@ -36,9 +42,15 @@ export function SxReel({ scene, cap, gold, dur, tag, person = true, width, dim =
   const s = SCENES[scene], h = width * 16 / 9, fs = Math.max(11, Math.min(18, width / 8.5));
   return (
     <View style={{ width, height: h, borderRadius: 16, overflow: "hidden", opacity: dim ? 0.7 : 1 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Fill colors={[s.sky[0], s.sky[1], s.sky[1]]} locations={[0, 0.7, 1]} style={StyleSheet.absoluteFill} />
-      <View style={{ position: "absolute", width: width * 1.1, height: h * 0.8, left: width * s.at[0] - width * 0.55, top: h * s.at[1] - h * 0.4, borderRadius: width, backgroundColor: s.light, opacity: dim ? 0.15 : 0.45 }} />
-      <View style={{ position: "absolute", width: width * 0.6, height: h * 0.45, left: width * s.at[0] - width * 0.3, top: h * s.at[1] - h * 0.22, borderRadius: width, backgroundColor: s.light, opacity: dim ? 0.15 : 0.5 }} />
+      <Fill colors={[s.sky[0], s.sky[1], s.sky[1]]} locations={[0, s.end, 1]} style={StyleSheet.absoluteFill} />
+      <Svg style={StyleSheet.absoluteFill} width={width} height={h}>
+        <Defs>
+          <RadialGradient id={`sc${scene}`} gradientUnits="userSpaceOnUse" cx={width * s.at[0]} cy={h * s.at[1]} fx={width * s.at[0]} fy={h * s.at[1]} rx={width * s.r[0]} ry={h * s.r[1]}>
+            <Stop offset={0} stopColor={s.light} stopOpacity={dim ? 0.3 : 1} /><Stop offset={1} stopColor={s.light} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width={width} height={h} fill={`url(#sc${scene})`} />
+      </Svg>
       {person && (
         <View style={{ position: "absolute", left: width * 0.19, bottom: 0, width: width * 0.62, height: h * 0.58, borderTopLeftRadius: width * 0.3, borderTopRightRadius: width * 0.3, overflow: "visible" }}>
           <Fill colors={["rgba(0,0,0,0.15)", "rgba(0,0,0,0.65)"]} style={[StyleSheet.absoluteFill, { borderTopLeftRadius: width * 0.3, borderTopRightRadius: width * 0.3 }]} />
@@ -92,12 +104,13 @@ export function Press({ style, children, ...rest }: Omit<ComponentProps<typeof P
 }
 
 export function SxButton({ title, onPress, ghost = false, large = false }: { title: string; onPress: () => void; ghost?: boolean; large?: boolean }) {
-  const look = useColors();
+  const look = useColors(), [w, setW] = useState(0);
   return (
-    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={title} onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={[{ minHeight: large ? 56 : 44, paddingHorizontal: large ? 28 : 20, borderRadius: 14, alignItems: "center", justifyContent: "center", overflow: "hidden", alignSelf: "flex-start" },
         ghost ? { borderWidth: 1, borderColor: look.foreground + "29" } : { shadowColor: GOLD, shadowOpacity: 0.6, shadowRadius: 15, elevation: 6 }]}>
       {!ghost && <Fill colors={["#f5d88e", "#ebc66e", "#c99a3b"]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />}
+      {!ghost && <Sheen width={w} />}
       <Text style={{ fontSize: large ? 17 : 15, fontWeight: "700", color: ghost ? look.foreground : "#1a1405" }}>{title}</Text>
     </Press>
   );
@@ -120,26 +133,26 @@ export function StoryHero({ onHow }: { onHow: () => void }) {
   const text = useText(), width = useWindowDimensions().width, art = Math.min(560, width - 32);
   return (
     <View className="gap-5 pb-4 pt-6">
-      <SxBadge live>{text("home.heroTag")}</SxBadge>
-      <View accessibilityRole="header">
-        <Text className="font-display font-extrabold text-foreground" style={{ fontSize: 38, lineHeight: 37, letterSpacing: -0.8 }}>{text("home.hero1")}</Text>
-        <GradText text={`${text("home.hero2")} ${text("home.hero3")}`} className="font-display text-[38px] font-extrabold leading-[37px] tracking-[-0.8px]" />
-      </View>
-      <Muted>{text("home.heroText")}</Muted>
-      <View className="flex-row flex-wrap gap-3">
+      <Rise style={{ alignSelf: "flex-start" }}><SxBadge live>{text("home.heroTag")}</SxBadge></Rise>
+      <Rise step={1}><View accessibilityRole="header">
+        <Text className="font-display font-extrabold text-foreground" style={{ fontSize: 38, lineHeight: 37, letterSpacing: -0.76 }}>{text("home.hero1")}</Text>
+        <FlowGrad text={`${text("home.hero2")} ${text("home.hero3")}`} style={{ fontFamily: "Bricolage", fontWeight: "800", fontSize: 38, lineHeight: 37, letterSpacing: -0.76 }} />
+      </View></Rise>
+      <Rise step={2}><Muted>{text("home.heroText")}</Muted></Rise>
+      <Rise step={3}><View className="flex-row flex-wrap gap-3">
         <SxButton large title={text("home.heroButton")} onPress={() => open("/create/music")} />
         <SxButton large ghost title={text("home.howEyebrow")} onPress={onHow} />
-      </View>
-      <View className="flex-row flex-wrap gap-x-5 gap-y-2">{n(3).map((i) => <Text key={i} className="text-[13px] text-muted">✓ {text(`home.step${i}`)}</Text>)}</View>
+      </View></Rise>
+      <Rise step={4}><View className="flex-row flex-wrap gap-x-5 gap-y-2">{n(3).map((i) => <Text key={i} className="text-[13px] text-muted">✓ {text(`home.step${i}`)}</Text>)}</View></Rise>
       <View style={{ height: 440, width: art, alignSelf: "center" }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <View style={{ position: "absolute", left: art * 0.25, top: 0, borderRadius: 26, padding: 1.5, overflow: "hidden" }}>
-          <Fill colors={[VIOLET, PINK, GOLD, "#2fd6f0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <Floaty style={{ position: "absolute", left: art * 0.25, top: 0, borderRadius: 26, padding: 1.5, overflow: "hidden" }}>
+          <TurningRing width={Math.min(250, art * 0.48)} height={(Math.min(250, art * 0.48) - 23) * 16 / 9 + 23} />
           <View className="bg-bar" style={{ borderRadius: 24.5, padding: 10 }}>
             <SxReel scene={3} cap={text("home.cmp1a")} dur="0:24" width={Math.min(250, art * 0.48) - 23} tag={<SxBadge>{text("home.f1Tag")}</SxBadge>} />
           </View>
-        </View>
-        <View style={{ position: "absolute", left: 0, top: 440 * 0.22, transform: [{ rotate: "-6deg" }] }}><SxReel scene={2} cap="Goa" gold="vlog" dur="0:18" width={Math.min(170, art * 0.31)} /></View>
-        <View style={{ position: "absolute", right: 0, top: 440 * 0.13, transform: [{ rotate: "5deg" }] }}><SxReel scene={5} cap="3" gold="tips" dur="0:31" width={Math.min(180, art * 0.33)} /></View>
+        </Floaty>
+        <Floaty delay={2000} style={{ position: "absolute", left: 0, top: 440 * 0.22 }}><View style={{ transform: [{ rotate: "-6deg" }] }}><SxReel scene={2} cap="Goa" gold="vlog" dur="0:18" width={Math.min(170, art * 0.31)} /></View></Floaty>
+        <Floaty delay={4000} style={{ position: "absolute", right: 0, top: 440 * 0.13 }}><View style={{ transform: [{ rotate: "5deg" }] }}><SxReel scene={5} cap="3" gold="tips" dur="0:31" width={Math.min(180, art * 0.33)} /></View></Floaty>
         <View className="absolute bottom-6 flex-row items-center gap-3.5 rounded-[18px] border border-foreground/10 bg-foreground/5 px-4 py-3.5" style={{ left: art * 0.04 }}>
           <Beats count={10} />
           <View><Text className="text-[14px] font-bold text-foreground">{text("home.heroBpm")}</Text><Text className="text-[12px] text-muted">{text("home.heroCuts")}</Text></View>
@@ -156,9 +169,12 @@ export function ReelMarquee() {
   useEffect(() => { const a = Animated.loop(Animated.timing(x, { toValue: -one, duration: 38000, easing: Easing.linear, useNativeDriver: true })); a.start(); return () => a.stop(); }, [x, one]);
   return (
     <View className="-mx-4 overflow-hidden pb-10 pt-2" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={{ flexDirection: "row", gap: 14, transform: [{ translateX: x }] }}>
-        {[...MARQUEE, ...MARQUEE].map(([s, c, g, d, p], i) => <SxReel key={i} scene={s} cap={c} gold={g} dur={d} person={p} width={150} />)}
-      </Animated.View>
+      {/* mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent) */}
+      <MaskedView maskElement={<Fill colors={["transparent", "#000", "#000", "transparent"]} locations={[0, 0.08, 0.92, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />}>
+        <Animated.View style={{ flexDirection: "row", gap: 14, transform: [{ translateX: x }] }}>
+          {[...MARQUEE, ...MARQUEE].map(([s, c, g, d, p], i) => <SxReel key={i} scene={s} cap={c} gold={g} dur={d} person={p} width={150} />)}
+        </Animated.View>
+      </MaskedView>
     </View>
   );
 }

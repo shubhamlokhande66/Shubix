@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Animated, Easing, StyleSheet, View, type TextStyle } from "react-native";
 import { Text } from "@mobile/ui-mobile";
 import type { ComponentType, ReactElement } from "react";
 import MaskedViewClass from "@react-native-masked-view/masked-view";
@@ -19,6 +19,33 @@ export function GradText({ text, className }: { text: string; className: string 
       <MaskedView style={StyleSheet.absoluteFill} maskElement={<Text className={className} style={{ color: "#000" }}>{text}</Text>}>
         <Fill colors={GRAD} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.4 }} style={StyleSheet.absoluteFill} />
       </MaskedView>
+    </View>
+  );
+}
+
+/** The website's .sx-grad on an inline span (#ebc66e, #ff4f9a 55%, #8b6cff, 90deg): one gradient running through the
+ * lines one after another, as the browser lays a wrapped span's background end to end (the first line gold to pink,
+ * the last pink to violet), not the whole gradient again on each line. */
+export function FlowGrad({ text, style }: { text: string; style: TextStyle }) {
+  const [lines, setLines] = useState<{ text: string; width: number }[]>([]);
+  const total = lines.reduce((sum, l) => sum + l.width, 0) || 1;
+  let at = 0;
+  return (
+    <View>
+      {/* measures where the words break, at this width */}
+      <Text style={[style, { position: "absolute", left: 0, right: 0, opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no"
+        onTextLayout={(e) => { const next = e.nativeEvent.lines.map((l) => ({ text: l.text.replace(/\s+$/, ""), width: l.width })); setLines((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next)); }}>{text}</Text>
+      {!lines.length && <Text style={[style, { color: "transparent" }]}>{text}</Text>}
+      {lines.map((l, i) => {
+        const a = at / total, b = (at += l.width) / total, span = b - a || 1;
+        return (
+          <MaskedView key={i} style={{ alignSelf: "flex-start" }} maskElement={<Text style={[style, { color: "#000" }]}>{l.text}</Text>}>
+            <Fill colors={["#ebc66e", "#ff4f9a", "#8b6cff"]} locations={[0, 0.55, 1]} start={{ x: -a / span, y: 0 }} end={{ x: (1 - a) / span, y: 0 }}>
+              <Text style={[style, { opacity: 0 }]} accessibilityLabel={i ? undefined : text}>{l.text}</Text>
+            </Fill>
+          </MaskedView>
+        );
+      })}
     </View>
   );
 }

@@ -1,3 +1,4 @@
+import { Aurora } from "../components/organisms/home/Motion";
 import { useRef, type ComponentRef } from "react";
 import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { Text } from "@mobile/ui-mobile";
@@ -24,8 +25,7 @@ export default function HomeScreen() {
   const page = useRef<ComponentRef<typeof ScrollView>>(null), howAt = useRef(0);
   return (
     <Page scrollRef={page}>
-      <View pointerEvents="none" className="absolute -left-32 -top-40 h-[420px] w-[420px] rounded-full bg-[#5b3df5] opacity-25" />
-      <View pointerEvents="none" className="absolute -right-24 top-10 h-[340px] w-[340px] rounded-full bg-[#c2307a] opacity-20" />
+      <Aurora width={width} />
       <StoryHero onHow={() => page.current?.scrollTo({ y: howAt.current, animated: true })} />
       <ReelMarquee />
       <WaysSection features={features} lockOf={lockOf} />

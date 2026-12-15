@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { HelpFab } from "./home/Motion";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { Text, TextInput } from "@mobile/ui-mobile";
 import { router } from "expo-router";
@@ -37,8 +38,8 @@ export function HelpChat({ pathname, bottom }: { pathname: string; bottom: numbe
   const starters = [text("help.q1"), text("help.q2"), text("help.q3"), text("help.q4")].filter(Boolean);
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} accessibilityLabel={text("help.open")} className="absolute right-4 z-30 h-12 w-12 items-center justify-center overflow-hidden rounded-full shadow-lg shadow-black/30" style={{ bottom: bottom + insets.bottom }}>
-        <Gold /><Icon name="chat" size={20} color="onAccent" />
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={text("help.open")} className="absolute right-4 z-30 active:scale-95" style={{ bottom: bottom + insets.bottom }}>
+        <HelpFab />
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)} statusBarTranslucent>
         <ThemeLayer className="justify-end bg-black/40">

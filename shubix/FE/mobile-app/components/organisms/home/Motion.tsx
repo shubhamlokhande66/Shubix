@@ -1,0 +1,166 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import { Animated, Easing, StyleSheet, View, type ViewStyle } from "react-native";
+import Svg, { Circle, Defs, Path, Pattern, RadialGradient, Rect, Stop } from "react-native-svg";
+import { LinearGradient } from "expo-linear-gradient";
+import { useTheme } from "@mobile/ui-mobile";
+
+/* The website's moving parts of Home (FE/web-app/app/sx.css), the same timings: .sx-aurora, .sx-grain, .sx-rise / .sx-d1-4,
+ * .sx-floaty. Native-driver animations only (smooth while the JS thread is busy). */
+
+function useLoop(ms: number, opts: { delay?: number; alternate?: boolean; ease?: (t: number) => number } = {}) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const ease = opts.ease ?? Easing.inOut(Easing.ease);
+    const go = Animated.timing(v, { toValue: 1, duration: ms, easing: ease, useNativeDriver: true });
+    const a = Animated.loop(opts.alternate ? Animated.sequence([go, Animated.timing(v, { toValue: 0, duration: ms, easing: ease, useNativeDriver: true })]) : go);
+    // a negative CSS delay starts part-way through: set the value there first
+    if (opts.delay) v.setValue((opts.delay / ms) % 1);
+    a.start();
+    return () => a.stop();
+  }, [v, ms]); // eslint-disable-line react-hooks/exhaustive-deps
+  return v;
+}
+
+/** one blurred light of .sx-aurora: a disc of `size` with blur(80px), drawn as a radial gradient (no blur filter on Android) */
+function Light({ size, color, opacity, style, delay }: { size: number; color: string; opacity: number; style: ViewStyle; delay: number }) {
+  const t = useLoop(18000, { alternate: true, delay });
+  const pad = 120, box = size + pad * 2, r = size / 2, R = box / 2;
+  const tx = t.interpolate({ inputRange: [0, 1], outputRange: [0, 60] }), ty = t.interpolate({ inputRange: [0, 1], outputRange: [0, 40] });
+  const sc = t.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] });
+  const id = `l${color.slice(1)}`;
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: "absolute", width: box, height: box, opacity, transform: [{ translateX: tx }, { translateY: ty }, { scale: sc }] }, style]}>
+      <Svg width={box} height={box}>
+        <Defs>
+          <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+            <Stop offset={0} stopColor={color} stopOpacity={1} />
+            <Stop offset={Math.max(0, (r - 80) / R)} stopColor={color} stopOpacity={0.95} />
+            <Stop offset={r / R} stopColor={color} stopOpacity={0.5} />
+            <Stop offset={(r + 70) / R} stopColor={color} stopOpacity={0.12} />
+            <Stop offset={1} stopColor={color} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx={R} cy={R} r={R} fill={`url(#${id})`} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+/** .sx-aurora + .sx-grain: the three slow lights behind the top of Home, and the fine dots over them */
+export function Aurora({ width }: { width: number }) {
+  const light = useTheme().theme === "light";
+  const k = light ? 0.16 / 0.55 : 1;
+  return (
+    // the top of the page only: the lights are there, and a page-long drawing would be a bitmap too big for the phone
+    <View pointerEvents="none" style={{ position: "absolute", left: -16, right: -16, top: 0, height: 1200, overflow: "hidden" }}>
+      <Light size={520} color="#5b3df5" opacity={0.55 * k} delay={0} style={{ left: -120 - 120, top: -160 - 120 }} />
+      <Light size={420} color="#c2307a" opacity={0.55 * k} delay={6000} style={{ right: -100 - 120, top: 40 - 120 }} />
+      <Light size={380} color="#8a6a20" opacity={0.35 * k} delay={11000} style={{ left: width * 0.4 - 120, top: 300 - 120 }} />
+      <Svg style={StyleSheet.absoluteFill} opacity={light ? 0.03 : 0.06}>
+        <Defs>
+          <Pattern id="grain" width={3} height={3} patternUnits="userSpaceOnUse">
+            <Circle cx={1.5} cy={1.5} r={1} fill={light ? "rgba(23,20,31,0.6)" : "rgba(255,255,255,0.7)"} />
+          </Pattern>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#grain)" />
+      </Svg>
+    </View>
+  );
+}
+
+/** .sx-rise (.sx-d1-4 = step 1-4): rises 18px and fades in once, .8s cubic-bezier(.2,.8,.2,1), 80ms a step */
+export function Rise({ step = 0, children, style }: { step?: number; children: ReactNode; style?: ViewStyle }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(t, { toValue: 1, duration: 800, delay: step * 80, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start(); }, [t, step]);
+  return <Animated.View style={[style, { opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }]}>{children}</Animated.View>;
+}
+
+/** .sx-floaty: drifts to (-14px, 12px) and back every 6s; `delay` as the website's negative animation-delay */
+export function Floaty({ delay = 0, children, style }: { delay?: number; children: ReactNode; style?: ViewStyle | ViewStyle[] }) {
+  const t = useLoop(3000, { alternate: true, delay });
+  return (
+    <Animated.View style={[...(Array.isArray(style) ? style : style ? [style] : []), { transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [0, -14] }) }, { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, 12] }) }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** .sx-btn-gold::after: a band of light crossing the gold button, 3.2s, crossing in the first 60% */
+export function Sheen({ width }: { width: number }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(t, { toValue: 1, duration: 1920, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      Animated.delay(1280),
+      Animated.timing(t, { toValue: 0, duration: 0, useNativeDriver: true }),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [t]);
+  if (!width) return null;
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [-1.2 * width, 1.2 * width] }) }] }]}>
+      <LinearGradient colors={["transparent", "rgba(255,255,255,0.55)", "transparent"]} locations={[0.3, 0.5, 0.7]} start={{ x: 0, y: 0.41 }} end={{ x: 1, y: 0.59 }} style={StyleSheet.absoluteFill} />
+    </Animated.View>
+  );
+}
+
+/* a conic gradient (#8b6cff, #ff4f9a, #ebc66e, #2fd6f0, #8b6cff) as thin wedges: Android has no conic gradient */
+const CONIC = ["#8b6cff", "#ff4f9a", "#ebc66e", "#2fd6f0", "#8b6cff"];
+const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+function conicAt(f: number) {
+  const p = f * (CONIC.length - 1), i = Math.min(CONIC.length - 2, Math.floor(p)), k = p - i;
+  const a = hex(CONIC[i]), b = hex(CONIC[i + 1]);
+  return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * k)).join(",")})`;
+}
+export function Conic({ size, from = 0 }: { size: number; from?: number }) {
+  const r = size / 2, N = 72;
+  return (
+    <Svg width={size} height={size}>
+      {Array.from({ length: N }, (_, i) => {
+        // CSS conic: 0deg points up, clockwise
+        const a0 = ((from + (i / N) * 360 - 90) * Math.PI) / 180, a1 = ((from + ((i + 1.2) / N) * 360 - 90) * Math.PI) / 180;
+        return <Path key={i} d={`M${r},${r} L${r + r * Math.cos(a0)},${r + r * Math.sin(a0)} A${r},${r} 0 0 1 ${r + r * Math.cos(a1)},${r + r * Math.sin(a1)} Z`} fill={conicAt((i + 0.5) / N)} />;
+      })}
+    </Svg>
+  );
+}
+
+/** the website's Help button (globals.css .helpfab): a colour ring turning round a dark glass button every 5s, a soft
+ * violet pulse every 2.6s, and the green "online" dot */
+export function HelpFab({ size = 56 }: { size?: number }) {
+  const turn = useLoop(5000, { ease: Easing.linear }), pulse = useLoop(2600, { ease: Easing.out(Easing.ease) });
+  const spin = turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
+  return (
+    <View style={{ width: size, height: size }}>
+      {/* the pulse: a violet ring growing 14px and fading (box-shadow 0 0 0 0 -> 14px) */}
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: size, height: size, borderRadius: size / 2, backgroundColor: "rgba(139,108,255,0.45)",
+        opacity: pulse.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 0, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, (size + 28) / size, (size + 28) / size] }) }] }} />
+      <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", shadowColor: "#8b6cff", shadowOpacity: 0.75, shadowRadius: 18, shadowOffset: { width: 0, height: 16 }, elevation: 10 }}>
+        <Animated.View style={{ width: size, height: size, transform: [{ rotate: spin }] }}><Conic size={size} /></Animated.View>
+        <View style={{ position: "absolute", left: 2.5, top: 2.5, width: size - 5, height: size - 5, borderRadius: size, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+          <Svg style={StyleSheet.absoluteFill}>
+            <Defs><RadialGradient id="fab" cx="30%" cy="20%" r="80%"><Stop offset={0} stopColor="#2a2140" /><Stop offset={1} stopColor="#121019" /></RadialGradient></Defs>
+            <Rect width="100%" height="100%" fill="url(#fab)" />
+          </Svg>
+          <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
+            <Path d="M4 11.5C4 7.36 7.58 4 12 4s8 3.36 8 7.5S16.42 19 12 19c-.98 0-1.92-.16-2.8-.46L5 20l1.2-3.3C4.84 15.37 4 13.52 4 11.5Z" fill="#fff" fillOpacity={0.18} stroke="#fff" strokeWidth={1.8} strokeLinejoin="round" />
+            <Circle cx={8.6} cy={11.5} r={1.15} fill="#fff" /><Circle cx={12} cy={11.5} r={1.15} fill="#fff" /><Circle cx={15.4} cy={11.5} r={1.15} fill="#fff" />
+            <Path d="M19.2 2.2l.45 1.15 1.15.45-1.15.45-.45 1.15-.45-1.15-1.15-.45 1.15-.45z" fill="#fff" />
+          </Svg>
+        </View>
+      </View>
+      <View className="border-background" style={{ position: "absolute", right: 2, top: 2, width: 12, height: 12, borderRadius: 6, borderWidth: 2, backgroundColor: "#3ccf7a" }} />
+    </View>
+  );
+}
+
+/** .sx-ring's colours behind a box of width x height: the conic gradient, turning once every `ms` (sx-turn 6s) */
+export function TurningRing({ width, height, ms = 6000 }: { width: number; height: number; ms?: number }) {
+  const t = useLoop(ms, { ease: Easing.linear }), d = Math.ceil(Math.hypot(width, height));
+  return (
+    <Animated.View pointerEvents="none" style={{ position: "absolute", left: (width - d) / 2, top: (height - d) / 2, width: d, height: d, transform: [{ rotate: t.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }}>
+      <Conic size={d} />
+    </Animated.View>
+  );
+}

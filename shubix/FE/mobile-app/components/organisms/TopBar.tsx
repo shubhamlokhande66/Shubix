@@ -23,7 +23,9 @@ export function TopBar({ pathname, onMenu }: { pathname: string; onMenu: () => v
       <Hairline />
       <View className="flex-row">
         {back && <IconButton icon="back" look="plain" label={text("common.back")} onPress={() => (router.canGoBack() ? router.back() : router.replace(back as never))} />}
-        <IconButton icon="menu" look="plain" iconSize={22} label={text("common.openMenu")} onPress={onMenu} />
+        {/* Home: the website's round .sx-thm menu button (40px, surface-2, line2); other pages: the plain one */}
+        {home ? <IconButton icon="menu" size={40} iconSize={19} label={text("common.openMenu")} onPress={onMenu} className="border-foreground/15 bg-surface-2" />
+          : <IconButton icon="menu" look="plain" iconSize={22} label={text("common.openMenu")} onPress={onMenu} />}
       </View>
       <View className={`min-w-0 flex-1 ${meta.left || home ? "items-start" : "items-center"}`}>
         {home ? <Logo height={42} /> : <>
