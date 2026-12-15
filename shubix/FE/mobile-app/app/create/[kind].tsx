@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Keyboard, Modal, Platform, Pressable, ScrollView, View } from "react-native";
+import { BackHandler, Keyboard, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { Text } from "@mobile/ui-mobile";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -9,7 +9,7 @@ import { useNetworkState } from "expo-network";
 import { makeButton, makeLine, type MakeHow } from "@mobile/core/lib/beat-sync";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
-import { Button, Gold, Icon, askAction, chooseAction, confirmAction, tasks, tell, useColors, LoaderIcon } from "@mobile/ui-mobile";
+import { Button, Gold, Icon, askAction, chooseAction, confirmAction, tasks, tell, useColors, useTheme, LoaderIcon } from "@mobile/ui-mobile";
 import { MATCH_NOTE, MATCH_POPUPS, MATCH_START } from "@mobile/core/lib/match-style";
 import { TALK_MANY_MIN, TALK_ONE_MAX, TALK_START, type CapLine, type TalkDone } from "@mobile/core/lib/talk-style";
 import { CAP_LANG_NAMES, TalkHearing, TalkReel, TalkStart } from "../../components/organisms/TalkStyle";
@@ -45,7 +45,7 @@ function CreateFlowScreen() {
   const asked = params.kind === "vlog" || params.kind === "clips" ? "talking" : params.kind;
   const kind: FlowKind = (["music", "talking", "photo", "copy"] as const).find((k) => k === asked) ?? "music";
   const talking = kind === "talking";   // (made by the engine as the website: talk.ts)
-  const words = useStudioText(), look = useColors(), insets = useSafeAreaInsets(), queryClient = useQueryClient(), order = ORDER[kind];
+  const words = useStudioText(), look = useColors(), insets = useSafeAreaInsets(), winH = useWindowDimensions().height, lightLook = useTheme().theme === "light", queryClient = useQueryClient(), order = ORDER[kind];
   const [step, setStep] = useState<FlowStep>("intro");
   // Make Reel needs an account (free or paid), as on the website: signed out, the sign-in opens over this screen, which
   // stays as it is; signed in (and the email's code entered), back here the Reel is made without pressing again
@@ -603,11 +603,16 @@ function CreateFlowScreen() {
       {step !== "intro" && step !== "analyse" && !(kind === "copy" && refView) && !talking && (
         <Pressable onPress={() => setChat(true)} accessibilityRole="button" className="mb-2 mr-4 h-[42px] justify-center self-end overflow-hidden rounded-[14px] px-[15px] active:opacity-80"><Gold /><Text className="text-[13.5px] font-extrabold text-on-accent">✦ {words("Chat with Shubix AI")}</Text></Pressable>
       )}
+      {/* the website's CHAT sheet (bx.ts): the scrim .55, up to 78% of the screen or 560, 22px top corners, the sheet colour,
+          the grab line; ✕, the title and the credits in its head */}
       <Modal visible={chat} transparent animationType="slide" onRequestClose={() => setChat(false)} statusBarTranslucent>
-        <Pressable className="flex-1 justify-end bg-black/60" onPress={() => setChat(false)} accessibilityLabel={words("Close")}>
-          <Pressable onPress={() => undefined} className="max-h-[85%] rounded-t-[26px] border-t border-accent/30 bg-surface px-4 pb-6 pt-3">
-            <View className="mb-3 h-1 w-10 self-center rounded-full bg-foreground/20" />
-            <ScrollView keyboardShouldPersistTaps="handled"><AskShubix sheet hi={step === "clips" ? "Hi, I'm Shubix AI. Tell me how your Reel should feel and I'll make it that way." : "Hi, I'm Shubix AI. Want a different part of the song, or a feel for the Reel? Tell me."} onAsk={(t) => { setWish((w) => `${w} · ${t}`.replace(/^ · /, "").slice(-800)); return words("Got it! I'll edit your Reel this way as soon as it is made."); }} /></ScrollView>
+        <Pressable className="flex-1 justify-end" style={{ backgroundColor: "rgba(0,0,0,0.55)" }} onPress={() => setChat(false)} accessibilityLabel={words("Close")}>
+          <Pressable onPress={() => undefined} className="rounded-t-[22px] px-4 pt-2" style={{ height: Math.min(winH * 0.78, 560), backgroundColor: lightLook ? "#ffffff" : "#17141f", paddingBottom: 16 + insets.bottom,
+            shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 40, shadowOffset: { width: 0, height: -10 }, elevation: 24 }}>
+            <View className="mb-1.5 h-1 w-10 self-center rounded-[2px] bg-foreground/[0.16]" />
+            <View className="flex-1"><AskShubix sheet place={step === "clips" ? "clips" : "song"} credits={price?.balance ?? null} onClose={() => setChat(false)}
+              hi={step === "clips" ? "Hi, I'm Shubix AI. Tell me how your Reel should feel and I'll make it that way." : song ? "Hi, I'm Shubix AI. Want a different part of the song, or a feel for the Reel? Tell me." : "Hi, I'm Shubix AI. Tell me the feel you want for your Reel, then add your song: I find its beats and the best part."} onAsk={(t) => { setWish((w) => `${w} · ${t}`.replace(/^ · /, "").slice(-800)); return words("Got it! I'll edit your Reel this way as soon as it is made."); }} /></View>
+            <Text className="mt-2.5 text-center text-[11.5px] text-foreground/45">{words(step === "clips" ? "Your words are used when Shubix AI makes the Reel." : "Shubix AI remembers this chat on Your clips and while making.")}</Text>
           </Pressable>
         </Pressable>
       </Modal>

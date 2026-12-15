@@ -67,7 +67,7 @@ const Cell = memo(function Cell({ item, n, size, onTap }: { item: MediaLibrary.A
 });
 
 const Chip = ({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) => (
-  <Pressable onPress={onPress} className={`rounded-full border px-3.5 py-1.5 ${on ? "border-accent bg-accent" : "border-border bg-surface"}`}>
+  <Pressable onPress={onPress} className={`h-9 justify-center rounded-full border px-3.5 ${on ? "border-accent bg-accent" : "border-border bg-surface"}`}>
     <Text numberOfLines={1} className={`text-[12.5px] font-semibold ${on ? "text-background" : "text-foreground"}`}>{label}</Text>
   </Pressable>
 );
@@ -96,7 +96,14 @@ export function GalleryHost() {
   // on opening, and on coming back from the phone's Settings: what the phone allows now
   useEffect(() => {
     if (!want) return;
-    setAccess("checking"); void permission().then((p) => setAccess(accessOf(p)));
+    // not allowed yet but Android may still ask: ask at once with Android's own prompt (no screen of ours first, owner
+    // 2026-12-15: "why does another screen come for permission on Add videos"); ours shows only if it was refused
+    setAccess("checking");
+    void permission().then(async (p) => {
+      const now = accessOf(p);
+      if (now !== "ask") return setAccess(now);
+      setAccess(accessOf(await MediaLibrary.requestPermissionsAsync(false, ["photo", "video"]).catch(() => null)));
+    });
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") void permission().then((p) => setAccess((a) => (a === "ok" ? a : accessOf(p)))); });
     return () => sub.remove();
   }, [want]);
@@ -148,8 +155,8 @@ export function GalleryHost() {
             </>}
           </View>
         ) : <>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="max-h-[52px] flex-grow-0" contentContainerClassName="items-center gap-2 px-3 py-2.5">
-          <Pressable onPress={() => void files()} className="flex-row items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 py-1.5">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="h-[56px] flex-grow-0" contentContainerClassName="items-center gap-2 px-3">
+          <Pressable onPress={() => void files()} className="h-9 flex-row items-center gap-1.5 rounded-full border border-border bg-surface px-3.5">
             <Icon name="upload" size={14} color="accent" /><Text className="text-[12.5px] font-semibold text-foreground">{words("Files")}</Text>
           </Pressable>
           <Chip on={!album} label={words("All")} onPress={() => setAlbum(undefined)} />
