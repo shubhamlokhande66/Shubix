@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
-import { Linking, Modal, Pressable, Text, TextInput, View } from "react-native";
+import { Linking, Modal, Pressable, View } from "react-native";
+import { Text, TextInput } from "@mobile/ui-mobile";
 import { useStudioText } from "@mobile/hooks";
 import { Gold, useColors } from "@mobile/ui-mobile";
 import { mobileApi } from "../../lib/api";

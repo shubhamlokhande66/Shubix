@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable } from "react-native";
+import { Text } from "./Font";
 import type { IconName } from "@mobile/ui-core";
 import { useColors, type ColorName } from "../theme";
 import { mix } from "../colors";
@@ -18,11 +19,12 @@ const VARIANT: Record<ButtonVariant, { box: string; text: string; color: ColorNa
   danger: { box: "border border-danger/35 bg-surface", text: "text-danger", color: "danger" as ColorName },
   destroy: { box: "border border-transparent bg-danger", text: "text-white", color: "#fff" as ColorName },
 };
+// the website's bx.ts BTN / .bx-btn: 14px corners (never a pill), 800 weight; sm 40, md 46, lg and the phones' bottom button 52
 const SIZE: Record<ButtonSize, { box: string; text: string; icon: number }> = {
-  sm: { box: "h-9 rounded-full px-4", text: "text-[12px]", icon: 15 },
-  md: { box: "h-11 rounded-full px-5", text: "text-[13px]", icon: 16 },
-  lg: { box: "h-[52px] rounded-full px-7", text: "text-[15px] font-extrabold", icon: 18 },
-  xl: { box: "h-[56px] rounded-full px-6", text: "text-[16px]", icon: 20 }, // the phones' bottom button (the studio's phoneBottomButton)
+  sm: { box: "h-10 rounded-[14px] px-4", text: "text-[14px]", icon: 15 },
+  md: { box: "h-[46px] rounded-[14px] px-5", text: "text-[15px]", icon: 16 },
+  lg: { box: "h-[52px] rounded-[14px] px-5", text: "text-[16px]", icon: 18 },
+  xl: { box: "h-[52px] rounded-[14px] px-5", text: "text-[16px]", icon: 18 },
 };
 
 /* The button pressed a moment ago is busy (spinner, no second press) while the calls it started run, with no code on each
@@ -50,7 +52,7 @@ export function Button({ title, onPress, variant = "primary", size = "md", full 
       className={`flex-row items-center justify-center gap-2 overflow-hidden active:opacity-80 ${v.box} ${s.box} ${full ? "w-full" : "self-start"} ${className}`}>
       {variant === "primary" && !off && <Gold />}
       {busy ? <LoaderIcon size={18} dark={variant === "primary"} /> : typeof icon === "string" ? <Icon name={icon as IconName} size={s.icon} color={(off ? offInk : v.color) as ColorName} /> : icon}
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={off ? { color: offInk } : undefined} className={`font-bold ${v.text} ${s.text}`}>{title}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={off ? { color: offInk } : undefined} className={`font-extrabold ${v.text} ${s.text}`}>{title}</Text>
       {iconAfter && <Icon name={iconAfter} size={s.icon} color={(off ? offInk : v.color) as ColorName} />}
     </Pressable>
   );

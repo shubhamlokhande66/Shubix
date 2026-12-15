@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, FlatList, Image, Linking, Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { AppState, FlatList, Image, Linking, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import * as DocumentPicker from "expo-document-picker";
 import type { ImagePickerAsset } from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library/legacy";

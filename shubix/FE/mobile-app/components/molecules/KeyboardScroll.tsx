@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Keyboard, Platform, ScrollView, TextInput, View, type ScrollViewProps } from "react-native";
+import { Keyboard, Platform, ScrollView, View, type ScrollViewProps, TextInput } from "react-native";
 
 /** A form's scrolling page: the field being typed in stays above the keyboard. The page gets the keyboard's height as room
  * at its end, then scrolls just enough to show the field (Android draws edge to edge, so the window does not shrink for it). */

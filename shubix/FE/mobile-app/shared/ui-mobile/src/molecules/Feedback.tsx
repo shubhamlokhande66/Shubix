@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { Modal, Pressable, View } from "react-native";
+import { Text } from "../atoms/Font";
 import type { IconName } from "@mobile/ui-core";
 import { Button } from "../atoms/Button";
 import { Icon } from "../atoms/Icon";

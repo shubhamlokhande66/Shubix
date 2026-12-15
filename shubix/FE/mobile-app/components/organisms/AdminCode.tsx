@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApi, useCountdown, useText, waitOf } from "@mobile/hooks";
 import { errorMessage } from "@mobile/api-client";

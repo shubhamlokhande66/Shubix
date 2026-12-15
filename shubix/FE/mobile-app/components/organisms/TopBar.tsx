@@ -1,5 +1,6 @@
 import { router } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { Crown } from "lucide-react-native";
 import { colors, useColors, useTheme } from "@mobile/ui-mobile";
 import Svg, { Circle, Path } from "react-native-svg";

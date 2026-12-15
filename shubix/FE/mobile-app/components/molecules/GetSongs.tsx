@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Linking, Modal, Pressable, ScrollView, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { mobileApi } from "../../lib/api";
 import { useStudioText } from "@mobile/hooks";

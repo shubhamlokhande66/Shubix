@@ -3,7 +3,8 @@
  * (web-app components/beat/BeatSync.tsx MatchFlow), with the same words (Shared core lib/match-style.ts). The work is the
  * engine's own Copy a Reel (nativeEngine.ts ref / refNow). */
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Switch, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { LinearGradient } from "expo-linear-gradient";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useStudioText } from "@mobile/hooks";

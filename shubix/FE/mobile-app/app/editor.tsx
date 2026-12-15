@@ -1,7 +1,8 @@
 import type { ImagePickerAsset } from "expo-image-picker";
 import type { TalkDone } from "@mobile/core/lib/talk-style";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, Image, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { BackHandler, Image, PanResponder, Platform, Pressable, ScrollView, Switch, View } from "react-native";
+import { Text, TextInput } from "@mobile/ui-mobile";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useStudioText } from "@mobile/hooks";
 import { asksForAllClips } from "@mobile/core/lib/chatSize";

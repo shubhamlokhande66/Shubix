@@ -1,5 +1,6 @@
 import { useRef, type ComponentRef } from "react";
-import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { useApi, useText } from "@mobile/hooks";
 import { Badge, Button, DraftCard, EmptyState, LockBadge, Page, Scroller, SectionHeader, TemplatePoster, TipCard } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";

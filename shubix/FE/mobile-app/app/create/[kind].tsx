@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Keyboard, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { BackHandler, Keyboard, Modal, Platform, Pressable, ScrollView, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

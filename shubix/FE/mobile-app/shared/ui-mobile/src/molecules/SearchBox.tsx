@@ -1,4 +1,5 @@
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
+import { TextInput } from "../atoms/Font";
 import { useColors } from "../theme";
 import { Icon } from "../atoms/Icon";
 

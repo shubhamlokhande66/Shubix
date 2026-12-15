@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./Font";
 
 /** The website's headings (components/atoms/Heading.tsx), its phone sizes: page 24, title 17, section 15. */
 export type HeadingSize = "page" | "title" | "section";

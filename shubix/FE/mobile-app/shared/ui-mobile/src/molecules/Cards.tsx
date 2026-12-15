@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
+import { Text } from "../atoms/Font";
 import { posterShade, templateArt, templateArtFallback, tones, type IconName, type Tone } from "@mobile/ui-core";
 import { accentWash } from "../colors";
 import { useColors } from "../theme";

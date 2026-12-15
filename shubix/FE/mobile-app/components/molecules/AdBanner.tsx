@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BannerAd, BannerAdSize, TestIds, adsInApp, adsReady, loadRewarded, type RewardAd } from "../../lib/ads";
 import { reportProblem } from "../../lib/errors";

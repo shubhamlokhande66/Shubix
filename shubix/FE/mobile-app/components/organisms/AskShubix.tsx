@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Image, PermissionsAndroid, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, PermissionsAndroid, Platform, Pressable, ScrollView, View } from "react-native";
+import { Text, TextInput } from "@mobile/ui-mobile";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { safeMessage } from "@mobile/utils";
 import { ShubixVideo } from "../../modules/shubix-video";

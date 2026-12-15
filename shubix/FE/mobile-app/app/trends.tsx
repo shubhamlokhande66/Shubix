@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { Badge, Card, EmptyState, Gold, Icon, Page, ShubixLoader } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
 import { mobileApi } from "../lib/api";

@@ -1,7 +1,8 @@
 import { memo, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import type { TalkDone } from "@mobile/core/lib/talk-style";
 import { TalkDoneCard } from "./TalkStyle";
-import { Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { Image, Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useStudioText } from "@mobile/hooks";

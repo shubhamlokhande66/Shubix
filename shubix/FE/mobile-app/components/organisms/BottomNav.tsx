@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { router } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useText } from "@mobile/hooks";
 import { Gold, Icon, colors } from "@mobile/ui-mobile";

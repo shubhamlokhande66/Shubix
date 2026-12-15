@@ -3,7 +3,8 @@
  * website draws the same (web-app components/organisms/ClipsFinder.tsx), with the same words (Shared core
  * lib/talk-style.ts). The work is the engine's own Talking Reel (nativeEngine.ts talk). */
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Switch, View } from "react-native";
+import { Text, TextInput } from "@mobile/ui-mobile";
 import { LinearGradient } from "expo-linear-gradient";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useStudioText } from "@mobile/hooks";

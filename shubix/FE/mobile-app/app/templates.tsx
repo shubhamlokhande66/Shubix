@@ -1,7 +1,8 @@
 import { GradText } from "../components/organisms/HomeHero";
 import { useState } from "react";
 import { useLocalSearchParams } from "expo-router";
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { useText } from "@mobile/hooks";
 import { StyleSheet } from "react-native";
 import { LinearGradient as Fill } from "expo-linear-gradient";

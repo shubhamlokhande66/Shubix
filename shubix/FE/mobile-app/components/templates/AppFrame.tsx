@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, BackHandler, Easing, Platform, Text, View } from "react-native";
+import { Animated, BackHandler, Easing, Platform, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApi, useStudioText, useText } from "@mobile/hooks";

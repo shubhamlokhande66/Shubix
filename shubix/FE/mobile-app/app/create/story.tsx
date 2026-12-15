@@ -3,7 +3,8 @@
  * then Making (the app's Making popup, its story steps) and the editor's "Your Reel is ready". The pictures and the
  * narration come from Shubix's server (lib/story.ts); the phone lays them out (brain reel.ts storyEdit) and exports. */
 import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, Switch, View } from "react-native";
+import { Text, TextInput } from "@mobile/ui-mobile";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";

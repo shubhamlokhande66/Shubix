@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "./Font";
 import type { ComponentType, ReactElement } from "react";
 import MaskedViewClass from "@react-native-masked-view/masked-view";
 import { Gold } from "./Gold";

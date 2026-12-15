@@ -1,6 +1,7 @@
 import { useRef, type ComponentRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { router } from "expo-router";
 import { useText } from "@mobile/hooks";
 import { Card, Chip } from "@mobile/ui-mobile";

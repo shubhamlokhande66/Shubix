@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../atoms/Font";
 /** A label, the control, then a hint, or what is wrong (red) / right (green). */
 export function Field({ label, hint, error, ok, children }: { label: string; hint?: string; error?: string; ok?: string; children: ReactNode }) {
   const note = error || ok || hint;

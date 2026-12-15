@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
-import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { mobileApi } from "../../lib/api";
 import { SITE_URL } from "../../lib/engine";

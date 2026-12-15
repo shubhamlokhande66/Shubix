@@ -1,7 +1,8 @@
 import { safeMessage } from "@mobile/utils";
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Modal, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useQuery } from "@tanstack/react-query";
 import * as MediaLibrary from "expo-media-library/legacy";

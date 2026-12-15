@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useText } from "@mobile/hooks";
 import { Icon, useColors } from "@mobile/ui-mobile";
@@ -83,15 +84,22 @@ export function SxBadge({ children, live = false, color, bg }: { children: React
 }
 
 /** sx.css .sx-btn (-gold: the gold gradient with dark words; -ghost: a line round it) */
+/** A Pressable with a plain style (NativeWind's Pressable drops a `style` function: the button lost its size and corners),
+ * shrunk a little while pressed as on the website (sx-btn:active). */
+export function Press({ style, children, ...rest }: Omit<ComponentProps<typeof Pressable>, "style" | "children"> & { style: ViewStyle | ViewStyle[]; children: ReactNode }) {
+  const [down, setDown] = useState(false);
+  return <Pressable {...rest} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} style={[...(Array.isArray(style) ? style : [style]), { transform: [{ scale: down ? 0.97 : 1 }] }]}>{children}</Pressable>;
+}
+
 export function SxButton({ title, onPress, ghost = false, large = false }: { title: string; onPress: () => void; ghost?: boolean; large?: boolean }) {
   const look = useColors();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
-      style={({ pressed }) => [{ minHeight: large ? 56 : 44, paddingHorizontal: large ? 28 : 20, borderRadius: 14, alignItems: "center", justifyContent: "center", overflow: "hidden", alignSelf: "flex-start", transform: [{ scale: pressed ? 0.97 : 1 }] },
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
+      style={[{ minHeight: large ? 56 : 44, paddingHorizontal: large ? 28 : 20, borderRadius: 14, alignItems: "center", justifyContent: "center", overflow: "hidden", alignSelf: "flex-start" },
         ghost ? { borderWidth: 1, borderColor: look.foreground + "29" } : { shadowColor: GOLD, shadowOpacity: 0.6, shadowRadius: 15, elevation: 6 }]}>
       {!ghost && <Fill colors={["#f5d88e", "#ebc66e", "#c99a3b"]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />}
       <Text style={{ fontSize: large ? 17 : 15, fontWeight: "700", color: ghost ? look.foreground : "#1a1405" }}>{title}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -170,8 +178,8 @@ export function WaysSection({ features, lockOf }: { features: Features; lockOf: 
         {cards.map((c) => {
           const g = WAY[c.tone || "brand"] ?? WAY.music, locked = !!lockOf?.(c.link);
           return (
-            <Pressable key={c.id} onPress={() => open(c.link, locked)} accessibilityRole="button" accessibilityLabel={c.title}
-              style={({ pressed }) => ({ width: col, minHeight: 150, borderRadius: 18, overflow: "hidden", paddingTop: 76, paddingHorizontal: 18, paddingBottom: 18, justifyContent: "flex-end", gap: 4, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <Press key={c.id} onPress={() => open(c.link, locked)} accessibilityRole="button" accessibilityLabel={c.title}
+              style={{ width: col, minHeight: 150, borderRadius: 18, overflow: "hidden", paddingTop: 76, paddingHorizontal: 18, paddingBottom: 18, justifyContent: "flex-end", gap: 4 }}>
               <Fill colors={g} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
               <View style={{ position: "absolute", width: 160, height: 160, right: -50, top: -50, borderRadius: 80, backgroundColor: "rgba(255,255,255,0.18)" }} />
               <View style={{ position: "absolute", left: 18, top: 18, width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.2)" }}>
@@ -180,7 +188,7 @@ export function WaysSection({ features, lockOf }: { features: Features; lockOf: 
               <Text className="font-display text-[19px] font-extrabold text-white" style={{ letterSpacing: -0.2 }}>{c.title}</Text>
               {!!c.text && <Text className="text-[13px] text-white/90">{c.text}</Text>}
               {locked && <View className="absolute right-3 top-3 rounded-[8px] bg-black/40 px-2 py-0.5"><Text className="text-[11px] font-bold text-white">{text("plan.lockTagApp")}</Text></View>}
-            </Pressable>
+            </Press>
           );
         })}
       </View>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import type { ComponentType, ReactElement } from "react";
 import MaskedViewClass from "@react-native-masked-view/masked-view";
 import Svg, { Defs, Ellipse, LinearGradient, Polygon } from "react-native-svg";
