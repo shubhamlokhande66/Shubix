@@ -106,9 +106,10 @@ function CreateFlowScreen() {
     if (stage.current !== "ai") return cancelWork();
     const lost = spent.current ? price?.cost ?? 0 : 0;
     const v = await askAction(lost
-      ? { title: words("Stop now? Your credits will not come back"), body: words("Shubix AI has started: {n} credits are already used. If you stop now, they are not returned and the Reel is not made.", { n: lost }), ok: words("Keep making"), cancel: words("Stop and lose {n} credits", { n: lost }) }
-      : { title: words("Stop making your Reel?"), body: words(how === "free" ? "Your song and clips stay as they are." : "Your song and clips stay as they are. No credits have been used yet."), ok: words("Keep making"), cancel: words("Stop") });
-    if (v === 1 && stage.current === "ai") { spent.current = false; cancelWork(); }
+      ? { title: words("Stop now? Your credits will not come back"), body: words("Shubix AI has started: {n} credits are already used. If you stop now, they are not returned and the Reel is not made.", { n: lost }), ok: words("Stop and lose {n} credits", { n: lost }), cancel: words("Keep making"), danger: true }
+      : { title: words("Stop making your Reel?"), body: words(how === "free" ? "Your song and clips stay as they are." : "Your song and clips stay as they are. No credits have been used yet."), ok: words("Stop"), cancel: words("Keep making"), keep: true });
+    // as the website (BeatSync stop): ok = stop; credits lost: a red Stop; none: Keep making is the gold one
+    if (v === 0 && stage.current === "ai") { spent.current = false; cancelWork(); }
   }
   // Discard Reel: nothing of it stays, back to Home
   async function cancelReel() {
