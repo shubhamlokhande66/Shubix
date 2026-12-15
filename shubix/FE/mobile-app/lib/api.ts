@@ -1,5 +1,5 @@
 import { api, API_URL } from "./session";
-import { fetchWithToken, tokenStore } from "./device";
+import { fetchWithToken, postForFile, tokenStore } from "./device";
 import type { StudioTemplate } from "@mobile/core/lib/studio-templates";
 import type { Features } from "@mobile/core/lib/features-list";
 import type { Content } from "@mobile/core/lib/collections";
@@ -77,9 +77,22 @@ export const mobileApi = {
   brands: () => json<Record<string, unknown>[]>("/api/brands"),
   createBrand: (body: Record<string, unknown>) => json<Record<string, unknown>>("/api/brands", { method: "POST", body: JSON.stringify(body) }),
   deleteBrand: (id: string) => json<void>(`/api/brands/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  updateBrand: (id: string, body: Record<string, unknown>) => json<Record<string, unknown>>(`/api/brands/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  uploadLogo: (id: string, asset: { uri: string; fileName?: string | null; mimeType?: string | null }) => {
+    const data = new FormData();
+    data.append("file", { uri: asset.uri, name: asset.fileName || "logo.png", type: asset.mimeType || "image/png" } as unknown as Blob);
+    return json<Record<string, unknown>>(`/api/brands/${encodeURIComponent(id)}/logo`, { method: "POST", body: data });
+  },
   voices: () => json<{ id: string; name: string; voice: string | null; language: string; speed: number; pitch: number; energy: string; emotion: string; pauseStyle: string }[]>("/api/voices"),
   createVoice: (body: Record<string, unknown>) => json<Record<string, unknown>>("/api/voices", { method: "POST", body: JSON.stringify(body) }),
   deleteVoice: (id: string) => json<void>(`/api/voices/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  updateVoice: (id: string, body: Record<string, unknown>) => json<Record<string, unknown>>(`/api/voices/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  systemVoices: () => json<{ voices: { id: string; name: string }[]; languages?: Record<string, boolean> }>("/api/voices/system"),
+  /** a voice's sample, saved on the phone to play */
+  previewVoice: (id: string) => postForFile(`${API_URL}/api/voices/${encodeURIComponent(id)}/preview`, {}, `voice-${id}-${Date.now()}.mp3`),
+  /** My trends (administrators): what Shubix knows of each kind, and the Reels waiting from users */
+  styleKinds: () => json<{ categories: Record<string, { mine: number; shared: number }> }>("/api/studio/styles"),
+  styleSuggestions: () => json<{ items: unknown[]; total: number }>("/api/admin/style-suggestions"),
   references: () => json<{ id: string; name: string; notes: string; videos: unknown[]; profile?: Record<string, unknown>; createdAt?: string }[]>("/api/references"),
   createReference: async (name: string, notes: string, asset: { uri: string; fileName?: string | null; mimeType?: string | null }) => {
     const data = new FormData(); data.append("name", name); data.append("notes", notes);
