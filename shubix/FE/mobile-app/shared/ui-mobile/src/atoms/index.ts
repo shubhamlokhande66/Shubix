@@ -11,3 +11,4 @@ export * from "./LockBadge";
 export * from "./Avatar";
 export * from "./GoldText";
 export * from "./Slider";
+export * from "./Loader";

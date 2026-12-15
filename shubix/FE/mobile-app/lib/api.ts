@@ -72,6 +72,8 @@ export const mobileApi = {
   adminSession: () => json<{ admin: boolean; otp?: boolean }>("/api/admin/session"),
   credits: () => json<Credits>("/api/credits"),
   planLocks: () => json<PlanLocks>("/api/plan-locks"),
+  /** Home: what creators say (Admin → Reviews), as on the website */
+  publicReviews: () => json<{ reviews: { id: string; name: string; rating: number; comment: string }[] }>("/api/public/reviews"),
   brands: () => json<Record<string, unknown>[]>("/api/brands"),
   createBrand: (body: Record<string, unknown>) => json<Record<string, unknown>>("/api/brands", { method: "POST", body: JSON.stringify(body) }),
   deleteBrand: (id: string) => json<void>(`/api/brands/${encodeURIComponent(id)}`, { method: "DELETE" }),

@@ -3,14 +3,14 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { engine, type SongAnalysis } from "../../lib/engine";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ActivityIndicator, Animated, Image, PanResponder, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Image, PanResponder, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import type { ImagePickerAsset } from "expo-image-picker";
 import type { MediaPick } from "@mobile/video-engine";
 import { useStudioText } from "@mobile/hooks";
-import { Button, Gold, Icon, IconButton, Input, Segmented, useColors } from "@mobile/ui-mobile";
+import { Button, Gold, Icon, IconButton, Input, Segmented, useColors, LoaderIcon } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
 import { clock } from "@mobile/utils";
 import { forgetSong, type Song } from "../../lib/songs";
@@ -147,7 +147,7 @@ function LibrarySongs({ busy, song, onPick }: { busy: boolean; song: Song | null
               <Text numberOfLines={1} className="text-[14px] font-bold text-foreground">{s.name}{s.artist ? ` · ${s.artist}` : ""}</Text>
               <Text numberOfLines={1} className="text-[12px] text-muted">{[s.bpm ? `${s.bpm} BPM` : "", s.moods[0] ?? "", s.dur ? clock(s.dur) : ""].filter(Boolean).join(" · ")}</Text>
             </View>
-            {getting === s.id ? <ActivityIndicator /> : on ? <Icon name="check" size={18} color="accent" /> : <Icon name="plus" size={18} color="muted" />}
+            {getting === s.id ? <LoaderIcon size={20} /> : on ? <Icon name="check" size={18} color="accent" /> : <Icon name="plus" size={18} color="muted" />}
           </Pressable>
         );
       })}
@@ -180,7 +180,7 @@ export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRec
           {/* the add box: gold dashed, the song's sign, what to add, what Shubix AI does with it */}
           <Pressable onPress={onPick} disabled={busy} accessibilityRole="button" accessibilityLabel={words("Add your song")}
             className={`h-[186px] items-center justify-center gap-1.5 rounded-[22px] border-2 border-dashed border-accent/55 bg-accent/[0.06] px-4 active:opacity-80 ${busy ? "opacity-70" : ""}`}>
-            <View className="h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full"><Gold />{busy ? <ActivityIndicator color="#1a1405" /> : <Icon name="music" size={26} color="#1a1405" />}</View>
+            <View className="h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full"><Gold />{busy ? <LoaderIcon size={20} dark /> : <Icon name="music" size={26} color="#1a1405" />}</View>
             <Text className="text-[19px] font-extrabold text-foreground">{busy && fromVideo ? "✦ " + words("Taking the song from your video…") : busy ? words("Reading the song…") : words("Add your song")}</Text>
             <Text className="max-w-[280px] text-center text-[12.5px] text-muted">{busy && fromVideo ? words("Only the sound is used. The video is not added to your clips.") + " " + words("When it is done, Shubix finds its beats and the best part, like any song.") : words("An MP3, M4A or WAV song file")}</Text>
             <View className="mt-1 overflow-hidden rounded-[9px] px-2.5 py-[5px]"><Gold /><Text className="text-[11.5px] font-extrabold text-[#1a1405]">✦ {words("Shubix AI finds its beats and the best part")}</Text></View>
@@ -378,7 +378,7 @@ function ClipTile({ asset, n, of, size, playing, state, best, onMove, onRemove }
         {on && <View pointerEvents="none" className="absolute inset-0"><VideoView player={player} style={{ width: "100%", height: "100%" }} contentFit="cover" nativeControls={false} /></View>}
         <View className="absolute left-1.5 top-1.5 h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5"><Text className="text-[11px] font-bold text-background">{n + 1}</Text></View>
         <View className="absolute bottom-1.5 right-1.5 rounded-full bg-black/65 px-2 py-0.5"><Text className="text-[11px] font-semibold text-white">{asset.type === "image" ? "3s" : clock((asset.duration ?? 0) / 1000)}</Text></View>
-        {state === "wait" && <View pointerEvents="none" className="absolute inset-0 items-center justify-center gap-1 bg-black/45 px-1.5"><ActivityIndicator color="#ffffff" /><Text className="text-center text-[10.5px] font-semibold text-white">{words("Finding the best moments…")}</Text></View>}
+        {state === "wait" && <View pointerEvents="none" className="absolute inset-0 items-center justify-center gap-1 bg-black/45 px-1.5"><LoaderIcon size={20} /><Text className="text-center text-[10.5px] font-semibold text-white">{words("Finding the best moments…")}</Text></View>}
         {state === "ok" && <View pointerEvents="none" className="absolute bottom-1.5 left-1.5 flex-row items-center gap-0.5 rounded-full bg-black/65 px-1.5 py-0.5"><Icon name="check" size={11} stroke={2.6} color="#fff" /><Text className="text-[10.5px] font-semibold text-white">{best != null ? `${words("Ready")} · ${words("best")} ${clock(best)}` : words("Ready")}</Text></View>}
         {state === "bad" && <View pointerEvents="none" className="absolute inset-0 items-center justify-center bg-black/75 px-2"><Text className="text-center text-[11px] font-semibold text-white">{words(asset.type === "image" ? "Couldn't read this photo. Use JPG, PNG or WEBP." : "Couldn't read this video. Remove it or add another.")}</Text></View>}
         <Pressable onPress={() => onRemove(n)} accessibilityLabel={words("Remove")} hitSlop={6} className="absolute right-1.5 top-1.5 h-6 w-6 items-center justify-center rounded-full bg-black/70"><Icon name="close" size={13} color="#fff" /></Pressable>

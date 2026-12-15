@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Keyboard, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { BackHandler, Keyboard, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,7 +8,7 @@ import { useNetworkState } from "expo-network";
 import { makeButton, makeLine, type MakeHow } from "@mobile/core/lib/beat-sync";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
-import { Button, Gold, Icon, askAction, chooseAction, confirmAction, tasks, tell, useColors } from "@mobile/ui-mobile";
+import { Button, Gold, Icon, askAction, chooseAction, confirmAction, tasks, tell, useColors, LoaderIcon } from "@mobile/ui-mobile";
 import { MATCH_NOTE, MATCH_POPUPS, MATCH_START } from "@mobile/core/lib/match-style";
 import { TALK_MANY_MIN, TALK_ONE_MAX, TALK_START, type CapLine, type TalkDone } from "@mobile/core/lib/talk-style";
 import { CAP_LANG_NAMES, TalkHearing, TalkReel, TalkStart } from "../../components/organisms/TalkStyle";
@@ -588,7 +588,7 @@ function CreateFlowScreen() {
         {step === "clips" && song && needSong && !(kind === "copy" && refInfo) && (
           // (board BS-Phone 2: the song as a bar on top: its name and part, Auto or the length; a tap goes back to it)
           <Pressable onPress={() => go("adjust")} accessibilityRole="button" accessibilityLabel={words("Change")} className="mb-3 flex-row items-center gap-3 rounded-2xl border border-foreground/10 bg-surface px-3.5 py-2.5 active:opacity-80">
-            {music ? <View className="flex-row items-end gap-[2px]">{[8, 14, 6, 16, 10].map((h, k) => <View key={k} style={{ height: h }} className="w-[3px] rounded-full bg-accent" />)}</View> : <ActivityIndicator color={look.accent} />}
+            {music ? <View className="flex-row items-end gap-[2px]">{[8, 14, 6, 16, 10].map((h, k) => <View key={k} style={{ height: h }} className="w-[3px] rounded-full bg-accent" />)}</View> : <LoaderIcon size={20} />}
             <View className="min-w-0 flex-1">
               <Text numberOfLines={1} className="text-[13.5px] font-bold text-foreground">{song.name}{music ? ` · ${words("from")} ${clock(start)}` : ""}</Text>
               <Text numberOfLines={1} className="text-[11.5px] text-muted">{!music ? words("Shubix is reading your song: beats, drops and the best part…") : settings.fit !== false ? <><Text className="font-bold text-accent">✦ {words("Auto")}</Text> · {words("as long as your clips")}</> : words("{len} s", { len: String(Math.round(length)) })}</Text>

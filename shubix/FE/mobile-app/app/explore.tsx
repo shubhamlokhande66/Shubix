@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { useApi, useText } from "@mobile/hooks";
-import { Button, ErrorBanner, Icon, Page, tell, useColors } from "@mobile/ui-mobile";
+import { Button, ErrorBanner, Icon, Page, tell, useColors, ShubixLoader } from "@mobile/ui-mobile";
 import { errorMessage } from "@mobile/api-client";
 import { AdBanner } from "../components/molecules/AdBanner";
 import { mobileApi, type Explore } from "../lib/api";
@@ -18,7 +18,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 export default function ExploreScreen() {
   const text = useText(), look = useColors();
   const q = useQuery({ queryKey: ["explore"], queryFn: mobileApi.explore, staleTime: 60_000 });
-  if (q.isLoading) return <Page><ActivityIndicator color={look.accent} /></Page>;
+  if (q.isLoading) return <Page><ShubixLoader size={64} /></Page>;
   if (q.error || !q.data) return <Page><ErrorBanner message={errorMessage(q.error ?? new Error("Not available."))} /></Page>;
   const d = q.data;
   return (

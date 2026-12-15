@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { ActivityIndicator, Linking, Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { useText } from "@mobile/hooks";
-import { Button, Card, EmptyState, ErrorBanner, Field, Gold, Heading, Icon, Input, Page, Paint, StatTile, confirmAction, useColors } from "@mobile/ui-mobile";
+import { Button, Card, EmptyState, ErrorBanner, Field, Gold, Heading, Icon, Input, Page, Paint, StatTile, confirmAction, useColors, ShubixLoader } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
 import type { MyMarketing } from "@mobile/types";
 import { errorMessage } from "@mobile/api-client";
@@ -17,7 +17,7 @@ import { useCredits } from "../lib/data";
 export default function RewardsScreen() {
   const text = useText(), look = useColors(), credits = useCredits().data;
   const q = useQuery({ queryKey: ["my-marketing"], queryFn: mobileApi.marketing, retry: false });
-  if (q.isLoading) return <Page><ActivityIndicator color={look.accent} /></Page>;
+  if (q.isLoading) return <Page><ShubixLoader size={64} /></Page>;
   if (credits && !credits.enabled) return <Page><EmptyState icon="gift" title={text("nav.rewards")} hint={text("rewards.off")} /></Page>;
   if (q.error || !q.data) return <Page><ErrorBanner message={errorMessage(q.error ?? new Error("Not available."))} /></Page>;
   return (

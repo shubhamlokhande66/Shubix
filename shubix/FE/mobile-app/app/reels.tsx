@@ -1,14 +1,14 @@
 import { safeMessage } from "@mobile/utils";
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, Modal, Pressable, Share, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Modal, Pressable, Share, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useQuery } from "@tanstack/react-query";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { SMALL_BUFFER } from "../components/organisms/CreateFlow";
 import { useText } from "@mobile/hooks";
-import { Badge, Button, Card, EmptyState, Gold, Icon, IconButton, Page, ReelCover, Segmented, colors, confirmAction, tell } from "@mobile/ui-mobile";
+import { Badge, Button, Card, EmptyState, Gold, Icon, IconButton, Page, ReelCover, Segmented, colors, confirmAction, tell, LoaderIcon, ShubixLoader } from "@mobile/ui-mobile";
 import type { CloudReel } from "@mobile/types";
 import { clock, formatRelative, megabytes, videoQuality } from "@mobile/utils";
 import { AdBanner } from "../components/molecules/AdBanner";
@@ -83,7 +83,7 @@ const statusOf = (d: MobileProject): "ready" | "draft" | "manual" => d.manual ? 
 const TAG = { ready: ["reels.tagReady", "bg-success/15", "text-success"], draft: ["reels.tagDraft", "bg-accent/15", "text-accent"], manual: ["reels.tagManual", "bg-[#b9a6ff]/15", "text-[#b9a6ff]"] } as const;
 function Drafts({ drafts, filtered = false }: { drafts: MobileProject[] | null; filtered?: boolean }) {
   const text = useText(), column = useColumn(), { edit, menu } = useDraftActions(), thumbs = useDraftThumbs(drafts);
-  if (drafts === null) return <ActivityIndicator color={colors.accent} />;
+  if (drafts === null) return <ShubixLoader size={64} />;
   if (!drafts.length) return filtered ? <Text className="py-8 text-center text-[14px] text-muted">{text("reels.noneHere")}</Text> : <EmptyState icon="projects" title={text("reels.noDrafts")} hint={text("reels.noDraftsText")} action={<MakeReel />} />;
   return (
     <View className="flex-row flex-wrap gap-3">
@@ -116,7 +116,7 @@ function Saved({ query }: { query: ReturnType<typeof useQuery<Awaited<ReturnType
   if (query.isError) return (
     <Card className="gap-3 border-danger/35"><Text className="text-[13px] text-danger">{safeMessage(query.error instanceof Error ? query.error.message : "", text("reels.failed"))}</Text><Button size="sm" variant="secondary" title={text("common.retry")} onPress={() => void query.refetch()} /></Card>
   );
-  if (!query.data) return <ActivityIndicator color={colors.accent} />;
+  if (!query.data) return <ShubixLoader size={64} />;
   const { reels, usage } = query.data, share = Math.min(100, (usage.used / Math.max(1, usage.limit)) * 100);
   return (
     <View className="gap-4">
@@ -174,7 +174,7 @@ function SavedCard({ reel, onWatch, onChange, onPublish }: { reel: CloudReel; on
         <IconButton icon="share" look="plain" size={32} iconSize={15} disabled={busy} label={`${text("reels.share")}: ${reel.name}`} onPress={() => void shareLink()} className="flex-1 rounded-lg" />
         <IconButton icon="trash" look="danger" size={32} iconSize={15} disabled={busy} label={`${text("reels.delete")} ${reel.name}`} onPress={remove} className="flex-1 rounded-lg" />
       </View>
-      {busy && <ActivityIndicator size="small" color={colors.accent} />}
+      {busy && <LoaderIcon size={20} />}
       {note && <Text className="text-[11.5px] font-semibold text-accent">{note}</Text>}
     </View>
   );

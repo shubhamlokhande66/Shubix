@@ -1,7 +1,7 @@
 import { safeMessage } from "@mobile/utils";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from "react-native";
-import { Badge, Button, Chip, Field, Icon, Input, SidePanel, TextArea, colors } from "@mobile/ui-mobile";
+import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Badge, Button, Chip, Field, Icon, Input, SidePanel, TextArea, colors, ShubixLoader } from "@mobile/ui-mobile";
 import { mobileApi, type SocialPlatform, type SocialPost } from "../../lib/api";
 
 /**
@@ -69,7 +69,7 @@ export function PublishPanel({ reel, onClose }: { reel: { id: string; name: stri
   return (
     <SidePanel open={!!reel} onClose={onClose} title="Publish" where={reel?.name} closeLabel="Close">
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
-        {!platforms && !error && <ActivityIndicator color={colors.accent} />}
+        {!platforms && !error && <ShubixLoader size={64} />}
         {platforms?.map((p) => (
           <View key={p.id} className="flex-row items-center gap-2 rounded-2xl border border-border p-3">
             <Pressable className="min-w-0 flex-1 flex-row items-center gap-2.5" disabled={!p.connected} accessibilityRole="checkbox" accessibilityState={{ checked: pick.includes(p.id) }}

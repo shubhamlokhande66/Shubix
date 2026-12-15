@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, PermissionsAndroid, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, PermissionsAndroid, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { safeMessage } from "@mobile/utils";
 import { ShubixVideo } from "../../modules/shubix-video";
 import { useThumb } from "../../lib/thumbs";
 import { router } from "expo-router";
 import { useStudioText } from "@mobile/hooks";
-import { Bubble, ChatChip, Gold, Icon, useColors } from "@mobile/ui-mobile";
+import { Bubble, ChatChip, Gold, Icon, useColors, LoaderIcon } from "@mobile/ui-mobile";
 import type { ChatLine } from "@mobile/validations";
 import { choicesFor, commandsFor } from "@mobile/core/lib/chatCommands";
 
@@ -99,7 +99,7 @@ export function AskShubix({ onAsk, plan, planned, log: kept, onLog, status, revi
             </View>
           ) : planned === false ? <Text className="text-[12px] leading-[17px] text-muted">{words("Shubix AI has not edited this Reel. This is the phone's own edit.")}</Text> : null}
           {log.map((m, i) => <View key={i} className={m.me ? "items-end" : "items-start"}><Bubble mine={m.me}>{m.text}</Bubble><Text className="mt-0.5 px-1 text-[10.5px] text-muted">{when(m.at)}</Text></View>)}
-          {busy && <View className="flex-row items-center gap-2 px-1"><ActivityIndicator size="small" color={look.accent} /><Text className="flex-1 text-[12px] text-muted">{status || words("Shubix is changing your Reel…")}</Text></View>}
+          {busy && <View className="flex-row items-center gap-2 px-1"><LoaderIcon size={20} /><Text className="flex-1 text-[12px] text-muted">{status || words("Shubix is changing your Reel…")}</Text></View>}
           {review && !busy && (
             <View className="flex-row gap-2 self-start">
               <Pressable onPress={onKeep} accessibilityRole="button" className="overflow-hidden rounded-full px-4 py-2"><Gold /><Text className="text-[12.5px] font-semibold text-on-accent">{words("Keep")}</Text></Pressable>

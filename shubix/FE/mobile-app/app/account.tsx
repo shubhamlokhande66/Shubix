@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { router } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApi, useSignOut, useText } from "@mobile/hooks";
-import { Avatar, Badge, Button, Card, ErrorBanner, Field, Heading, Icon, Input, Page, Paint, PasswordInput, SidePanel, colors } from "@mobile/ui-mobile";
+import { Avatar, Badge, Button, Card, ErrorBanner, Field, Heading, Icon, Input, Page, Paint, PasswordInput, SidePanel, colors, ShubixLoader } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
 import { passwordOk } from "@mobile/validations";
 import { errorMessage } from "@mobile/api-client";
@@ -27,11 +27,11 @@ export default function AccountScreen() {
   const text = useText(), { me } = useApi(), credits = useCredits().data, [panel, setPanel] = useState<PanelId | null>(null);
   const signOut = useSignOut(() => router.replace("/login"));
   const adChoices = useQuery({ queryKey: ["ad-choices"], queryFn: adChoicesNeeded });
-  if (!me) return <Page><ActivityIndicator color={colors.accent} /></Page>;
+  if (!me) return <Page><ShubixLoader size={64} /></Page>;
   if (!me.authEnabled) return <Page><View className="gap-3"><Card><Text className="text-[12.5px] text-muted">{text("account.noAccounts")}</Text></Card><LangChoice />
 <ThemeChoice /></View></Page>;
   const user = me.user;
-  if (!user) return <Page><ActivityIndicator color={colors.accent} /></Page>;
+  if (!user) return <Page><ShubixLoader size={64} /></Page>;
   const c = credits?.enabled ? credits : null, name = user.email.split("@")[0], paid = !!c && c.plan !== "free";
   const row = (id: PanelId, icon: IconName, title: string, line: string, danger = false) => (
     <Pressable key={id} onPress={() => setPanel(id)} className="flex-row items-center gap-3 border-t border-border px-4 py-3.5 first:border-t-0 active:bg-accent/5">
