@@ -33,7 +33,14 @@ export const Fingerprint = z.object({
   fx: z.partialRecord(z.enum(FX), num(0, 1)).optional(), oneTake: z.boolean().optional(),
 });
 export type Fingerprint = z.infer<typeof Fingerprint>;
-export const SaveIn = z.object({ name: z.string().trim().min(1).max(120), category: z.enum(CATEGORIES), shared: z.boolean().default(false), fp: Fingerprint });
+/** everything the reader measured in one Reel (the moments with all their numbers, the exact cuts, the motion and light
+ * frame by frame, the music's beats and sections, its size, what it could not read), kept beside its fingerprint so the
+ * styles can be learned again from it (a new number, a better learner) without the Reel being given again. Never the video. */
+export const Reading = z.record(z.string(), z.unknown());
+const READING_MAX = 1_500_000;   // characters of JSON: a 60 s Reel's reading is ~100-200 KB
+export const SaveIn = z.object({ name: z.string().trim().min(1).max(120), category: z.enum(CATEGORIES), shared: z.boolean().default(false), fp: Fingerprint,
+  /** the video's own key (a hash of its bytes, engine.ts fileKey): the same Reel under another name is the same Reel */
+  key: z.string().max(80).optional(), reading: Reading.optional() });
 /** a Reel a creator gave to "Copy a Reel": offered to the administrator, who decides whether it teaches the styles */
 /** from: "copy" a Reel a creator gave to Copy a Reel, "made" one they made and saved (downloaded, shared, kept) */
 export const SuggestIn = z.object({ name: z.string().trim().min(1).max(120), fp: Fingerprint, from: z.enum(["copy", "made"]).default("copy") });
@@ -68,12 +75,13 @@ export function learn(all: Fingerprint[]): Fingerprint | null {
   const beatsPace = mb("medianBeats"), pace = beatsPace || m("medianSec"), paceOf = (f: Fingerprint) => (beatsPace ? f.medianBeats : f.medianSec);
   // the Reel whose rhythm is copied: the most typical one paced the same way (in beats or in seconds)
   const same = fps.filter((f) => (beatsPace ? f.medianBeats > 0 && f.shotBeats.length > 0 : f.shotSec.length > 0));
-  const typical = (same.length ? same : fps).reduce((best, f) => (Math.abs(paceOf(f) - pace) + Math.abs(f.zoomShare - m("zoomShare")) < Math.abs(paceOf(best) - pace) + Math.abs(best.zoomShare - m("zoomShare")) ? f : best), (same.length ? same : fps)[0]);
+  const zs = m("zoomShare");   // once: inside the loop it made learning n² (1 s for 1,000 Reels)
+  const typical = (same.length ? same : fps).reduce((best, f) => (Math.abs(paceOf(f) - pace) + Math.abs(f.zoomShare - zs) < Math.abs(paceOf(best) - pace) + Math.abs(best.zoomShare - zs) ? f : best), (same.length ? same : fps)[0]);
   const energies = ["steady", "rising", "falling"] as const;
   return {
     dur: m("dur"), bpm: mb("bpm"), medianBeats: beatsPace, medianSec: m("medianSec"), hookBeats: beatsPace ? mb("hookBeats") : 0, hookSec: m("hookSec"), onBeat: m("onBeat"),
     energy: energies.reduce((a, e) => (fps.filter((f) => f.energy === e).length > fps.filter((f) => f.energy === a).length ? e : a), "steady" as Fingerprint["energy"]),
-    zoomShare: m("zoomShare"), trans: norm(trans) as Fingerprint["trans"],
+    zoomShare: zs, trans: norm(trans) as Fingerprint["trans"],
     fx: Object.fromEntries(FX.map((k) => [k, +mean(all.map((f) => Number(f.fx?.[k] ?? 0))).toFixed(3)]).filter(([, v]) => (v as number) > 0)), look: look as Fingerprint["look"], shotBeats: typical.shotBeats, shotSec: typical.shotSec, moments: typical.moments ?? [],
   };
 }
@@ -120,11 +128,15 @@ export function distance(p: Fingerprint, r: Fingerprint): { pace: number; trans:
  * that knows nothing (the app's default: a cut every 2 beats, mostly hard cuts, a few zooms, a neutral look) */
 export const DEFAULT_STYLE: Fingerprint = { dur: 15, bpm: 120, medianBeats: 2, medianSec: 1, hookBeats: 4, hookSec: 2, onBeat: 0.8, energy: "steady", zoomShare: 0.2,
   trans: { hard: 0.8, flash: 0.1, whip: 0.1 }, look: { mean: 0.45, std: 0.22, sat: 0.35, warm: 0 }, shotBeats: [], shotSec: [], moments: [] };
+/** Each Reel left out is a whole learning, so with many Reels only ACCURACY_HELD_OUT of them (spread evenly) are left out
+ * in turn: every Reel (300 took 23 s, 1,000 minutes, and Reels are made while it runs) */
+const ACCURACY_HELD_OUT = 40;
 export function accuracy(fps: Fingerprint[]): { n: number; learned: number; baseline: number } | null {
   if (fps.length < 3) return null;
+  const step = Math.max(1, fps.length / ACCURACY_HELD_OUT), held = [...new Set(Array.from({ length: Math.min(fps.length, ACCURACY_HELD_OUT) }, (_, k) => Math.floor(k * step)))];
   let a = 0, b = 0;
-  fps.forEach((f, i) => { const rest = fps.filter((_, j) => j !== i); a += distance(learnStyle(rest)!, f).total; b += distance(DEFAULT_STYLE, f).total; });
-  return { n: fps.length, learned: +(1 - a / fps.length).toFixed(3), baseline: +(1 - b / fps.length).toFixed(3) };
+  for (const i of held) { const f = fps[i], rest = fps.filter((_, j) => j !== i); a += distance(learnStyle(rest)!, f).total; b += distance(DEFAULT_STYLE, f).total; }
+  return { n: fps.length, learned: +(1 - a / held.length).toFixed(3), baseline: +(1 - b / held.length).toFixed(3) };
 }
 
 // ---- storage: fingerprints (mine: the user's view; shared: everyone's, read-only here), corrections
@@ -133,10 +145,21 @@ const everyone = async () => (await mainDb()).collection("studio_styles");
 const editsCol = async () => (await db()).collection("studio_style_edits");
 const summary = (f: Fingerprint) => ({ pace: f.medianBeats ? `${f.medianBeats} beats/shot` : `${f.medianSec.toFixed(1)} s/shot`, trans: Object.entries(f.trans).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([k, v]) => `${Math.round(v * 100)}% ${k}`).join(", ") });
 
+const readings = async () => (await mainDb()).collection("studio_style_readings");
 export async function saveStyle(d: z.infer<typeof SaveIn>) {
-  const doc = { name: d.name, category: d.category, shared: d.shared, fp: d.fp, createdAt: new Date() };
-  const r = await (await mine()).insertOne(doc);
-  return { id: String(r.insertedId), name: d.name, category: d.category, shared: d.shared, ...summary(d.fp) };
+  const col = await mine();
+  // the same Reel taught again (another name, a second run): its newest reading replaces the old one, not a second vote
+  const old = d.key ? await col.findOne({ key: d.key, category: d.category }) : null;
+  const doc = { name: d.name, category: d.category, shared: d.shared, fp: d.fp, ...(d.key ? { key: d.key } : {}), createdAt: new Date() };
+  const id = old ? old._id : (await col.insertOne(doc)).insertedId;
+  if (old) await col.replaceOne({ _id: old._id }, doc);
+  if (d.reading) {
+    let reading = d.reading;
+    if (JSON.stringify(reading).length > READING_MAX) { const { samples: _s, ...rest } = reading; reading = { ...rest, cut: "samples" }; }   // a very long Reel: its frame-by-frame motion is left out
+    if (JSON.stringify(reading).length <= READING_MAX) await (await readings()).updateOne({ styleId: String(id) },
+      { $set: { styleId: String(id), name: d.name, category: d.category, shared: d.shared, key: d.key ?? null, reading, at: new Date() } }, { upsert: true });
+  }
+  return { id: String(id), name: d.name, category: d.category, shared: d.shared, again: !!old, ...summary(d.fp) };
 }
 export async function listStyles() {
   const docs = await (await mine()).find({}).sort({ createdAt: -1 }).limit(500).toArray();
@@ -149,6 +172,7 @@ export async function listStyles() {
 export async function deleteStyle(id: string) {
   const r = await (await mine()).deleteOne({ _id: parseId(id) });
   if (!r.deletedCount) throw new NotFoundError("No such style.", { code: "STYLE_NOT_FOUND" });
+  await (await readings()).deleteOne({ styleId: id });
   return { ok: true };
 }
 /** The styles the app ships with: Reels measured once (cuts to the frame, flickers, transitions) and kept as fingerprints,
@@ -161,7 +185,8 @@ export async function learnedStyle(category: string, scope: "mine" | "all") {
   if (!(CATEGORIES as readonly string[]).includes(category)) throw new NotFoundError("No such kind of Reel.", { code: "STYLE_CATEGORY" });
   const own = (await (await mine()).find({ category }).limit(500).toArray()).map((d) => d.fp as Fingerprint);
   const shared = scope === "all" ? (await (await everyone()).find({ category, shared: true }).limit(2000).toArray()).map((d) => d.fp as Fingerprint) : [];
-  const fps = [...own, ...shared.filter((s) => !own.some((o) => JSON.stringify(o) === JSON.stringify(s))), ...(scope === "all" ? seedFps(category) : [])];
+  const ownKeys = new Set(own.map((o) => JSON.stringify(o)));   // a Set: comparing each with each was 1,000,000 JSONs for 1,000 Reels
+  const fps = [...own, ...shared.filter((s) => !ownKeys.has(JSON.stringify(s))), ...(scope === "all" ? seedFps(category) : [])];
   const base = learnStyle(fps); if (!base) return { category, n: 0, fp: null, accuracy: null };
   const ed = await (await editsCol()).find({ category: { $in: [category, "general"] } }).sort({ at: -1 }).limit(300).toArray();
   return { category, n: fps.length, fp: withCorrections(base, ed as unknown as { field: string; from: string; to: string }[]), accuracy: accuracy(fps), corrections: ed.length };
@@ -170,6 +195,19 @@ export async function recordEdits(d: z.infer<typeof EditsIn>) {
   const at = new Date();
   await (await editsCol()).insertMany(d.edits.map((e) => ({ ...e, category: d.category, at })));
   return { ok: true, n: d.edits.length };
+}
+
+/** the administrator puts a taught Reel under another kind (Shubix was not sure, or wrong): its style, its reading and
+ * its line in the learning log move together */
+export const MoveIn = z.object({ category: z.enum(CATEGORIES) });
+export async function moveStyle(id: string, d: z.infer<typeof MoveIn>) {
+  const col = await mine(), doc = await col.findOne({ _id: parseId(id) });
+  if (!doc) throw new NotFoundError("No such style.", { code: "STYLE_NOT_FOUND" });
+  const from = String(doc.category);
+  await col.updateOne({ _id: doc._id }, { $set: { category: d.category } });
+  await (await readings()).updateOne({ styleId: id }, { $set: { category: d.category, movedFrom: from } });
+  if (doc.key) await (await learnLogCol()).updateOne({ key: doc.key, category: from }, { $set: { category: d.category } });
+  return { id, category: d.category, from };
 }
 
 // ---- Reels from creators: only the administrator teaches the styles. A Reel a creator copies ("Copy a Reel") or makes
@@ -220,7 +258,7 @@ export async function trendDigest(): Promise<Record<string, string>> {
   const by: Record<string, Fingerprint[]> = {};
   for (const c of CATEGORIES) by[c] = seedFps(c);
   try {
-    for (const d of await (await everyone()).find({ shared: true }).limit(3000).toArray()) { const r = Fingerprint.safeParse(d.fp); if (r.success && by[d.category as string]) by[d.category as string].push(r.data); }
+    for (const d of await (await everyone()).find({ shared: true }).limit(20000).toArray()) { const r = Fingerprint.safeParse(d.fp); if (r.success && by[d.category as string]) by[d.category as string].push(r.data); }
   } catch { /* no database: the app's own Reels */ }
   const lines: Record<string, string> = {};
   for (const [k, fps] of Object.entries(by)) if (fps.length >= 2) lines[k] = kindLine(k, fps);
@@ -244,22 +282,26 @@ ${known ? `This Reel is a ${known} Reel (its template): follow the ${known} tren
 const Odd = z.object({ at: num(0, 600), guess: z.string().max(60), ours: z.string().max(24).nullable(), sig: z.string().max(160).optional() });
 export const LearnLogIn = z.object({
   name: z.string().trim().min(1).max(160), category: z.enum(CATEGORIES), ok: z.boolean(), reason: z.string().max(200).optional(),
+  /** the video's key (engine.ts fileKey): two Reels both called "video" are two Reels, and one Reel renamed is not new */
+  key: z.string().max(80).optional(),
   cuts: z.number().int().min(0).max(2000).default(0), known: z.partialRecord(z.enum(KINDS), z.number().int().min(0).max(2000)).default({}),
   unread: z.object({ cuts: z.array(Odd).max(300).default([]), fx: z.array(Odd).max(300).default([]) }).default({ cuts: [], fx: [] }),
 });
 const learnLogCol = async () => (await mainDb()).collection("studio_learn_log");
 export async function saveLearnLog(d: z.infer<typeof LearnLogIn>) {
-  await (await learnLogCol()).updateOne({ name: d.name, category: d.category }, { $set: { ...d, at: new Date() } }, { upsert: true });   // taught again: its newest reading
+  await (await learnLogCol()).updateOne(d.key ? { key: d.key, category: d.category } : { name: d.name, category: d.category, key: { $exists: false } }, { $set: { ...d, at: new Date() } }, { upsert: true });   // taught again: its newest reading
   return { ok: true };
 }
 /** the names of the Reels of a kind already learned (taught again after a stop or a closed tab: they are skipped) */
 export async function learnedNames(category: string) {
-  const docs = await (await learnLogCol()).find({ category, ok: true }, { projection: { name: 1 } }).limit(5000).toArray();
-  return { names: docs.map((d) => String(d.name)) };
+  // "auto": a mixed bunch, each Reel's kind decided as it is read (reelKind.ts): learned under any kind
+  const docs = await (await learnLogCol()).find(category === "auto" ? { ok: true } : { category, ok: true }, { projection: { name: 1, key: 1 } }).limit(20000).toArray();
+  // names: the Reels learned before keys (2026-12-15), known only by their name; keys: the others
+  return { names: docs.filter((d) => !d.key).map((d) => String(d.name)), keys: docs.filter((d) => d.key).map((d) => String(d.key)) };
 }
 type OddRow = z.infer<typeof Odd>;
 export async function learnReport() {
-  const docs = await (await learnLogCol()).find({}).sort({ at: -1 }).limit(5000).toArray();
+  const docs = await (await learnLogCol()).find({}).sort({ at: -1 }).limit(20000).toArray();
   const ok = docs.filter((d) => d.ok), group = (pick: (d: Record<string, unknown>) => OddRow[]) => {
     const g = new Map<string, { guess: string; ours: string | null; n: number; reels: number; sigs: Map<string, number> }>();
     for (const d of ok) { const seen = new Set<string>();

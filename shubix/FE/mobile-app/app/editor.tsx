@@ -1379,7 +1379,8 @@ export default function EditorScreen() {
           <Text className="text-[12px] font-semibold text-accent">{words("See plans")}</Text>
         </Pressable>
       )}
-      {!tool && !ready && <StudioBar title={p.rv?.open ? `${p.title} · ${words("✎ My edit")}` : p.title} onBack={leaveAsk} onExport={startExport} />}
+      {!tool && !ready && <StudioBar title={p.title} mine={!!p.rv?.open} onBack={leaveAsk} onExport={startExport} look={p.settings?.look ?? "vivid"} looks={LOOKS.map(([k, n]) => [k, n] as [string, string])}
+        onLook={(v) => void choose("look", v, "look", "data-l", () => ({ clips: clips.map((c) => ({ ...c, filter: LOOKS.find((l) => l[0] === v)![2] })) }))} />}
       {/* the picture, as big as the space allows; the play row; then a tool opened (✕ / ✓) or the timeline and the tools */}
       <View style={tool || ready ? { flex: 1, minHeight: 0 } : { height: "50%" }} className="justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
           <Preview look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} onLoaded={() => setOpened(true)} /></Preview>

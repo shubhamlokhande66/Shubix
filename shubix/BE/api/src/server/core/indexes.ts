@@ -29,6 +29,13 @@ const INDEXES: [collection: string, keys: Record<string, 1 | -1>, options?: { un
   ["reel_logs", { at: -1 }],
   ["reel_logs", { userId: 1, at: -1 }],
   ["reel_logs", { at: 1 }, { expireAfterSeconds: 30 * 86400, name: "reel_logs_ttl" }],
+  // teaching Shubix (server/studio/styles.ts): a kind's styles, a Reel taught again (by its key), its whole reading, the log
+  ["studio_styles", { category: 1, shared: 1 }],
+  ["studio_styles", { key: 1, category: 1 }, { sparse: true }],
+  ["studio_style_readings", { styleId: 1 }, { unique: true }],
+  ["studio_style_readings", { category: 1, at: -1 }],
+  ["studio_learn_log", { key: 1, category: 1 }, { sparse: true }],
+  ["studio_learn_log", { category: 1, ok: 1 }],
 ];
 
 export async function ensureIndexes() {

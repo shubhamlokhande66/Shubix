@@ -22,6 +22,10 @@ export const errorMessage = (e: unknown) =>
     ? "Could not reach Shubix. Check your connection and try again."
     : safeMessage(e instanceof Error ? e.message : "");
 
+/** how long a call may wait for the server's answer: a read (credits, plans, lists), anything sent (an AI answer can
+ * take a minute or two), an upload */
+export const LIMIT_MS = { read: 30_000, write: 180_000, upload: 600_000 } as const;
+
 export function createApiClient(o: ClientOptions) {
   const base = o.baseUrl.replace(/\/$/, "");
   async function request<T>(path: string, init: RequestInit = {}, tries = 1): Promise<T> {
@@ -41,8 +45,15 @@ export function createApiClient(o: ClientOptions) {
       if (init.signal?.aborted) throw e;
       if (tries < 3) { await new Promise((ok) => setTimeout(ok, 1000 * tries)); return request<T>(path, init, tries + 1); }
       if (o.onServerTrouble && (await o.onServerTrouble(e))) return request<T>(path, init); throw e; };
-    try { r = await fetch(base + path, { ...init, headers, credentials: "include" }); }
-    catch { return again(new ApiError("Cannot reach the server. Check your connection.", 0, "NETWORK")); }
+    // never waits for ever: Android's network client has no time limit of its own, so a call started just before the
+    // network changed (Wi-Fi to mobile data, a hotspot) never ended and every plan page stayed on "Checking your plan…"
+    // (2026-12-15). Past its limit a call counts as no answer: tried again, then the Retry popup.
+    const limit = init.body instanceof FormData ? LIMIT_MS.upload : (init.method ?? "GET").toUpperCase() === "GET" ? LIMIT_MS.read : LIMIT_MS.write;
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), limit), outer = init.signal;
+    const relay = () => ac.abort(); outer?.addEventListener?.("abort", relay);
+    try { r = await fetch(base + path, { ...init, headers, credentials: "include", signal: ac.signal }); }
+    catch { if (outer?.aborted) throw Object.assign(new ApiError("Stopped.", 0, "ABORTED"), { name: "AbortError" }); return again(new ApiError("Cannot reach the server. Check your connection.", 0, "NETWORK")); }
+    finally { clearTimeout(timer); outer?.removeEventListener?.("abort", relay); }
     const data = r.status === 204 ? null : await r.json().catch(() => null);
     if (!r.ok) { const e = (data as ApiErrorBody | null)?.error, err = new ApiError(e?.message ?? `Request failed (${r.status})`, r.status, e?.code ?? "HTTP_" + r.status, e?.details);
       if (r.status === 408 || r.status === 429 || r.status >= 500) return again(err); throw err; }
