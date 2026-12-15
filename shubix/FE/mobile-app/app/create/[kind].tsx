@@ -9,7 +9,7 @@ import { useNetworkState } from "expo-network";
 import { makeButton, makeLine, type MakeHow } from "@mobile/core/lib/beat-sync";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
-import { Button, Gold, Icon, askAction, chooseAction, confirmAction, tasks, tell, useColors, useTheme, LoaderIcon } from "@mobile/ui-mobile";
+import { Button, Gold, Icon, askAction, chooseAction, confirmAction, tasks, tell, useColors, useTheme, useKeyboardHeight, KeyboardScroll, LoaderIcon } from "@mobile/ui-mobile";
 import { MATCH_NOTE, MATCH_POPUPS, MATCH_START } from "@mobile/core/lib/match-style";
 import { TALK_MANY_MIN, TALK_ONE_MAX, TALK_START, type CapLine, type TalkDone } from "@mobile/core/lib/talk-style";
 import { CAP_LANG_NAMES, TalkHearing, TalkReel, TalkStart } from "../../components/organisms/TalkStyle";
@@ -45,7 +45,7 @@ function CreateFlowScreen() {
   const asked = params.kind === "vlog" || params.kind === "clips" ? "talking" : params.kind;
   const kind: FlowKind = (["music", "talking", "photo", "copy"] as const).find((k) => k === asked) ?? "music";
   const talking = kind === "talking";   // (made by the engine as the website: talk.ts)
-  const words = useStudioText(), look = useColors(), insets = useSafeAreaInsets(), winH = useWindowDimensions().height, lightLook = useTheme().theme === "light", queryClient = useQueryClient(), order = ORDER[kind];
+  const words = useStudioText(), look = useColors(), insets = useSafeAreaInsets(), winH = useWindowDimensions().height, kb = useKeyboardHeight(), lightLook = useTheme().theme === "light", queryClient = useQueryClient(), order = ORDER[kind];
   const [step, setStep] = useState<FlowStep>("intro");
   // Make Reel needs an account (free or paid), as on the website: signed out, the sign-in opens over this screen, which
   // stays as it is; signed in (and the email's code entered), back here the Reel is made without pressing again
@@ -558,7 +558,7 @@ function CreateFlowScreen() {
   return (
     <View className="flex-1 bg-background">
       <FlowHead title={title} at={{ intro: 1, choose: 1, adjust: 1, clips: 2, analyse: 3 }[step]} onBack={back} credits={price?.on ? price.balance ?? null : null} />
-      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-6 pt-2" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+      <KeyboardScroll className="flex-1" contentContainerClassName="px-4 pb-6 pt-2" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
         {kind === "copy" && refView === "read" && <MatchReading uri={refUri.current} what={refProg.what} p={refProg.p} reading={refProg.reading || !refInfo} textsBusy={!!refInfo?.textsBusy} />}
         {kind === "copy" && refView === "style" && refInfo && <StyleFound info={refInfo} ownSong={ownSong} onChange={() => void pickRef()} onWords={(on) => { setRefInfo((o) => o && { ...o, words: on }); void engine.refWords(on); void AsyncStorage.setItem("shubix.refWords", on ? "1" : "0").catch(() => undefined); }}
           onSong={() => { setRefView(null); setFromVideo(false); void choose(() => pickSong()); }} />}
@@ -598,7 +598,7 @@ function CreateFlowScreen() {
         </View>
       )}
         </>}
-      </ScrollView>
+      </KeyboardScroll>
       {/* ✦ Chat with Shubix AI (the boards): a small gold button over the bottom; the chat opens as a sheet */}
       {step !== "intro" && step !== "analyse" && !(kind === "copy" && refView) && !talking && (
         <Pressable onPress={() => setChat(true)} accessibilityRole="button" className="mb-2 mr-4 h-[42px] justify-center self-end overflow-hidden rounded-[14px] px-[15px] active:opacity-80"><Gold /><Text className="text-[13.5px] font-extrabold text-on-accent">✦ {words("Chat with Shubix AI")}</Text></Pressable>
@@ -607,7 +607,7 @@ function CreateFlowScreen() {
           the grab line; ✕, the title and the credits in its head */}
       <Modal visible={chat} transparent animationType="slide" onRequestClose={() => setChat(false)} statusBarTranslucent>
         <Pressable className="flex-1 justify-end" style={{ backgroundColor: "rgba(0,0,0,0.55)" }} onPress={() => setChat(false)} accessibilityLabel={words("Close")}>
-          <Pressable onPress={() => undefined} className="rounded-t-[22px] px-4 pt-2" style={{ height: Math.min(winH * 0.78, 560), backgroundColor: lightLook ? "#ffffff" : "#17141f", paddingBottom: 16 + insets.bottom,
+          <Pressable onPress={() => undefined} className="rounded-t-[22px] px-4 pt-2" style={{ height: kb ? Math.min(560, winH - kb - insets.top - 40) : Math.min(winH * 0.78, 560), marginBottom: kb ? kb + 16 : 0, backgroundColor: lightLook ? "#ffffff" : "#17141f", paddingBottom: kb ? 12 : 16 + insets.bottom,
             shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 40, shadowOffset: { width: 0, height: -10 }, elevation: 24 }}>
             <View className="mb-1.5 h-1 w-10 self-center rounded-[2px] bg-foreground/[0.16]" />
             <View className="flex-1"><AskShubix sheet place={step === "clips" ? "clips" : "song"} credits={price?.balance ?? null} onClose={() => setChat(false)}

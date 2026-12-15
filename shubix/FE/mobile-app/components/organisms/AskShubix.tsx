@@ -141,13 +141,13 @@ export function AskShubix({ onAsk, plan, planned, log: kept, onLog, status, revi
               </View>
             ) : null;
           })()}
-          {/* the sheet: the chips and the box at its bottom, as the website's */}
+          {/* as the website's: the hi at the top, the talk under it, the chips and the box at the bottom */}
           {sheet && <View className="flex-1" />}
-          {sheet && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
+          {sheet && <View className="h-8"><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
             {place ? CHAT_SUGGESTIONS[place].map((c) => (
               <Pressable key={c} onPress={() => void ask(words(c))} accessibilityRole="button" className="h-8 items-center justify-center rounded-[10px] border border-foreground/[0.16] px-3"><Text className="text-[12.5px] font-bold text-foreground">{words(c)}</Text></Pressable>
             )) : IDEAS.map(([label, say]) => <ChatChip key={label} label={words(label)} onPress={() => void ask(words(say))} />)}
-          </ScrollView>}
+          </ScrollView></View>}
           {/* the website's askfield: in the sheet the box and its buttons apart (44px, 14px corners); else one bar */}
           <View className={sheet ? "flex-row items-center gap-2" : "flex-row items-center gap-2 rounded-2xl border border-border bg-surface-2 pl-3.5 pr-1.5"}>
             <TextInput value={said} onChangeText={setSaid} onSubmitEditing={() => void ask(said)} returnKeyType="send" maxLength={300} placeholder={hearing ? words("Listening… speak now") : words(hi ? "Tell Shubix AI…" : sheet ? "Say what to change…" : "e.g. Fast cuts, or type / for commands")} placeholderTextColor={look.muted} className={sheet ? "h-11 flex-1 rounded-[14px] border border-foreground/10 bg-foreground/[0.08] px-3.5 text-[13.5px] font-medium text-foreground" : "h-11 flex-1 text-[14px] text-foreground"} />

@@ -4,7 +4,7 @@
  * narration come from Shubix's server (lib/story.ts); the phone lays them out (brain reel.ts storyEdit) and exports. */
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Switch, View } from "react-native";
-import { Text, TextInput } from "@mobile/ui-mobile";
+import { KeyboardScroll, Text, TextInput } from "@mobile/ui-mobile";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -277,9 +277,9 @@ function StoryMaker() {
   return (
     <View className="flex-1 bg-background">
       <FlowHead title={title} at={at} onBack={back} />
-      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-6 pt-2" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+      <KeyboardScroll className="flex-1" contentContainerClassName="px-4 pb-6 pt-2" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
         {view === "start" ? start : view === "write" ? write : lookView}
-      </ScrollView>
+      </KeyboardScroll>
       <View className="gap-1.5 px-4 pt-2" style={{ paddingBottom: Math.max(12, insets.bottom + 4) }}>
         <Button full title={bottom.t} disabled={!bottom.on} onPress={bottom.press} />
         {bottom.under ? <Text className="text-center text-[11.5px] text-muted">{bottom.under}</Text> : null}
