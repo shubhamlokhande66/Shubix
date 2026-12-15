@@ -16,11 +16,12 @@ export const GROUPS: NavGroup[] = [
       // the Create flow, one link per kind; a full page load on the website: it is cross-origin isolated
       // (next.config.ts) so its AI beat tracker can use several cores
       { href: "/create/music", label: "Beat Reel", tk: "nav.music", icon: "music", fullLoad: true },
-      { href: "/create/talking", label: "Talking Reel", tk: "nav.talking", icon: "mic", fullLoad: true },
+      // one entry for talking videos: up to 3 minutes -> one Reel at once; longer -> its best moments (ClipsFinder)
+      { href: "/create/vlog", label: "Vlog / Talking video", tk: "nav.vlog", icon: "mic" },
       { href: "/create/photo", label: "Photo Reel", tk: "nav.photo", icon: "image", fullLoad: true },
-      { href: "/create/copy", label: "Match a Reel's Style", tk: "nav.copy", icon: "copy", fullLoad: true },
       // Story Maker (the app's app/create/story.tsx, the website's components/story/StoryMaker.tsx; on its plan, page:story)
       { href: "/create/story", label: "Story Maker", tk: "nav.story", icon: "book", fullLoad: true },
+      { href: "/create/copy", label: "Match a Reel's Style", tk: "nav.copy", icon: "copy", fullLoad: true },
       { href: "/reels", label: "My Reels", tk: "nav.reels", icon: "reels" },
     ],
   },
@@ -78,6 +79,8 @@ const PAGES: Record<string, PageMeta> = {
   "/": { title: "Shubix", credits: true, tabs: true },
   "/reels": { title: "My Reels", tk: "nav.reels", credits: true, tabs: true },
   "/create/story": { title: "Story Maker", tk: "nav.story", back: "/", credits: true },
+  "/create/clips": { title: "Clips from a Video", tk: "nav.clips", credits: true },
+  "/create/vlog": { title: "Vlog / Talking video", tk: "nav.vlog", credits: true },
   "/create/edit": { title: "Your Reel", tk: "nav.yourReel", credits: true },
   "/editor": { title: "Reel Studio", credits: true },
   // the flow has its own back (FE/web-app/components/studio/flow.ts)

@@ -109,8 +109,11 @@ vi.mock("@/server/core/db", () => {
       insertMany: async (ds: Record<string, unknown>[]) => { for (const d of ds) all().push({ ...d, _id: "id" + ++store.seq, ...(owner ? { ownerId: owner } : {}) }); return {}; },
       findOne: async (f: Record<string, unknown>) => all().find((d) => match(d, scope(f))) ?? null,
       countDocuments: async (f: Record<string, unknown> = {}) => all().filter((d) => match(d, scope(f))).length,
-      updateOne: async (f: Record<string, unknown>, u: { $setOnInsert: Record<string, unknown> }, o?: { upsert?: boolean }) => {
-        if (all().some((d) => match(d, scope(f))) || !o?.upsert) return {}; all().push({ ...u.$setOnInsert, _id: "id" + ++store.seq }); return {}; },
+      updateOne: async (f: Record<string, unknown>, u: { $setOnInsert?: Record<string, unknown>; $set?: Record<string, unknown> }, o?: { upsert?: boolean }) => {
+        const hit = all().find((d) => match(d, scope(f)));
+        if (hit) { Object.assign(hit, u.$set ?? {}); return {}; }
+        if (!o?.upsert) return {}; all().push({ ...(u.$setOnInsert ?? {}), ...(u.$set ?? {}), _id: "id" + ++store.seq }); return {}; },
+      replaceOne: async (f: Record<string, unknown>, d: Record<string, unknown>) => { const a = all(), i = a.findIndex((x) => match(x, scope(f))); if (i >= 0) a[i] = { ...d, _id: a[i]._id, ...(owner ? { ownerId: owner } : {}) }; return {}; },
       deleteOne: async (f: Record<string, unknown>) => { const a = all(), i = a.findIndex((d) => match(d, scope(f))); if (i >= 0) a.splice(i, 1); return { deletedCount: i >= 0 ? 1 : 0 }; },
       aggregate: (p: Record<string, Record<string, unknown>>[]) => { const m = p[0].$match ?? {}; const rows = all().filter((d) => match(d, owner ? { ...m, ownerId: owner } : m)); const g = new Map<string, number>(); for (const d of rows) g.set(String(d.category), (g.get(String(d.category)) ?? 0) + 1); return { toArray: async () => [...g].map(([k, n]) => ({ _id: k, n })) }; },
     };
@@ -139,6 +142,51 @@ describe("storage", () => {
     store.user = "bob"; await expect(deleteStyle(aliceIds[0])).rejects.toThrow();                // cannot delete hers
     store.user = "alice"; await deleteStyle(aliceIds[0]); expect((await listStyles()).mine).toHaveLength(3);
     await expect(learnedStyle("cars", "all")).rejects.toThrow();
+  });
+});
+
+describe("everything read from a Reel is kept (2026-12-15: 1-2 thousand Reels are given once)", () => {
+  it("keeps the whole reading beside the fingerprint, once per Reel, and drops it with the style", async () => {
+    const { saveStyle, deleteStyle, learnedStyle } = await import("../../src/server/studio/styles");
+    store.cols.clear(); store.user = "admin";
+    const reading = { v: "web-test", w: 1080, h: 1920, size: 123, cuts: [{ t: 0.5, kind: "hard" }], moments: [{ at: 0, mo: 0.4, br: 0.6, tr: "start" }], samples: [[0, 0.1, 0.5, 1]], music: { beats: [0.5, 1] }, unread: { cuts: [], fx: [] } };
+    const a = await saveStyle(SaveIn.parse({ name: "video", category: "travel", shared: true, fp: wedding(), key: "h1:aa", reading }));
+    const kept = store.cols.get("studio_style_readings")!;
+    expect(kept).toHaveLength(1); expect(kept[0].reading).toEqual(reading); expect(kept[0].styleId).toBe(a.id);   // nothing left out
+    // the same Reel again (renamed, a second run): one Reel, its newest reading
+    const again = await saveStyle(SaveIn.parse({ name: "video (1)", category: "travel", shared: true, fp: wedding(), key: "h1:aa", reading: { ...reading, v: "web-2" } }));
+    expect(again.again).toBe(true); expect(again.id).toBe(a.id);
+    expect(store.cols.get("studio_styles")!.filter((d) => d.category === "travel")).toHaveLength(1);
+    expect(kept).toHaveLength(1); expect((kept[0].reading as { v: string }).v).toBe("web-2");
+    // another Reel with the same name is another Reel
+    await saveStyle(SaveIn.parse({ name: "video", category: "travel", shared: true, fp: wedding(), key: "h1:bb", reading }));
+    expect(store.cols.get("studio_style_readings")).toHaveLength(2);
+    await deleteStyle(a.id); expect(store.cols.get("studio_style_readings")).toHaveLength(1);
+    expect((await learnedStyle("travel", "mine")).n).toBe(1);
+  });
+  it("a Reel put under another kind moves with its reading and its log line", async () => {
+    const { saveStyle, moveStyle, saveLearnLog, learnedStyle } = await import("../../src/server/studio/styles");
+    store.cols.clear(); store.user = "admin";
+    const a = await saveStyle(SaveIn.parse({ name: "ride", category: "travel", shared: true, fp: wedding(), key: "h1:dd", reading: { cuts: [] } }));
+    await saveLearnLog({ name: "ride", category: "travel", ok: true, cuts: 3, known: {}, unread: { cuts: [], fx: [] }, key: "h1:dd" });
+    expect(await moveStyle(a.id, { category: "car" })).toEqual({ id: a.id, category: "car", from: "travel" });
+    expect(store.cols.get("studio_style_readings")![0]).toMatchObject({ category: "car", movedFrom: "travel" });
+    expect(store.cols.get("studio_learn_log")![0]).toMatchObject({ category: "car" });
+    expect((await learnedStyle("car", "mine")).n).toBe(1); expect((await learnedStyle("travel", "mine")).n).toBe(0);
+    await expect(moveStyle("nope", { category: "car" })).rejects.toThrow();
+  });
+  it("a reading too big for the database loses its frame-by-frame motion, not the Reel", async () => {
+    const { saveStyle } = await import("../../src/server/studio/styles");
+    store.cols.clear(); store.user = "admin";
+    await saveStyle(SaveIn.parse({ name: "long", category: "travel", fp: wedding(), key: "h1:cc", reading: { cuts: [1], samples: Array(400_000).fill([0.123, 0.456, 0.789, 1]) } }));
+    const r = store.cols.get("studio_style_readings")![0].reading as Record<string, unknown>;
+    expect(r.samples).toBeUndefined(); expect(r.cuts).toEqual([1]); expect(r.cut).toBe("samples");
+  });
+  it("learns from 1,000 Reels quickly enough to run while a Reel is made", () => {
+    const many = Array.from({ length: 1000 }, wedding);
+    const t = Date.now(); learn(many); const acc = accuracy(many); const ms = Date.now() - t;
+    expect(acc!.n).toBe(1000); expect(acc!.learned).toBeGreaterThan(acc!.baseline);
+    expect(ms).toBeLessThan(8000);   // it was minutes (each of the 1,000 left out in turn, each learning n²)
   });
 });
 

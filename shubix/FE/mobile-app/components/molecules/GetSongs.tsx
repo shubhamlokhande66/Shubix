@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { mobileApi } from "../../lib/api";
 import { useStudioText } from "@mobile/hooks";
-import { Button, IconButton } from "@mobile/ui-mobile";
+import { Button, IconButton, LoaderIcon } from "@mobile/ui-mobile";
 
 /** Get songs (the website's #songsites): where to find a song, each opened outside the app (the browser, or the
  * Instagram app for Instagram). Shubix downloads nothing: the song is saved on the phone and picked with Add your song. */
@@ -27,7 +27,7 @@ export function GetSongs({ disabled, link }: { disabled?: boolean; link?: boolea
               <IconButton icon="close" label={words("Close")} size={34} onPress={() => setOpen(false)} />
             </View>
             <ScrollView contentContainerClassName="gap-2">
-              {list.isLoading && <ActivityIndicator className="py-4" />}
+              {list.isLoading && <LoaderIcon size={20} />}
               {list.isError && <Text className="text-[13px] text-muted">{words("Could not load the list. Check your connection and try again.")}</Text>}
               {list.data && !sites.length && <Text className="text-[13px] text-muted">{words("No places to get songs yet.")}</Text>}
               {sites.map((s) => (

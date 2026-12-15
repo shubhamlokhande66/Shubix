@@ -33,12 +33,31 @@ export function Sq({ icon, label, onPress, disabled, gold, size = 36 }: { icon: 
 /** The editor's top bar (the website's phone editor, boards BS-Phone): ✕ (asks before leaving), the Reel's name, Export
  * as a gold icon. */
 /** the editor's top bar (as the website's): ✕, the Reel's name, Export (the shape is chosen in Export's Format) */
-export function StudioBar({ title, onBack, onExport }: { title: string; onBack: () => void; onExport: () => void }) {
-  const words = useStudioText();
+export function StudioBar({ title, onBack, onExport, mine = false, look, looks, onLook }: { title: string; onBack: () => void; onExport: () => void; mine?: boolean; look?: string; looks?: [string, string][]; onLook?: (k: string) => void }) {
+  const words = useStudioText(), [open, setOpen] = useState(false);
   return (
-    <View className="h-[52px] flex-row items-center gap-2 px-3">
+    <View className="z-20 h-[52px] flex-row items-center gap-2 px-3">
       <Sq icon="close" label={words("Close the editor")} onPress={onBack} />
       <Text numberOfLines={1} className="min-w-0 flex-1 text-[14px] font-bold text-foreground">{title}</Text>
+      {mine && <View className="rounded-[8px] bg-[#2EE6B0]/15 px-2 py-[3px]"><Text className="text-[11px] font-extrabold text-[#2EE6B0]">{words("✎ My edit")}</Text></View>}
+      {/* the look beside Export (the website's LookMenu, board Phone-5) */}
+      {looks && looks.length > 0 && onLook && (
+        <View>
+          <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} className="h-8 justify-center rounded-[10px] bg-foreground/[0.08] px-2.5 active:opacity-80">
+            <Text className="text-[12px] font-bold text-foreground">{looks.find(([k]) => k === look)?.[1] ?? looks[0][1]} ▾</Text>
+          </Pressable>
+          {open && (
+            <View className="absolute right-0 top-10 min-w-[160px] gap-0.5 rounded-[14px] border border-foreground/10 bg-background p-1.5" style={{ elevation: 12 }}>
+              {looks.map(([k, n]) => (
+                <Pressable key={k} onPress={() => { onLook(k); setOpen(false); }} accessibilityRole="menuitem" accessibilityState={{ selected: k === look }}
+                  className={`h-[34px] justify-center rounded-[10px] px-2.5 ${k === look ? "bg-accent/15" : ""}`}>
+                  <Text className={`text-[12.5px] font-bold ${k === look ? "text-accent" : "text-foreground"}`}>{words(n)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
       <Pressable onPress={onExport} accessibilityRole="button" accessibilityLabel={words("Export")} className="h-9 justify-center rounded-[11px] bg-accent px-3.5 active:opacity-80"><Text className="text-[13.5px] font-extrabold text-on-accent">{words("Export")}</Text></Pressable>
     </View>
   );

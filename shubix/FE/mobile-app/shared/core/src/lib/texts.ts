@@ -134,7 +134,6 @@ const LEGAL_ABOUT = `{name} is a Reels video studio for creators, small business
 - **Talking Reel:** turn a video of someone speaking into a Reel with captions.
 - **Photo Reel:** make a moving Reel from your photos.
 - **Match a Reel's Style:** start from the rhythm and style of a Reel you like.
-- **Story Maker:** write a story, and it becomes scenes with a narration and captions.
 
 ## How it works
 Add your sound and clips, and let {name} make the first edit. Then change anything you like in the editor: clips, text, filters, effects and sound. Your video is made on your own device, so your original clips stay with you unless you use a feature that needs them on our servers. The [Privacy Policy](/privacy) explains exactly what is sent and why.
@@ -155,10 +154,10 @@ Shubix is a video studio for short vertical videos. Add your song and your clips
 - **Make it yours:** change the clips, add text and captions, adjust colour and sound, then export in 9:16.
 
 ## Made for every kind of Reel
-A Beat Reel is cut to a song. A Talking Reel keeps the words of someone speaking and adds captions. A Photo Reel brings your pictures to life. Match a Reel's Style starts from the rhythm of a Reel you like, and Story Maker turns your written story into scenes with a narration.
+A Beat Reel is cut to a song. A Talking Reel keeps the words of someone speaking and adds captions. A Photo Reel brings your pictures to life. Match a Reel's Style starts from the rhythm of a Reel you like.
 
 ## Tips for a better Reel
-Start with your strongest moment, because people decide in the first seconds. Use several short clips instead of one long clip, keep your subject in the centre of the 9:16 frame, and use music you have the right to use. Read more about [Shubix](/about), or see the [plans](/pricing).`;
+Start with your strongest moment, because people decide in the first seconds. Use several short clips instead of one long clip, keep your subject in the centre of the 9:16 frame, and use music you have the right to use. Read our [guides to better Reels](/guides), more about [Shubix](/about), or see the [plans](/pricing).`;
 
 const LEGAL_DELETE = `This page explains how to delete your {name} account and its data, from the app or without it.
 
@@ -185,9 +184,9 @@ export const TEXT_GROUPS: TextGroup[] = [
   // ---------------------------------------------------------------- pages
   page(PAGES, "home", "Home",
     S("Hero",
-      C("Title", T("home.hero1", "Line 1", "India's AI Reel maker."), T("home.hero2", "Line 2 (champagne accent)", "Raw clips in."), T("home.hero3", "Line 3", "Viral Reel out.")),
-      C("Text and button", T("home.heroText", "Text", "Add your song and favorite moments, and let Shubix cut them into a Reel that moves with the beat.", true), T("home.heroButton", "Button", "Create Beat Reel")),
-      C("Tag and steps", T("home.heroTag", "Tag above the title", "AI captions are here"), T("home.step1", "Step 1", "Add your sound"), T("home.step2", "Step 2", "Cut to the beat"), T("home.step3", "Step 3", "Export your Reel")),
+      C("Title", T("home.hero1", "Line 1", "India's AI Reel maker."), T("home.hero2", "Line 2 (champagne accent)", "Raw clips in,"), T("home.hero3", "Line 3", "viral Reel out.")),
+      C("Text and button", T("home.heroText", "Text", "Shubix is a video editor with an AI that does the editing for you. Give it your clips and a song, a Reel you love, or a video of you talking. In a few minutes you get a finished Reel: every cut on the beat, captions in your language, colours and moves like the trending Reels. Then change anything you want in the studio.", true), T("home.heroButton", "Button", "Make my first Reel, free")),
+      C("Tag and steps", T("home.heroTag", "Tag above the title", "New: Shubix AI designs your captions"), T("home.step1", "Step 1", "No editing skills needed"), T("home.step2", "Step 2", "Works on your phone"), T("home.step3", "Step 3", "English, हिन्दी, मराठी")),
       C("Studio picture", T("home.mockPreview", "On the Reel", "9:16 PREVIEW"), T("home.mockMove", "Under the Reel", "MADE TO MOVE"), T("home.mockSound", "Sound card", "Soundtrack"), T("home.mockBeat", "Under the sound", "BEAT MATCH"),
         T("home.mockClips", "Clips card", "Your clips"), T("home.mockMoments", "Clips count", "3 moments"), T("home.mockSync", "Last line", "Clips and beats, perfectly in sync"))),
     S("Create Your Reel", C("Section", T("home.createTitle", "Title", "Create Your Reel"))),
@@ -227,7 +226,7 @@ export const TEXT_GROUPS: TextGroup[] = [
   ),
   page(PAGES, "pricing", "Pricing & plans",
     S("Hero",
-      C("Title", T("pricing.badge", "Badge above", "Pricing"), T("pricing.title1", "First part", "Simple plans."), T("pricing.title2", "Coloured part", "Pay for what you make.")),
+      C("Title", T("pricing.backToReel", "Button when the studio sent them here (their Reel is saved)", "Back to your Reel"), T("pricing.badge", "Badge above", "Pricing"), T("pricing.title1", "First part", "Simple plans."), T("pricing.title2", "Coloured part", "Pay for what you make.")),
       C("Text", T("pricing.sub", "Line ({aiCost}: credits of an AI Reel)", "Make Reels free on your phone. Shubix AI edits them for you in Editor and Pro: an AI Reel uses {aiCost} credits. No card for Free, nothing renews by itself, every price includes GST.", true)),
       C("Monthly / Yearly switch", T("pricing.monthly", "Monthly", "Monthly"), T("pricing.yearly", "Yearly", "Yearly"), T("pricing.monthsFree", "Saving ({n}: months)", "{n} months free"))),
     S("Plan cards",
@@ -316,9 +315,12 @@ export const TEXT_GROUPS: TextGroup[] = [
   page(PAGES, "auth", "Sign in & passwords",
     S("Sign in",
       C("Form", T("auth.signIn", "Title and button", "Sign in"), T("auth.signInSub", "Line under sign in title", "Sign in to get back to your Reel studio."), T("auth.email", "Email label", "Email"), T("auth.emailPlaceholder", "Email placeholder", "you@email.com"),
-        T("auth.password", "Password label", "Password"), T("auth.passwordPlaceholder", "Password placeholder", "Your password"), T("auth.wait", "While signing in", "Please wait…")),
+        T("auth.password", "Password label", "Password"), T("auth.passwordPlaceholder", "Password placeholder", "Your password"), T("auth.wait", "While signing in", "Please wait…"), T("auth.waking", "Signing in takes more than 8 s (the server is waking up)", "Waking up Shubix… this can take up to a minute")),
       C("Links", T("auth.adminEyebrow", "Admin code: small heading", "Admin security"), T("auth.adminTitle", "Admin code: title", "Confirm it's you"), T("auth.adminSent", "Admin code: line", "We emailed a 6-digit code to your administrator account. Enter it to use the admin powers for the next 24 hours."), T("auth.adminVerify", "Admin code: button", "Confirm"), T("auth.adminResend", "Admin code: send again", "Send a new code"), T("auth.adminSkip", "Admin code: continue without", "Continue without admin powers"), T("auth.forgotLink", "Forgot password", "Forgot your password?"), T("auth.newHere", "Before “Create an account”", "New here?"), T("auth.createLink", "Create an account", "Create an account"),
-        T("auth.partnerLink", "Affiliate partners link", "Affiliate partner? Open your dashboard"))),
+        T("auth.partnerLink", "Affiliate partners link", "Affiliate partner? Open your dashboard")),
+      C("Google", T("auth.google", "Button", "Continue with Google"), T("auth.or", "Between Google and the email form", "or use your email"),
+        T("auth.googleFailed", "Google did not sign them in", "Google sign-in did not work. Try again, or use your email."), T("auth.googleCancelled", "They closed Google's window", "Google sign-in was cancelled.")),
+      C("Studio", T("auth.keepWork", "Line on the sign-in page when the studio sent them", "Sign in to make your Reel. Your song and clips are saved and waiting."))),
     S("Create an account",
       C("Form", T("auth.signUp", "Title", "Create your account"), T("auth.signUpSub", "Line under sign up title", "Create your account and start making Reels."), T("auth.signUpButton", "Button", "Create account"), T("auth.newPasswordPlaceholder", "Password placeholder", "At least 8 characters"),
         T("auth.haveAccount", "Before “Sign in”", "Already have an account?"))),
@@ -466,7 +468,7 @@ export const TEXT_GROUPS: TextGroup[] = [
     S("Delete your account", C("Page", T("legal.deleteTitle", "Title", "Delete your account"), T("legal.deleteBody", "The page", LEGAL_DELETE, true))),
     S("About Shubix", C("Page", T("legal.aboutTitle", "Title", "About Shubix"), T("legal.aboutBody", "The page", LEGAL_ABOUT, true))),
     S("Around the pages",
-      C("Tabs & footer links", T("legal.about", "About", "About"), T("legal.terms", "Terms", "Terms"), T("legal.privacy", "Privacy", "Privacy"), T("legal.refunds", "Refunds", "Refunds & cancellation"), T("legal.delete", "Delete account", "Delete account"), T("legal.contact", "Contact", "Contact"), T("legal.pricing", "Pricing", "Pricing")),
+      C("Tabs & footer links", T("legal.about", "About", "About"), T("legal.terms", "Terms", "Terms"), T("legal.privacy", "Privacy", "Privacy"), T("legal.refunds", "Refunds", "Refunds & cancellation"), T("legal.delete", "Delete account", "Delete account"), T("legal.contact", "Contact", "Contact"), T("legal.pricing", "Pricing", "Pricing"), T("legal.guides", "Guides (also the guides page title)", "Guides")),
       C("Details", T("nav.legal", "Phone top bar title", "Legal"), T("legal.updated", "Last updated ({date})", "Last updated {date}"), T("legal.sections", "Sections list (screen readers)", "Sections"),
         T("legal.writeUs", "{contact} with no email set", "write to us from the Contact page"))),
   ),
@@ -478,10 +480,10 @@ export const TEXT_GROUPS: TextGroup[] = [
   page(EVERY, "nav", "Menu & top bar",
     S("Menu",
       C("Headings", T("nav.studio", "Studio", "Studio"), T("nav.library", "Library", "Library"), T("nav.account", "Account", "Account")),
-      C("Links", T("nav.voices", "Voice profiles", "Voice profiles"), T("nav.rewardsLink", "Invite & earn", "Invite & earn"), T("nav.home", "Home", "Home"), T("nav.music", "Beat Reel", "Beat Reel"), T("nav.talking", "Talking Reel", "Talking Reel"), T("nav.photo", "Photo Reel", "Photo Reel"),
+      C("Links", T("nav.voices", "Voice profiles", "Voice profiles"), T("nav.rewardsLink", "Invite & earn", "Invite & earn"), T("nav.home", "Home", "Home"), T("nav.music", "Beat Reel", "Beat Reel"), T("nav.talking", "Talking Reel", "Talking Reel"), T("nav.clips", "Clips from a Video", "Clips from a Video"), T("nav.vlog", "Vlog / Talking video", "Vlog / Talking video"), T("nav.photo", "Photo Reel", "Photo Reel"),
         T("nav.copy", "Match a Reel's Style", "Match a Reel's Style"), T("nav.story", "Story Maker", "Story Maker"), T("nav.reels", "My Reels", "My Reels"), T("nav.templates", "Templates", "Templates"),
         T("nav.brands", "Brands", "Brands"), T("nav.pricing", "Pricing & plans", "Pricing & plans")),
-      C("Bottom", T("nav.newReel", "New Reel button", "New Reel"), T("nav.adminDashboard", "Phone app menu: the administrators' link", "Admin dashboard"), T("nav.feedback", "Phone app menu: opens the Play Store page to rate the app and send feedback", "Rate & send feedback"), T("nav.signOut", "Sign out", "Sign out"), T("nav.signedInAs", "Account menu, above the email", "Signed in as"), T("nav.studioTag", "Tag next to the email", "STUDIO"), T("common.adminDashboard", "Admin dashboard", "Admin dashboard"))),
+      C("Bottom", T("nav.newReel", "New Reel button", "New Reel"), T("nav.fold", "Computer sidebar: fold it to icons", "Fold the menu"), T("nav.pin", "Computer sidebar: keep it open", "Keep the menu open"), T("nav.adminDashboard", "Phone app menu: the administrators' link", "Admin dashboard"), T("nav.feedback", "Phone app menu: opens the Play Store page to rate the app and send feedback", "Rate & send feedback"), T("nav.signOut", "Sign out", "Sign out"), T("nav.signedInAs", "Account menu, above the email", "Signed in as"), T("nav.studioTag", "Tag next to the email", "STUDIO"), T("common.adminDashboard", "Admin dashboard", "Admin dashboard"))),
     S("Top bar",
       C("Titles", T("nav.yourReel", "Editor page", "Your Reel"), T("nav.eyebrow", "Small line above the title", "Shubix · Studio")),
       C("Credits pill", T("nav.credits", "After the number", "credits"), T("nav.creditsHint", "Hover", "Your credits: plans and top-ups"), T("nav.planSuffix", "Plan (“{plan} plan”)", "{plan} plan")),

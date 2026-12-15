@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text } from "react-native";
+import { Pressable, Text } from "react-native";
 import type { IconName } from "@mobile/ui-core";
 import { useColors, type ColorName } from "../theme";
 import { mix } from "../colors";
 import { Gold } from "./Gold";
 import { Icon } from "./Icon";
+import { LoaderIcon } from "./Loader";
 
 /** The website's one button (Shared/ui-web/src/button.ts), the same sizes and looks. primary: the gold gradient for
  * the main action; secondary: a quiet surface; ghost: no fill; danger: red words; destroy: red, for what cannot be undone. */
@@ -48,7 +49,7 @@ export function Button({ title, onPress, variant = "primary", size = "md", full 
       style={off ? { backgroundColor: offBg } : undefined}
       className={`flex-row items-center justify-center gap-2 overflow-hidden active:opacity-80 ${v.box} ${s.box} ${full ? "w-full" : "self-start"} ${className}`}>
       {variant === "primary" && !off && <Gold />}
-      {busy ? <ActivityIndicator size="small" color={look[v.color] ?? v.color} /> : typeof icon === "string" ? <Icon name={icon as IconName} size={s.icon} color={(off ? offInk : v.color) as ColorName} /> : icon}
+      {busy ? <LoaderIcon size={18} dark={variant === "primary"} /> : typeof icon === "string" ? <Icon name={icon as IconName} size={s.icon} color={(off ? offInk : v.color) as ColorName} /> : icon}
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={off ? { color: offInk } : undefined} className={`font-bold ${v.text} ${s.text}`}>{title}</Text>
       {iconAfter && <Icon name={iconAfter} size={s.icon} color={(off ? offInk : v.color) as ColorName} />}
     </Pressable>

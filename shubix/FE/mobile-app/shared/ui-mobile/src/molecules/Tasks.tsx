@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Animated, Easing, Modal, Text, View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import { Animated, Easing, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { IconName } from "@mobile/ui-core";
 import { Button } from "../atoms/Button";
 import { Icon } from "../atoms/Icon";
@@ -167,8 +168,30 @@ export function TaskHost({ cancel, cancelReel, cantCancel, hide, words = (s) => 
   const notes = lock || shown.some((t) => t.kind === "ai" && t.state === "run") ? [words("You can switch apps or turn the screen off while Shubix makes your Reel."), ...(g && lock ? [cantCancel] : [])] : [];
   const [note, setNote] = useState(0), many = notes.length > 1;
   useEffect(() => { if (!many) return; const id = setInterval(() => setNote((n) => n + 1), 3500); return () => clearInterval(id); }, [many]);
+  // Making a Reel (a guard is set): the website's whole screen (components/beat/BeatSync.tsx MakingScreen, board BS-Phone 4)
+  if (g) {
+    const tipsOf = story ? STORY_TIPS : talk ? TALK_TIPS : MAKING_TIPS;
+    const stopIt = () => { if (!lock) g.onCancel(); };
+    return (
+      <Modal visible={on && !asking && !hush} animationType="fade" statusBarTranslucent onRequestClose={stopIt}>
+        <ThemeLayer className="bg-background">
+          <MakingPage title={words(story ? "Making your story" : talk ? "Making your Talking Reel" : "Making your Reel")} head={words(story ? "Making your story" : talk ? "Making your Talking Reel" : "Crafting your Reel")}
+            line={`${line || words(story ? "Scene by scene." : talk ? "Pauses out, captions in." : "Every beat, every clip, every moment.")}${reelTime ? ` · ${words(reelTime)}` : ""}`}
+            pc={pc} steps={steps.map(([id, text], i) => {
+              const runs = (key: string) => !!taskOf(key);
+              const later = steps.slice(i + 1).some(([key]) => runs(key) || doneSteps.has(key));
+              const now = runs(id) && !((talk || story) && later), ok = !now && (doneSteps.has(id) || later), t = taskOf(id);
+              return { id, text: words(text), st: ok ? "ok" : now ? "now" : "wt", p: now ? t?.p ?? null : null, detail: now ? t?.detail : undefined, credits: id === (talk ? "talk" : "ai") && !ok };
+            })}
+            credits={words("Credits are used from here")} tips={tipsOf.map(([a, b]) => [words(a), words(b)] as [string, string])} tipsTitle={words("While you wait")}
+            note={lock ? cantCancel : words(story ? "Keep Shubix open and the screen on." : "Keep Shubix open and the screen on. If it fails, no credits are used.")}
+            cancel={words("Cancel")} onCancel={lock ? undefined : stopIt} />
+        </ThemeLayer>
+      </Modal>
+    );
+  }
   return (
-    <Modal visible={on && !asking && !hush} transparent animationType="fade" statusBarTranslucent onRequestClose={() => { if (g && !lock) g.onCancel(); }}>
+    <Modal visible={on && !asking && !hush} transparent animationType="fade" statusBarTranslucent onRequestClose={() => undefined}>
       <ThemeLayer className="items-center justify-center bg-black/75 px-4">
         <View accessibilityViewIsModal className="w-full max-w-[560px] gap-5 overflow-hidden rounded-[32px] border border-accent/30 bg-surface p-6 shadow-2xl shadow-accent/30">
           <View pointerEvents="none" className="absolute inset-x-10 top-0 h-px bg-accent/80" />
@@ -201,17 +224,80 @@ export function TaskHost({ cancel, cancelReel, cantCancel, hide, words = (s) => 
             </View>
           )}
           {notes.length > 0 && <Text numberOfLines={2} className="min-h-[38px] text-center text-[12.5px] font-semibold leading-[19px] text-foreground">{notes[note % notes.length]}</Text>}
-          {g && lock ? (
-            <Button full variant="secondary" disabled icon="back" title={cancel} onPress={() => {}} />
-          ) : g ? (
-            <View className="items-center gap-1">
-              {/* Stop: pauses here, nothing is lost (Make Reel goes on later); Discard Reel, small and red: asks once, removes it */}
-              <Button full variant="secondary" icon="back" title={cancel} onPress={g.onCancel} />
-              <Button size="sm" variant="danger" className="self-center" title={cancelReel} onPress={g.onCancelReel} />
-            </View>
-          ) : late ? <Button full variant="secondary" title={hide} onPress={() => setHidden(all.map((t) => t.id))} /> : null}
+          {late ? <Button full variant="secondary" title={hide} onPress={() => setHidden(all.map((t) => t.id))} /> : null}
         </View>
       </ThemeLayer>
     </Modal>
+  );
+}
+
+// what to read while the Reel is made (Shared/core beat-sync.ts MAKING_TIPS; the Talking Reel's and the story's own)
+const MAKING_TIPS: [string, string][] = [
+  ["Change it in your words.", "In the editor, chat with Shubix AI: \"make it faster\" or \"calmer start\"."],
+  ["Post with the song as its own sound.", "Export \"Without the song\", then add the song in Instagram."],
+  ["Want a shorter Reel?", "On Your song, switch Auto off and pick 15 s or 30 s."],
+];
+const TALK_TIPS: [string, string][] = [["Change it in your words.", "In the editor, chat with Shubix AI: \"shorter\" or \"bigger captions\"."], ["Every word stays yours.", "Only the pauses go; nothing you say is cut."]];
+const STORY_TIPS: [string, string][] = [["Change any scene.", "In the editor, tap a scene to change its picture or words."]];
+
+type Stage = { id: string; text: string; st: "ok" | "now" | "wt"; p: number | null; detail?: string; credits: boolean };
+/** the Making screen: ✕ and its name, the four steps as bars (the third gold), the ring with the scene and how far, the
+ * steps with the one running spinning, While you wait, the note and Cancel at the bottom */
+function MakingPage({ title, head, line, pc, steps, credits, tips, tipsTitle, note, cancel, onCancel }: { title: string; head: string; line: string; pc: number; steps: Stage[]; credits: string; tips: [string, string][]; tipsTitle: string; note: string; cancel: string; onCancel?: () => void }) {
+  const [tip, setTip] = useState(0), spin = useRef(new Animated.Value(0)).current, insets = useSafeAreaInsets();
+  useEffect(() => { const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: true })); a.start(); return () => a.stop(); }, [spin]);
+  useEffect(() => { const t = setInterval(() => setTip((n) => (n + 1) % tips.length), 4500); return () => clearInterval(t); }, [tips.length]);
+  const size = 92, r = 43, c = 2 * Math.PI * r;
+  return (
+    <View className="flex-1" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }} accessibilityLiveRegion="polite">
+      <View className="h-[54px] flex-row items-center gap-3 px-3">
+        <Pressable onPress={onCancel} disabled={!onCancel} accessibilityRole="button" accessibilityLabel={cancel} className="h-[38px] w-[38px] items-center justify-center rounded-xl bg-foreground/[0.08]"><Text className="text-[16px] text-foreground">✕</Text></Pressable>
+        <Text numberOfLines={1} accessibilityRole="header" className="flex-1 font-display text-[17px] font-extrabold text-foreground">{title}</Text>
+      </View>
+      <ScrollView contentContainerClassName="gap-3 px-4 pb-4 pt-1">
+        <View className="flex-row gap-1.5">{[0, 1, 2, 3].map((i) => <View key={i} className={`h-1 flex-1 rounded-sm ${i <= 2 ? "bg-accent" : "bg-foreground/[0.08]"}`} />)}</View>
+        <View className="flex-row items-center gap-3.5">
+          <View className="items-center justify-center" style={{ width: size, height: size }}>
+            <Svg width={size} height={size} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
+              <Defs><RadialGradient id="mkscene" cx="40%" cy="40%" r="55%"><Stop offset="0" stopColor="#2fd6f0" stopOpacity={0.7} /><Stop offset="1" stopColor="#0e3a4f" stopOpacity={0.7} /></RadialGradient></Defs>
+              <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(127,127,127,0.18)" strokeWidth={6} fill="none" />
+              <Circle cx={size / 2} cy={size / 2} r={r} stroke="#ebc66e" strokeWidth={6} fill="none" strokeDasharray={`${c}`} strokeDashoffset={c * (1 - pc / 100)} />
+              <Circle cx={size / 2} cy={size / 2} r={40} fill="#0a0910" />
+              <Circle cx={size / 2} cy={size / 2} r={40} fill="url(#mkscene)" />
+            </Svg>
+            <Text className="font-display text-[22px] font-extrabold text-white">{pc}%</Text>
+          </View>
+          <View className="min-w-0 flex-1">
+            <Text className="text-[11px] font-extrabold uppercase tracking-[1.3px] text-accent">Shubix Studio</Text>
+            <Text className="font-display text-[22px] font-extrabold text-foreground">{head}</Text>
+            <Text className="text-[13.5px] text-muted">{line}</Text>
+          </View>
+        </View>
+        <View className="gap-[9px] rounded-2xl border border-foreground/10 bg-foreground/[0.05] px-3.5 py-3">
+          {steps.map((x) => (
+            <View key={x.id} className={`flex-row gap-2.5 ${x.st === "now" ? "items-start" : "items-center"}`}>
+              {x.st === "now"
+                ? <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }} className="h-[22px] w-[22px] rounded-full border-2 border-accent border-r-transparent" />
+                : <View className={`h-[22px] w-[22px] items-center justify-center rounded-full ${x.st === "ok" ? "bg-[#2ee6b0]" : "border-[1.5px] border-foreground/15"}`}>{x.st === "ok" && <Text className="text-[12px] font-black text-white">✓</Text>}</View>}
+              <View className="flex-1 gap-[5px]">
+                <Text className={`text-[13.5px] ${x.st === "wt" ? "text-muted" : "text-foreground"} ${x.st === "now" ? "font-bold" : ""}`}>{x.text}</Text>
+                {x.credits && <Text className={`text-[11.5px] ${x.st === "now" ? "text-accent" : "text-muted"}`}>{credits}</Text>}
+                {!!x.detail && <Text className="text-[11.5px] text-muted">{x.detail}</Text>}
+                {x.p !== null && <View className="h-1 overflow-hidden rounded-[2px] bg-foreground/[0.08]"><View className="h-full bg-accent" style={{ width: `${Math.round(x.p * 100)}%` }} /></View>}
+              </View>
+            </View>
+          ))}
+        </View>
+        <View className="gap-2 rounded-2xl border border-accent/30 bg-accent/10 px-3.5 py-3">
+          <Text className="text-[11px] font-extrabold uppercase tracking-[1.3px] text-accent">{tipsTitle}</Text>
+          <Text className="text-[13px] leading-[19px] text-foreground"><Text className="font-bold">{tips[tip % tips.length][0]}</Text> {tips[tip % tips.length][1]}</Text>
+          <View className="flex-row gap-[5px]">{tips.map((_, i) => <View key={i} className={`h-1.5 rounded-[3px] ${i === tip % tips.length ? "w-4 bg-accent" : "w-1.5 bg-foreground/15"}`} />)}</View>
+        </View>
+        <Text className="text-center text-[11.5px] text-muted">{note}</Text>
+      </ScrollView>
+      <View className="px-4 pb-6 pt-3">
+        <Pressable onPress={onCancel} disabled={!onCancel} accessibilityRole="button" className={`h-[56px] items-center justify-center rounded-[14px] border border-foreground/15 ${onCancel ? "active:opacity-80" : "opacity-50"}`}><Text className="text-[17px] font-bold text-foreground">{cancel}</Text></Pressable>
+      </View>
+    </View>
   );
 }
