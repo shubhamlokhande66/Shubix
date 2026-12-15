@@ -351,10 +351,15 @@ export function FlowAdjust({ song, music, length, start, onLength, onStart, lock
     onPanResponderRelease: () => { if (!box.current.moved) return toggle(); setDrag((t) => { if (t !== null) onStart(t); return null; }); },
   }), [start, len, length, duration, status.playing, status.currentTime]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <FlowCard>
-      <View className="flex-row items-center gap-3">
-        <View className="h-11 w-11 items-center justify-center rounded-xl bg-accent/15"><Icon name="music" size={20} color="accent" /></View>
-        <View className="min-w-0 flex-1"><Text numberOfLines={1} className="text-[15px] font-semibold text-foreground">{song.name}</Text><Text className="text-[12.5px] text-muted">{words("Song")} · {duration ? clock(duration) : "—"}</Text></View>
+    // the website's song card (bx.ts SONG): gold line 45%, white 4%, 22px corners, rising in; the turning colour disc
+    <RiseIn ms={600}><View className="gap-[11px] rounded-[22px] border border-accent/45 bg-foreground/[0.04] p-3.5">
+      <View className="flex-row items-center gap-2.5">
+        <Spin ms={4000} style={{ width: 44, height: 44 }}>
+          <LinearGradient colors={["#ff4f9a", "#8b6cff", "#2fd6f0", "#ebc66e", "#ff4f9a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }}>
+            <View className="h-[13px] w-[13px] rounded-full bg-background" />
+          </LinearGradient>
+        </Spin>
+        <View className="min-w-0 flex-1"><Text numberOfLines={1} className="text-[15px] font-bold text-foreground">{song.name}</Text><Text className="text-[12px] text-foreground/45">{duration ? clock(duration) : "—"}</Text></View>
       </View>
       {music && (
         <View className="flex-row items-center gap-2.5 rounded-2xl border border-accent/30 bg-accent/[0.08] px-3 py-2.5">
@@ -401,7 +406,7 @@ export function FlowAdjust({ song, music, length, start, onLength, onStart, lock
           onChangeText={(v) => { const n = Number(v.replace(/\D/g, "")); setTyped(n); if (n >= 5) onLength(Math.min(180, n)); }} onEndEditing={applyTyped} onBlur={applyTyped} onSubmitEditing={applyTyped} /></View>}
         <Text className="text-[12px] text-muted">{words(locked ? (fitted ? "Add or remove clips and the song follows. Drag End to set it yourself (Auto turns off)." : "Switch Auto off to pick 15 s, 30 s, 1 min or your own length.") : "Drag on the waveform to choose the part yourself.")}</Text>
       </View>
-    </FlowCard>
+    </View></RiseIn>
   );
 }
 
