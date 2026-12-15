@@ -561,7 +561,7 @@ function CreateFlowScreen() {
         {kind === "copy" && refView === "style" && refInfo && <StyleFound info={refInfo} ownSong={ownSong} onChange={() => void pickRef()} onWords={(on) => { setRefInfo((o) => o && { ...o, words: on }); void engine.refWords(on); void AsyncStorage.setItem("shubix.refWords", on ? "1" : "0").catch(() => undefined); }}
           onSong={() => { setRefView(null); setFromVideo(false); void choose(() => pickSong()); }} />}
         {kind === "copy" && refView ? null : <>
-        {step === "intro" && (kind === "copy" ? <MatchStart /> : talking ? <TalkStart /> : <FlowIntro kind={kind} />)}
+        {step === "intro" && (kind === "copy" ? <MatchStart /> : talking ? <TalkStart onPick={() => { go("clips"); void addMedia(); }} /> : <FlowIntro kind={kind} />)}
         {/* Vlog / Talking video (board TV-Phone 2-3): its video heard, then Your Reel with every choice before making */}
         {step === "clips" && talking && media.length > 0 && (working || media.some((m) => clipState[m.uri] === "wait")
           ? <TalkHearing uri={media[0].uri} name={media.length > 1 ? words("{n} clips", { n: media.length }) : media[0].fileName ?? words("Your video")} heard={false} />
