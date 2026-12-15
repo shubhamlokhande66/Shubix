@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable } from "react-native";
 import { Text } from "./Font";
 import type { IconName } from "@mobile/ui-core";
-import { useColors, type ColorName } from "../theme";
+import { useColors, useTheme, type ColorName } from "../theme";
 import { mix } from "../colors";
 import { Gold } from "./Gold";
 import { Icon } from "./Icon";
@@ -44,11 +44,14 @@ export function Button({ title, onPress, variant = "primary", size = "md", full 
   const press = () => { pressed = { at: Date.now(), add: (n) => { if (alive.current) setCalls((c) => Math.max(0, c + n)); } }; onPress(); };
   // off: a solid, quieter look of its own, never see-through (a bottom button over the page must not show the page through it)
   const off = disabled && !busy;
-  const offBg = variant === "primary" ? mix(look.accent, look.raised, 0.24) : variant === "destroy" ? mix(look.danger, look.raised, 0.35) : look.raised;
-  const offInk = variant === "primary" ? mix(look.accent, look.foreground, 0.72) : look.muted;
+  // the website's "bx-btn off": white 8% (black 6% in light) with a 16% line and the words at 45%, here solid
+  const light = useTheme().theme === "light";
+  const offBg = variant === "destroy" ? mix(look.danger, look.raised, 0.35) : light ? "#e8e5de" : "#1e1d23";
+  const offInk = variant === "destroy" ? look.muted : light ? "#8f8b90" : "#747273";
+  const offLine = light ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.16)";
   return (
     <Pressable onPress={press} disabled={disabled || busy} accessibilityRole="button" accessibilityState={{ busy, disabled }}
-      style={off ? { backgroundColor: offBg } : undefined}
+      style={off ? { backgroundColor: offBg, borderWidth: 1, borderColor: offLine } : undefined}
       className={`flex-row items-center justify-center gap-2 overflow-hidden active:opacity-80 ${v.box} ${s.box} ${full ? "w-full" : "self-start"} ${className}`}>
       {variant === "primary" && !off && <Gold />}
       {busy ? <LoaderIcon size={18} dark={variant === "primary"} /> : typeof icon === "string" ? <Icon name={icon as IconName} size={s.icon} color={(off ? offInk : v.color) as ColorName} /> : icon}

@@ -195,3 +195,26 @@ export function Scan({ height, ms = 2000 }: { height: number; ms?: number }) {
     </Animated.View>
   );
 }
+
+/** the create screens' soft glows (the website's bx.ts AURORA + GLOWS): violet top left, pink top right, gold in the
+ * middle; a colour fading out from its centre, behind everything (still, as on the website's phones) */
+export function FlowGlows({ width }: { width: number }) {
+  const light = useTheme().theme === "light", a = 0.7;
+  const glows: [string, number, number, number, number][] = [
+    ["#5b3df5", 520, -120, -160, light ? 0.16 : 0.55],
+    ["#c2307a", 420, width + 100 - 420, 40, light ? 0.16 : 0.55],
+    ["#8a6a20", 380, width * 0.4, 300, light ? 0.16 : 0.35],
+  ];
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
+      {glows.map(([c, s, x, y, o], i) => (
+        <Svg key={i} width={s} height={s} style={{ position: "absolute", left: x, top: y, opacity: o * a }}>
+          <Defs><RadialGradient id={`fg${i}`} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={c} stopOpacity={1} /><Stop offset="0.54" stopColor={c} stopOpacity={0.45} /><Stop offset="0.99" stopColor={c} stopOpacity={0} />
+          </RadialGradient></Defs>
+          <Circle cx={s / 2} cy={s / 2} r={s / 2} fill={`url(#fg${i})`} />
+        </Svg>
+      ))}
+    </View>
+  );
+}

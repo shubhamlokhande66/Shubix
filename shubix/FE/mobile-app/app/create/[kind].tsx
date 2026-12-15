@@ -9,6 +9,7 @@ import { useNetworkState } from "expo-network";
 import { makeButton, makeLine, type MakeHow } from "@mobile/core/lib/beat-sync";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
+import { FlowGlows } from "../../components/organisms/home/Motion";
 import { Button, Gold, Icon, askAction, chooseAction, confirmAction, tasks, tell, useColors, useTheme, useKeyboardHeight, KeyboardScroll, LoaderIcon } from "@mobile/ui-mobile";
 import { MATCH_NOTE, MATCH_POPUPS, MATCH_START } from "@mobile/core/lib/match-style";
 import { TALK_MANY_MIN, TALK_ONE_MAX, TALK_START, type CapLine, type TalkDone } from "@mobile/core/lib/talk-style";
@@ -45,7 +46,7 @@ function CreateFlowScreen() {
   const asked = params.kind === "vlog" || params.kind === "clips" ? "talking" : params.kind;
   const kind: FlowKind = (["music", "talking", "photo", "copy"] as const).find((k) => k === asked) ?? "music";
   const talking = kind === "talking";   // (made by the engine as the website: talk.ts)
-  const words = useStudioText(), look = useColors(), insets = useSafeAreaInsets(), winH = useWindowDimensions().height, kb = useKeyboardHeight(), lightLook = useTheme().theme === "light", queryClient = useQueryClient(), order = ORDER[kind];
+  const words = useStudioText(), look = useColors(), insets = useSafeAreaInsets(), winH = useWindowDimensions().height, winW = useWindowDimensions().width, kb = useKeyboardHeight(), lightLook = useTheme().theme === "light", queryClient = useQueryClient(), order = ORDER[kind];
   const [step, setStep] = useState<FlowStep>("intro");
   // Make Reel needs an account (free or paid), as on the website: signed out, the sign-in opens over this screen, which
   // stays as it is; signed in (and the email's code entered), back here the Reel is made without pressing again
@@ -519,7 +520,7 @@ function CreateFlowScreen() {
       if (left) {
         const d = JSON.parse(left) as { id: string; media: ImagePicker.ImagePickerAsset[]; song: Song | null; length: number; start: number; settings: ClipSettings; wish: string; ref?: { uri: string; name: string } };
         // (it is what was chosen, not a Reel: a Reel made is in My Reels and stays; said so, Start new is not a fear of losing one)
-        const v = await askAction({ title: words("Continue where you left off?"), body: words("The song and {n} clips you chose are still here. Start new clears this choice; Reels you made stay in My Reels.", { n: String(d.media.length) }), ok: words("Continue"), cancel: words("Start new") });
+        const v = await askAction({ title: words("Continue where you left off?"), body: d.media.length ? words("The song and {n} clips you chose are still here. Start new clears this choice; Reels you made stay in My Reels.", { n: String(d.media.length) }) : words("The song you chose is still here. Start new clears this choice; Reels you made stay in My Reels."), ok: words("Continue"), cancel: words("Start new") });
         if (v === 0) {
           draft.current = d.id; if (kind === "copy" && d.ref) refUri.current = d.ref.uri;   // (Match a Reel: its Reel is read again, its style shows over the clips)
           setMedia(d.media); setSong(d.song); setLength(d.length); setSettings(d.settings); setWish(d.wish ?? ""); setStep("clips"); lengthChosen.current = true;
@@ -557,6 +558,7 @@ function CreateFlowScreen() {
   const title = kind === "copy" && refView ? words(refView === "read" ? "Reading the Reel" : "Style found") : { intro: words(KINDS[kind].title), choose: kind === "copy" ? words("Music") : words("Your song"), adjust: words("Your song"), clips: words(talking ? (media.length ? "Your Reel" : "Your video") : "Add your clips"), analyse: "" }[step];
   return (
     <View className="flex-1 bg-background">
+      <FlowGlows width={winW} />
       <FlowHead title={title} at={{ intro: 1, choose: 1, adjust: 1, clips: 2, analyse: 3 }[step]} onBack={back} credits={price?.on ? price.balance ?? null : null} />
       <KeyboardScroll className="flex-1" contentContainerClassName="px-4 pb-6 pt-2" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
         {kind === "copy" && refView === "read" && <MatchReading uri={refUri.current} what={refProg.what} p={refProg.p} reading={refProg.reading || !refInfo} textsBusy={!!refInfo?.textsBusy} />}

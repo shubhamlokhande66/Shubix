@@ -83,7 +83,7 @@ export function TalkHearing({ uri, name, heard }: { uri: string; name: string; h
           <Text numberOfLines={1} className="text-[13px] text-muted">{name}</Text>
         </View>
       </View>
-      <View className="gap-2.5 rounded-2xl border border-foreground/10 bg-surface px-3.5 py-3">
+      <View className="gap-2.5 rounded-2xl border border-foreground/10 bg-foreground/[0.05] px-3.5 py-3">
         <View className="flex-row items-center gap-2.5"><Tick st={heard ? "ok" : "now"} /><Text className="flex-1 text-[14px] font-extrabold text-foreground">{words("Reading your video")}</Text></View>
         <View className="flex-row items-center gap-2.5"><Tick st={heard ? "now" : "wt"} /><Text className={`flex-1 text-[14px] ${heard ? "font-extrabold text-foreground" : "text-muted"}`}>{words("Listening for your voice")}</Text></View>
       </View>
@@ -155,7 +155,7 @@ export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAn
   );
   return (
     <View className="gap-3 pt-1">
-      <View className="flex-row items-center gap-2.5 rounded-2xl border border-foreground/10 bg-surface px-2.5 py-2">
+      <View className="flex-row items-center gap-2.5 rounded-2xl border border-foreground/10 bg-foreground/[0.05] px-2.5 py-2">
         <TalkVideo uri={uri} width={44} />
         <View className="min-w-0 flex-1">
           <Text numberOfLines={1} className="text-[13px] font-bold text-foreground">{clips > 1 ? words("{n} clips", { n: clips }) : name} · {clock(seconds)}</Text>
@@ -195,7 +195,7 @@ export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAn
               <View className="flex-row items-baseline"><Text className="flex-1 text-[15px] font-extrabold text-foreground">{words("{n} moments found", { n: moments.length })}</Text>
                 <Text className="text-[11px] text-muted">{words(by === "ai" ? "Picked by Shubix AI · best first" : "Quick picks · best first")}</Text></View>
               {moments.map((c, i) => (
-                <View key={`${c.start}-${c.end}`} className="gap-1 rounded-[14px] border border-foreground/10 bg-surface p-2.5">
+                <View key={`${c.start}-${c.end}`} className="gap-1 rounded-[14px] border border-foreground/10 bg-foreground/[0.05] p-2.5">
                   <Text className="text-[13px] font-bold leading-snug text-foreground">“{c.title}”</Text>
                   <Text className="text-[11px] text-muted">{clock(c.start)}–{clock(c.end)} · {Math.round(c.end - c.start)} s{c.hook && c.hook !== c.title ? ` · ${words("Hook")}: “${c.hook}”` : ""}</Text>
                   <View className="flex-row items-center gap-1.5">
@@ -211,7 +211,7 @@ export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAn
           <Text className="text-[11.5px] text-muted">{words("Each Reel gets your settings: captions, language, pictures, dub.")}</Text>
         </View>
       )}
-      <View className="rounded-2xl border border-foreground/10 bg-surface px-3.5">
+      <View className="rounded-2xl border border-foreground/10 bg-foreground/[0.05] px-3.5">
         <View className="flex-row items-baseline gap-2 pt-2.5 pb-0.5"><Text className="flex-1 text-[15px] font-extrabold text-foreground">{words(many ? "Your Reels" : "Your Reel")}</Text><Text className="text-[11px] text-muted">{words("Change any of it later")}</Text></View>
         {opt("Aa", TALK_OPTIONS.captions, <Switch value={settings.captions !== false} onValueChange={(captions) => onSettings({ captions })} trackColor={{ true: look.accent }} />, false, true)}
         {capsOn && opt("✦", TALK_OPTIONS.aiCaps, <Switch value={settings.aiCaps !== false} onValueChange={(aiCaps) => onSettings({ aiCaps })} trackColor={{ true: look.accent }} />, settings.aiCaps !== false)}
