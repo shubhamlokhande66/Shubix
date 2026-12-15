@@ -208,6 +208,12 @@ const rulerTime = (t: number, step: number) => step < 1 ? `${t.toFixed(2).replac
 // a clip's picture, drawn once (the timeline redraws on every frame of a zoom)
 const ClipPicture = memo(function ClipPicture({ uri, kind }: { uri: string; kind: ProjectClip["kind"] }) { const t = useThumb(uri, kind); return t ? <Image source={{ uri: t }} className="h-full w-full" resizeMode="cover" /> : null; });
 
+// one frame of the strip (27 px: a tall clip's shape at 48 px high), its moment rounded to half a second (fewer pictures)
+const TILE = 27;
+const FrameTile = memo(function FrameTile({ uri, kind, at }: { uri: string; kind: ProjectClip["kind"]; at: number }) {
+  const t = useThumb(uri, kind, Math.max(0.05, at));
+  return <View style={{ width: TILE, height: "100%" }}>{t ? <Image source={{ uri: t }} style={{ width: TILE, height: "100%" }} resizeMode="cover" /> : null}</View>;
+});
 /** a track's head (narrow, as the website's phone): its sign in a small box, a gold + (Music: its speaker) */
 const TrackHead = ({ glyph, top, h, onAdd, music, label }: { glyph: string; top: number; h: number; onAdd?: () => void; music?: boolean; label: string }) => (
   <View pointerEvents="box-none" style={{ position: "absolute", left: 0, top, height: h, width: TL_LAB }} className="justify-center">
@@ -341,7 +347,11 @@ function TimelineClip({ clip, index, selected, last, left, width, px, gold, onSe
       <GestureDetector gesture={moveGesture}>
         <Pressable onPress={onSelect} accessibilityLabel={`${words("Shot")} ${index + 1}`}
           style={{ position: "absolute", left, width, top: TL_TOP.video, height: h, borderRadius: 5, backgroundColor: CLIP_COL[index % CLIP_COL.length] }} className="overflow-hidden">
-          <ClipPicture uri={clip.uri} kind={clip.kind} />
+          {/* a film strip as the website's: the clip's frames one after another, each the moment under it */}
+          <View pointerEvents="none" className="absolute inset-0 flex-row">
+            {Array.from({ length: Math.min(40, Math.ceil(width / TILE)) }, (_, k) => <FrameTile key={k} uri={clip.uri} kind={clip.kind} at={Math.round((clip.start + ((k + 0.5) * TILE / Math.max(1, px)) * (clip.speed || 1)) * 2) / 2} />)}
+          </View>
+          <View pointerEvents="none" className="absolute inset-0" style={{ backgroundColor: "rgba(0,0,0,0.18)" }} />
           {width > 24 && <Text numberOfLines={1} style={{ position: "absolute", left: 4, bottom: 2, fontSize: 9, fontWeight: "800", color: "#ffffff", textShadowColor: "rgba(0,0,0,0.8)", textShadowRadius: 4 }}>{clipDuration(clip).toFixed(1)}s{clip.speed !== 1 ? ` · ${clip.speed}×` : ""}</Text>}
         </Pressable>
       </GestureDetector>

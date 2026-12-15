@@ -40,7 +40,7 @@ export function HelpChat({ pathname, bottom }: { pathname: string; bottom: numbe
   return (
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={text("help.open")} className="absolute right-4 z-30 active:scale-95" style={{ bottom: bottom + insets.bottom }}>
-        <HelpFab />
+        <HelpFab key={pathname} />
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)} statusBarTranslucent>
         <ThemeLayer className="justify-end bg-black/40">

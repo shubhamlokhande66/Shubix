@@ -1,4 +1,4 @@
-import { GradText } from "../components/organisms/HomeHero";
+import { FlowGrad } from "../components/organisms/HomeHero";
 import { useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
@@ -55,7 +55,7 @@ function Templates() {
           <Eyebrow>{text("templates.eyebrow")}</Eyebrow>
           <View accessibilityRole="header">
             <Text className="font-display text-[30px] font-extrabold leading-[31px] tracking-[-0.9px] text-foreground">{text("templates.title")}</Text>
-            <GradText text={text("templates.tagline")} className="font-display text-[30px] font-extrabold leading-[31px] tracking-[-0.9px]" />
+            <FlowGrad text={text("templates.tagline")} style={{ fontFamily: "Bricolage", fontWeight: "800", fontSize: 30, lineHeight: 31, letterSpacing: -0.9 }} />
           </View>
           <Muted size={15}>{text("templates.sub")}</Muted>
           <SearchBox value={q} onChange={setQ} label={text("templates.search")} />

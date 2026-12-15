@@ -14,7 +14,7 @@ import { SITE_URL } from "../../../lib/engine";
 import { useList } from "../../../lib/data";
 import { Logo } from "../../atoms/Logo";
 import { FlowGrad } from "../HomeHero";
-import { Floaty, Rise, Sheen, TurningRing } from "./Motion";
+import { Floaty, Rise, Sheen, TurningRing, useMotionOn } from "./Motion";
 
 /** Home, the website's (FE/web-app/components/organisms/home/HomeStory.tsx and app/sx.css) on the phone, section by
  * section, the same words (Admin → CMS → Home) and order: hero, Reels going by, the ways to make a Reel, the problem,
@@ -71,8 +71,8 @@ export function SxReel({ scene, cap, gold, dur, tag, person = true, width, dim =
 
 /** sx.css .sx-beats: beat bars that move (gold, every third pink, every fifth violet) */
 export function Beats({ count, height = 28 }: { count: number; height?: number }) {
-  const t = useRef(new Animated.Value(0)).current;
-  useEffect(() => { const a = Animated.loop(Animated.timing(t, { toValue: 1, duration: 1000, easing: Easing.inOut(Easing.ease), useNativeDriver: true })); a.start(); return () => a.stop(); }, [t]);
+  const t = useRef(new Animated.Value(0)).current, on = useMotionOn();
+  useEffect(() => { if (!on) return; const a = Animated.loop(Animated.timing(t, { toValue: 1, duration: 1000, easing: Easing.inOut(Easing.ease), useNativeDriver: true })); a.start(); return () => a.stop(); }, [t, on]);
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 3, height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {n(count).map((i) => {
@@ -165,8 +165,8 @@ export function StoryHero({ onHow }: { onHow: () => void }) {
 const MARQUEE: [number, string, string, string, boolean][] = [[1, "Shaadi", "highlights", "0:29", true], [4, "Gym", "PR", "0:15", false], [6, "Café", "opening", "0:22", true], [2, "Trek to", "Kedarkantha", "0:40", false], [5, "Recipe in", "60 s", "0:58", true], [3, "Garba", "night", "0:19", false]];
 /** sx.css .sx-marquee: the Reels going by, slowly, without end */
 export function ReelMarquee() {
-  const x = useRef(new Animated.Value(0)).current, one = MARQUEE.length * (150 + 14);
-  useEffect(() => { const a = Animated.loop(Animated.timing(x, { toValue: -one, duration: 38000, easing: Easing.linear, useNativeDriver: true })); a.start(); return () => a.stop(); }, [x, one]);
+  const x = useRef(new Animated.Value(0)).current, one = MARQUEE.length * (150 + 14), on = useMotionOn();
+  useEffect(() => { if (!on) return; const a = Animated.loop(Animated.timing(x, { toValue: -one, duration: 38000, easing: Easing.linear, useNativeDriver: true })); a.start(); return () => a.stop(); }, [x, one, on]);
   return (
     <View className="-mx-4 overflow-hidden pb-10 pt-2" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {/* mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent) */}

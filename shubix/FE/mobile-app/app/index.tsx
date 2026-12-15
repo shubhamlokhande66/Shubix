@@ -1,5 +1,6 @@
-import { Aurora } from "../components/organisms/home/Motion";
-import { useRef, type ComponentRef } from "react";
+import { Aurora, MotionOn } from "../components/organisms/home/Motion";
+import { useCallback, useRef, useState, type ComponentRef } from "react";
+import { useFocusEffect } from "expo-router";
 import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { Text } from "@mobile/ui-mobile";
 import { useApi, useText } from "@mobile/hooks";
@@ -23,7 +24,11 @@ export default function HomeScreen() {
   const text = useText(), { me } = useApi(), width = useWindowDimensions().width, features = useFeatures(), lockOf = useLockCheck();
   const signedIn = !me?.authEnabled || !!me?.user, saved = useSavedReels(signedIn), drafts = useDrafts();
   const page = useRef<ComponentRef<typeof ScrollView>>(null), howAt = useRef(0);
+  // Home's animations only while Home is on the screen (it stays loaded under the other pages)
+  const [moving, setMoving] = useState(true);
+  useFocusEffect(useCallback(() => { setMoving(true); return () => setMoving(false); }, []));
   return (
+    <MotionOn.Provider value={moving}>
     <Page scrollRef={page}>
       <Aurora width={width} />
       <StoryHero onHow={() => page.current?.scrollTo({ y: howAt.current, animated: true })} />
@@ -70,6 +75,7 @@ export default function HomeScreen() {
       </Band>
       <HomeFooter features={features} />
     </Page>
+    </MotionOn.Provider>
   );
 }
 

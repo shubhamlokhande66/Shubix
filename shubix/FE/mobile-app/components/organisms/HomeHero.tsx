@@ -8,6 +8,7 @@ import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useText } from "@mobile/hooks";
 import { Button, Gold, GoldText, Icon, Paint, cssLine, mix, places, stopsOf, useColors } from "@mobile/ui-mobile";
 import { heroArt } from "@mobile/ui-core";
+import { useMotionOn } from "./home/Motion";
 
 // the mockup's headline gradient (Shared/ui-web sx.css .sx-grad): gold, pink, violet
 const GRAD = ["#f5d88e", "#ebc66e", "#ff4f9a", "#8b6cff"] as const;
@@ -156,8 +157,9 @@ function ReelSunset() {
 /** The soundtrack's gold bars, each rising and falling (the website's wave: 30% → 100%), a step after its neighbour.
  * `height`: the row's (40 here; the sign-in band's are smaller). */
 export function SoundBars({ height: row = 40 }: { height?: number }) {
-  const beats = useRef(heroArt.bars.map(() => new Animated.Value(0))).current;
+  const beats = useRef(heroArt.bars.map(() => new Animated.Value(0))).current, on = useMotionOn();
   useEffect(() => {
+    if (!on) return;
     const loops = beats.map((beat, i) => Animated.loop(Animated.sequence([
       Animated.delay((i % 9) * 90),
       Animated.timing(beat, { toValue: 1, duration: 1250, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
@@ -165,7 +167,7 @@ export function SoundBars({ height: row = 40 }: { height?: number }) {
     ])));
     loops.forEach((loop) => loop.start());
     return () => loops.forEach((loop) => loop.stop());
-  }, [beats]);
+  }, [beats, on]);
   return (
     <View className="flex-row items-center justify-between gap-[2px] overflow-hidden" style={{ height: row }}>
       {heroArt.bars.map((height, i) => (
@@ -180,14 +182,15 @@ export function SoundBars({ height: row = 40 }: { height?: number }) {
 
 /** The small gold dot that breathes. */
 function Pulse() {
-  const shown = useRef(new Animated.Value(1)).current;
+  const shown = useRef(new Animated.Value(1)).current, on = useMotionOn();
   useEffect(() => {
+    if (!on) return;
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(shown, { toValue: 0.5, duration: 1000, useNativeDriver: true }),
       Animated.timing(shown, { toValue: 1, duration: 1000, useNativeDriver: true }),
     ]));
     loop.start();
     return () => loop.stop();
-  }, [shown]);
+  }, [shown, on]);
   return <Animated.View className="h-1.5 w-1.5 rounded-full bg-accent" style={{ opacity: shown }} />;
 }
