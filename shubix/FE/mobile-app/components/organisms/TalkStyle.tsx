@@ -30,7 +30,7 @@ const Tick = ({ st }: { st: "ok" | "now" | "wt" }) => (
 );
 
 /** Start (board TV-Phone 1): the talking Reel with its captions, what Shubix does to it, "Talk. We'll make it pop" */
-export function TalkStart() {
+export function TalkStart({ onPick }: { onPick?: () => void }) {
   const words = useStudioText();
   const tag = (t: string, style: object) => (
     <View key={t} style={[{ position: "absolute", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: GOLD }, style]}><Text className="text-[12px] font-extrabold text-[#1a1405]">{words(t)}</Text></View>
@@ -55,6 +55,14 @@ export function TalkStart() {
           <View key={c} className="flex-row items-center gap-2.5"><Tick st="ok" /><Text className="flex-1 text-[14px] text-foreground">{words(c)}</Text></View>
         ))}
       </View>
+      {/* the add box (the website's DROPREF): +, Add your video, its gold tag */}
+      {onPick && (
+        <Pressable onPress={onPick} accessibilityRole="button" className="h-[186px] items-center justify-center gap-1.5 self-stretch rounded-[22px] border-2 border-dashed border-accent/55 bg-accent/[0.06] px-4 active:opacity-80">
+          <View className="h-[58px] w-[58px] items-center justify-center rounded-full bg-accent"><Text className="text-[30px] font-extrabold text-on-accent">+</Text></View>
+          <Text className="text-[19px] font-extrabold text-foreground">{words(TALK_START.drop)}</Text>
+          <View className="mt-1 rounded-[9px] bg-accent px-2.5 py-[5px]"><Text className="text-[11.5px] font-extrabold text-on-accent">{words(TALK_START.dropTag)}</Text></View>
+        </Pressable>
+      )}
     </View>
   );
 }

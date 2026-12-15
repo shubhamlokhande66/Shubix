@@ -1,8 +1,8 @@
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useText } from "@mobile/hooks";
-import { Badge, Card, ErrorBanner, Icon, Page, SectionHeader, useColors } from "@mobile/ui-mobile";
+import { Badge, Card, ErrorBanner, Icon, Page, SectionHeader, useColors, ShubixLoader } from "@mobile/ui-mobile";
 import type { Credits } from "@mobile/types";
 import { errorMessage } from "@mobile/api-client";
 import { mobileApi } from "../lib/api";
@@ -17,7 +17,7 @@ export default function CreditsScreen() {
   const text = useText(), look = useColors(), { need } = useLocalSearchParams<{ need?: string }>();
   const plans = useQuery({ queryKey: ["native-plans"], queryFn: mobileApi.pricing, staleTime: 300_000 });
   const credits = useCredits().data, mine = credits?.enabled ? credits : null;
-  if (plans.isLoading) return <Page><ActivityIndicator color={look.accent} /></Page>;
+  if (plans.isLoading) return <Page><ShubixLoader size={64} /></Page>;
   if (plans.error || !plans.data) return <Page><ErrorBanner message={errorMessage(plans.error ?? new Error("Credits are not available."))} /></Page>;
   const costs = plans.data.creditCosts.filter((c) => c.id.startsWith("studio_") || c.credits > 0).filter((c) => !["clip_reel", "version", "story_render", "preview"].includes(c.id));
   return (

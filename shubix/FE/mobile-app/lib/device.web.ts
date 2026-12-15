@@ -10,3 +10,10 @@ export async function fetchWithToken(url: string, _name: string) {
   if (!r.ok) throw new Error(`Could not open this file (${r.status}).`);
   return URL.createObjectURL(await r.blob());
 }
+/** A sound made by a POST that needs the sign-in token (a voice's sample): its address to play. */
+export async function postForFile(url: string, body: unknown, _name: string) {
+  const token = await tokenStore.get();
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error("Could not play the sample. Please try again.");
+  return URL.createObjectURL(await r.blob());
+}
