@@ -21,10 +21,11 @@ const VARIANT: Record<ButtonVariant, { box: string; text: string; color: ColorNa
 };
 // the website's bx.ts BTN / .bx-btn: 14px corners (never a pill), 800 weight; sm 40, md 46, lg and the phones' bottom button 52
 const SIZE: Record<ButtonSize, { box: string; text: string; icon: number }> = {
-  sm: { box: "h-10 rounded-[14px] px-4", text: "text-[14px]", icon: 15 },
-  md: { box: "h-[46px] rounded-[14px] px-5", text: "text-[15px]", icon: 16 },
-  lg: { box: "h-[52px] rounded-[14px] px-5", text: "text-[16px]", icon: 18 },
-  xl: { box: "h-[52px] rounded-[14px] px-5", text: "text-[16px]", icon: 18 },
+  // the website's (Shared/ui-web button.ts): sm 36/12.5, md 44/13.5, lg 52/15, bold; xl: the create flow's bx button 52/16 extrabold
+  sm: { box: "h-9 rounded-[12px] px-4", text: "text-[12.5px] font-bold", icon: 15 },
+  md: { box: "h-11 rounded-[14px] px-5", text: "text-[13.5px] font-bold", icon: 16 },
+  lg: { box: "h-[52px] rounded-[14px] px-7", text: "text-[15px] font-bold", icon: 18 },
+  xl: { box: "h-[52px] rounded-[14px] px-5", text: "text-[16px] font-extrabold", icon: 18 },
 };
 
 /* The button pressed a moment ago is busy (spinner, no second press) while the calls it started run, with no code on each
@@ -55,7 +56,7 @@ export function Button({ title, onPress, variant = "primary", size = "md", full 
       className={`flex-row items-center justify-center gap-2 overflow-hidden active:opacity-80 ${v.box} ${s.box} ${full ? "w-full" : "self-start"} ${className}`}>
       {variant === "primary" && !off && <Gold />}
       {busy ? <LoaderIcon size={18} dark={variant === "primary"} /> : typeof icon === "string" ? <Icon name={icon as IconName} size={s.icon} color={(off ? offInk : v.color) as ColorName} /> : icon}
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={off ? { color: offInk } : undefined} className={`font-extrabold ${v.text} ${s.text}`}>{title}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={off ? { color: offInk } : undefined} className={`${v.text} ${s.text}`}>{title}</Text>
       {iconAfter && <Icon name={iconAfter} size={s.icon} color={(off ? offInk : v.color) as ColorName} />}
     </Pressable>
   );
