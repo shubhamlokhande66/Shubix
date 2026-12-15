@@ -72,7 +72,7 @@ export function FlowHead({ title, at, onBack, onSkip, credits }: { title: string
 /** Add your clips, as the website's (components/beat/BeatSync.tsx ClipsScreen, bx.ts; board BS-Phone 2): Videos ·
  * Photos · Mix, the tall gold box (then the cards, 4 a row, and + Add more), what Shubix AI does with them, and one row
  * with the order and the opening text. How to make it is under it, on the screen (FE/mobile-app app/create/[kind]). */
-function BeatClips({ kind, pick, onTab, media, states, onAdd, onRemove, onMove, play, settings, onSettings }: { kind: FlowKind; pick: MediaPick; states?: (ClipState | undefined)[]; onTab: (pick: MediaPick) => void; media: ImagePickerAsset[]; onAdd: () => void; onRemove: (i: number) => void; onMove: (from: number, to: number) => void; play: boolean; settings: ClipSettings; onSettings: (s: Partial<ClipSettings>) => void }) {
+function BeatClips({ kind, pick, onTab, media, states, onAdd, onRemove, onMove, play, settings, onSettings, onChat, reelSecs }: { onChat?: () => void; reelSecs?: number; kind: FlowKind; pick: MediaPick; states?: (ClipState | undefined)[]; onTab: (pick: MediaPick) => void; media: ImagePickerAsset[]; onAdd: () => void; onRemove: (i: number) => void; onMove: (from: number, to: number) => void; play: boolean; settings: ClipSettings; onSettings: (s: Partial<ClipSettings>) => void }) {
   const words = useStudioText(), { width } = useWindowDimensions(), tile = (Math.min(width, 560) - 32 - 24) / 4, has = media.length > 0;
   const reading = states?.filter((x) => x === "wait").length ?? 0, ready = states?.filter((x) => x === "ok").length ?? 0, hook = (settings.text ?? "none") !== "none";
   const plural = (n: number, one: string) => `${n} ${words(n === 1 ? one : `${one}s`)}`;
@@ -106,25 +106,27 @@ function BeatClips({ kind, pick, onTab, media, states, onAdd, onRemove, onMove, 
           <Pressable onPress={onAdd} accessibilityLabel={words("Add more clips")} className="items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-accent/60 bg-accent/[0.06] active:opacity-80" style={{ width: tile, height: 118 }}><Text className="text-[12px] font-extrabold text-accent">{words("+ Add more")}</Text></Pressable>
         </View>
       )}
-      {has && media.length > 1 && <Text className="text-[12px] text-muted">{words("{r} of {n} read", { r: String(ready), n: String(media.length) })}</Text>}
-      {/* what Shubix AI does with them (bx.ts AISTRIP) */}
-      <View className="flex-row items-center gap-2.5 rounded-[14px] border border-accent/30 bg-accent/[0.08] px-3 py-2.5">
-        <View className="h-7 w-7 items-center justify-center overflow-hidden rounded-lg"><Gold /><Text className="text-[13px] font-black text-on-accent">✦</Text></View>
-        <View className="min-w-0 flex-1"><Text className="text-[13px] font-bold text-foreground">{words(ai[0])}</Text><Text className="text-[11.5px] text-muted">{words(ai[1])}</Text></View>
+      {has && media.length > 1 && <Text className="text-[12px] text-foreground/45">{words("{r} of {n} read", { r: String(ready), n: String(media.length) })}{reelSecs ? ` · ${words("Reel of about {n} s", { n: String(Math.round(reelSecs)) })}` : ""}</Text>}
+      {/* what Shubix AI does with them (bx.ts AI): gold-violet, the ✦ tile, ✦ Chat in it once there are clips */}
+      <View className="flex-row items-center gap-2.5 overflow-hidden rounded-[14px] border border-accent/35 px-3 py-[11px]">
+        <LinearGradient colors={["rgba(235,198,110,0.16)", "rgba(185,166,255,0.12)"]} start={{ x: 0, y: 0.3 }} end={{ x: 1, y: 0.7 }} style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }} />
+        <View className="h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-[10px]"><Gold /><Text className="text-[14px] font-extrabold text-on-accent">✦</Text></View>
+        <View className="min-w-0 flex-1"><Text className="text-[14px] font-bold text-foreground">{words(ai[0])}</Text><Text className="text-[11.5px] leading-[15.5px] text-muted">{words(ai[1])}</Text></View>
+        {has && onChat && <Pressable onPress={onChat} accessibilityRole="button" className="h-8 items-center justify-center overflow-hidden rounded-[10px] px-3"><Gold /><Text className="text-[12.5px] font-extrabold text-on-accent">✦ {words("Chat")}</Text></Pressable>}
       </View>
       {/* Your Reel on a phone: one plain row, Order (In my order · Mix) and Opening text */}
       {has && (
         <View className="flex-row items-center gap-1.5">
           <Text className="text-[12.5px] font-bold text-foreground">{words("Order")}</Text>
           {(["order", "mix"] as const).map((q) => { const on = settings.order === q; return (
-            <Pressable key={q} onPress={() => onSettings({ order: q })} accessibilityRole="button" accessibilityState={{ selected: on }} className={`h-[30px] justify-center overflow-hidden rounded-[10px] border px-2.5 ${on ? "border-transparent" : "border-foreground/15"}`}>
-              {on && <Gold />}<Text className={`text-[12.5px] font-bold ${on ? "text-on-accent" : "text-foreground"}`}>{words(q === "order" ? "In my order" : "Mix")}</Text>
+            <Pressable key={q} onPress={() => onSettings({ order: q })} accessibilityRole="button" accessibilityState={{ selected: on }} className={`h-[30px] justify-center rounded-[10px] border px-3 ${on ? "border-accent bg-accent/[0.16]" : "border-foreground/[0.16]"}`}>
+              <Text className={`text-[12.5px] font-bold ${on ? "text-accent" : "text-foreground"}`}>{words(q === "order" ? "In my order" : "Mix")}</Text>
             </Pressable>); })}
           <View className="flex-1 flex-row items-center justify-end gap-1.5">
             <Text className="text-[12.5px] font-bold text-foreground">{words("Opening text")}</Text>
             <Pressable onPress={() => onSettings({ text: hook ? "none" : "auto" })} accessibilityRole="switch" accessibilityState={{ checked: hook }} accessibilityLabel={words("Opening text")}
-              className={`h-[26px] w-[44px] justify-center overflow-hidden rounded-full px-[3px] ${hook ? "" : "bg-foreground/15"}`}>
-              {hook && <Gold />}<View className={`h-5 w-5 rounded-full bg-white ${hook ? "self-end" : "self-start"}`} />
+              className={`h-7 w-[46px] justify-center rounded-full px-[3px] ${hook ? "bg-accent" : "bg-foreground/[0.16]"}`}>
+              <View className={`h-[22px] w-[22px] rounded-full ${hook ? "self-end bg-[#1a1405]" : "self-start bg-white"}`} />
             </Pressable>
           </View>
         </View>
@@ -467,23 +469,26 @@ function ClipTile({ asset, n, of, size, tall = size, perRow = 3, playing, state,
     .onFinalize(() => { setHeld(false); shift.setValue({ x: 0, y: 0 }); });
   return (
     <GestureDetector gesture={drag}>
-      <Animated.View accessibilityLabel={words("Clip {n}", { n: String(n + 1) })} className="overflow-hidden rounded-[14px] bg-surface-2" style={{ width: size, height: tall, zIndex: held ? 20 : 0, elevation: held ? 12 : 0, transform: [...shift.getTranslateTransform(), { scale: held ? 1.06 : 1 }] }}>
+      <Animated.View accessibilityLabel={words("Clip {n}", { n: String(n + 1) })} className="overflow-hidden rounded-[14px] bg-foreground/[0.08]" style={{ width: size, height: tall, zIndex: held ? 20 : 0, elevation: held ? 12 : 0, transform: [...shift.getTranslateTransform(), { scale: held ? 1.06 : 1 }] }}>
         <Thumb uri={asset.uri} kind={asset.type === "image" ? "image" : "video"} />
         {on && <View pointerEvents="none" className="absolute inset-0"><VideoView player={player} style={{ width: "100%", height: "100%" }} contentFit="cover" nativeControls={false} /></View>}
-        <View className="absolute left-1.5 top-1.5 z-10 h-5 min-w-5 items-center justify-center rounded-[7px] bg-accent px-[5px]"><Text className="text-[11px] font-extrabold text-on-accent">{n + 1}</Text></View>
-        <View className="absolute bottom-1.5 right-1.5 rounded-full bg-black/65 px-2 py-0.5"><Text className="text-[11px] font-semibold text-white">{asset.type === "image" ? "3s" : clock((asset.duration ?? 0) / 1000)}</Text></View>
-        {state === "wait" && <View pointerEvents="none" className="absolute inset-0 items-center justify-center gap-1 bg-black/45 px-1.5"><LoaderIcon size={20} /><Text className="text-center text-[10.5px] font-semibold text-white">{words("Finding the best moments…")}</Text></View>}
-        {state === "ok" && <View pointerEvents="none" className="absolute bottom-1.5 left-1.5 flex-row items-center gap-0.5 rounded-full bg-black/65 px-1.5 py-0.5"><Icon name="check" size={11} stroke={2.6} color="#fff" /><Text className="text-[10.5px] font-semibold text-white">{best != null ? `${words("Ready")} · ${words("best")} ${clock(best)}` : words("Ready")}</Text></View>}
-        {state === "bad" && <View pointerEvents="none" className="absolute inset-0 items-center justify-center bg-black/75 px-2"><Text className="text-center text-[11px] font-semibold text-white">{words(asset.type === "image" ? "Couldn't read this photo. Use JPG, PNG or WEBP." : "Couldn't read this video. Remove it or add another.")}</Text></View>}
+        {/* the website's clip card (bx.ts CLIP_CARDS): the number on dark, its state in words in a dark fade at the bottom,
+            the picture dimmed while it is read, a red line round one that can't be read */}
+        {state === "wait" && <View pointerEvents="none" className="absolute inset-0 bg-[#0a0910]/45" />}
+        <View className="absolute left-1.5 top-1.5 z-10 h-5 min-w-5 items-center justify-center rounded-[7px] bg-[#0a0910]/70 px-[5px]"><Text className="text-[10.5px] font-extrabold text-white">{n + 1}</Text></View>
+        <LinearGradient pointerEvents="none" colors={["transparent", "rgba(10,9,16,0.85)"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 16, paddingHorizontal: 6, paddingBottom: 6 }}>
+          <Text numberOfLines={3} className="text-[10px] font-bold leading-[13px] text-white">{state === "wait" ? words("Finding the best moments…") : state === "ok" ? (best != null ? `${words("Ready")} · ${words("best")} ${clock(best)}` : words("Ready")) : state === "bad" ? words(asset.type === "image" ? "Couldn't read this photo. Use JPG, PNG or WEBP." : "Couldn't read this video. Remove it or add another.") : asset.type === "image" ? "" : clock((asset.duration ?? 0) / 1000)}</Text>
+        </LinearGradient>
+        {state === "bad" && <View pointerEvents="none" className="absolute inset-0 rounded-[14px] border-[1.5px] border-[#ff6b6b]/70" />}
         <Pressable onPress={() => onRemove(n)} accessibilityLabel={words("Remove")} hitSlop={6} className="absolute right-1.5 top-1.5 h-[22px] w-[22px] items-center justify-center rounded-[7px] bg-black/55"><Icon name="close" size={12} color="#fff" /></Pressable>
       </Animated.View>
     </GestureDetector>
   );
 }
 
-export function FlowClips({ kind, pick, onTab, media, states, bests, onAdd, onRemove, onMove, play, settings, onSettings }: { kind: FlowKind; pick: MediaPick; states?: (ClipState | undefined)[]; bests?: (number | undefined)[]; onTab: (pick: MediaPick) => void; media: ImagePickerAsset[]; onAdd: () => void; onRemove: (i: number) => void; onMove: (from: number, to: number) => void; play: boolean; settings: ClipSettings; onSettings: (s: Partial<ClipSettings>) => void }) {
+export function FlowClips({ kind, pick, onTab, media, states, bests, onAdd, onRemove, onMove, play, settings, onSettings, onChat, reelSecs }: { onChat?: () => void; reelSecs?: number; kind: FlowKind; pick: MediaPick; states?: (ClipState | undefined)[]; bests?: (number | undefined)[]; onTab: (pick: MediaPick) => void; media: ImagePickerAsset[]; onAdd: () => void; onRemove: (i: number) => void; onMove: (from: number, to: number) => void; play: boolean; settings: ClipSettings; onSettings: (s: Partial<ClipSettings>) => void }) {
   const words = useStudioText(), look = useColors(), { width } = useWindowDimensions(), tile = (Math.min(width, 520) - 32 - 36 - 16) / 3, [more, setMore] = useState(false);
-  if (kind !== "talking") return <BeatClips kind={kind} pick={pick} onTab={onTab} media={media} states={states} onAdd={onAdd} onRemove={onRemove} onMove={onMove} play={play} settings={settings} onSettings={onSettings} />;
+  if (kind !== "talking") return <BeatClips onChat={onChat} reelSecs={reelSecs} kind={kind} pick={pick} onTab={onTab} media={media} states={states} onAdd={onAdd} onRemove={onRemove} onMove={onMove} play={play} settings={settings} onSettings={onSettings} />;
   return (
     <FlowCard>
       {kind !== "talking" && kind !== "copy" && (

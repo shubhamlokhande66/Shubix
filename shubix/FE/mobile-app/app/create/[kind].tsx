@@ -5,12 +5,14 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
+import { LinearGradient } from "expo-linear-gradient";
 import { useNetworkState } from "expo-network";
 import { reallyOffline } from "../../lib/net";
 import { makeButton, makeLine, type MakeHow } from "@mobile/core/lib/beat-sync";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
 import { FlowGlows } from "../../components/organisms/home/Motion";
+import { Beats } from "../../components/organisms/home/HomeStory";
 import { Button, Gold, Icon, askAction, chooseAction, confirmAction, tasks, tell, useColors, useTheme, useKeyboardHeight, KeyboardScroll, LoaderIcon } from "@mobile/ui-mobile";
 import { MATCH_NOTE, MATCH_POPUPS, MATCH_START } from "@mobile/core/lib/match-style";
 import { TALK_MANY_MIN, TALK_ONE_MAX, TALK_START, type CapLine, type TalkDone } from "@mobile/core/lib/talk-style";
@@ -126,8 +128,11 @@ function CreateFlowScreen() {
   const act = useRef({ cancelWork, cancelReel, askStop }); act.current = { cancelWork, cancelReel, askStop };
   useFocusEffect(useCallback(() => {
     setFocused(true); onScreen.current = true; tasks.quiet(true); tasks.guard({ onCancel: () => void act.current.askStop(), onCancelReel: () => void act.current.cancelReel() });
-    return () => { setFocused(false); onScreen.current = false; tasks.quiet(false); tasks.guard(null); if (making.current) stop(); };
+    // (another page over it, e.g. Sign in: the clips are still read quietly, as the website's, no popup over that page;
+    // owner 2026-12-15 "why this Reading your clips popup in the middle")
+    return () => { setFocused(false); onScreen.current = false; tasks.guard(null); if (making.current) stop(); };
   }, [])); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => tasks.quiet(false), []);   // the Beat Reel closed: other pages show their work again
   const back = () => {
     if (kind === "copy" && refView) { setRefView(null); if (refView === "read" || !media.length) go("intro"); return; }
     if (kind === "copy" && step === "clips" && refInfo) return setRefView("style");
@@ -551,7 +556,7 @@ function CreateFlowScreen() {
     intro: { title: words(kind === "copy" ? "Pick the Reel to match" : talking ? TALK_START.button : "Let's start"), on: true, press: () => (kind === "copy" ? void pickRef() : talking ? (go("clips"), void addMedia()) : go(order[1])) },
     choose: { title: words(kind === "copy" ? (!song ? "Add your song to continue" : "Next") : media.length ? (photos ? "Back to your photos" : "Back to your clips") : photos ? "Next: your photos" : "Next: your clips"), on: !!song, press: () => go("clips") },
     adjust: { title: words("Done"), on: true, press: () => go("clips") },
-    clips: { title: words(!media.length ? (talking ? TALK_START.button : "Make my Reel") : talking ? "✦ Make the Reel" : needSong && !song ? "Add your song first" : kind === "copy" && price?.on && how === "ai" ? "✦ Match with Shubix AI" : (kind === "music" || kind === "copy") && price?.on ? makeButton(how) : "Make Reel"), on: !!media.length && (!needSong || !!song), press: () => void make() },
+    clips: { title: words(!media.length ? (talking ? TALK_START.button : "Make my Reel") : talking ? "✦ Make the Reel" : needSong && !song ? "Add your song first" : kind === "copy" && how === "ai" ? "✦ Match with Shubix AI" : (kind === "music" || kind === "copy") ? makeButton(how) : "Make Reel"), on: !!media.length && (!needSong || !!song), press: () => void make() },
     analyse: null,
   }[step];
   // Match a Reel: its own screens over the steps (reading it, its style found)
@@ -566,7 +571,7 @@ function CreateFlowScreen() {
     <View className="flex-1 bg-background">
       <FlowGlows width={winW} />
       <FlowHead title={title} at={{ intro: 1, choose: 1, adjust: 1, clips: 2, analyse: 3 }[step]} onBack={back} credits={price?.on ? price.balance ?? null : null} />
-      <KeyboardScroll className="flex-1" contentContainerClassName="px-4 pb-6 pt-2" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+      <KeyboardScroll className="flex-1" contentContainerClassName="px-4 pb-[64px] pt-2" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
         {kind === "copy" && refView === "read" && <MatchReading uri={refUri.current} what={refProg.what} p={refProg.p} reading={refProg.reading || !refInfo} textsBusy={!!refInfo?.textsBusy} />}
         {kind === "copy" && refView === "style" && refInfo && <StyleFound info={refInfo} ownSong={ownSong} onChange={() => void pickRef()} onWords={(on) => { setRefInfo((o) => o && { ...o, words: on }); void engine.refWords(on); void AsyncStorage.setItem("shubix.refWords", on ? "1" : "0").catch(() => undefined); }}
           onSong={() => { setRefView(null); setFromVideo(false); void choose(() => pickSong()); }} />}
@@ -584,23 +589,30 @@ function CreateFlowScreen() {
         {step === "clips" && kind === "copy" && refInfo && <ShotsStrip shots={refInfo.shots} clips={media.length} />}
         {step === "clips" && song && needSong && !(kind === "copy" && refInfo) && (
           // (board BS-Phone 2: the song as a bar on top: its name and part, Auto or the length; a tap goes back to it)
-          <Pressable onPress={() => go("adjust")} accessibilityRole="button" accessibilityLabel={words("Change")} className="mb-3 flex-row items-center gap-3 rounded-2xl border border-foreground/10 bg-surface px-3.5 py-2.5 active:opacity-80">
-            {music ? <View className="flex-row items-end gap-[2px]">{[8, 14, 6, 16, 10].map((h, k) => <View key={k} style={{ height: h }} className="w-[3px] rounded-full bg-accent" />)}</View> : <LoaderIcon size={20} />}
+          <Pressable onPress={() => go("adjust")} accessibilityRole="button" accessibilityLabel={words("Change")} className="mb-3 flex-row items-center gap-2.5 rounded-[14px] border border-foreground/10 bg-foreground/[0.05] px-2.5 py-2 active:opacity-80">
+            {music ? <Beats count={5} height={20} /> : <LoaderIcon size={20} />}
             <View className="min-w-0 flex-1">
               <Text numberOfLines={1} className="text-[13.5px] font-bold text-foreground">{song.name}{music ? ` · ${words("from")} ${clock(start)}` : ""}</Text>
-              <Text numberOfLines={1} className="text-[11.5px] text-muted">{!music ? words("Shubix is reading your song: beats, drops and the best part…") : settings.fit !== false ? <><Text className="font-bold text-accent">✦ {words("Auto")}</Text> · {words("as long as your clips")}</> : words("{len} s", { len: String(Math.round(length)) })}</Text>
+              <Text numberOfLines={1} className="text-[11px] text-foreground/45">{!music ? words("Shubix is reading your song: beats, drops and the best part…") : settings.fit !== false ? <><Text className="font-bold text-accent">✦ {words("Auto")}</Text> · {words("as long as your clips")}</> : words("{len} s", { len: String(Math.round(length)) })}</Text>
             </View>
-            <Text className="text-[18px] text-muted">›</Text>
+            <Text className="text-[12.5px] font-bold text-muted">›</Text>
           </Pressable>
         )}
-        {step === "clips" && !(talking && media.length > 0) && <FlowClips kind={kind} pick={pick} onTab={(p) => { setPick(p); setMedia((m) => m.filter((x) => pickTakes(p, mediaKindOf(x)))); }} media={media} states={media.map((m) => clipState[m.uri])} bests={media.map((m) => clipBest[m.uri])} onAdd={() => void addMedia()} onRemove={(i) => setMedia((m) => m.filter((_, j) => j !== i))} onMove={(from, to) => setMedia((m) => { const list = [...m], [one] = list.splice(from, 1); list.splice(to, 0, one); return list; })} play={focused && !working && step === "clips"} settings={settings} onSettings={(s) => setSettings((o) => ({ ...o, ...s }))} />}
-        {step === "clips" && (kind === "music" || kind === "copy") && price?.on && media.length > 0 && !(kind === "copy" && refView) && (
+        {step === "clips" && !(talking && media.length > 0) && <FlowClips kind={kind} pick={pick} onTab={(p) => { setPick(p); setMedia((m) => m.filter((x) => pickTakes(p, mediaKindOf(x)))); }} media={media} states={media.map((m) => clipState[m.uri])} bests={media.map((m) => clipBest[m.uri])} onAdd={() => void addMedia()} onRemove={(i) => setMedia((m) => m.filter((_, j) => j !== i))} onMove={(from, to) => setMedia((m) => { const list = [...m], [one] = list.splice(from, 1); list.splice(to, 0, one); return list; })} play={focused && !working && step === "clips"} settings={settings} onSettings={(s) => setSettings((o) => ({ ...o, ...s }))} onChat={() => setChat(true)} reelSecs={length || undefined} />}
+        {step === "clips" && (kind === "music" || kind === "copy") && media.length > 0 && !(kind === "copy" && refView) && (
         // How to make it (board BS-Phone 2): Shubix AI or the Free edit, chosen in gold
         <View accessibilityRole="radiogroup" className="mt-2.5 flex-row gap-2">
-          {([["ai", "✦ Shubix AI", price.cost ? `${price.cost} ${words("credits")}` : words("In your plan"), "Best moments, beat transitions, captions, colour"], ["free", words("Free edit"), words("Free"), "A quick cut on the beat, now"]] as const).map(([k, t, tag, sub]) => (
-            <Pressable key={k} onPress={() => setHow(k)} accessibilityRole="radio" accessibilityState={{ checked: how === k }} style={{ flex: k === "ai" ? 1.25 : 1 }} className={`gap-0.5 rounded-[14px] border px-2.5 py-[9px] ${how === k ? "border-accent bg-accent/10" : "border-foreground/10 bg-surface"}`}>
-              <Text className="text-[13.5px] font-extrabold text-foreground">{t} <Text className="text-[11px] font-bold text-accent">{tag}</Text></Text>
-              <Text numberOfLines={2} className="text-[11px] text-muted">{words(sub)}</Text>
+          {([["ai", "✦ Shubix AI", price?.cost ? `${price.cost} ${words(price.cost === 1 ? "credit" : "credits")}` : words("In your plan"), "Best moments, beat transitions, captions, colour"], ["free", words("Free edit"), words("Free"), "A quick cut on the beat, now"]] as const).map(([k, t, tag, sub]) => (
+            // the website's HOW_BTN: the radio dot, the name with its tag (gold credits, teal Free), what it does under it
+            <Pressable key={k} onPress={() => setHow(k)} accessibilityRole="radio" accessibilityState={{ checked: how === k }} style={{ flex: k === "ai" ? 1.25 : 1, borderWidth: how === k ? 2 : 1 }} className={`flex-row items-start gap-2 rounded-[14px] px-2.5 py-[9px] ${how === k ? "border-accent bg-accent/10" : "border-foreground/[0.16] bg-foreground/[0.05]"}`}>
+              <View style={{ width: 18, height: 18, marginTop: 1, borderRadius: 9, borderWidth: how === k ? 5 : 2 }} className={how === k ? "border-accent" : "border-foreground/[0.16]"} />
+              <View className="min-w-0 flex-1">
+                <View className="flex-row flex-wrap items-center gap-[5px]">
+                  <Text className="text-[13px] font-bold text-foreground">{k === "ai" ? <><Text className="text-accent">✦</Text> Shubix AI</> : t}</Text>
+                  <View className={`rounded-md px-1.5 py-0.5 ${k === "free" ? "bg-[#2ee6b0]/[0.18]" : "bg-accent/20"}`}><Text className={`text-[10px] font-extrabold ${k === "free" ? "text-[#2ee6b0]" : "text-accent"}`}>{tag}</Text></View>
+                </View>
+                <Text className="mt-0.5 text-[11.5px] text-muted">{words(sub)}</Text>
+              </View>
             </Pressable>
           ))}
         </View>
@@ -608,7 +620,7 @@ function CreateFlowScreen() {
         </>}
       </KeyboardScroll>
       {/* ✦ Chat with Shubix AI (the boards): a small gold button over the bottom; the chat opens as a sheet */}
-      {step !== "intro" && step !== "analyse" && !(kind === "copy" && refView) && !talking && (
+      {step !== "intro" && step !== "analyse" && step !== "clips" && !(kind === "copy" && refView) && !talking && (
         <Pressable onPress={() => setChat(true)} accessibilityRole="button" className="mb-2 mr-4 h-[42px] justify-center self-end overflow-hidden rounded-[14px] px-[15px] active:opacity-80"><Gold /><Text className="text-[13.5px] font-extrabold text-on-accent">✦ {words("Chat with Shubix AI")}</Text></Pressable>
       )}
       {/* the website's CHAT sheet (bx.ts): the scrim .55, up to 78% of the screen or 560, 22px top corners, the sheet colour,
@@ -624,7 +636,8 @@ function CreateFlowScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-      {bottom && <View className="gap-1.5 px-4 pt-2" style={{ paddingBottom: Math.max(12, insets.bottom + 4) }}>{step === "clips" && badNow > 0 && <Text className="text-center text-[12.5px] font-semibold text-warning">{words(badNow > 1 ? "{n} clips couldn't be read and will be left out. Remove them or continue without them." : "1 clip couldn't be read and will be left out. Remove it or continue without it.", { n: String(badNow) })}</Text>}{step === "clips" && !(kind === "copy" && refView) && ((kind === "music" || kind === "copy") && price?.on && media.length > 0 ? <Text className="text-center text-[12.5px] font-semibold text-muted">{words(how === "ai" && !price.cost ? "In your plan · a failed Reel costs nothing" : makeLine(how, price.cost, price.balance ?? 0, "phone"))}</Text> : !!priceLine && <Text className="text-center text-[12.5px] font-semibold text-muted">{priceLine}</Text>)}<Button full size="xl" title={bottom.title} variant={kind === "copy" && refView === "read" ? "secondary" : undefined} iconAfter={bottom.on && !(kind === "copy" && refView === "read") ? "arrow" : undefined} disabled={!bottom.on} onPress={() => { Keyboard.dismiss(); bottom.press(); }} />{step === "clips" && !media.length && !talking && <Text className="text-center text-[12px] text-foreground/45">{words(photos ? "Add your photos first" : "Add your clips first")}</Text>}{kind === "copy" && refView === "style" && <Text className="text-center text-[11.5px] text-muted">{words(MATCH_NOTE)}</Text>}</View>}
+      {/* the website's FOOT: the page fading into the bottom, the button, the line under it (bx.ts UNDER) */}
+      {bottom && <View className="gap-1.5 px-4 pt-3" style={{ paddingBottom: Math.max(12, insets.bottom + 4) }}><LinearGradient pointerEvents="none" colors={["transparent", look.background, look.background]} locations={[0, 0.28, 1]} style={{ position: "absolute", left: 0, right: 0, top: -24, bottom: 0 }} />{step === "clips" && badNow > 0 && <Text className="text-center text-[12.5px] font-semibold text-warning">{words(badNow > 1 ? "{n} clips couldn't be read and will be left out. Remove them or continue without them." : "1 clip couldn't be read and will be left out. Remove it or continue without it.", { n: String(badNow) })}</Text>}<Button full size="xl" title={bottom.title} variant={kind === "copy" && refView === "read" ? "secondary" : undefined} disabled={!bottom.on} onPress={() => { Keyboard.dismiss(); bottom.press(); }} />{step === "clips" && !(kind === "copy" && refView) && ((kind === "music" || kind === "copy") && price?.on && media.length > 0 ? <Text className="text-center text-[11.5px] text-foreground/45">{words(how === "ai" && !price.cost ? "In your plan · a failed Reel costs nothing" : makeLine(how, price.cost, price.balance ?? 0, "phone"))}</Text> : !!priceLine && <Text className="text-center text-[11.5px] text-foreground/45">{priceLine}</Text>)}{step === "clips" && !media.length && !talking && <Text className="text-center text-[11.5px] text-foreground/45">{words(photos ? "Add your photos first" : "Add your clips first")}</Text>}{kind === "copy" && refView === "style" && <Text className="text-center text-[11.5px] text-muted">{words(MATCH_NOTE)}</Text>}</View>}
     </View>
   );
 }
