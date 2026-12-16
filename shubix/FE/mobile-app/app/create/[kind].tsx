@@ -1,3 +1,5 @@
+import { markShown } from "../../lib/wholeShown";
+import { usePathname as usePathNow } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Keyboard, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { Text } from "@mobile/ui-mobile";
@@ -32,6 +34,7 @@ import { fetchWithToken } from "../../lib/device";
 import { mobileApi } from "../../lib/api";
 import { AskShubix, styleFromWords } from "../../components/organisms/AskShubix";
 import { pickInOrder } from "../../components/organisms/Gallery";
+import { introSeen, markIntroSeen } from "../../lib/introSeen";
 import { FlowAdjust, FlowChoose, FlowClips, FlowHead, FlowIntro, KINDS, ORDER, type ClipSettings, type ClipState, type FlowKind, type FlowStep } from "../../components/organisms/CreateFlow";
 
 /** Create (/create/music, /talking, /photo, /copy): the song and the clips are chosen without waiting: each is read behind
@@ -51,13 +54,15 @@ function KindFlow() {
   return <PlanGate href={`/create/${kind}`}><CreateFlowScreen /></PlanGate>;
 }
 function CreateFlowScreen() {
+  const pathNow = usePathNow();   // (this page has drawn: the app's bars go, see wholeShown)
   const params = useLocalSearchParams<{ kind: string; templateId?: string; ref?: string; song?: string }>();
   // Vlog / Talking video and its old link (the website's one entry for talking videos) are the app's Talking Reel
   const asked = params.kind === "vlog" || params.kind === "clips" ? "talking" : params.kind;
   const kind: FlowKind = (["music", "talking", "photo", "copy"] as const).find((k) => k === asked) ?? "music";
   const talking = kind === "talking";   // (made by the engine as the website: talk.ts)
   const words = useStudioText(), look = useColors(), insets = useSafeAreaInsets(), winH = useWindowDimensions().height, winW = useWindowDimensions().width, kb = useKeyboardHeight(), lightLook = useTheme().theme === "light", queryClient = useQueryClient(), order = ORDER[kind];
-  const [step, setStep] = useState<FlowStep>("intro");
+  // the right first step at once (the intro the first time only; Vlog and Match a Reel: their start every time)
+  const [step, setStep] = useState<FlowStep>(() => (kind !== "talking" && kind !== "copy" && introSeen() ? (ORDER[kind as FlowKind] ?? ORDER.music)[1] : "intro"));
   // Make Reel needs an account (free or paid), as on the website: signed out, the sign-in opens over this screen, which
   // stays as it is; signed in (and the email's code entered), back here the Reel is made without pressing again
   const { me } = useApi(), signedIn = !!me?.user && me.user.emailVerified !== false, signInFirst = useRef(false), makeNow = useRef<() => Promise<void>>(async () => {});
@@ -553,8 +558,8 @@ function CreateFlowScreen() {
         if (v === 1) void AsyncStorage.removeItem(DRAFT);
       }
       // (Vlog and Match a Reel: their start every time, as the website: ClipsFinder, and Match's first button picks the Reel)
-      if (!talking && kind !== "copy" && await AsyncStorage.getItem("create-intro-seen").catch(() => null)) go(order[1]);
-      else void AsyncStorage.setItem("create-intro-seen", "1").catch(() => undefined);
+      if (!talking && kind !== "copy" && (introSeen() ?? await AsyncStorage.getItem("create-intro-seen").catch(() => null))) go(order[1]);
+      else markIntroSeen();
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -576,7 +581,7 @@ function CreateFlowScreen() {
   const bottom = talkMany ? null : matchButton ?? button;
   const title = kind === "copy" && refView ? words(refView === "read" ? "Reading the Reel" : "Style found") : { intro: words(talking ? TALK_START.title : KINDS[kind].title), choose: kind === "copy" ? words("Music") : words("Your song"), adjust: words("Your song"), clips: words(talking ? (media.length ? "Your Reel" : "Your video") : "Add your clips"), analyse: "" }[step];
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}>
       <FlowGlows width={winW} />
       <FlowHead title={title} at={step === "intro" && (talking || kind === "copy") ? 0 : { intro: 1, choose: 1, adjust: 1, clips: 2, analyse: 3 }[step] ?? 1} onBack={back} credits={price?.on ? price.balance ?? null : null} />
       <KeyboardScroll className="flex-1" contentContainerClassName="px-4 pb-[64px] pt-2" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>

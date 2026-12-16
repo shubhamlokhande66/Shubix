@@ -15,6 +15,7 @@ import { AppFrame } from "../components/templates/AppFrame";
 import { GalleryHost } from "../components/organisms/Gallery";
 import { reportErrors } from "../lib/errors";
 import { loadLang } from "../lib/lang";
+import "../lib/introSeen";   // (read at start: a Create page opens on its right step at once)
 
 reportErrors();
 void loadLang(); // the language chosen on this phone (EN / हिन्दी / मराठी)

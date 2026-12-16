@@ -1,3 +1,5 @@
+import { markShown } from "../lib/wholeShown";
+import { usePathname as usePathNow } from "expo-router";
 import { FlowGlows } from "../components/organisms/home/Motion";
 import type { ImagePickerAsset } from "expo-image-picker";
 import type { TalkDone } from "@mobile/core/lib/talk-style";
@@ -209,6 +211,7 @@ const verBack = (v: Ver): Partial<ReelProject> => ({ clips: v.clips, overlays: v
 const sameVer = (a: Ver, b: Ver) => JSON.stringify([a.clips, a.overlays, a.settings ?? null]) === JSON.stringify([b.clips, b.overlays, b.settings ?? null]);
 
 export default function EditorScreen() {
+  const pathNow = usePathNow();   // (this page has drawn: the app's bars go, see wholeShown)
   const { id, made, broll } = useLocalSearchParams<{ id: string; made?: string; broll?: string }>(), words = useStudioText(), look = useColors(), kb = useKeyboardHeight(), winH = Dimensions.get("window").height;
   const [p, setP] = useState<ReelProject | null>(null), [selected, setSelected] = useState(0), [playing, setPlaying] = useState(false), [local, setLocal] = useState(0);
   const [mixing, setMixing] = useState(false), [full, setFull] = useState(false);
@@ -1376,7 +1379,7 @@ export default function EditorScreen() {
         // the creator's changes after Shubix made it (this editor's Undo steps): Admin's "Kept as Shubix made it"
         void mobileApi.reelLog(p.id, { step: "export", msg: `Export started · ${p.clips.length} shots`, data: { changes: undo.current.length, opened: made !== "1", platform: "android", shots: p.clips.length } }).catch(() => undefined); };
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}>
       {ready && <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}><FlowGlows width={Dimensions.get("window").width} /></View>}
       {ready && (
         <View className="h-14 flex-row items-center gap-3 px-3">

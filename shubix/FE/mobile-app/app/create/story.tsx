@@ -2,6 +2,8 @@
  * Start, Your story, Look and voice (Pictures, the picture style, the narrator, captions, your own clips or photos, a song),
  * then Making (the app's Making popup, its story steps) and the editor's "Your Reel is ready". The pictures and the
  * narration come from Shubix's server (lib/story.ts); the phone lays them out (brain reel.ts storyEdit) and exports. */
+import { markShown } from "../../lib/wholeShown";
+import { usePathname as usePathNow } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Switch, View } from "react-native";
 import { KeyboardScroll, Text, TextInput } from "@mobile/ui-mobile";
@@ -45,6 +47,7 @@ function Scene({ i, style }: { i: number; style?: object }) {
 }
 
 function StoryMaker() {
+  const pathNow = usePathNow();   // (this page has drawn: the app's bars go, see wholeShown)
   const words = useStudioText(), look = useColors(), insets = useSafeAreaInsets(), queryClient = useQueryClient();
   const { me } = useApi(), signedIn = !!me?.user && me.user.emailVerified !== false;
   const [view, setView] = useState<View3>("start");
@@ -274,7 +277,7 @@ function StoryMaker() {
     : view === "write" ? { t: words(canNext ? "Next: look and voice" : "Write a few sentences first"), on: canNext, press: () => setView("look"), under: "" }
     : { t: words("✦ Make the story Reel"), on: true, press: () => void make(), under: `${words("{n} scenes", { n: scenes })}${cost.total ? ` · ${cost.total} ${words("credits")}` : ""}${balance !== null && cost.total ? ` · ${words("you have {n}", { n: balance })}` : ""}` };
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}>
       <FlowHead title={title} at={view === "start" ? 0 : at} onBack={back} />
       <KeyboardScroll className="flex-1" contentContainerClassName="px-4 pb-6 pt-2" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
         {view === "start" ? start : view === "write" ? write : lookView}
