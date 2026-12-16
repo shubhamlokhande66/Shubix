@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Image, Pressable, View } from "react-native";
 import { Text } from "../atoms/Font";
 import { posterShade, templateArt, templateArtFallback, tones, type IconName, type Tone } from "@mobile/ui-core";
-import { accentWash } from "../colors";
+import { accentWash, mix } from "../colors";
 import { useColors } from "../theme";
 import { Icon } from "../atoms/Icon";
 import { Paint } from "../atoms/Paint";
@@ -128,10 +128,11 @@ export function TipCard({ n, icon, color, title, text, width }: { n: number; ico
 
 /** The empty card: a round icon, a line, a hint and the next step. */
 export function EmptyState({ title, hint, action, icon = "sparkle" }: { title: string; hint?: string; action?: ReactNode; icon?: IconName }) {
+  const look = useColors();
   return (
     <Card className="items-center gap-2.5 px-4 py-10">
       {/* the website's (components/molecules/EmptyState.tsx): a 64px tile in the gold tint, with its glow */}
-      <View className="h-16 w-16 items-center justify-center rounded-[20px]" style={{ backgroundColor: useColors().accent + "24", shadowColor: "#d9a441", shadowOpacity: 0.45, shadowRadius: 17, shadowOffset: { width: 0, height: 14 }, elevation: 6 }}>
+      <View className="h-16 w-16 items-center justify-center rounded-[20px]" style={{ backgroundColor: mix(look.accent, look.surface, 0.14), shadowColor: "#d9a441", shadowOpacity: 0.45, shadowRadius: 17, shadowOffset: { width: 0, height: 14 }, elevation: 6 }}>
         <Icon name={icon} size={24} color="accent" />
       </View>
       <Text accessibilityRole="header" className="text-center font-display text-[17px] font-bold leading-[21px] tracking-[-0.17px] text-foreground">{title}</Text>
