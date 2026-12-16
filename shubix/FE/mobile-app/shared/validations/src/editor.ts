@@ -52,7 +52,7 @@ export const projectSchema = z.object({
   music: z.object({ duration: z.number(), bpm: z.number(), beats: z.number(), drops: z.number(), breaks: z.number() }).optional(), studio: z.boolean().optional(),
   settings: z.object({ start: z.number().min(0), length: z.number(), order: z.enum(["mix", "order"]), aspect: z.enum(["9:16", "4:5", "1:1", "16:9", "3:4", "4:3", "2:1", "2.35:1"]), pace: z.enum(["tight", "natural", "relaxed", "off"]), under: z.string(), wish: z.string().max(800),
     // the studio's choices in the editor's tools (as the website's): style, filter, Shubix touch-ups, hook, text style, the clips' sound, background
-    mode: z.string(), look: z.string(), touch: z.boolean(), hook: z.string().max(40), tstyle: z.string(), csnd: z.string(), bg: z.string(), musicVolume: z.number().min(0).max(1), musicFadeIn: z.number().min(0).max(10), musicFadeOut: z.number().min(0).max(10), musicDucking: z.boolean(), musicDuckLevel: z.number().min(0.1).max(1),
+    mode: z.string(), look: z.string(), touch: z.boolean(), hook: z.string().max(40), tstyle: z.string(), csnd: z.string(), bg: z.string(), musicVolume: z.number().min(0).max(1), musicFadeIn: z.number().min(0).max(10), musicFadeOut: z.number().min(0).max(10), musicDucking: z.boolean(), musicDuckLevel: z.number().min(0.1).max(1), lookAmt: z.number().min(0).max(1),
     // a Talking Reel: what Shubix did to the talk (Your Reel is ready, the Vlog / Talking video design 2026-12-14)
     talkDone: z.object({ total: z.number(), talk: z.number(), cut: z.number(), kept: z.array(z.tuple([z.number(), z.number()])).max(2000), lines: z.number(), lang: z.string(), retakes: z.number() }),
     /** the captions as the Android renderer draws them (one a line: its words and times, its design by Shubix AI) */

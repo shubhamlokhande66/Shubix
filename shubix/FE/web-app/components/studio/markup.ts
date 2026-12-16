@@ -562,7 +562,9 @@ export const STUDIO_HTML = `
 
           <section class="panel" data-panel="look">${panelHead("look")}
             <label class="tog aitog"><input type="checkbox" id="aitouch" checked> Auto touch-ups</label>
+            <div class="lookbar"><input type="search" id="lookq" placeholder="Search filters: wedding, film, moody…" aria-label="Search filters" autocomplete="off"><div class="lookcats" id="lookcats" role="group" aria-label="Filter categories"></div></div>
             <div class="${Segmented.normal}" id="look"><button data-l="natural" aria-pressed="false">Natural</button><button data-l="vivid" aria-pressed="true">Vivid</button><button data-l="cine" aria-pressed="false">Cinematic</button><button data-l="mono" aria-pressed="false">B&amp;W</button><button data-l="copy" aria-pressed="false" hidden>Copied</button></div>
+            <div class="row lookamt" id="lookamtrow"><label for="lookamt">Strength</label><input type="range" id="lookamt" min="0" max="100" value="100"><output id="lookamtv" for="lookamt">100</output></div>
             <div class="row" id="finrow" role="group" aria-label="Finish"><label class="tog"><input type="checkbox" id="fxbars"> Cinematic bars</label><label class="tog"><input type="checkbox" id="fxtint"> Colour flash on the beat</label><label class="tog"><input type="checkbox" id="fxbw"> Black and white until the drop</label></div>
           </section>
 

@@ -3,7 +3,7 @@
 // @ts-nocheck
 import { DEFAULT_LOCKS, needMap } from "../../shared/core/src/lib/plan-locks";
 import { chatSize } from "../../shared/core/src/lib/chatSize";
-import { CATALOG_GRADES, CATALOG_NAMES } from "../../shared/core/src/lib/filter-catalog";
+import { CATALOG_GRADES, CATALOG_NAMES, gradeAt } from "../../shared/core/src/lib/filter-catalog";
 import { templateTexts } from "../../shared/core/src/lib/text-templates";
 import { parseDirectorVisualIntent } from "../components/studio/visualIntent";
 import { toSlots, voiceBand } from "./pure";
@@ -110,7 +110,8 @@ export function createHost(initial, io = {}){
   // the Reel's look (Look: Shubix AI's, one picked, or Copy a Reel's), as the website's renderer reads it (S.grade in
   // engine.ts): the phone's export and player draw it with the same shader (StudioTransitions.kt LookFx)
   function lookGrade(){
-    const G = { ...((values.GRADES || {})[ES.look] || (values.GRADES || {}).natural || {}) };
+    // at the Strength picked in the filter picker (ES.lookAmt, 0..1), as the website's renderer (gradeAt)
+    const G = gradeAt({ ...((values.GRADES || {})[ES.look] || (values.GRADES || {}).natural || {}) }, ES.lookAmt ?? 1);
     return { con: G.con ?? 1, sat: G.sat ?? 1, bri: G.bri ?? 1, teal: G.teal || 0, mono: G.mono || 0, grain: G.grain || 0, warm: G.warm || 0, lift: G.lift || 0,
       vig: ES.look === 'copy' ? (G.vig || 0) : (G.vig ?? 0.22), tsh: G.tsh || [0.5, 0.5, 0.5, 0], thi: G.thi || [0.5, 0.5, 0.5, 0] };
   }

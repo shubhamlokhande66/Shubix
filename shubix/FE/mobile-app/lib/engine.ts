@@ -221,7 +221,7 @@ export const engine = {
     return r.ok && Array.isArray(r.state?.edit) ? shotsOf(r.state!.edit!, sources) : null;
   },
   addLayer: (uri: string, name: string) => call<Record<string, unknown>>("layerAdd", { path: pathOf(uri), name }),
-  set: async (p: ReelProject, box: string, value: string | boolean, attr?: string) => {
+  set: async (p: ReelProject, box: string, value: string | boolean | number, attr?: string) => {
     if (!(await engine.edit(p))) return null;
     return shotsOf((await call<EngineReel>("set", { box, value, ...(attr ? { attr } : {}) })).state.edit, sources);
   },

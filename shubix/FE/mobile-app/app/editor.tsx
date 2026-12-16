@@ -5,6 +5,7 @@ import type { ImagePickerAsset } from "expo-image-picker";
 import type { TalkDone } from "@mobile/core/lib/talk-style";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useThumb } from "../lib/thumbs";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BackHandler, Dimensions, Image, PanResponder, Platform, Pressable, ScrollView, Switch, View } from "react-native";
 import { Text, TextInput, useKeyboardHeight } from "@mobile/ui-mobile";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -34,7 +35,8 @@ import { SFX_REC } from "@mobile/core/lib/sfx-recorded";
 import Svg, { Path } from "react-native-svg";
 import { FirstTips } from "../components/organisms/FirstTips";
 import { OpeningScreen } from "../components/organisms/OpeningScreen";
-import { KeepAsk, ReadyPanel } from "../components/organisms/EditorParts";
+import { KeepAsk, Library, ReadyPanel } from "../components/organisms/EditorParts";
+import { CATALOG_FILTERS, FILTER_CATS } from "@mobile/core/lib/filter-catalog";
 import { Card, Choices, DOCK, Eyebrow, GoldButton, LeaveAsk, SwitchRow, Tabs, Tiles, useShotPicture, MoreTools, PHONE_SHOT, ShotMenu, Preview, SHOT_TOOLS, StudioBar, Timeline, ToolRow, ToolSheet, Transport } from "../components/organisms/EditorParts";
 
 type Overlay = ReelProject["overlays"][number];
@@ -58,6 +60,11 @@ const LOOKS = [["natural", "Natural", "Original"], ["vivid", "Vivid", "Vivid"], 
   ["wedding", "Wedding", "Dreamy"], ["golden", "Golden hour", "Golden"], ["tealorange", "Teal & orange", "Teal & Orange"], ["faded", "Faded", "Faded"], ["noir", "Noir", "Noir"], ["sepia", "Sepia", "Sepia"], ["cyber", "Cyber", "Cyberpunk"], ["pastel", "Pastel", "Pastel"],
   ["dramatic", "Dramatic", "High Contrast"], ["summer", "Summer", "Sunset"], ["night", "Night", "Arctic"], ["vintage", "Vintage", "Vintage"], ["matte", "Matte", "Matte"], ["punchy", "Punchy", "Color Pop"], ["forest", "Forest", "Muted"], ["rose", "Rose", "Soft"],
   ["kodak", "Kodak film", "Film"], ["fuji", "Fuji film", "Film"], ["film90", "90s film", "Vintage"], ["chrome", "Classic chrome", "Muted"], ["bolly", "Bollywood", "Vivid"], ["sunglow", "Sunset glow", "Sunset"], ["neon", "Neon nights", "Cyberpunk"], ["moon", "Moonlight", "Arctic"], ["ice", "Ice", "Cool"], ["desert", "Desert", "Warm"], ["silver", "Silver B&W", "Black & White"], ["clean", "Clean bright", "Original"]];
+// the filter library (shared filter-catalog.ts): each category's nearest phone-preview filter (a Reel not made by the studio)
+const CAT_FILTER: Record<string, string> = { portrait: "Soft", film: "Film", cinematic: "Cinematic", bw: "Black & White", vintage: "Vintage", moody: "Muted", bright: "Original", pop: "Vivid",
+  pastel: "Pastel", neon: "Cyberpunk", travel: "Vivid", nature: "Vivid", food: "Warm", festive: "Vivid", wedding: "Dreamy", seasons: "Warm", city: "Muted", fashion: "High Contrast", sport: "High Contrast", business: "Original", duotone: "Cyberpunk" };
+const ALL_LOOKS: [string, string, string, string][] = [...LOOKS.map(([k, n, f]) => [k, n, f, "essentials"] as [string, string, string, string]), ...CATALOG_FILTERS.map((x) => [x.id, x.name, CAT_FILTER[x.cat] ?? "Original", x.cat] as [string, string, string, string])];
+const LOOK_RECENT = "shubix.looks.recent";
 // the studio's text styles, entrances, exits and loops (components/studio/engine.ts OV_STYLES, OV_ANIMS, OV_OUTS, OV_LOOPS)
 const TX_STYLES = [["bold", "Bold"], ["box", "Box"], ["neon", "Neon"], ["clean", "Clean"], ["tag", "Tag"], ["outline", "Outline"], ["shadow", "Hard shadow"], ["bubble", "Bubble"], ["glow", "Glow"], ["stack", "Double outline"], ["cutout", "Video in letters"]];
 const TX_INS = [["pop", "Pop"], ["fade", "Fade"], ["slide", "Slide up"], ["type", "Typewriter"], ["zoom", "Zoom in"], ["drop", "Drop in"], ["blur", "Blur in"], ["spin", "Spin in"], ["flicker", "Flicker"], ["glitch", "Glitch"], ["none", "None"]];
@@ -247,7 +254,10 @@ export default function EditorScreen() {
   // what Shubix AI planned for this Reel, shown in Ask Shubix (read when the Reel opens, and again after each answer)
   // the Reel's look (its colour grade) as the studio holds it: the player draws it as the export does
   const [reelLook, setReelLook] = useState<unknown>(null);
-  useEffect(() => { if (p?.studio && engine.holds(p.id)) void engine.look().then(setReelLook); else setReelLook(null); }, [p?.id, p?.studio, p?.settings?.look]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the filters last picked (the picker's Recent), kept on the phone
+  const [lookRecent, setLookRecent] = useState<string[]>([]);
+  useEffect(() => { void AsyncStorage.getItem(LOOK_RECENT).then((v) => { try { const a = JSON.parse(v ?? "[]"); if (Array.isArray(a)) setLookRecent(a.filter((x) => typeof x === "string")); } catch { /* none kept */ } }); }, []);
+  useEffect(() => { if (p?.studio && engine.holds(p.id)) void engine.look().then(setReelLook); else setReelLook(null); }, [p?.id, p?.studio, p?.settings?.look, p?.settings?.lookAmt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p?.studio && engine.holds(p.id)) { void engine.aiPlan().then(keepPlan).catch(() => setAiPlan(p?.aiPlan)); aiHistory(); } else setAiPlan(p?.aiPlan ?? undefined); }, [p?.id, p?.studio]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!p?.studio || !engine.holds(p.id)) { setStudioLayers([]); return; }
@@ -364,7 +374,7 @@ export default function EditorScreen() {
   const keepPlan = (plan: AiPlan | null) => { setAiPlan(plan ?? undefined); if (plan && plan.lines.length) setP((old) => old ? { ...old, aiPlan: plan } : old); };
   const aiHistory = () => void engine.history().then((h) => addChat((l) => { const seen = new Set(l.map((m) => m.at + m.text)); return [...l, ...h.filter((m) => !seen.has(m.at + m.text))].sort((a, b) => a.at - b.at); })).catch(() => {});
   // a tool opened: the Reel as it is now (here and in the studio), for its ✕
-  const toolStart = useRef<{ p: ReelProject; undo: ReelProject[]; redo: ReelProject[]; sets: { box: string; value: string | boolean; attr?: string }[]; studio: boolean } | null>(null);
+  const toolStart = useRef<{ p: ReelProject; undo: ReelProject[]; redo: ReelProject[]; sets: { box: string; value: string | boolean | number; attr?: string }[]; studio: boolean } | null>(null);
   useEffect(() => {
     if (!tool) { toolStart.current = null; return; }
     if (toolStart.current || !p) return;
@@ -730,10 +740,10 @@ export default function EditorScreen() {
   /** a tool from the row, or a clip tool: what it changes straight away, else its sheet */
   /** a choice in a tool as the website makes it: in the studio when it holds this Reel (`box`/`attr`: its button, or
    * its input `box`), else on the phone (`here`: what the phone does with it) */
-  async function choose(key: keyof NonNullable<ReelProject["settings"]>, value: string | boolean, box: string, attr?: string, here?: () => Partial<ReelProject>) {
+  async function choose(key: keyof NonNullable<ReelProject["settings"]>, value: string | boolean | number, box: string, attr?: string, here?: () => Partial<ReelProject>) {
     if (!p) return;
     const settings = { ...p.settings, [key]: value }, was = p.settings?.[key];
-    if (toolStart.current && p.studio && (typeof was === "string" || typeof was === "boolean") && was !== value && !toolStart.current.sets.some((x) => x.box === box && x.attr === attr)) toolStart.current.sets.push({ box, value: was, attr });
+    if (toolStart.current && p.studio && (typeof was === "string" || typeof was === "boolean" || typeof was === "number") && was !== value && !toolStart.current.sets.some((x) => x.box === box && x.attr === attr)) toolStart.current.sets.push({ box, value: was, attr });
     try {
       const next = p.studio ? await engine.set(p, box, value, attr) : null;
       if (next) return change({ clips: next, settings });
@@ -859,8 +869,12 @@ export default function EditorScreen() {
       case "look": return (
         <View className="gap-3">
           {/* board 24: the Reel's looks as tiles on the shot's picture (the chosen one gold), the shot's own filter, touch-ups */}
-          <Tiles items={LOOKS.map(([k, n]) => ({ k, label: n, img: shotPic }))} on={p.settings?.look ?? "vivid"}
-            onPick={(v) => void choose("look", v, "look", "data-l", () => ({ clips: clips.map((c) => ({ ...c, filter: LOOKS.find((l) => l[0] === v)![2] })) }))} />
+          {/* the library picker (canvas "Shubix tools library picker", approved 2026-12-16): 246 filters, search, categories, Strength */}
+          <Library items={ALL_LOOKS.map(([k, n, , cat]) => ({ k, label: n, img: shotPic, cat }))} cats={FILTER_CATS} on={p.settings?.look ?? "vivid"} recent={lookRecent}
+            onPick={(v) => { setLookRecent((r) => { const n = [v, ...r.filter((x) => x !== v)].slice(0, 12); void AsyncStorage.setItem(LOOK_RECENT, JSON.stringify(n)); return n; });
+              void choose("look", v, "look", "data-l", () => ({ clips: clips.map((c) => ({ ...c, filter: ALL_LOOKS.find((l) => l[0] === v)![2] })) })); }} />
+          {p.studio && <Slider label={words("Strength")} value={p.settings?.lookAmt ?? 1} min={0} max={1} step={0.05} format={(n) => `${Math.round(n * 100)}%`}
+            onDone={(n) => void choose("lookAmt", n, "lookamt")} />}
           <Label>Filter on this shot</Label>
           <Choices items={FILTERS} on={clip?.filter} onPick={(filter) => patch({ filter })} />
           <SwitchRow title="Shubix touch-ups" sub="Fit wide clips, fix dark shots, keep voices" on={touch} onToggle={() => void choose("touch", !touch, "aitouch")} />

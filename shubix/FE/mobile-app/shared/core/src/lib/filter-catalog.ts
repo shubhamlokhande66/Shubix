@@ -290,10 +290,22 @@ export const CATALOG_GRADES: Record<string, Grade> = Object.fromEntries(CATALOG_
 export const CATALOG_NAMES: Record<string, string> = Object.fromEntries(CATALOG_FILTERS.map((f) => [f.id, f.name]));
 /** a filter's category (the first 36 are "essentials") */
 export const filterCat = (id: string) => CATALOG_FILTERS.find((f) => f.id === id)?.cat ?? "essentials";
-/** the plan a catalogue filter needs by default: the first 3 of each category free, the next 4 Editor, the rest Pro
- * (the administrator can move any of them: Admin → Settings → Plan locks) */
-export const catalogPlan = (id: string): "free" | "creator" | "pro" => {
-  const f = CATALOG_FILTERS.find((x) => x.id === id); if (!f) return "creator";
-  const i = CATALOG_FILTERS.filter((x) => x.cat === f.cat).indexOf(f);
-  return i < 3 ? "free" : i < 7 ? "creator" : "pro";
-};
+/** the plan a catalogue filter needs by default: none (the editor is open to everyone, owner 2026-12-16: no PRO in it);
+ * the administrator can still move any of them (Admin → Settings → Plan locks) */
+export const catalogPlan = (_id: string): "free" | "creator" | "pro" => "free";
+
+/** a filter at a strength (the picker's Strength slider, 0..1): every number blends towards the untouched picture
+ * (x1 for con / sat / bri, 0 for the rest, the studio's usual 0.22 vignette, tints at no strength), so 0 is the clip
+ * as shot and 1 the filter as made. The website's renderer and the Android engine both draw from this. */
+export function gradeAt<G extends Partial<Grade>>(g: G, amt: number): G {
+  const a = Math.max(0, Math.min(1, Number.isFinite(amt) ? amt : 1));
+  if (a >= 1) return { ...g };
+  const one = (v: number | undefined) => 1 + ((v ?? 1) - 1) * a, zero = (v: number | undefined) => (v ?? 0) * a;
+  const tint = (t: number[] | undefined) => (t ? [t[0], t[1], t[2], t[3] * a] : t);
+  const out: Partial<Grade> = { ...g, con: one(g.con), sat: one(g.sat), bri: one(g.bri), teal: zero(g.teal), mono: zero(g.mono), grain: zero(g.grain) };
+  if (g.warm !== undefined) out.warm = zero(g.warm);
+  if (g.lift !== undefined) out.lift = zero(g.lift);
+  if (g.vig !== undefined) out.vig = 0.22 + (g.vig - 0.22) * a;
+  if (g.tsh) out.tsh = tint(g.tsh); if (g.thi) out.thi = tint(g.thi);
+  return out as G;
+}

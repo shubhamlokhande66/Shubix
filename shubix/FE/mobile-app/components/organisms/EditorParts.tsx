@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState, type ComponentRef, type ReactNode } 
 import type { TalkDone } from "@mobile/core/lib/talk-style";
 import { TalkDoneCard } from "./TalkStyle";
 import { Image, Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
-import { Text } from "@mobile/ui-mobile";
+import { Text, TextInput } from "@mobile/ui-mobile";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useStudioText } from "@mobile/hooks";
@@ -503,6 +503,33 @@ export function Tiles({ items, on, onPick, cols = 4 }: { items: Tile[]; on?: str
           <Text numberOfLines={2} className={`text-center text-[11px] font-bold leading-tight ${on === t.k ? "text-accent" : "text-muted"}`}>{words(t.label)}</Text>
         </Pressable>
       ))}
+    </View>
+  );
+}
+/** The library picker of every tool (Filters now; Effects, Transitions, Animations and Keyframes use it too, owner
+ * 2026-12-16: one look in all tools), made of the editor's own parts: a search box as the text tools', the categories as
+ * Tabs' pills (scrolling), the Tiles. "Recent" first: the last picked, newest first. */
+export type LibItem = Tile & { cat: string; find?: string };
+export function Library({ items, cats, on, onPick, recent = [] }: { items: LibItem[]; cats: [string, string][]; on?: string; onPick: (k: string) => void; recent?: string[] }) {
+  const words = useStudioText(), c = useColors() as unknown as Record<string, string>;
+  const [cat, setCat] = useState(() => items.find((t) => t.k === on)?.cat ?? cats[0]?.[0] ?? ""), [q, setQ] = useState("");
+  const t = q.trim().toLowerCase();
+  const shown = t ? items.filter((x) => `${words(x.label)} ${x.label} ${x.cat} ${x.find ?? ""}`.toLowerCase().includes(t))
+    : cat === "recent" ? recent.map((k) => items.find((x) => x.k === k)).filter((x): x is LibItem => !!x) : items.filter((x) => x.cat === cat);
+  const tabs: [string, string][] = recent.length ? [["recent", "Recent"], ...cats] : cats;
+  return (
+    <View className="gap-3">
+      <TextInput value={q} onChangeText={setQ} placeholder={words("Search")} placeholderTextColor={c.muted} accessibilityLabel={words("Search")} returnKeyType="search"
+        className="h-10 rounded-[12px] border border-border bg-surface-2 px-3.5 text-[13.5px] text-foreground" />
+      {!t && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1" keyboardShouldPersistTaps="handled">
+        {tabs.map(([k, n]) => (
+          <Pressable key={k} onPress={() => setCat(k)} accessibilityRole="tab" accessibilityState={{ selected: cat === k }}
+            className={`h-8 items-center justify-center rounded-[10px] px-3 ${cat === k ? "border border-accent/60 bg-accent/15" : ""}`}>
+            <Text className={`text-[12.5px] font-bold ${cat === k ? "text-accent" : "text-muted"}`}>{words(n)}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>}
+      {shown.length ? <Tiles items={shown} on={on} onPick={onPick} /> : <Text className="py-4 text-center text-[12.5px] text-muted">{words("Nothing found")}</Text>}
     </View>
   );
 }

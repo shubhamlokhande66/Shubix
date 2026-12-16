@@ -1331,6 +1331,19 @@
 .brs #look button[aria-pressed=true]::before{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
 .brs #look button{position:relative}
 .brs #look button.crowned::after{content:"👑";position:absolute;top:4px;right:6px;font-size:12px}
+/* the filter picker (approved canvas 2026-12-16): search, category chips, the tiles of one category, Strength */
+.brs #look button[hidden]{display:none !important}
+.brs #look{max-height:360px;overflow-y:auto;align-content:start}
+.brs .lookbar{display:grid;gap:8px}
+.brs #lookq{height:40px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:500 14px var(--body);padding:0 12px}
+.brs #lookq:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:1px}
+.brs .lookcats{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.brs .lookcats button{flex-shrink:0;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 12px var(--body);white-space:nowrap;cursor:pointer}
+.brs .lookcats button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.brs .lookamt{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:10px}
+.brs .lookamt label{font:700 12px var(--body);color:var(--muted);min-width:60px}
+.brs .lookamt input{flex:1;accent-color:var(--accent)}
+.brs .lookamt output{font:800 12px var(--body);min-width:28px;text-align:right}
 .brs #look [data-l=natural]{--lf:none}
 .brs #look [data-l=vivid]{--lf:saturate(1.45) contrast(1.12)}
 .brs #look [data-l=cine]{--lf:contrast(1.18) saturate(.85) sepia(.12) hue-rotate(-8deg)}

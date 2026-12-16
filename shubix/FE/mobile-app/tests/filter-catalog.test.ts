@@ -26,10 +26,10 @@ describe("the filter library", () => {
     const seen = new Map<string, string>();
     for (const { id, g } of CATALOG_FILTERS) { const k = JSON.stringify(g); expect(seen.get(k), `${id} = ${seen.get(k)}`).toBeUndefined(); seen.set(k, id); }
   });
-  it("every filter has its plan lock (Admin → Plan locks), some free in each category", () => {
+  it("every filter has its plan lock (Admin → Plan locks), all free by default (the editor is open)", () => {
     const look = DEFAULT_LOCKS.groups.find((g) => g.id === "look")!;
     const keys = new Set(look.items.map((i) => i.key));
     for (const id of ids) expect(keys.has(id), id).toBe(true);
-    for (const [c] of FILTER_CATS.slice(1)) expect(CATALOG_FILTERS.filter((f) => f.cat === c && catalogPlan(f.id) === "free").length, c).toBe(3);
+    for (const f of CATALOG_FILTERS) expect(catalogPlan(f.id), f.id).toBe("free");
   });
 });

@@ -832,6 +832,7 @@ export function createNativeEngine(io: NativeIo) {
       if (box === "vfx") { host.ES.au = { ...host.ES.au, vfx: String(v) }; host.brain.applyVo(); }
       else if (box === "aitouch") { host.ES.au = { ...host.ES.au, ai: !!v }; host.brain.autoTools(); host.brain.applyVo(); host.ES.clipMixKey = ""; }
       else if (box === "look") host.ES.look = String(v);
+      else if (box === "lookamt") host.ES.lookAmt = Math.max(0, Math.min(1, Number(v)));   // the filter picker's Strength (shared gradeAt)
       else if (box === "mode") { host.ES.mode = String(v); host.makeReel(); }
       else if (box === "seq") { host.ES.seqOn = v === "order"; host.makeReel(); }
       else if (box === "aspect") host.ES.aspect = String(v);

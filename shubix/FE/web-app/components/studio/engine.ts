@@ -51,7 +51,7 @@ let readyToldGen = '', bgSeq = 0; if(typeof document !== 'undefined') document.a
 const decFile = s => s.edFile || s.file;
 import { parseDirectorVisualIntent } from './visualIntent';
 import { bootPart } from '../../lib/boot';
-import { CATALOG_GRADES, CATALOG_NAMES } from '@shubix/core/lib/filter-catalog';
+import { CATALOG_GRADES, CATALOG_NAMES, CATALOG_FILTERS, FILTER_CATS, ESSENTIALS, gradeAt } from '@shubix/core/lib/filter-catalog';
 
 export function initStudio(root, deps) {
   const { loadMediabunny, loadAacEncoder = null, beatThis: aiBeats = null, speechProbs = null, personMask = null, findFaces = null, subjectMask = null, loadRnnoise = null, cloud = null, loadVoices = null, loadPictures = null } = deps; let { tts = null, aiPicture = null } = deps;
@@ -5596,7 +5596,7 @@ const LOOKS = {
   copy:{name:'Copied', filter:'none', grain:0},   // until the copied look is matched (copyLook sets it)
 };
 let manual = false;   // Manual edit (manualRun below)
-let look = 'vivid', hookText = '', showSafe = true, loopImg = null, holdText = false;
+let look = 'vivid', lookAmt = 1, hookText = '', showSafe = true, loopImg = null, holdText = false;
 const bufA = document.createElement('canvas'), gA = bufA.getContext('2d');
 const bufB = document.createElement('canvas'), gB = bufB.getContext('2d');
 function fitBufs(){ [bufA,bufB].forEach(b=>{ if(b.width!==out.width||b.height!==out.height){ b.width=out.width; b.height=out.height; } }); }
@@ -7305,6 +7305,34 @@ for(const [k, n] of Object.entries(LOOK_EXTRA)){ const G = GRADES[k];   // the 2
 // Ask Shubix (their buttons come with the new picker)
 for(const [k, n] of Object.entries(CATALOG_NAMES)){ if(GRADES[k]) continue; const G = GRADES[k] = CATALOG_GRADES[k];
   LOOKS[k] = { name: n, filter: (G.mono ? 'grayscale(1) ' : '') + 'contrast(' + G.con + ') saturate(' + G.sat + ') brightness(' + G.bri + ')' + ((G.warm || 0) > 0.2 ? ' sepia(' + (G.warm*0.3).toFixed(2) + ')' : ''), grain: G.grain || 0 }; }
+/* ---- the filter picker (canvas "Shubix tools library picker", approved 2026-12-16): every filter a tile showing the
+ * shot through it, category chips (Recent first), search, and a Strength slider (lookAmt, saved with the Reel) */
+const tileFilter = (G) => (G.mono ? 'grayscale(' + G.mono + ') ' : '') + 'contrast(' + G.con + ') saturate(' + G.sat + ') brightness(' + G.bri + ')'
+  + ((G.warm || 0) > 0.05 ? ' sepia(' + (G.warm*0.45).toFixed(2) + ')' : (G.warm || 0) < -0.05 ? ' hue-rotate(' + Math.round(G.warm*18) + 'deg)' : '');
+const LOOK_CAT = Object.fromEntries([...ESSENTIALS.map(k => [k, 'essentials']), ...CATALOG_FILTERS.map(f => [f.id, f.cat])]);
+const LOOK_RECENT_KEY = 'shubix.looks.recent';
+let lookCat = 'essentials';
+const lookRecent = () => { try{ return JSON.parse(localStorage.getItem(LOOK_RECENT_KEY) || '[]').filter(k => GRADES[k]); }catch(e){ return []; } };
+function lookRemember(k){ if(!GRADES[k] || k === 'copy') return; try{ localStorage.setItem(LOOK_RECENT_KEY, JSON.stringify([k, ...lookRecent().filter(x => x !== k)].slice(0, 12))); }catch(e){} }
+(function lookPicker(){
+  const lb = $('look'), cats = $('lookcats'), q = $('lookq'); if(!lb || !cats) return;
+  const cp = lb.querySelector('[data-l="copy"]');
+  for(const f of CATALOG_FILTERS) if(!lb.querySelector('[data-l="' + f.id + '"]')){ const b = document.createElement('button'); b.type = 'button'; b.dataset.l = f.id; b.setAttribute('aria-pressed', 'false'); b.textContent = f.name; lb.insertBefore(b, cp); }
+  for(const b of lb.querySelectorAll('[data-l]')){ const k = b.dataset.l; b.dataset.cat = LOOK_CAT[k] || 'essentials'; if(GRADES[k] && !ESSENTIALS.includes(k)) b.style.setProperty('--lf', tileFilter(GRADES[k])); }
+  for(const [id, name] of [['recent', 'Recent'], ...FILTER_CATS]){ const c = document.createElement('button'); c.type = 'button'; c.dataset.c = id; c.textContent = name; c.setAttribute('aria-pressed', String(id === lookCat)); cats.appendChild(c); }
+  const show = () => { const t = (q.value || '').trim().toLowerCase(), rec = lookRecent();
+    for(const b of lb.querySelectorAll('[data-l]')){ const k = b.dataset.l; if(k === 'copy'){ continue; }
+      b.hidden = t ? !(b.textContent.toLowerCase().includes(t) || (b.dataset.cat || '').includes(t)) : lookCat === 'recent' ? !rec.includes(k) : b.dataset.cat !== lookCat; }
+    if(!t && lookCat === 'recent') for(const k of rec.slice().reverse()){ const b = lb.querySelector('[data-l="' + k + '"]'); if(b) lb.insertBefore(b, lb.firstChild); }
+    for(const c of cats.children) c.setAttribute('aria-pressed', String(!t && c.dataset.c === lookCat)); };
+  cats.addEventListener('click', e => { const c = e.target.closest('[data-c]'); if(!c) return; lookCat = c.dataset.c; q.value = ''; show(); });
+  q.addEventListener('input', show);
+  $('lookamt').addEventListener('input', e => setLookAmt(+e.target.value / 100));
+  show();
+})();
+function setLookAmt(a){ lookAmt = Math.max(0, Math.min(1, Number.isFinite(a) ? a : 1)); const r = $('lookamt'), v = $('lookamtv'); if(r) r.value = String(Math.round(lookAmt*100)); if(v) v.textContent = String(Math.round(lookAmt*100));
+  if(edit.length && !playing && !recording) captureLoop(); }
+
 // the same keyframed motion as the 2D path, expressed as numbers for the shader
 /* ---- Clip tools: each shot's own settings (e.cs), drawn the same by both renderers and in the export.
  * rot 0/90/180/270 (clockwise), fh / fv mirror and flip, fit (whole picture) on a canvas (bg 'blur' or a colour) with a
@@ -7584,8 +7612,8 @@ function beatFxOf(e, local){
 function drawFrameGL(t){
   const W=out.width, H=out.height, i = segAt(t), e = edit[i], local = t - e.start, pe = edit[i-1], pl = pe ? pe.end-pe.start : 0;
   const d = trDur(e), p = d ? Math.min(1, local/d) : 1, q = EASE.outCubic(p);
-  const S = { mode:0, prog:p, mix:1, time:t, grade:{...GRADES[look]}, A:null, B:null, lens: lensOf(e) };
-  S.grade.vig = (kf(e.kf && e.kf.vig, local) ?? (look === 'copy' ? (GRADES.copy.vig || 0) : (GRADES[look].vig ?? 0.22))) + (csOf(e, local).vig || 0)*0.9;
+  const S = { mode:0, prog:p, mix:1, time:t, grade:gradeAt(GRADES[look], lookAmt), A:null, B:null, lens: lensOf(e) };   // (the Strength slider: lookAmt)
+  S.grade.vig = (kf(e.kf && e.kf.vig, local) ?? (look === 'copy' ? (S.grade.vig || 0) : (S.grade.vig ?? 0.22))) + (csOf(e, local).vig || 0)*0.9;
   const inTr = p < 1 && (pe || e.tr==='fadein');
   if(inTr && pe) S.A = layerOf(pe, pl, {noFx:true});
   S.B = layerOf(e, local);
@@ -8554,7 +8582,7 @@ let hookDraw = 0;
 $('hook').addEventListener('input', e=>{ hookText = e.target.value.trim(); clearTimeout(hookDraw);
   hookDraw = setTimeout(() => { if(!playing && edit.length){ pos = Math.min(pos, 1.0) || 0.6; prepare(segAt(pos), pos).then(redraw); } }, 350); });
 // any filter by its id, with or without a button (the filter library's looks: the AI and Ask Shubix pick them by name)
-function setLookTo(id){ id = String(id || ''); if(!GRADES[id] && id !== 'copy') return false; look = id;
+function setLookTo(id){ id = String(id || ''); if(!GRADES[id] && id !== 'copy') return false; look = id; lookRemember(id);
   [...$('look').children].forEach(x=>x.setAttribute('aria-pressed', String(x.dataset.l === id))); if(edit.length && !playing && !recording) captureLoop(); return true; }
 $('look').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; setLookTo(b.dataset.l); });
 $('safe').addEventListener('change', e=>{ showSafe = e.target.checked; redraw(); });
@@ -9896,7 +9924,7 @@ function editOf(){
 function stateOf(){
   return { kind, song: song && song.file ? { fp: fileFp(song.file), name: song.name } : null, sec: { len: sec.len, auto: sec.auto, start: sec.start, fit: fitOn() },
     clips: sources.map(s => ({ fp: fileFp(s.file), name: s.name, ...(keepable(s.file) ? {} : { big: true }) })),
-    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, capAi, capPlan, capPlanKey, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, rv: rvSaved(), manual: manual || undefined, reelId, aiOk: !!reelId && aiReel === reelId, free: !!reelId && aiReel === 'no:' + reelId || undefined, chatUsed },
+    settings: { au, tts: ttsClips.map(c => ({ id: c.id, text: c.text, voice: c.voice, at: c.at })), dub: dubLang ? { lang: dubLang, voice: dubVoice } : null, trTo, trOnly, tr: trTo ? [...trCache].filter(([k]) => k.startsWith(trTo + '|')).slice(0, 200) : [], denoise: denoiseOn, mode: mode === 'copy' ? 'auto' : mode, look: look === 'copy' ? 'vivid' : look, lookAmt, aspect, textStyle, hookText, capsOn, caplang: $('caplang').value, capAi, capPlan, capPlanKey, talkPace, talkMusic, bgMode, bgColor, marks: userMarks.slice(0, 200), sfx: sfxList.map(x => ({ at: x.at, kind: x.kind })), capColor: ACCENT, seed, bg: bgFile ? fileFp(bgFile) : '', seq: seqOn, title: reelTitle, chat: chatMsgs.slice(-CHAT_KEEP), vers: chatVers, rv: rvSaved(), manual: manual || undefined, reelId, aiOk: !!reelId && aiReel === reelId, free: !!reelId && aiReel === 'no:' + reelId || undefined, chatUsed },
     overlays: overlays.map(o => { const c = { ...o }; delete c.box; return c; }),
     lmedia: lmedia.map(M => FILLS.includes(M.kind) ? { fill: M.kind, name: M.name } : ({ fp: fileFp(M.file), name: M.name })), layers: lyOf(),
     edit: editOf(),
@@ -10037,7 +10065,7 @@ async function openProject(id){
     keepSaved = st.kind !== 'talk' && !!(st.edit && st.edit.length);   // no plan / rebuild while it opens: its own edit comes back
     talkKfs = st.kind === 'talk' && st.kfs ? st.kfs : null;
     if(st.kind === 'talk') setKind('talk');
-    press('aspect', 'a', S.aspect); press('look', 'l', S.look); press('tstyle', 't', S.textStyle); if(S.mode && S.mode !== 'auto') press('mode', 'm', S.mode);
+    press('aspect', 'a', S.aspect); press('look', 'l', S.look); setLookAmt(Number.isFinite(S.lookAmt) ? S.lookAmt : 1); press('tstyle', 't', S.textStyle); if(S.mode && S.mode !== 'auto') press('mode', 'm', S.mode);
     press('tpace', 'p', S.talkPace); press('tmusic', 'v', String(S.talkMusic));
     if(S.au) au = { ...AU0, ...S.au }; auUI();
     if(S.tts && S.tts.length){ ttsClips = S.tts.map(c => ({ ...c })); ttsSeq = ttsClips.reduce((q, c) => Math.max(q, c.id), 0); ttsList(); }
