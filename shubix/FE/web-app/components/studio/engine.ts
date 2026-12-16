@@ -3979,19 +3979,20 @@ async function apiFetch(url, opts = {}){
 }
 // Shubix AI could not do this Reel after that minute: the Reel waits (not shown, played or exported), a popup says so,
 // and its button asks Shubix again. The server gives back any credits taken for it.
-let aiDownAt = '';
+let aiDownAt = '', aiRetries = 0, aiRetryReel = '';
 function aiDown(){
   if(!aiOn) return;
   const id = reelIdNow(), go = $('aiaskgo'); aiGaveUp = id; aiStat(TEAM_MSG); chatFail(TEAM_MSG);   // (nothing is waited for any more)
   root.classList.add('aineed'); go.dataset.down = '1'; go.dataset.low = ''; delete go.dataset.change;
   $('aiaskt').textContent = 'Shubix AI is not available right now'; $('aiaskp').textContent = TEAM_MSG; go.textContent = 'Try again';
   root.dispatchEvent(new Event('studio-ai-down'));   // the steps stop waiting: the loader closes, Make Reel is on again
-  if(aiDownAt !== id){ aiDownAt = id; aiLog('Shubix AI was not available. ' + TEAM_MSG); void askCredits({ title: 'Shubix AI is not available right now', text: TEAM_MSG, bal: null, ok: 'Retry', no: 'Close' }).then(v => { if(v === true && root.dispatchEvent(new Event('studio-ai-retry', { cancelable: true }))) aiRetry(); }); }   // (the Create flow takes it as Make Reel again: on to the editor)
+  // (asked again after at most 3 Retries for one Reel: never a loop when the server stays down)
+  if(aiDownAt !== id){ aiDownAt = id; aiLog('Shubix AI was not available. ' + TEAM_MSG); if(aiRetryReel === id && aiRetries >= 3) return; void askCredits({ title: 'Shubix AI is not available right now', text: TEAM_MSG, bal: null, ok: 'Retry', no: 'Close' }).then(v => { if(v === true && root.dispatchEvent(new Event('studio-ai-retry', { cancelable: true }))) aiRetry(); }); }   // (the Create flow takes it as Make Reel again: on to the editor)
 }
 // Try again, or Make Reel pressed again after aiDown: Shubix AI is asked again for this Reel (true when it was down)
 function aiRetry(){
   const go = $('aiaskgo'); if(!go.dataset.down) return false;
-  delete go.dataset.down; aiDownAt = ''; root.classList.remove('aineed'); aiGaveUp = ''; dirFailedKey = ''; paceFailedKey = ''; aiRun(); return true;
+  delete go.dataset.down; const id = reelIdNow(); aiRetries = aiRetryReel === id ? aiRetries + 1 : 1; aiRetryReel = id; aiDownAt = ''; root.classList.remove('aineed'); aiGaveUp = ''; dirFailedKey = ''; paceFailedKey = ''; aiRun(); return true;
 }
 function timeoutSignal(ms){
   const c = new AbortController(); let late = false;

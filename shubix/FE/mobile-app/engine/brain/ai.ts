@@ -193,14 +193,8 @@ async function paceRun(key){
 /* Shubix AI could not do this Reel after a minute of asking (the server down): no Reel from the phone's own edit. Make Reel
  * says so (nativeEngine "ai" fails with TEAM_MSG); the server gives back any credits taken. */
 const TEAM_MSG = 'Our team is working on it. Please try again in a little while. No credits were used.';
-let aiDownAt = '';
-function aiDown(){ if(!ES.aiOn) return; const id = EH.reelIdNow(); ES.aiDown = true; ES.aiGaveUp = id;   // (nothing is waited for any more)
-  EH.aiStat(TEAM_MSG); EH.chatFail(TEAM_MSG);
-  // said once for this Reel, as the website's (studio engine.ts aiDown): Retry asks Shubix AI again for it
-  if(aiDownAt !== id){ aiDownAt = id; EH.aiLog('Shubix AI was not available. ' + TEAM_MSG);
-    void EH.askCredits({ title: 'Shubix AI is not available right now', text: TEAM_MSG, bal: null, ok: 'Retry', no: 'Close' }).then(v => { if(v === true) aiRetry(); }); } }
-/** Retry after aiDown: Shubix AI is asked again for this Reel (as the website's aiRetry) */
-function aiRetry(){ if(!ES.aiDown) return false; ES.aiDown = false; aiDownAt = ''; ES.aiGaveUp = ''; ES.dirFailedKey = ''; ES.paceFailedKey = ''; void aiRun(); return true; }
+function aiDown(){ if(!ES.aiOn) return; ES.aiDown = true; ES.aiGaveUp = EH.reelIdNow();   // (nothing is waited for any more)
+  EH.aiStat(TEAM_MSG); EH.chatFail(TEAM_MSG); EH.aiLog('Shubix AI was not available. ' + TEAM_MSG); }
 async function directorRun(key){
   ES.dirBusy = true; EH.aiStat('Shubix is choosing every shot, transition and effect…');
   // the loader stays until Shubix answers (a down server is asked again for a minute: apiFetch); 4 min: given up (the
