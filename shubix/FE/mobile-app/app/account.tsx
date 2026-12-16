@@ -49,21 +49,22 @@ export default function AccountScreen() {
   return (
     <Page>
       <View className="gap-4">
+        <Heading size="page">{text("nav.myAccount")}</Heading>
         <Card className="gap-4 overflow-hidden">
           <View className="absolute -right-10 -top-16 h-44 w-44"><Paint paint={{ angle: 0, stops: ["transparent"], glows: [[50, 50, 50, "rgba(216,189,123,.2)"]] }} /></View>
           <View className="flex-row items-center gap-4">
             <Avatar email={name} size={64} />
             <View className="min-w-0 flex-1">
-              <Text className="font-display text-[24px] capitalize leading-[28px] text-foreground">{name}</Text>
+              <Text numberOfLines={1} className="text-[17px] font-semibold capitalize leading-[22px] tracking-[-0.17px] text-foreground">{name}</Text>
               <View className="flex-row items-center gap-1.5">
                 <Text numberOfLines={1} className="shrink text-[13px] text-muted">{user.email}</Text>
-                <Badge tone={user.emailVerified === false ? "warning" : "success"} className="h-5 px-2">{text(user.emailVerified === false ? "auth.unverifiedBadge" : "auth.verifiedBadge")}</Badge>
+                <Badge tone={user.emailVerified === false ? "warning" : "success"} icon={user.emailVerified === false ? undefined : "check"} className="h-5 px-2">{text(user.emailVerified === false ? "auth.unverifiedBadge" : "auth.verifiedBadge")}</Badge>
               </View>
-              <Badge tone={paid ? "brand" : "neutral"} className="mt-1.5 h-6">{c ? text("nav.planSuffix", { plan: c.planName ?? "" }) : text("plan.free")}</Badge>
+              <Badge tone={paid ? "brand" : "neutral"} icon={paid ? "crown" : undefined} className="mt-1.5 h-6">{c ? text("nav.planSuffix", { plan: c.planName ?? "" }) : text("plan.free")}</Badge>
             </View>
           </View>
           <View className="gap-1.5">
-            <Button icon="coins" variant="secondary" title={text("pricing.yourCredits")} onPress={() => open("/credits")} />
+            <Button icon={paid ? "coins" : "crown"} variant={paid ? "secondary" : "primary"} full title={text("pricing.yourCredits")} onPress={() => open("/credits")} />
           </View>
         </Card>
         {/* the mockup "Account": the card's links (Brand kit, Voices, Rewards & invite) as colour tiles */}
@@ -89,7 +90,7 @@ export default function AccountScreen() {
             ] as const).map(([icon, title, value, note], i) => (
               <View key={icon} className={`min-w-0 gap-1 px-3 py-3.5 ${i ? "border-t border-border" : ""}`}>
                 <Text numberOfLines={1} className="text-[11.5px] font-semibold text-muted">{title}</Text>
-                <Text numberOfLines={1} className="text-[20px] font-semibold leading-[25px] tracking-[-0.2px] text-foreground">{value}</Text>
+                <Text numberOfLines={1} className="font-display text-[22px] font-extrabold leading-[27px] tracking-[-0.66px] text-foreground">{value}</Text>
                 {!!note && <Text numberOfLines={1} className="text-[11px] text-muted">{note}</Text>}
               </View>
             ))}
@@ -109,7 +110,7 @@ export default function AccountScreen() {
           {label(text("account.danger"))}
           <Card className="overflow-hidden border-danger/30 p-0">{row("delete", "trash", text("account.deleteTitle"), text("account.rowDelete"), true)}</Card>
         </View>
-        <View className="items-center"><Button variant="secondary" icon="signout" title={text("nav.signOut")} onPress={() => void signOut()} /></View>
+        <View className="items-center"><Button variant="secondary" icon="signout" className="self-center" title={text("nav.signOut")} onPress={() => void signOut()} /></View>
       </View>
       <SidePanel {...panelProps("password", text("account.changeTitle"))}><ChangePassword email={user.email} onDone={() => setPanel(null)} /></SidePanel>
       <SidePanel {...panelProps("sessions", text("account.devices"))}><Sessions /></SidePanel>

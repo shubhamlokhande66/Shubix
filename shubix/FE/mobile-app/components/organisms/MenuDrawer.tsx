@@ -8,7 +8,8 @@ import { openTab } from "../../lib/navigate";
 import { SITE_URL } from "../../lib/engine";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApi, useSignOut, useText } from "@mobile/hooks";
-import { Avatar, Hairline, Icon, IconButton, Sidebar, colors } from "@mobile/ui-mobile";
+import { Avatar, Gold, Hairline, Icon, IconButton, Sidebar, colors, useColors } from "@mobile/ui-mobile";
+import { LinearGradient as Fill } from "expo-linear-gradient";
 import type { IconName } from "@mobile/ui-core";
 import { GROUPS, isActive, type NavItem } from "@mobile/core/lib/nav";
 import { Logo } from "../atoms/Logo";
@@ -28,7 +29,7 @@ async function openStoreFeedback() {
 }
 
 export function MenuDrawer({ open, onClose, pathname }: { open: boolean; onClose: () => void; pathname: string }) {
-  const text = useText(), { me } = useApi(), insets = useSafeAreaInsets();
+  const text = useText(), { me } = useApi(), insets = useSafeAreaInsets(), look = useColors();
   // administrators: the website's admin dashboard, in the phone's browser (once per sign-in, kept 10 minutes)
   const adminQ = useQuery({ queryKey: ["native-admin", me?.user?.id], queryFn: mobileApi.adminSession, enabled: !!me?.user, staleTime: 600_000, retry: false });
   // signed out: the same page when it is open to everyone; one that needs an account goes to the sign-in and back (AppFrame)
@@ -45,12 +46,16 @@ export function MenuDrawer({ open, onClose, pathname }: { open: boolean; onClose
   const link = (item: NavItem) => {
     const active = isActive(pathname, item.href);
     return (
+      // the website's NavItem: the icon in its own tile (gold on the open page), a gold bar on the left and a soft wash
       <Pressable key={item.href} onPress={() => go(item)} accessibilityRole="link" accessibilityState={{ selected: active }}
-        className={`min-h-[44px] flex-row items-center gap-2.5 rounded-[13px] border px-2 ${active ? "border-accent/25 bg-accent/10" : "border-transparent active:bg-accent/5"}`}>
-        <View className={`h-8 w-8 items-center justify-center rounded-[10px] ${active ? "bg-accent/[0.12]" : ""}`}>
-          <Icon name={item.icon as IconName} size={17} color={active ? "accent" : "muted"} />
+        className="min-h-[46px] flex-row items-center gap-3 rounded-2xl px-1.5 active:opacity-80">
+        {active && <Fill colors={[look.accent + "29", look.accent + "00"]} start={{ x: 0, y: 0.5 }} end={{ x: 0.85, y: 0.5 }} style={[StyleSheet.absoluteFill, { borderRadius: 16 }]} />}
+        {active && <View className="absolute -left-1.5 h-6 w-[3px] rounded-full bg-accent" style={{ shadowColor: look.accent, shadowOpacity: 0.9, shadowRadius: 6, elevation: 2 }} />}
+        <View className="h-9 w-9 items-center justify-center overflow-hidden rounded-xl" style={active ? { shadowColor: look.accent, shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 4 } : { backgroundColor: look.foreground + "0a" }}>
+          {active && <Gold />}
+          <Icon name={item.icon as IconName} size={18} stroke={1.9} color={active ? "#1a1405" : "muted"} />
         </View>
-        <Text numberOfLines={1} className={`min-w-0 flex-1 text-[12.5px] ${active ? "font-bold text-foreground" : "text-muted"}`}>{item.tk ? text(item.tk) : item.label}</Text>
+        <Text numberOfLines={1} className={`min-w-0 flex-1 text-[13px] ${active ? "font-bold text-foreground" : "text-muted"}`}>{item.tk ? text(item.tk) : item.label}</Text>
       </Pressable>
     );
   };

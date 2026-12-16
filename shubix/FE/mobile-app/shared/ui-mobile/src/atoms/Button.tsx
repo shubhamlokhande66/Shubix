@@ -53,7 +53,7 @@ export function Button({ title, onPress, variant = "primary", size = "md", full 
   return (
     <Pressable onPress={press} disabled={disabled || busy} accessibilityRole="button" accessibilityState={{ busy, disabled }}
       style={off ? { backgroundColor: offBg, borderWidth: 1, borderColor: offLine } : undefined}
-      className={`flex-row items-center justify-center gap-2 overflow-hidden active:opacity-80 ${v.box} ${s.box} ${full ? "w-full" : "self-start"} ${className}`}>
+      className={`flex-row items-center justify-center gap-2 overflow-hidden active:opacity-80 ${v.box} ${s.box} ${full ? "w-full" : /(^|\s)self-/.test(className) ? "" : "self-start"} ${className}`}>
       {variant === "primary" && !off && <Gold />}
       {busy ? <LoaderIcon size={18} dark={variant === "primary"} /> : typeof icon === "string" ? <Icon name={icon as IconName} size={s.icon} color={(off ? offInk : v.color) as ColorName} /> : icon}
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={off ? { color: offInk } : undefined} className={`${v.text} ${s.text}`}>{title}</Text>
