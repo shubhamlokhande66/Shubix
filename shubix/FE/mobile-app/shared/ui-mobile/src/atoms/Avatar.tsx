@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./Font";
 import { Gold } from "./Gold";
 
 /** A person's first letter on the gold gradient (the website's components/atoms/Avatar.tsx: the menu, the account). */

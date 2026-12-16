@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "../atoms/Font";
 import { Gold } from "../atoms/Gold";
 
 /** A chat's message (the website's Help chat and Ask Shubix): yours on the right in gold, the answer on the left on the

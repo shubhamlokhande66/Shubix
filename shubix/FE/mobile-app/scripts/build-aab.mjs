@@ -30,7 +30,7 @@ const env = {
   ...process.env,
   NODE_ENV: "production",
   EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL || "https://api.shubix.in",
-  ADMOB_ANDROID_APP_ID: process.env.ADMOB_ANDROID_APP_ID || "ca-app-pub-2674245962230934~1197929265",
+  ADMOB_ANDROID_APP_ID: process.env.ADMOB_ANDROID_APP_ID || "ca-app-pub-2674245962230934~5669037601",
   ANDROID_HOME: process.env.ANDROID_HOME || (process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "Android", "Sdk") : ""),
 };
 

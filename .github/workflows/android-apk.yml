@@ -11,6 +11,11 @@ on:
         type: choice
         options: [prod, qa, uat]
         default: prod
+      kind:
+        description: "release: the app on its own; dev: the development build, its screens from Metro on the laptop (USB, adb reverse tcp:8081), changes shown live"
+        type: choice
+        options: [release, dev]
+        default: release
 
 jobs:
   apk:
@@ -21,14 +26,15 @@ jobs:
     env:
       EXPO_PUBLIC_API_URL: ${{ inputs.target == 'qa' && 'https://api-qa.shubix.in' || inputs.target == 'uat' && 'https://api-uat.shubix.in' || 'https://api.shubix.in' }}
       EXPO_PUBLIC_SITE_URL: ${{ inputs.target == 'qa' && 'https://qa.shubix.in' || inputs.target == 'uat' && 'https://uat.shubix.in' || 'https://shubix.in' }}
-      ADMOB_ANDROID_APP_ID: ca-app-pub-5459735473283681~7574692434
+      ADMOB_ANDROID_APP_ID: ca-app-pub-2674245962230934~5669037601
     steps:
       - name: Free disk space
         working-directory: /
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/lib/node_modules/@angular "$AGENT_TOOLSDIRECTORY/PyPy" "$AGENT_TOOLSDIRECTORY/Ruby" "$AGENT_TOOLSDIRECTORY/go" || true
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.target == 'qa' && 'qa' || inputs.target == 'uat' && 'uat' || 'main' }}
+          # dev: the branch picked in "Use workflow from" (its native parts: fonts, plugins); release: the target's branch
+          ref: ${{ inputs.kind == 'dev' && github.ref_name || inputs.target == 'qa' && 'qa' || inputs.target == 'uat' && 'uat' || 'main' }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10.20.0
@@ -52,11 +58,11 @@ jobs:
       - name: More memory for Gradle
         working-directory: shubix/FE/mobile-app/android
         run: sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError/' gradle.properties && grep jvmargs gradle.properties
-      - name: Assemble the release APK
+      - name: Assemble the APK (release, or the dev build)
         working-directory: shubix/FE/mobile-app/android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+        run: ./gradlew ${{ inputs.kind == 'dev' && 'assembleDebug' || 'assembleRelease' }} --no-daemon -PreactNativeArchitectures=arm64-v8a
       - uses: actions/upload-artifact@v4
         with:
-          name: shubix-release-apk-${{ inputs.target || 'prod' }}
-          path: shubix/FE/mobile-app/android/app/build/outputs/apk/release/*.apk
+          name: shubix-${{ inputs.kind == 'dev' && 'dev' || 'release' }}-apk-${{ inputs.target || 'prod' }}
+          path: shubix/FE/mobile-app/android/app/build/outputs/apk/${{ inputs.kind == 'dev' && 'debug' || 'release' }}/*.apk
           retention-days: 7

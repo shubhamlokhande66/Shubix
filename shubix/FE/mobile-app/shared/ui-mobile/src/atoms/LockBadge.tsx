@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./Font";
 import { LinearGradient } from "expo-linear-gradient";
 import { gradients } from "@mobile/ui-core";
 import { Icon } from "./Icon";

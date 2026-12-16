@@ -531,7 +531,10 @@ export function createNativeEngine(io: NativeIo) {
       if (!r.ok) { const e = await r.json().catch(() => null) as { error?: { message?: string } } | null; throw new Error(e?.error?.message || "That did not work. Please try again."); }
       return r.json();
     };
-    const start = await send("/api/studio/reels", "POST", { name, dur: Math.round(f.dur * 10) / 10, width: f.w, height: f.h, fps: Math.round(f.fps || 30), size, type: "video/mp4" }) as
+    const thumb = await import("./thumbs").then((m) => m.reelThumbData(path)).catch(() => undefined);   // its picture in My Reels, as the website sends one
+    const facts = { name, dur: Math.round(f.dur * 10) / 10, width: f.w, height: f.h, fps: Math.round(f.fps || 30), size, type: "video/mp4" };
+    // the picture is a nicety: refused, the Reel is saved without it
+    const start = await (thumb ? send("/api/studio/reels", "POST", { ...facts, thumb }).catch(() => send("/api/studio/reels", "POST", facts)) : send("/api/studio/reels", "POST", facts)) as
       { id: string; direct: true; partSize: number; parts: { n: number; url: string }[] } | { id: string; direct: false; uploadUrl: string };
     try {
       if (start.direct) {

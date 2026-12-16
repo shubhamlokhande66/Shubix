@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { useText } from "@mobile/hooks";
@@ -23,7 +24,10 @@ export default function RewardsScreen() {
   return (
     <Page>
       <View className="gap-5">
-        <Text className="text-[13.5px] leading-[19.6px] text-muted">{text("rewards.sub")}</Text>
+        <View className="gap-1.5">
+          <Heading size="page">{text("nav.rewards")}</Heading>
+          <Text className="text-[14px] leading-[22px] text-muted">{text("rewards.sub")}</Text>
+        </View>
         <Invite m={q.data} />
         <SendCredits m={q.data} />
         <Username m={q.data} />
@@ -70,7 +74,7 @@ function Invite({ m }: { m: MyMarketing }) {
               </View>
             </View>
           </Field>
-          <View className="gap-2.5">
+          <View className="flex-row gap-2">
             <StatTile value={r.invited} label={text("rewards.invited")} />
             <StatTile value={r.rewarded} label={text("rewards.rewarded")} />
             <StatTile value={r.earned} label={text("rewards.earned")} />

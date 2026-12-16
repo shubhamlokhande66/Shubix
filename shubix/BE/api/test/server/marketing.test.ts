@@ -273,7 +273,7 @@ describe("Ads and the store links", () => {
     expect(await (await app.GET()).text()).toBe("google.com, pub-2674245962230934, DIRECT, f08c47fec0942fa0\n"); // the built-in units
     await expect(A.setAds({ admob: { android: "ca-app-pub-123/1" } as never })).rejects.toThrow(/AdMob/);
     await A.setAds({ admob: { android: "ca-app-pub-9876543210987654/1234567890" } as never });
-    expect((await A.getAds()).admob).toMatchObject({ android: "ca-app-pub-9876543210987654/1234567890", ios: "", rewarded: "ca-app-pub-2674245962230934/9903104150", rewardCredits: 2 });
+    expect((await A.getAds()).admob).toMatchObject({ android: "ca-app-pub-9876543210987654/1234567890", ios: "", rewarded: "ca-app-pub-2674245962230934/6573005875", rewardCredits: 2 });
     expect(await (await app.GET()).text()).toBe("google.com, pub-9876543210987654, DIRECT, f08c47fec0942fa0\n");
   });
   it("gives rewarded-ad credits only for AdMob's signed call, once per transaction, up to the daily number", async () => {
@@ -284,7 +284,7 @@ describe("Ads and the store links", () => {
       const { GET } = await import("../../src/routes/api/public/admob-reward/route");
       const uid = new ObjectId().toString(), start = (await balance(uid)).extra;
       const call = (tx: string, sign = true) => {
-        const q = `ad_network=1&ad_unit=5578697445&reward_amount=1&reward_item=credits&timestamp=1&transaction_id=${tx}&user_id=${uid}`;
+        const q = `ad_network=1&ad_unit=6573005875&reward_amount=1&reward_item=credits&timestamp=1&transaction_id=${tx}&user_id=${uid}`;
         const sig = crypto.sign("sha256", Buffer.from(q), privateKey).toString("base64url");
         return GET(new Request(`https://api.test/api/public/admob-reward?${q}&signature=${sign ? sig : sig.slice(2)}&key_id=7`), { params: Promise.resolve({}) });
       };

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { router } from "expo-router";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

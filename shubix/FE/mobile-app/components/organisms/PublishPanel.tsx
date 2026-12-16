@@ -1,6 +1,7 @@
 import { safeMessage } from "@mobile/utils";
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { Badge, Button, Chip, Field, Icon, Input, SidePanel, TextArea, colors, ShubixLoader } from "@mobile/ui-mobile";
 import { mobileApi, type SocialPlatform, type SocialPost } from "../../lib/api";
 

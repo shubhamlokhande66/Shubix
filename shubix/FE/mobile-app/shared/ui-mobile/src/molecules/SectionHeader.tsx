@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text } from "../atoms/Font";
 import { colors } from "../colors";
 import { Icon } from "../atoms/Icon";
 

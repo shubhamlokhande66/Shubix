@@ -3,7 +3,9 @@
  * (web-app components/beat/BeatSync.tsx MatchFlow), with the same words (Shared core lib/match-style.ts). The work is the
  * engine's own Copy a Reel (nativeEngine.ts ref / refNow). */
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Switch, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
+import { StartHero, HeroScene } from "./StartHero";
 import { LinearGradient } from "expo-linear-gradient";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useStudioText } from "@mobile/hooks";
@@ -28,20 +30,10 @@ export function RefReel({ uri, width }: { uri: string; width: number }) {
 /** Start (board MR-1): three Reels fanned out, "Love a Reel? Make yours just like it", what happens, ticked */
 export function MatchStart() {
   const words = useStudioText();
-  const card = (colors: [string, string, string], style: object, big = false) => (
-    <View style={[{ position: "absolute", width: big ? 120 : 96, height: big ? 214 : 176, borderRadius: 18, overflow: "hidden", borderWidth: big ? 2 : 0, borderColor: "rgba(235,198,110,.7)" }, style]}>
-      <LinearGradient colors={colors} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }} style={{ flex: 1 }} />
-      <View style={{ position: "absolute", left: "19%", bottom: 0, width: "62%", height: "58%", borderTopLeftRadius: 60, borderTopRightRadius: 60, backgroundColor: "rgba(0,0,0,.35)" }} />
-    </View>
-  );
   return (
     <View className="items-center gap-4 pt-2">
-      <View style={{ width: 280, height: 230 }}>
-        {card(["#ffb36b", "#8a3a8f", "#1a0c26"], { left: 8, top: 22, transform: [{ rotate: "-9deg" }] })}
-        {card(["#ff7ab6", "#7a1d4f", "#14060f"], { right: 8, top: 22, transform: [{ rotate: "9deg" }] })}
-        {card(["#2fd6f0", "#0e3a4f", "#06121a"], { left: 80, top: 6 }, true)}
-      </View>
-      <Text className="text-center text-[30px] font-extrabold leading-[34px] text-foreground">{words(MATCH_START.h1[0])}{"\n"}<Text className="text-accent">{words(MATCH_START.h1[1])}</Text></Text>
+      <StartHero center={<HeroScene glow="#2fd6f0" person />} sides={[<HeroScene key="l" glow="#ffb36b" />, <HeroScene key="r" glow="#ff4f9a" />]} />
+      <Text className="text-center font-display text-[30px] font-extrabold leading-[33px] text-foreground">{words(MATCH_START.h1[0])}{"\n"}<Text className="text-accent">{words(MATCH_START.h1[1])}</Text></Text>
       <View className="gap-2 self-stretch px-4">
         {MATCH_START.checks.map((c) => (
           <View key={c} className="flex-row items-center gap-2.5">

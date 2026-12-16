@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Animated, Pressable, Text, View } from "react-native";
+import { Animated, Pressable, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { useText, useUiLang } from "@mobile/hooks";
 import { UI_LANGS } from "@mobile/core/lib/lang";
 import { chooseLang } from "../../lib/lang";

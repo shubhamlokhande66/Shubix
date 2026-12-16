@@ -27,6 +27,9 @@ class ShubixWorkService : Service() {
         Build.VERSION.SDK_INT >= 29 -> startForeground(NOTE, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else -> startForeground(NOTE, note)
       }
+      up = true
+      // asked to end before the notice was up: end now that it is (ending first closed the whole app: 2026-12-16)
+      if (!wanted) { stopSelf(); return START_NOT_STICKY }
       if (cpu == null) cpu = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "shubix:work").apply { setReferenceCounted(false); acquire(MAX_MS) }
     } catch (_: Exception) { stopSelf() } // the phone refused: the work goes on as long as the app is on screen
     return START_NOT_STICKY
@@ -36,6 +39,7 @@ class ShubixWorkService : Service() {
   override fun onTimeout(startId: Int, fgsType: Int) { stopSelf() }
 
   override fun onDestroy() {
+    up = false
     runCatching { if (cpu?.isHeld == true) cpu?.release() }; cpu = null
     super.onDestroy()
   }
@@ -53,10 +57,14 @@ class ShubixWorkService : Service() {
   companion object {
     private const val NOTE = 4711; private const val CHANNEL = "shubix-work"; private const val TITLE = "title"
     private const val MAX_MS = 2 * 60 * 60 * 1000L
+    @Volatile private var wanted = false
+    @Volatile private var up = false
     fun start(context: Context, title: String) {
+      wanted = true
       val intent = Intent(context, ShubixWorkService::class.java).putExtra(TITLE, title)
       runCatching { if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent) }
     }
-    fun stop(context: Context) { runCatching { context.stopService(Intent(context, ShubixWorkService::class.java)) } }
+    /** ends the work; before the notice is up the service ends itself once it is (see onStartCommand) */
+    fun stop(context: Context) { wanted = false; if (up) runCatching { context.stopService(Intent(context, ShubixWorkService::class.java)) } }
   }
 }

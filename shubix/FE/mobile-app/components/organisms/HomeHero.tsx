@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, View, type TextStyle } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import type { ComponentType, ReactElement } from "react";
 import MaskedViewClass from "@react-native-masked-view/masked-view";
 import Svg, { Defs, Ellipse, LinearGradient, Polygon } from "react-native-svg";
@@ -7,6 +8,7 @@ import { LinearGradient as Fill } from "expo-linear-gradient";
 import { useText } from "@mobile/hooks";
 import { Button, Gold, GoldText, Icon, Paint, cssLine, mix, places, stopsOf, useColors } from "@mobile/ui-mobile";
 import { heroArt } from "@mobile/ui-core";
+import { useMotionOn } from "./home/Motion";
 
 // the mockup's headline gradient (Shared/ui-web sx.css .sx-grad): gold, pink, violet
 const GRAD = ["#f5d88e", "#ebc66e", "#ff4f9a", "#8b6cff"] as const;
@@ -18,6 +20,33 @@ export function GradText({ text, className }: { text: string; className: string 
       <MaskedView style={StyleSheet.absoluteFill} maskElement={<Text className={className} style={{ color: "#000" }}>{text}</Text>}>
         <Fill colors={GRAD} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.4 }} style={StyleSheet.absoluteFill} />
       </MaskedView>
+    </View>
+  );
+}
+
+/** The website's .sx-grad on an inline span (#ebc66e, #ff4f9a 55%, #8b6cff, 90deg): one gradient running through the
+ * lines one after another, as the browser lays a wrapped span's background end to end (the first line gold to pink,
+ * the last pink to violet), not the whole gradient again on each line. */
+export function FlowGrad({ text, style }: { text: string; style: TextStyle }) {
+  const [lines, setLines] = useState<{ text: string; width: number }[]>([]);
+  const total = lines.reduce((sum, l) => sum + l.width, 0) || 1;
+  let at = 0;
+  return (
+    <View>
+      {/* measures where the words break, at this width */}
+      <Text style={[style, { position: "absolute", left: 0, right: 0, opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no"
+        onTextLayout={(e) => { const next = e.nativeEvent.lines.map((l) => ({ text: l.text.replace(/\s+$/, ""), width: l.width })); setLines((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next)); }}>{text}</Text>
+      {!lines.length && <Text style={[style, { color: "transparent" }]}>{text}</Text>}
+      {lines.map((l, i) => {
+        const a = at / total, b = (at += l.width) / total, span = b - a || 1;
+        return (
+          <MaskedView key={i} style={{ alignSelf: "flex-start" }} maskElement={<Text style={[style, { color: "#000" }]}>{l.text}</Text>}>
+            <Fill colors={["#ebc66e", "#ff4f9a", "#8b6cff"]} locations={[0, 0.55, 1]} start={{ x: -a / span, y: 0 }} end={{ x: (1 - a) / span, y: 0 }}>
+              <Text style={[style, { opacity: 0 }]} accessibilityLabel={i ? undefined : text}>{l.text}</Text>
+            </Fill>
+          </MaskedView>
+        );
+      })}
     </View>
   );
 }
@@ -128,8 +157,9 @@ function ReelSunset() {
 /** The soundtrack's gold bars, each rising and falling (the website's wave: 30% → 100%), a step after its neighbour.
  * `height`: the row's (40 here; the sign-in band's are smaller). */
 export function SoundBars({ height: row = 40 }: { height?: number }) {
-  const beats = useRef(heroArt.bars.map(() => new Animated.Value(0))).current;
+  const beats = useRef(heroArt.bars.map(() => new Animated.Value(0))).current, on = useMotionOn();
   useEffect(() => {
+    if (!on) return;
     const loops = beats.map((beat, i) => Animated.loop(Animated.sequence([
       Animated.delay((i % 9) * 90),
       Animated.timing(beat, { toValue: 1, duration: 1250, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
@@ -137,7 +167,7 @@ export function SoundBars({ height: row = 40 }: { height?: number }) {
     ])));
     loops.forEach((loop) => loop.start());
     return () => loops.forEach((loop) => loop.stop());
-  }, [beats]);
+  }, [beats, on]);
   return (
     <View className="flex-row items-center justify-between gap-[2px] overflow-hidden" style={{ height: row }}>
       {heroArt.bars.map((height, i) => (
@@ -152,14 +182,15 @@ export function SoundBars({ height: row = 40 }: { height?: number }) {
 
 /** The small gold dot that breathes. */
 function Pulse() {
-  const shown = useRef(new Animated.Value(1)).current;
+  const shown = useRef(new Animated.Value(1)).current, on = useMotionOn();
   useEffect(() => {
+    if (!on) return;
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(shown, { toValue: 0.5, duration: 1000, useNativeDriver: true }),
       Animated.timing(shown, { toValue: 1, duration: 1000, useNativeDriver: true }),
     ]));
     loop.start();
     return () => loop.stop();
-  }, [shown]);
+  }, [shown, on]);
   return <Animated.View className="h-1.5 w-1.5 rounded-full bg-accent" style={{ opacity: shown }} />;
 }

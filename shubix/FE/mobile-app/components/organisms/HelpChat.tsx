@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { HelpFab } from "./home/Motion";
+import { useKeyboardHeight } from "@mobile/ui-mobile";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from "react-native";
+import { Text, TextInput } from "@mobile/ui-mobile";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useQuery } from "@tanstack/react-query";
@@ -17,7 +20,7 @@ const plain = (s: string) => s.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\[(.+?)\
  * the bottom bar on every page (not in the studio), a chat that answers questions about Shubix, and the way to the team
  * when a person is needed. Every word: Admin → CMS → Every page → Help chat. */
 export function HelpChat({ pathname, bottom }: { pathname: string; bottom: number }) {
-  const text = useText(), look = useColors(), insets = useSafeAreaInsets();
+  const text = useText(), look = useColors(), insets = useSafeAreaInsets(), kb = useKeyboardHeight();
   const on = useQuery({ queryKey: ["help-on"], queryFn: mobileApi.helpOn, staleTime: 600_000, retry: false }).data?.on;
   const [open, setOpen] = useState(false), [msgs, setMsgs] = useState<Msg[]>(kept), [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), list = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -36,14 +39,14 @@ export function HelpChat({ pathname, bottom }: { pathname: string; bottom: numbe
   const starters = [text("help.q1"), text("help.q2"), text("help.q3"), text("help.q4")].filter(Boolean);
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} accessibilityLabel={text("help.open")} className="absolute right-4 z-30 h-12 w-12 items-center justify-center overflow-hidden rounded-full shadow-lg shadow-black/30" style={{ bottom: bottom + insets.bottom }}>
-        <Gold /><Icon name="chat" size={20} color="onAccent" />
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={text("help.open")} className="absolute right-4 z-30 active:scale-95" style={{ bottom: bottom + insets.bottom }}>
+        <HelpFab key={pathname} />
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)} statusBarTranslucent>
         <ThemeLayer className="justify-end bg-black/40">
           <Pressable className="flex-1" onPress={() => setOpen(false)} accessibilityLabel={text("help.close")} />
-          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-            <View className="mx-3 max-h-[620px] overflow-hidden rounded-3xl border border-border bg-background" style={{ marginBottom: 12 + insets.bottom }}>
+          <KeyboardAvoidingView behavior={undefined}>
+            <View className="mx-3 max-h-[620px] overflow-hidden rounded-3xl border border-border bg-background" style={{ marginBottom: 12 + (kb || insets.bottom) }}>
               <View className="flex-row items-center gap-3 px-4 py-3.5">
                 <LinearGradient colors={["#29271f", "#191917", "#393326"]} locations={[0, 0.62, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", inset: 0 }} />
                 <View className="h-9 w-9 items-center justify-center rounded-full bg-white/15"><Icon name="sparkle" size={18} color="#fff" /></View>

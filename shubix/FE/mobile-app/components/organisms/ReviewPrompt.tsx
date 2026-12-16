@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
-import { Linking, Modal, Pressable, Text, TextInput, View } from "react-native";
+import { Linking, Modal, Pressable, View } from "react-native";
+import { Text, TextInput, useKeyboardHeight } from "@mobile/ui-mobile";
 import { useStudioText } from "@mobile/hooks";
 import { Gold, useColors } from "@mobile/ui-mobile";
 import { mobileApi } from "../../lib/api";
@@ -14,7 +15,7 @@ const LABEL = ["", "Bad", "Not great", "Okay", "Good", "Loved it"];
 const PLAY = "market://details?id=in.shubix.reelmaker", PLAY_WEB = "https://play.google.com/store/apps/details?id=in.shubix.reelmaker";
 
 export function ReviewPrompt({ reelId }: { reelId: string | null }) {
-  const words = useStudioText(), look = useColors();
+  const words = useStudioText(), look = useColors(), kb = useKeyboardHeight();
   const [open, setOpen] = useState(false), [rating, setRating] = useState(0), [liked, setLiked] = useState(""), [better, setBetter] = useState("");
   const [busy, setBusy] = useState(false), [thanks, setThanks] = useState(false), [error, setError] = useState("");
   useEffect(() => {
@@ -35,7 +36,7 @@ export function ReviewPrompt({ reelId }: { reelId: string | null }) {
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)} statusBarTranslucent>
       <View className="flex-1 justify-end bg-black/60">
-        <View className="gap-3 rounded-t-[26px] border-t border-accent/30 bg-surface px-5 pb-8 pt-3">
+        <View className="gap-3 rounded-t-[26px] border-t border-accent/30 bg-surface px-5 pb-8 pt-3" style={{ marginBottom: kb }}>
           <View className="mb-1 h-1 w-10 self-center rounded-full bg-foreground/20" />
           {thanks ? (
             <>

@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, BackHandler, Easing, Platform, Text, View } from "react-native";
+import { Animated, BackHandler, Easing, Platform, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useApi, useStudioText, useText } from "@mobile/hooks";
-import { Button, FeedbackHost, TaskHost } from "@mobile/ui-mobile";
+import { useApi, useText } from "@mobile/hooks";
+import { Button, FeedbackHost } from "@mobile/ui-mobile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { tokenStore } from "../../lib/device";
 import { mobileApi } from "../../lib/api";
 import { AdminCode, adminCodeWanted } from "../organisms/AdminCode";
 import { AUTH_PAGES, PUBLIC_PAGES, showTabs } from "@mobile/core/lib/nav";
+import { useShownWhole } from "../../lib/wholeShown";
 import { DEFAULT_ACCESS, isOpen } from "@mobile/core/lib/access";
 import { TopBar } from "../organisms/TopBar";
 import { BottomNav } from "../organisms/BottomNav";
@@ -37,8 +39,8 @@ function WakeMark() {
  * sign-in screen (one tree for both), so after signing in the studio is where it was. */
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname(), { me, refresh } = useApi(), insets = useSafeAreaInsets(), text = useText();
-  const words = useStudioText();
-  const feedback = <><TaskHost cancel={words("Stop")} cancelReel={words("Discard Reel")} cantCancel={words("Shubix AI is making your Reel now and finishes it. If it fails, no credits are used.")} hide={words("Hide")} words={words} /><FeedbackHost ok={text("common.ok")} cancel={text("common.cancel")} /></>;
+  const shownWhole = useShownWhole(), wasWhole = useRef(false), lastPath = useRef(pathname);   // (before any early return: hooks)
+  const feedback = <FeedbackHost ok={text("common.ok")} cancel={text("common.cancel")} />;
   const [menu, setMenu] = useState(false), [noToken, setNoToken] = useState(false), [slow, setSlow] = useState(false);
   const access = useQuery({ queryKey: ["native-access"], queryFn: mobileApi.access, staleTime: 60_000, retry: 1 }).data ?? DEFAULT_ACCESS;
   const authPage = AUTH_PAGES.includes(pathname), open = authPage || PUBLIC_PAGES.includes(pathname) || isOpen(pathname, access);
@@ -73,14 +75,20 @@ export function AppFrame({ children }: { children: ReactNode }) {
   );
   // making a Reel takes the whole screen, as the website's Beat Reel screens (components/beat/bx.ts ROOT): no top bar,
   // tabs or help button; the screen has its own Back
-  const whole = /^\/(create\/(music|photo|copy|talking|vlog)\b|editor\b|create\/story\b)/.test(pathname);
+  // (its bars go when that page has drawn, or at once from another such page: see wholeShown)
+  const wholePath = /^\/(create\/(music|photo|copy|talking|vlog)\b|editor\b|create\/story\b)/.test(pathname);
+  const whole = wholePath && (wasWhole.current || shownWhole === pathname);
+  wasWhole.current = whole;
+  // while such a page is still drawing, the bars stay as they were for the page under it (title, tabs, Help button)
+  const barPath = wholePath && !whole ? lastPath.current : pathname;
+  if (!wholePath || whole) lastPath.current = pathname;
   return (
     <View className="flex-1 bg-background" style={authPage || whole ? { paddingTop: insets.top } : undefined}>
-      {!authPage && !whole && <TopBar pathname={pathname} onMenu={() => setMenu(true)} />}
+      {!authPage && !whole && <TopBar pathname={barPath} onMenu={() => setMenu(true)} />}
       <View className="flex-1">{children}</View>
-      {!authPage && !whole && showTabs(pathname) && <BottomNav pathname={pathname} />}
+      {!authPage && !whole && showTabs(barPath) && <BottomNav pathname={barPath} />}
       {!authPage && <MenuDrawer open={menu} onClose={() => setMenu(false)} pathname={pathname} />}
-      {!authPage && !whole && <HelpChat pathname={pathname} bottom={showTabs(pathname) ? 84 : 16} />}
+      {!authPage && !whole && <HelpChat pathname={barPath} bottom={showTabs(barPath) ? 84 : 16} />}
       {feedback}
     </View>
   );

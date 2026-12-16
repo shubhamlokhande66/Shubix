@@ -5,7 +5,7 @@ import type { Theme, ThemePref } from "@mobile/ui-mobile";
 
 /** The person's look, kept on this phone (the website's lib/theme.ts: the same key and the same default, Light). */
 const KEY = "shubix-theme";
-export const DEFAULT_PREF: ThemePref = "dark";   // (dark by default, as the website: owner 2026-12-12)
+export const DEFAULT_PREF: ThemePref = "light";   // (light by default, as the website: owner 2026-12-16, was dark from 2026-12-12)
 
 export function useThemePref(): { theme: Theme; pref: ThemePref; setPref: (pref: ThemePref) => void } {
   const [pref, setPrefState] = useState<ThemePref>(DEFAULT_PREF), system = useColorScheme();

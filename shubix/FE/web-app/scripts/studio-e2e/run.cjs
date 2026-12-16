@@ -43,6 +43,8 @@ const SCENARIOS = [
   ] : []),
   // clips filmed at 60 pictures a second on a phone (an iPhone's): smooth in the export at normal speed and in slow motion
   ...(media.clips.some((c) => c.hfr) ? [
+    { id: 'M-phone-60fps-copy-by-playing', song: 'four_floor_124', clips: media.clips.filter((c) => c.hfr).map((c) => c.index), phone: true, res: '1080p', fps: 60, copyBy: 'player', cpu: 4,
+      why: 'a busy phone (4 × slower) whose copies are made by playing each 60 fps clip: no picture skipped, so a 60 fps export shows each picture once' },
     { id: 'I-phone-60fps-clips', song: 'four_floor_124', clips: media.clips.filter((c) => c.hfr).map((c) => c.index), phone: true, res: '720p', why: 'a phone screen, six clips filmed at 60 fps (1080 × 1920): each moving picture shown once, none twice' },
     { id: 'J-phone-60fps-slow', song: 'four_floor_124', clips: media.clips.filter((c) => c.hfr).map((c) => c.index), phone: true, res: '720p', say: 'clip slow kar', why: 'the same, then "clip slow kar": slow motion from 60 fps clips stays smooth (a 30 fps copy shows each picture twice)' },
   ] : []),
@@ -107,6 +109,11 @@ async function scenario(browser, sc) {
   p.on('console', (m) => { if (m.type() === 'error' && rep.consoleErrors.length < 40) rep.consoleErrors.push(m.text().slice(0, 200)); });
   p.on('console', (m) => { if (/subject pop|vision model|u2net/i.test(m.text())) console.log(`[${sc.id}]   console ${m.type()}: ${m.text().slice(0, 300)}`); });
   p.on('requestfailed', () => { rep.failedRequests++; });
+  // (run M) the edit copies made by playing each clip, as on a phone whose WebCodecs cannot decode it; a busy phone (the
+  // processor 4 times slower); a 60 fps export
+  if (sc.copyBy) await p.addInitScript((by) => { window.__shubixCopyBy = by; }, sc.copyBy);
+  if (sc.fps) await p.addInitScript((f) => { try { const v = JSON.parse(localStorage.getItem('studio-export') || '{}'); localStorage.setItem('studio-export', JSON.stringify({ ...v, fps: f })); } catch (e) { /* none */ } }, sc.fps);
+  if (sc.cpu) { const cdp = await ctx.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: sc.cpu }); }
   await p.addInitScript(() => {
     window.__long = [];
     // each block of the page with what the studio was doing then (its own note of the stage, lib: life())

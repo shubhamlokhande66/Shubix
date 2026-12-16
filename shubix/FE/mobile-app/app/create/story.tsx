@@ -1,9 +1,12 @@
 /* Story Maker in the Android app (the Story Maker canvas, approved 2026-12-14; the website's components/story/StoryMaker.tsx):
  * Start, Your story, Look and voice (Pictures, the picture style, the narrator, captions, your own clips or photos, a song),
- * then Making (the app's Making popup, its story steps) and the editor's "Your Reel is ready". The pictures and the
+ * then Making (the app's Making screen, its story steps) and the editor's "Your Reel is ready". The pictures and the
  * narration come from Shubix's server (lib/story.ts); the phone lays them out (brain reel.ts storyEdit) and exports. */
+import { markShown } from "../../lib/wholeShown";
+import { usePathname as usePathNow } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { BackHandler, Modal, Platform, Pressable, ScrollView, Switch, View } from "react-native";
+import { KeyboardScroll, Text, TextInput } from "@mobile/ui-mobile";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -12,12 +15,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type * as ImagePicker from "expo-image-picker";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApi, useStudioText } from "@mobile/hooks";
-import { Button, Icon, askAction, tasks, tell, useColors } from "@mobile/ui-mobile";
+import { Button, Icon, MakingScreen, askAction, tasks, tell, useColors } from "@mobile/ui-mobile";
 import { STORY_EXAMPLES, STORY_LOOKS, STORY_MAX_LETTERS, STORY_MAX_SCENES, STORY_OPTIONS, STORY_POPUPS, STORY_START, STORY_STEP_NAMES, STORY_STYLES,
   scenesOf, sentencesOf, storyCost, storyCostLine } from "@mobile/core/lib/story-style";
 import { errorMessage } from "@mobile/api-client";
 import { PlanGate } from "../../components/templates/PlanGate";
 import { FlowHead } from "../../components/organisms/CreateFlow";
+import { HeroScene, StartHero } from "../../components/organisms/StartHero";
 import { pickInOrder } from "../../components/organisms/Gallery";
 import { engine, engineOn, keepAwake, serverCall, shotsOf } from "../../lib/engine";
 import { keepPickedAssets, keepPickedFile, saveProject } from "../../lib/projects";
@@ -43,6 +47,7 @@ function Scene({ i, style }: { i: number; style?: object }) {
 }
 
 function StoryMaker() {
+  const pathNow = usePathNow();   // (this page has drawn: the app's bars go, see wholeShown)
   const words = useStudioText(), look = useColors(), insets = useSafeAreaInsets(), queryClient = useQueryClient();
   const { me } = useApi(), signedIn = !!me?.user && me.user.emailVerified !== false;
   const [view, setView] = useState<View3>("start");
@@ -55,7 +60,16 @@ function StoryMaker() {
   const [own, setOwn] = useState<ImagePicker.ImagePickerAsset[]>([]), [song, setSong] = useState<Song | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const making = useRef(false);
+  // Make pressed: the Making page (its story steps) until the editor opens; a story cannot be stopped half way: no Cancel
+  const making = useRef(false), [makingOn, setMakingOn] = useState(false), run = useRef(0);
+  // Cancel on the Making page, as the website's (StoryMaker cancel): asked first; the story stays as written, credits already
+  // used for the narration or the pictures do not come back; what is still running is dropped (its answer is not used)
+  const stopStory = async () => {
+    const v = await askAction({ title: words("Stop making your story?"), body: words("Your story stays as you wrote it. Credits already used for the narration or AI pictures do not come back."), ok: words("Stop"), cancel: words("Keep making"), keep: true });
+    if (v !== 0 || !making.current) return;
+    run.current++; making.current = false; engine.stop(); for (const k of ["pics", "voice", "build"]) tasks.clear(k);
+    keepAwake(false); setMakingOn(false); tasks.mode("");
+  };
 
   useEffect(() => { void AsyncStorage.getItem(TEXT_KEY).then((t) => { if (t) setText(t); }); }, []);
   useEffect(() => { void AsyncStorage.setItem(TEXT_KEY, text); }, [text]);
@@ -93,21 +107,23 @@ function StoryMaker() {
     if (making.current) return;
     making.current = true; setError("");
     await askNotify();
-    const id = `draft-${Date.now()}`;
-    tasks.quiet(false); tasks.mode("story"); keepAwake(true, words("Shubix is making your story"));
+    const id = `draft-${Date.now()}`, mine = ++run.current;
+    // stopped (Cancel): the rest is not done and nothing is saved
+    const goOn = <T,>(v: T) => { if (run.current !== mine) throw new Error("stopped"); return v; };
+    tasks.mode("story"); setMakingOn(true); keepAwake(true, words("Shubix is making your story"));
     const say = (step: "pics" | "voice", p: number, detail?: string) => tasks.update(step, p, detail ? words(detail) : undefined);
     try {
       // 1. the pictures (or your own clips and photos)
       let assets: ImagePicker.ImagePickerAsset[] = own, per = 0;
       tasks.start("pics", "ai", words("Finding a picture for each scene"), words("Reading your story"));
       if (!own.length) {
-        const r = await storyPictures(id, text, style, say); per = r.per;
+        const r = goOn(await storyPictures(id, text, style, say)); per = r.per;
         assets = r.pictures.map((p, i) => ({ uri: p.uri, width: 1080, height: 1920, type: "image", fileName: `scene-${i + 1}.jpg`, mimeType: "image/jpeg", assetId: null }) as ImagePicker.ImagePickerAsset);
       }
       tasks.done("pics");
       // 2. the narration (and the song under it)
       tasks.start("voice", "music", words("Recording the narration"), voiceRow?.label ?? "");
-      const nar = await storyNarration(id, text, voice, song, say);
+      const nar = goOn(await storyNarration(id, text, voice, song, say));
       tasks.done("voice");
       // 3. the Reel: the narration is its sound, the scenes lay the pictures on it, the words are its captions
       tasks.start("build", "clips", words("Building the scenes, captions in"));
@@ -121,10 +137,11 @@ function StoryMaker() {
       await engine.clips(clips.map((c, i) => ({ uri: c.uri, name: names[i] })));
       const copies = new Map((await engine.copies()).map((c) => [c.name, c]));
       const sources = names.map((n, i) => { const c = clips[i], copy = copies.get(n); return copy ? { ...c, uri: `file://${copy.path}`, ...(copy.photo ? { kind: "video" as const, duration: copy.photo, sourceDuration: copy.photo, end: copy.photo } : {}) } : c; });
-      const shots = shotsOf((await engine.ready(id)).state.edit, sources);
+      const shots = shotsOf(goOn(await engine.ready(id)).state.edit, sources);
       if (!shots.length) throw new Error(words("Your story couldn't be made this time."));
       const capLines = caps ? await engine.caps() : [];
       tasks.done("build");
+      goOn(0);
       const audioUri = await keepPickedFile(id, nar.uri, "story.wav");
       const when = new Date().toISOString();
       await saveProject({ id, title: words("Story Maker"), kind: "photo", clips: shots, audioUri, audioName: words("Your story"), overlays: [], studio: true, createdAt: when, updatedAt: when,
@@ -134,13 +151,17 @@ function StoryMaker() {
       notifyAway(words("Your Reel is ready"), words("Open Shubix to see it"), "/");
       router.push({ pathname: "/editor", params: { id, made: "1" } });
     } catch (e) {
+      if (run.current !== mine) return;   // stopped: said nothing more
       for (const k of ["pics", "voice", "build"]) tasks.clear(k);
       const msg = errorMessage(e);
       setError(msg); tell(`${words(STORY_POPUPS.failed)} ${msg}`, "danger");
     } finally {
-      making.current = false; keepAwake(false); tasks.mode("");
+      if (run.current === mine) { making.current = false; keepAwake(false); setMakingOn(false); tasks.mode(""); }
     }
   }
+
+  // Android back while the story is made: Stop making your story? first (the Making page's ✕)
+  useEffect(() => { if (Platform.OS === "web" || !makingOn) return; const h = BackHandler.addEventListener("hardwareBackPress", () => { void stopStory(); return true; }); return () => h.remove(); });
 
   // ---------------- screens
   const back = () => { if (view === "look") setView("write"); else if (view === "write") setView("start"); else router.back(); };
@@ -160,18 +181,16 @@ function StoryMaker() {
 
   const start = (
     <View className="items-center gap-4 pt-2">
-      <View style={{ width: 290, height: 250 }}>
-        {[[0, 30, -9], [2, 186, 9]].map(([i, left, rot]) => (
-          <View key={i} style={{ position: "absolute", left, top: 40, width: 74, height: 132, borderRadius: 14, overflow: "hidden", transform: [{ rotate: `${rot}deg` }] }}><Scene i={i} /></View>
-        ))}
-        <View style={{ position: "absolute", left: 83, top: 0, width: 124, height: 220, borderRadius: 18, overflow: "hidden", borderWidth: 2, borderColor: "rgba(235,198,110,.7)" }}>
-          <Scene i={2} />
+      <StartHero sides={[<HeroScene key="l" glow="#ffb36b" />, <HeroScene key="r" glow="#2fd6f0" />]} center={
+        <>
+          <HeroScene glow="#ff4f9a" />
           <View style={{ position: "absolute", left: 6, right: 6, bottom: "20%", flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 3 }}>
-            {["THE", "THIRSTY", "CROW"].map((w) => <Text key={w} style={{ fontSize: 12, fontWeight: "900", color: w === "THIRSTY" ? "#0a0910" : "#fff", backgroundColor: w === "THIRSTY" ? GOLD : "transparent", paddingHorizontal: w === "THIRSTY" ? 4 : 0, borderRadius: 4 }}>{w}</Text>)}
+            {["THE", "THIRSTY", "CROW"].map((w) => <Text key={w} style={{ fontSize: 13, fontWeight: "900", color: w === "THIRSTY" ? "#0a0910" : "#fff", backgroundColor: w === "THIRSTY" ? GOLD : "transparent", paddingHorizontal: w === "THIRSTY" ? 4 : 0, borderRadius: 4 }}>{w}</Text>)}
           </View>
-        </View>
-      </View>
-      <Text className="text-center text-[30px] font-extrabold leading-[34px] text-foreground">{words(STORY_START.h1)}{"\n"}<Text className="text-accent">{words(STORY_START.h1b)}</Text></Text>
+        </>
+      } />
+      <Text className="-mb-2 text-[11px] font-extrabold uppercase tracking-[2.2px] text-accent">{words(STORY_START.title)}</Text>
+      <Text className="text-center font-display text-[30px] font-extrabold leading-[33px] text-foreground">{words(STORY_START.h1)}{"\n"}<Text className="text-accent">{words(STORY_START.h1b)}</Text></Text>
       <View className="gap-2 self-stretch px-4">
         {STORY_START.checks.map((c) => (
           <View key={c} className="flex-row items-center gap-2.5"><View className="h-5 w-5 items-center justify-center rounded-full bg-[#2ee6b0]"><Icon name="check" size={11} stroke={3.4} color="#0a0910" /></View><Text className="flex-1 text-[14px] text-foreground">{words(c)}</Text></View>
@@ -273,14 +292,15 @@ function StoryMaker() {
   const bottom = view === "start" ? { t: words(STORY_START.button), on: true, press: () => setView("write"), under: words(STORY_START.under) }
     : view === "write" ? { t: words(canNext ? "Next: look and voice" : "Write a few sentences first"), on: canNext, press: () => setView("look"), under: "" }
     : { t: words("✦ Make the story Reel"), on: true, press: () => void make(), under: `${words("{n} scenes", { n: scenes })}${cost.total ? ` · ${cost.total} ${words("credits")}` : ""}${balance !== null && cost.total ? ` · ${words("you have {n}", { n: balance })}` : ""}` };
+  if (makingOn) return <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}><MakingScreen onCancel={() => void stopStory()} words={words} /></View>;
   return (
-    <View className="flex-1 bg-background">
-      <FlowHead title={title} at={at} onBack={back} />
-      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-6 pt-2" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+    <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}>
+      <FlowHead title={title} at={view === "start" ? 0 : at} onBack={back} />
+      <KeyboardScroll className="flex-1" contentContainerClassName="px-4 pb-6 pt-2" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
         {view === "start" ? start : view === "write" ? write : lookView}
-      </ScrollView>
+      </KeyboardScroll>
       <View className="gap-1.5 px-4 pt-2" style={{ paddingBottom: Math.max(12, insets.bottom + 4) }}>
-        <Button full title={bottom.t} disabled={!bottom.on} onPress={bottom.press} />
+        <Button full size="xl" title={bottom.t} disabled={!bottom.on} onPress={bottom.press} />
         {bottom.under ? <Text className="text-center text-[11.5px] text-muted">{bottom.under}</Text> : null}
       </View>
       {sheet}

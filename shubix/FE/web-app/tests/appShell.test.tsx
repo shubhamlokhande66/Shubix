@@ -82,10 +82,10 @@ describe("AppShell navigation", () => {
 });
 
 describe("AppShell: the Create flow in the menu", () => {
-  it("lists Music, Talking and Photo Reel instead of Fast Studio, and no Story Maker", () => {
+  it("lists Music, Talking and Photo Reel instead of Fast Studio, and Story Maker (2026-12-14 design)", () => {
     const nav = renderShell();
     expect(nav.queryByRole("link", { name: /Fast Studio/ })).toBeNull();
-    expect(nav.queryByRole("link", { name: /Story Maker/ })).toBeNull();
+    expect(nav.getAllByRole("link", { name: /Story Maker/ })[0]).toHaveAttribute("href", "/create/story");
   });
 
 });

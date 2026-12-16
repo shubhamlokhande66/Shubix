@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { PanResponder, Text, View, type LayoutChangeEvent } from "react-native";
+import { PanResponder, View, type LayoutChangeEvent } from "react-native";
+import { Text } from "./Font";
 
 /** The website's range slider (the studio's Clip tools): a name, a track to drag along, the value. `onChange` while it
  * moves is left out on purpose: the value is sent once, when the finger lifts (`onDone`), so the studio is not flooded. */

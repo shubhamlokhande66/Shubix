@@ -77,9 +77,13 @@ class ShubixVideoModule : Module() {
     session.progressTask?.let(main::removeCallbacks)
     session.progressTask = null
     if (error != null) {
+      // the whole reason (Media3 says only "Muxer error"; its cause says why): in the phone's log, and after the message
+      // for the Reel's log (the screen shows the person our own words, never this)
+      val why = generateSequence(error) { it.cause }.take(5).mapNotNull { e -> e.message?.takeIf { it.isNotBlank() }?.let { "${e.javaClass.simpleName}: $it" } }.distinct().joinToString(" <- ")
+      if (error !is ExportCancelledException) android.util.Log.e("ShubixExport", why, error)
       session.promise.reject(
         if (error is ExportCancelledException) "E_EXPORT_CANCELLED" else "E_EXPORT",
-        error.message ?: "The Reel could not be made.",
+        (error.message ?: "The Reel could not be made.") + if (why.contains(" <- ")) " ($why)" else "",
         error
       )
     } else {
@@ -242,7 +246,9 @@ class ShubixVideoModule : Module() {
           val len = end - start; val rate = speed.coerceIn(0.25, 4.0)
           val slices = (if (ramp.isNotBlank()) speedRampSlices(org.json.JSONArray(ramp), len, rate) else emptyList())
             .ifEmpty { listOf(RampSlice(0.0, len, rate)) }
-          if (slices.none { it.speed < 0.985 }) { promise.resolve(""); return@thread }
+          // a slowed shot (smooth slow-mo) or a sped-up one (Media3's own speed change broke the export of a fast shot:
+          // "Muxer error", 2026-12-16): its copy at its speed; a shot at 1× needs none
+          if (slices.all { kotlin.math.abs(it.speed - 1.0) < 0.015 }) { promise.resolve(""); return@thread }
           val path = Uri.parse(uri).path ?: uri; val from = File(path); val f = fps.coerceIn(24, 60); val long = side.coerceIn(320, 3840)
           val to = File(File(c.cacheDir, "engine-out").apply { mkdirs() }, "smo-${(path + from.length() + from.lastModified() + start + end + speed + ramp + f + "x" + long).hashCode().toUInt()}.mp4")
           if (!to.isFile || to.length() == 0L) makeSmoothCopy(path, to, start, slices.map { Triple(it.start, it.end, it.speed) }, f, if (long <= 1280) 6_000_000 else 12_000_000, long)
