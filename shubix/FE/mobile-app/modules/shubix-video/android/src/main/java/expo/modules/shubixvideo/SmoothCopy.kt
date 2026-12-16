@@ -1,13 +1,11 @@
 package expo.modules.shubixvideo
 
-import android.graphics.Bitmap
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
-import android.os.Build
 import java.io.File
 import kotlin.math.floor
 import kotlin.math.max
@@ -36,6 +34,7 @@ internal fun makeSmoothCopy(from: String, to: File, start: Double, slices: List<
     val last = slices.last(); return Pair(start + last.second, last.third)
   }
   val reader = MediaMetadataRetriever()
+  var seq: SeqFrames? = null
   val part = File(to.path + ".part").apply { delete() }
   var codec: MediaCodec? = null
   var muxer: MediaMuxer? = null
@@ -46,14 +45,15 @@ internal fun makeSmoothCopy(from: String, to: File, start: Double, slices: List<
     val scale = min(1f, longSide.toFloat() / max(probe.width, probe.height))
     val w = (probe.width * scale / 2).roundToInt() * 2; val h = (probe.height * scale / 2).roundToInt() * 2
     probe.recycle()
+    seq = SeqFrames(from, w, h)
     // the clip's frames by their number (time × frame rate), the last two kept: a slowed shot asks each one several times
     val kept = LinkedHashMap<Long, IntArray>()
     fun frame(n: Long): IntArray? {
       kept[n]?.let { return it }
       val at = ((n + 0.5) / srcFps * 1_000_000).toLong()   // the middle of the frame: never its neighbour
-      val got = (if (Build.VERSION.SDK_INT >= 27) reader.getScaledFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST, w, h) else reader.getFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST)) ?: return null
-      val pic = if (got.width == w && got.height == h) got else Bitmap.createScaledBitmap(got, w, h, true).also { if (it !== got) got.recycle() }
-      val px = IntArray(w * h); pic.getPixels(px, 0, w, 0, 0, w, h); pic.recycle()
+      // decoded forward by the phone's hardware decoder (SeqFrames): asking MediaMetadataRetriever for each frame decoded
+      // again from the key frame before it, 0.3-0.5 s a frame, and a 60 fps export of slowed shots sat at 0% for minutes
+      val px = seq!!.at(at) ?: return null
       kept[n] = px; while (kept.size > 3) kept.remove(kept.keys.first())
       return px
     }
@@ -106,6 +106,7 @@ internal fun makeSmoothCopy(from: String, to: File, start: Double, slices: List<
     runCatching { codec?.release() }
     runCatching { if (started) muxer?.stop(); muxer?.release() }
     runCatching { reader.release() }
+    runCatching { seq?.close() }
     part.delete()
   }
 }
@@ -131,4 +132,99 @@ private fun frameRateOf(path: String): Double {
       ?.let { f -> if (f.containsKey(MediaFormat.KEY_FRAME_RATE)) runCatching { f.getInteger(MediaFormat.KEY_FRAME_RATE).toDouble() }.getOrElse { runCatching { f.getFloat(MediaFormat.KEY_FRAME_RATE).toDouble() }.getOrNull() } else null }
       ?.takeIf { it in 5.0..240.0 } ?: 30.0
   } catch (_: Throwable) { 30.0 } finally { runCatching { ex.release() } }
+}
+
+/** A clip's frames in order, each as w×h ARGB turned as the clip is shown, from the phone's hardware decoder (as FrameReader's
+ * readFrames): forward decoding, a seek only back in time or more than 2 s ahead. Its pictures go into the Reel, so unlike
+ * the reading's quick toRgba: the clip's own colour standard (BT.709 for HD and 4K phone video) and, shrinking, each pixel
+ * the average of the source pixels under it (no shimmer). `at` is microseconds from the clip's start. */
+internal class SeqFrames(path: String, private val w: Int, private val h: Int) {
+  private val source = MediaExtractor()
+  private val codec: MediaCodec
+  private val rotation: Int
+  private val bt709: Boolean
+  private val info = MediaCodec.BufferInfo()
+  private val first: Long
+  private var inputDone = false; private var outputDone = false; private var lastPts = -1L
+  init {
+    rotation = MediaMetadataRetriever().let { r -> try { r.setDataSource(path); r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0 } finally { r.release() } }
+    source.setDataSource(path)
+    val track = (0 until source.trackCount).firstOrNull { source.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+      ?: throw IllegalArgumentException("The clip has no video.")
+    source.selectTrack(track)
+    val format = source.getTrackFormat(track)
+    val std = if (format.containsKey(MediaFormat.KEY_COLOR_STANDARD)) format.getInteger(MediaFormat.KEY_COLOR_STANDARD) else 0
+    val tall = if (format.containsKey(MediaFormat.KEY_HEIGHT)) minOf(format.getInteger(MediaFormat.KEY_WIDTH), format.getInteger(MediaFormat.KEY_HEIGHT)) else 1080
+    bt709 = std == MediaFormat.COLOR_STANDARD_BT709 || std == MediaFormat.COLOR_STANDARD_BT2020 || (std == 0 && tall >= 720)
+    format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+    first = source.sampleTime.coerceAtLeast(0L)
+    codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+    codec.configure(format, null, null, 0); codec.start()
+  }
+  /** the first frame at or after `at` µs (null: none, the clip ended) */
+  fun at(at: Long): IntArray? {
+    val want = first + at
+    if (lastPts >= 0 && (want < lastPts || want - lastPts > 2_000_000)) {
+      source.seekTo(want, MediaExtractor.SEEK_TO_PREVIOUS_SYNC); codec.flush(); inputDone = false; outputDone = false; lastPts = -1L
+    }
+    while (!outputDone) {
+      if (!inputDone) {
+        val i = codec.dequeueInputBuffer(5_000)
+        if (i >= 0) {
+          val size = source.readSampleData(codec.getInputBuffer(i)!!, 0)
+          if (size < 0) { codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
+          else { codec.queueInputBuffer(i, 0, size, source.sampleTime, 0); source.advance() }
+        }
+      }
+      val o = codec.dequeueOutputBuffer(info, 5_000)
+      if (o < 0) continue
+      if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+      var px: IntArray? = null
+      if (info.size > 0) {
+        lastPts = info.presentationTimeUs
+        if (info.presentationTimeUs + 8_000 >= want) px = codec.getOutputImage(o)?.use { argbOf(it) }
+      }
+      codec.releaseOutputBuffer(o, false)
+      if (px != null) return px
+    }
+    return null
+  }
+  private fun argbOf(image: android.media.Image): IntArray {
+    val (yP, uP, vP) = image.planes.let { Triple(it[0], it[1], it[2]) }
+    val y = yP.buffer; val u = uP.buffer; val v = vP.buffer
+    val crop = image.cropRect; val cw = crop.width(); val ch = crop.height()
+    val turned = rotation == 90 || rotation == 270
+    val sw = if (turned) ch else cw; val sh = if (turned) cw else ch   // the source as shown
+    val stepX = maxOf(1, sw / w); val stepY = maxOf(1, sh / h)      // how many source pixels under one: averaged
+    val sx = if (stepX > 1) 2 else 1; val sy = if (stepY > 1) 2 else 1
+    val out = IntArray(w * h)
+    // BT.709 or BT.601, limited range, fixed point ×256
+    val kr = if (bt709) 459 else 409; val kgb = if (bt709) 55 else 100; val kgr = if (bt709) 136 else 208; val kb = if (bt709) 541 else 516
+    for (dy in 0 until h) for (dx in 0 until w) {
+      var r = 0; var g = 0; var b = 0
+      for (oy in 0 until sy) for (ox in 0 until sx) {
+        // a point in the shown picture, then where it is in the decoded one
+        val qx = ((dx * sw + (ox * 2 + 1) * sw / (2 * sx)) / w).coerceIn(0, sw - 1)
+        val qy = ((dy * sh + (oy * 2 + 1) * sh / (2 * sy)) / h).coerceIn(0, sh - 1)
+        val px: Int; val py: Int
+        when (rotation) {
+          90 -> { px = qy; py = ch - 1 - qx }
+          180 -> { px = cw - 1 - qx; py = ch - 1 - qy }
+          270 -> { px = cw - 1 - qy; py = qx }
+          else -> { px = qx; py = qy }
+        }
+        val X = crop.left + px; val Y = crop.top + py
+        val l = 298 * ((y.get(Y * yP.rowStride + X * yP.pixelStride).toInt() and 255) - 16)
+        val cb = (u.get((Y / 2) * uP.rowStride + (X / 2) * uP.pixelStride).toInt() and 255) - 128
+        val cr = (v.get((Y / 2) * vP.rowStride + (X / 2) * vP.pixelStride).toInt() and 255) - 128
+        r += ((l + kr * cr + 128) shr 8).coerceIn(0, 255)
+        g += ((l - kgb * cb - kgr * cr + 128) shr 8).coerceIn(0, 255)
+        b += ((l + kb * cb + 128) shr 8).coerceIn(0, 255)
+      }
+      val n = sx * sy
+      out[dy * w + dx] = (0xFF shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
+    }
+    return out
+  }
+  fun close() { runCatching { codec.stop() }; runCatching { codec.release() }; runCatching { source.release() } }
 }

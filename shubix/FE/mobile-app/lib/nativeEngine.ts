@@ -214,7 +214,10 @@ export function createNativeEngine(io: NativeIo) {
       let r: Response | null = null;
       try {
         const token = await io.token?.();
+        const t0 = Date.now();
         r = await io.fetch(io.base + path, { ...o, headers: { ...o.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } } as never) as Response;
+        // how long each step of Shubix AI waits on the server (owner's phone, 2026-12-16: the AI step took 3 min on Android)
+        if (path.startsWith("/api/studio/")) console.warn("AI call", path.split("?")[0], r.status, `${((Date.now() - t0) / 1000).toFixed(1)} s`, n > 1 ? `try ${n}` : "");
         if (r.ok || !(r.status === 408 || r.status === 429 || r.status >= 500)) return r;
       } catch (e) { if ((e as { name?: string })?.name === "AbortError") throw e; }
       if (n >= 3) { if (r) return r; throw new Error("Our team is working on it. Please try again in a little while. No credits were used."); }
@@ -228,10 +231,12 @@ export function createNativeEngine(io: NativeIo) {
     const w = Math.max(2, Math.round(src.w * sc / 2) * 2), h = Math.max(2, Math.round(src.h * sc / 2) * 2);
     // from the clip's small copy when it has one (960 on its long side: the same 384 px pictures, from a key frame every
     // 0.25 s instead of a 4K decode from one up to 2 s before each), else the clip itself
-    const small = src.name ? await (previews.get(src.name) ?? null) : null;
+    const small = src.name ? await (previews.get(src.name) ?? null) : null, t0 = Date.now();
     const res = await io.fetch(url("aiframes", `&p=${encodeURIComponent(small ?? src.path)}&w=${w}&h=${h}`), { method: "POST", body: ts.map((t) => t.toFixed(3)).join(",") });
     if (!res.ok) throw new Error(await res.text());
-    return (await res.json() as (string | null)[]).map((image, i) => image ? { t: +ts[i].toFixed(2), image } : null).filter(Boolean);
+    const pics = (await res.json() as (string | null)[]).map((image, i) => image ? { t: +ts[i].toFixed(2), image } : null).filter(Boolean);
+    console.warn("AI frames", src.name ?? "", `${pics.length} pictures`, small ? "from the small copy" : "from the clip", `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    return pics;
   }
   // the server's AI voices (OpenAI, Gemini: /api/studio/speak, 1 credit a piece), offered after the phone's own languages
   let aiVoices: { key: string; label: string; lang: string }[] | null = null;
@@ -693,7 +698,8 @@ export function createNativeEngine(io: NativeIo) {
     remix: () => { host.brain.remixNow?.(); return { ok: true, state: state() }; },
     aiState: async () => { if (!signedIn) { signedIn = true; await host.account().catch(() => false); } return { on: !!host.ES.aiOn }; },
     /** the good footage in the clips read, in whole seconds, and the Reel's length: enough clips? */
-    footage: () => { const exact = host.ES.sources.reduce((t: number, c: Parameters<typeof goodSecs>[0]) => t + goodSecs(c), 0) as number;
+    footage: (a) => { if (a && a.order) host.ES.seqOn = a.order === "order";   // (the order the Reel is made in: measured for it)
+      const exact = host.ES.sources.reduce((t: number, c: Parameters<typeof goodSecs>[0]) => t + goodSecs(c), 0) as number;
       // In my order: never more than the clips' own footage as the Reel walks it (seqFoot), so no clip is slowed to fill the Reel
       const walk = host.ES.sources.reduce((t: number, c: Parameters<typeof seqFoot>[0]) => t + seqFoot(c).foot, 0) as number;
       return { have: Math.floor(host.ES.sources.length > 1 && !host.ES.seqOn && exact >= 10 ? exact * 0.85 : host.ES.seqOn && host.ES.sources.length > 1 ? Math.min(exact, walk) : exact), exact, clips: host.ES.sources.length as number, period: Number(host.ES.song?.r?.period) || 0, need: (host.ES.buf?.duration as number | undefined) ?? 0 }; },

@@ -360,7 +360,13 @@ function makeEditNow(){
   // only the beat style's or Shubix AI's (a shot's speed), or asked for in words, or one clip's take. A shot it slowed
   // anyway (a length set by hand longer than the clips, or a new way in) is told, so it is seen and never comes back quietly.
   { const slowed = ES.edit.filter(e => (e.scaleR || 1) < 0.94 && e.take !== 'slow' && !ES.slowAll);
-    if(slowed.length) console.warn('The code slowed ' + slowed.length + ' shots to fill the song', JSON.stringify(slowed.map(e => ({ at: +e.start.toFixed(2), clip: e.src + 1, speed: +(e.scaleR || 1).toFixed(2) })).slice(0, 12))); }
+    if(slowed.length){
+      console.warn('The code slowed ' + slowed.length + ' shots to fill the song', JSON.stringify(slowed.map(e => ({ at: +e.start.toFixed(2), clip: e.src + 1, speed: +(e.scaleR || 1).toFixed(2) })).slice(0, 12)));
+      // why (owner's phone, 2026-12-16: 3 clips slowed to 0.34x over a 44 s song): every number the length and the shots came from
+      try{ const r1 = x => Math.round(x * 10) / 10, used = [...new Set(ES.edit.map(e => e.src))];
+      console.warn('Why slowed', JSON.stringify({ reel: r1(ES.edit[ES.edit.length-1].end - ES.edit[0].start), song: r1(ES.buf?.duration || 0), len: EH.sec?.len, auto: EH.sec?.auto, seqOn: !!ES.seqOn,
+        slowAll: !!ES.slowAll, mode: ES.mode, thin: !!thin, ai: !!dirInfo, trusted: !!EH.aiTrusted(), copy: !!EH.copyExact(), floor: ES.seqFloor, clips: ES.sources.length, used: used.length,
+        dur: ES.sources.map(c => r1(c.dur || 0)), walk: ES.sources.map(c => r1(seqFoot(c).foot)), good: ES.sources.map(c => r1(goodSecs(c))) })); }catch(err){ /* (only a note: never in the Reel's way) */ } } }
   EH.autoTools(); EH.speechScan();
   EH.editShown(ES.dupCount);
   if(dirInfo && !ES.director.interim){ const shots = ES.edit.filter((e,i)=>EH.dirShot(i)).length, kept = ES.edit.filter(e=>e.byDir).length;

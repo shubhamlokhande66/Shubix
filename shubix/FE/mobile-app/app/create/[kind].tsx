@@ -226,12 +226,13 @@ function CreateFlowScreen() {
   }
   // once for this Reel, at its first use of the studio (not on opening this screen: leaving without making a Reel keeps
   // the last Reel's session; a second song for this same Reel does not start it again)
-  const startFresh = () => { if (!fresh.current) { fresh.current = true; engine.fresh(); } };
+  // (and the Making steps of the last Reel go with it: its ticks showed on this one, Shubix AI done before it began)
+  const startFresh = () => { if (!fresh.current) { fresh.current = true; engine.fresh(); tasks.fresh(); } };
   // the song as the website's engine hears it (its beats, drops and breaks, checked by Shubix: the Reel is cut on them); the popup shows the way
   async function hear(s: Song) {
     setMusic(null); setStart(0); songStopped.current = false;
     if (!engineOn) { tell(words("The song's beats and the Reel's edit are made by the Shubix app: Expo Go cannot run them."), "info"); return false; }
-    startFresh(); stage.current = "song"; making.current = true; tasks.start("flow", "music", words("Adding your song"), s.name);
+    startFresh(); tasks.clear("ai"); stage.current = "song"; making.current = true; tasks.start("flow", "music", words("Adding your song"), s.name);   // (another song: Shubix AI's step is to come again)
     try {
       const m = await engine.song(s.uri, s.name);
       // a song under 10 s (board Phone-1): too short to cut a Beat Reel on
@@ -420,6 +421,7 @@ function CreateFlowScreen() {
     // (a plan without Shubix AI: no offer in between, Make Reel makes the Reel in one popup; the plans are on the screen)
     // too few credits: said at once, before any waiting; without a plan the Reel can still be made by the phone's own edit, on a plan it waits for credits
     const p = engineOn && (song || talking) ? await engine.aiPrice().catch(() => null) : null;
+    if (p) setPrice(p);   // the Making screen reads it: an earlier check that failed left it empty, and it said "Free edit" over a Shubix AI Reel
     if (p?.on && p.cost && p.balance !== null && p.balance < p.cost) {
       // the website's words (studio engine.ts aiGate): a plan keeps its plan and gets more credits; else Free edit or credits
       const v = await askAction(p.paid
@@ -453,7 +455,7 @@ function CreateFlowScreen() {
       badTold.current = bad;
     }
     if (engineOn && song) {
-      const f = await engine.footage().catch(() => null);
+      const f = await engine.footage(settings.order).catch(() => null);   // (for the order chosen: In my order uses less of each clip)
       // very little video: the Reel the song asks for, with no "add more clips" (2 s of good video and up)
       const full = now.current.music?.duration || song?.duration || 0;
       const short = f && f.have < SHORT_REEL.enough && full ? shortReelFor(f.exact ?? f.have, f.period ?? 0, full) : null;

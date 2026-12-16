@@ -67,6 +67,7 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
   const words = useStudioText(), insets = useSafeAreaInsets();
   const [step, setStep] = useState<"choose" | "make" | "done">("choose"), [allowed, setAllowed] = useState<ExportOptions | null>(null);
   const [choice, setChoice] = useState<Required<Omit<ExportChoice, "fixLocked">>>({ res: "1080", fps: 30, noWatermark: false, noSong: false, myReels: false });   // (Save to My Reels off for every Reel: the person turns it on, owner 2026-12-12)
+  const [checking, setChecking] = useState(false);   // the finished video read back (export check): said, not a still 99%
   const [pct, setPct] = useState(0), [done, setDone] = useState<Made | null>(null), [saved, setSaved] = useState(false), [notice, setNotice] = useState(""), [songTip, setSongTip] = useState(""), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
   const player = useVideoPlayer(done?.uri ?? null, (p) => { p.bufferOptions = SMALL_BUFFER; p.loop = true; if (done) p.play(); });
   const first = reel?.clips[0], picture = useThumb(first?.uri, first?.kind === "image" ? "image" : "video");
@@ -110,7 +111,8 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
         // belongs, a short file) is made once more. A finished Reel is never thrown away: a second miss keeps it.
         const once = () => exportReel(choice.noSong && !path ? silent(reel) : reel, (p) => live && setPct(p), { mix: path, layers, plan });
         const checked = async (made: Made, take: number) => {
-          const v = (await engine.checkExport(made.uri).catch(() => null))?.verdict ?? null;
+          if (live) setChecking(true);
+          const v = (await engine.checkExport(made.uri).catch(() => null).finally(() => { if (live) setChecking(false); }))?.verdict ?? null;
           if (v && !v.ok) void mobileApi.reelLog(reel.id, { step: "export", msg: `Export check (take ${take}): ${v.problems.map((x) => x.msg).join(" ")}`.slice(0, 500), data: { ...v, take } }).catch(() => undefined);
           return v;
         };
@@ -204,7 +206,7 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
             <>
               <Text className="font-display text-[17px] font-extrabold text-foreground">{words("Exporting")}</Text>
               <ExportRing pct={pct} />
-              <View className="items-center gap-1"><Text className="text-center font-display text-[23px] font-extrabold text-foreground">{words("Shubix is exporting your Reel")}</Text><Text className="text-center text-[13.5px] text-muted">{words("This may take a few moments. Please keep this screen open.")}</Text></View>
+              <View className="items-center gap-1"><Text className="text-center font-display text-[23px] font-extrabold text-foreground">{words("Shubix is exporting your Reel")}</Text><Text className="text-center text-[13.5px] text-muted">{checking ? words("Checking every second of your Reel…") : words("This may take a few moments. Please keep this screen open.")}</Text></View>
               <View className="self-center rounded-lg bg-accent/15 px-2.5 py-1"><Text className="text-[11.5px] font-extrabold text-accent">{`${choice.res === "4k" ? "4K" : choice.res + "p"} · ${choice.fps} fps · ${clock(reel)}`}</Text></View>
               <View className="flex-row items-center gap-3 rounded-[14px] border border-border bg-surface px-3 py-2.5">
                 <View className="h-5 w-9 flex-row items-end gap-[3px]">{[0.5, 0.9, 0.6, 1, 0.7].map((h, i) => <View key={i} className={`w-1 rounded-sm ${i === 2 ? "bg-[#ff4f9a]" : "bg-accent"}`} style={{ height: `${h * 100}%` }} />)}</View>

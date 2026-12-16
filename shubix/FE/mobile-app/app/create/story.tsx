@@ -110,7 +110,7 @@ function StoryMaker() {
     const id = `draft-${Date.now()}`, mine = ++run.current;
     // stopped (Cancel): the rest is not done and nothing is saved
     const goOn = <T,>(v: T) => { if (run.current !== mine) throw new Error("stopped"); return v; };
-    tasks.mode("story"); setMakingOn(true); keepAwake(true, words("Shubix is making your story"));
+    tasks.fresh(); tasks.mode("story"); setMakingOn(true); keepAwake(true, words("Shubix is making your story"));
     const say = (step: "pics" | "voice", p: number, detail?: string) => tasks.update(step, p, detail ? words(detail) : undefined);
     try {
       // 1. the pictures (or your own clips and photos)

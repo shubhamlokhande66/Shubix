@@ -57,6 +57,9 @@ export const tasks = {
   has: (id: string) => list.some((x) => x.id === id),
   /** A Talking Reel's Making (its title, line and steps), or the Beat Reel's ("") */
   mode: (m: "" | "talk" | "story") => { mode = m; emit(); },
+  /** A new Reel is being made: nothing of the last one stays (its ticks, its steps, its line). Without this the Making
+   * screen of a second Reel showed the first one's "Shubix AI" step ticked and its circle at 75% before falling back. */
+  fresh: () => { timers.forEach((t) => clearTimeout(t)); timers.clear(); doneSteps.clear(); list = []; lineNow = ""; emit(); },
   /** The Making screen's line under its title (what Shubix AI uses) */
   note: (text: string) => { lineNow = text; emit(); },
 };

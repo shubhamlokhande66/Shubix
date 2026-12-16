@@ -386,7 +386,7 @@ export default function EditorScreen() {
     undo.current = s.undo; redo.current = s.redo; synced.current = null;
     setP(s.p); setSelected((i) => Math.min(i, Math.max(0, s.p.clips.length - 1)));
   };
-  backPress.current = () => { if (full) setFull(false); else if (tool) void toolCancel(); else if (keeping) setKeeping(false); else if (leaving) setLeaving(false); else if (p && ready) back(); else if (p) leaveAsk(); else back(); };
+  backPress.current = () => { if (full) setFull(false); else if (tool) void toolCancel(); else if (keeping) setKeeping(false); else if (leaving) setLeaving(false); else if (p && ready) setLeaving(true);   /* as the website: Your Reel is ready asks first too (Leave the editor?) */ else if (p) leaveAsk(); else back(); };
   const setClips = (next: ProjectClip[]) => { change({ clips: next }); setSelected((i) => Math.min(i, Math.max(0, next.length - 1))); };
   const patch = (x: Partial<ProjectClip>) => clip && setClips(clips.map((c, i) => (i === selected ? { ...c, ...x } : c)));
   const setMusicMix = async (patch: { musicVolume?: number; musicFadeIn?: number; musicFadeOut?: number; musicDucking?: boolean; musicDuckLevel?: number }) => {
@@ -1383,7 +1383,7 @@ export default function EditorScreen() {
       {ready && <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}><FlowGlows width={Dimensions.get("window").width} /></View>}
       {ready && (
         <View className="h-14 flex-row items-center gap-3 px-3">
-          <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={words("Close")} className="h-9 w-9 items-center justify-center rounded-[11px] bg-foreground/[0.08]"><Text className="text-[15px] text-foreground">✕</Text></Pressable>
+          <Pressable onPress={() => setLeaving(true)} accessibilityRole="button" accessibilityLabel={words("Close")} className="h-9 w-9 items-center justify-center rounded-[11px] bg-foreground/[0.08]"><Text className="text-[15px] text-foreground">✕</Text></Pressable>
           <Text numberOfLines={1} className="flex-1 font-display text-[17px] font-extrabold text-foreground">{words("Your Reel is ready")}</Text>
         </View>
       )}
