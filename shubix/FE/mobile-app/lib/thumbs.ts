@@ -43,7 +43,7 @@ export async function reelThumbData(path: string): Promise<string | undefined> {
   for (const quality of [0.25, 0.1, 0.03]) {
     try {
       const t = await getThumbnailAsync(uri, { time: 500, quality });
-      const data = `data:image/jpeg;base64,${await FileSystem.readAsStringAsync(t.uri, { encoding: FileSystem.EncodingType.Base64 })}`;
+      const data = `data:image/jpeg;base64,${(await FileSystem.readAsStringAsync(t.uri, { encoding: FileSystem.EncodingType.Base64 })).replace(/\s+/g, "")}`;   // one line: the server takes nothing else
       void FileSystem.deleteAsync(t.uri, { idempotent: true });
       if (data.length < 79_000) return data;
     } catch { return undefined; }
