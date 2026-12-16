@@ -51,6 +51,7 @@ let readyToldGen = '', bgSeq = 0; if(typeof document !== 'undefined') document.a
 const decFile = s => s.edFile || s.file;
 import { parseDirectorVisualIntent } from './visualIntent';
 import { bootPart } from '../../lib/boot';
+import { CATALOG_GRADES, CATALOG_NAMES } from '@shubix/core/lib/filter-catalog';
 
 export function initStudio(root, deps) {
   const { loadMediabunny, loadAacEncoder = null, beatThis: aiBeats = null, speechProbs = null, personMask = null, findFaces = null, subjectMask = null, loadRnnoise = null, cloud = null, loadVoices = null, loadPictures = null } = deps; let { tts = null, aiPicture = null } = deps;
@@ -6545,7 +6546,7 @@ async function aiActions(list){
   const steps = (Array.isArray(list) ? list : []).slice().sort((a, b) => a.do === 'shot' && b.do === 'shot' ? (+b.i || 0) - (+a.i || 0) : 0);
   for(const a of steps){
     try{
-      if(a.do === 'look'){ const b = $('look').querySelector('[data-l="' + CSS.escape(String(a.name)) + '"]'); if(b){ b.click(); done++; } }
+      if(a.do === 'look'){ if(setLookTo(a.name)) done++; }
       else if(a.do === 'captions'){ await setCaptions(a.on !== false, a.language, a.translation); if(a.style) setCaptionStyle(a.style); done++; }
       else if(a.do === 'music'){ const p = {}; if(Number.isFinite(+a.volume)) p.mvol = Math.max(0, Math.min(1, +a.volume)); if(Number.isFinite(+a.fadeIn)) p.mfin = Math.max(0, +a.fadeIn);
         if(Number.isFinite(+a.fadeOut)){ p.mfout = Math.max(0, +a.fadeOut); p.mfoutManual = true; } auSet(p); clipMixKey = ''; await ensureMix(); done++; }
@@ -7300,6 +7301,10 @@ const LOOK_EXTRA = { warmfilm:'Warm film', cool:'Cool', retro:'Retro', moody:'Mo
 for(const [k, n] of Object.entries(LOOK_EXTRA)){ const G = GRADES[k];   // the 2D renderer's version of each filter, and its button in Look
   LOOKS[k] = { name: n, filter: (G.mono ? 'grayscale(1) ' : '') + 'contrast(' + G.con + ') saturate(' + G.sat + ') brightness(' + G.bri + ')' + (G.warm > 0.2 ? ' sepia(' + (G.warm*0.3).toFixed(2) + ')' : ''), grain: G.grain || 0 };
   const lb = $('look'), cp = lb && lb.querySelector('[data-l="copy"]'); if(lb && !lb.querySelector('[data-l="' + k + '"]')){ const b = document.createElement('button'); b.dataset.l = k; b.setAttribute('aria-pressed', 'false'); b.textContent = n; lb.insertBefore(b, cp); } }
+// the filter library (Shared/core filter-catalog.ts, the same in the Android app): its looks for both renderers, the AI and
+// Ask Shubix (their buttons come with the new picker)
+for(const [k, n] of Object.entries(CATALOG_NAMES)){ if(GRADES[k]) continue; const G = GRADES[k] = CATALOG_GRADES[k];
+  LOOKS[k] = { name: n, filter: (G.mono ? 'grayscale(1) ' : '') + 'contrast(' + G.con + ') saturate(' + G.sat + ') brightness(' + G.bri + ')' + ((G.warm || 0) > 0.2 ? ' sepia(' + (G.warm*0.3).toFixed(2) + ')' : ''), grain: G.grain || 0 }; }
 // the same keyframed motion as the 2D path, expressed as numbers for the shader
 /* ---- Clip tools: each shot's own settings (e.cs), drawn the same by both renderers and in the export.
  * rot 0/90/180/270 (clockwise), fh / fv mirror and flip, fit (whole picture) on a canvas (bg 'blur' or a colour) with a
@@ -8548,7 +8553,10 @@ const redraw = () => { if(!playing && edit.length) drawFrame(pos || 0.3); };
 let hookDraw = 0;
 $('hook').addEventListener('input', e=>{ hookText = e.target.value.trim(); clearTimeout(hookDraw);
   hookDraw = setTimeout(() => { if(!playing && edit.length){ pos = Math.min(pos, 1.0) || 0.6; prepare(segAt(pos), pos).then(redraw); } }, 350); });
-$('look').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; look=b.dataset.l; [...$('look').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); if(edit.length && !playing && !recording) captureLoop(); });
+// any filter by its id, with or without a button (the filter library's looks: the AI and Ask Shubix pick them by name)
+function setLookTo(id){ id = String(id || ''); if(!GRADES[id] && id !== 'copy') return false; look = id;
+  [...$('look').children].forEach(x=>x.setAttribute('aria-pressed', String(x.dataset.l === id))); if(edit.length && !playing && !recording) captureLoop(); return true; }
+$('look').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; setLookTo(b.dataset.l); });
 $('safe').addEventListener('change', e=>{ showSafe = e.target.checked; redraw(); });
 // the create flow's Look chips: press the editor's look (#look), and show whichever look is on (also one set by a template or a copied Reel)
 { const fl = $('flook'), lb = $('look');

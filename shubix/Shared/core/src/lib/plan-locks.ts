@@ -6,6 +6,8 @@
  * plan too.
  * The administrator can move any item to another plan (Admin → Settings → Plan locks); these are the defaults. */
 
+import { CATALOG_FILTERS, catalogPlan } from "./filter-catalog";
+
 export const PLANS = ["free", "creator", "pro", "business"] as const;
 export type PlanId = (typeof PLANS)[number];
 export const PLAN_NAME: Record<PlanId, string> = { free: "Free", creator: "Editor", pro: "Pro", business: "Business" };
@@ -38,7 +40,9 @@ export const DEFAULT_LOCKS: PlanLocks = {
     { id: "look", name: "Filters", items: [
       ...I("free", [["natural", "Natural"], ["vivid", "Vivid"], ["cine", "Cinematic"], ["mono", "B&W"], ["warmfilm", "Warm film"], ["cool", "Cool"], ["faded", "Faded"], ["summer", "Summer"], ["moody", "Moody"], ["wedding", "Wedding"]]),
       ...I("creator", [["retro", "Retro"], ["golden", "Golden hour"], ["tealorange", "Teal & orange"], ["noir", "Noir"], ["sepia", "Sepia"], ["cyber", "Cyber"], ["pastel", "Pastel"], ["dramatic", "Dramatic"], ["night", "Night"], ["vintage", "Vintage"], ["matte", "Matte"], ["punchy", "Punchy"], ["forest", "Forest"], ["rose", "Rose"]]),
-      ...I("pro", [["kodak", "Kodak film"], ["fuji", "Fuji film"], ["film90", "90s film"], ["chrome", "Classic chrome"], ["bolly", "Bollywood"], ["sunglow", "Sunset glow"], ["neon", "Neon nights"], ["moon", "Moonlight"], ["ice", "Ice"], ["desert", "Desert"], ["silver", "Silver B&W"], ["clean", "Clean bright"]]) ] },
+      ...I("pro", [["kodak", "Kodak film"], ["fuji", "Fuji film"], ["film90", "90s film"], ["chrome", "Classic chrome"], ["bolly", "Bollywood"], ["sunglow", "Sunset glow"], ["neon", "Neon nights"], ["moon", "Moonlight"], ["ice", "Ice"], ["desert", "Desert"], ["silver", "Silver B&W"], ["clean", "Clean bright"]]) ,
+      // the filter library (filter-catalog.ts): by default the first 3 of each category free, then Editor, then Pro
+      ...CATALOG_FILTERS.map((f) => ({ key: f.id, name: f.name, plan: catalogPlan(f.id) as PlanId }))] },
     { id: "font", name: "Fonts", items: [
       ...I("free", [["anton", "Anton"], ["bebas", "Bebas Neue"], ["poppins", "Poppins"], ["montserrat", "Montserrat"], ["mukta", "Mukta"], ["baloo", "Baloo 2"]]),
       ...I("creator", [["oswald", "Oswald"], ["bangers", "Bangers"], ["marker", "Permanent Marker"], ["pacifico", "Pacifico"], ["lobster", "Lobster"], ["dancing", "Dancing Script"], ["caveat", "Caveat"], ["playfair", "Playfair"], ["yatra", "Yatra One"], ["kalam", "Kalam"], ["rozha", "Rozha One"]]) ] },

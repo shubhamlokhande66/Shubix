@@ -7,6 +7,7 @@ import { AIResponseError } from "../ai/types";
 import { TEXT_TEMPLATES } from "@shubix/core/lib/text-templates";
 import { STICKERS } from "@shubix/core/lib/stickers";
 import { SFX_REC } from "@shubix/core/lib/sfx-recorded";
+import { ESSENTIALS, CATALOG_FILTERS } from "@shubix/core/lib/filter-catalog";
 
 /** Fast Studio's AI director: the brain of the edit, the way an editor's judgment is.
  *
@@ -181,7 +182,8 @@ export function cleanTexts(raw: z.infer<typeof TextAnswer>[] | undefined) {
 /** the editor's other tools, used by the AI as a person uses them (each one step: {do, ...}); the studio runs them in order
  * with its own buttons. Unknown steps are left out. */
 /** the studio's colour looks and its sound effects (components/studio/engine.ts LOOKS + LOOK_EXTRA, SFX_NAMES) */
-const LOOKS = ["natural", "vivid", "cine", "mono", "warmfilm", "cool", "retro", "moody", "wedding", "golden", "tealorange", "faded", "noir", "sepia", "cyber", "pastel", "dramatic", "summer", "night", "vintage", "matte", "punchy", "forest", "rose"];
+// all of them, the filter library too (Shared/core filter-catalog.ts): the AI picks from the names a person sees
+const LOOKS = [...ESSENTIALS, ...CATALOG_FILTERS.map((f) => f.id)];
 const SOUNDS = ["whoosh", "pop", "boom", "click", "riser", "ding", "swish", "impact", "glitch", "laser", "heartbeat", "tick", "chime", "drop", "rewind", "notify", ...Object.keys(SFX_REC)];
 export const ACTIONS = {
   look: `the whole Reel's colour look: {"do":"look","name":"${LOOKS.join("|")}"}`,

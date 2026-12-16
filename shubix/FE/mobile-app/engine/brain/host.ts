@@ -3,6 +3,7 @@
 // @ts-nocheck
 import { DEFAULT_LOCKS, needMap } from "../../shared/core/src/lib/plan-locks";
 import { chatSize } from "../../shared/core/src/lib/chatSize";
+import { CATALOG_GRADES, CATALOG_NAMES } from "../../shared/core/src/lib/filter-catalog";
 import { templateTexts } from "../../shared/core/src/lib/text-templates";
 import { parseDirectorVisualIntent } from "../components/studio/visualIntent";
 import { toSlots, voiceBand } from "./pure";
@@ -36,6 +37,11 @@ export function createHost(initial, io = {}){
     keepAiPick: (fp, ai) => aiCache.set(fp, ai), aiRestore: (src) => { const c = aiCache.get(brain.fpOf(src)); if(c && Array.isArray(c.frames)) src.ai = c; },
     aiSpent: () => io.spent && io.spent(), creditsChanged: () => {}, newId: () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36), openPricing: () => {} });
   ES.aiStopper = new AbortController();
+  // the filter library (shared filter-catalog.ts, as the website's GRADES): its looks beside the first 36
+  values.GRADES = { ...CATALOG_GRADES, ...(values.GRADES || {}) };
+  // the AI's and Ask Shubix's look step (ai.ts aiActions {do:'look'}), as the website's setLookTo: any filter by its id
+  values.pickLook = (id) => { id = String(id || ''); if(!values.GRADES[id]) return false; ES.look = id; return true; };
+  if(values.LOOKS) for(const [k, n] of Object.entries(CATALOG_NAMES)) if(!values.LOOKS[k]) values.LOOKS[k] = { name: n, filter: 'none', grain: CATALOG_GRADES[k].grain || 0 };
   // what is kept outside the state
   Object.assign(values, { ac: new AbortController(), fxCache: new Map(), sfxCache: new Map(), isPhotoMode: () => !!ES.photoMode, clipNames: () => ES.sources.filter(s => !s.removed).map(s => s.name), curTime: () => ES.pos });
   // the chat and the tools: their rules are the brain's, and nothing is drawn here
