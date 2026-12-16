@@ -100,7 +100,8 @@
       "package": "in.shubix.reelmaker",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FFFFFF"
+        "backgroundImage": "./assets/adaptive-bg.png",
+        "backgroundColor": "#0E0618"
       },
       "versionCode": 16,
       "blockedPermissions": [
