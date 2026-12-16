@@ -21,7 +21,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#10100f",
+  themeColor: "#fbf8f2",   // the light look's page (light by default: owner 2026-12-16)
 };
 
 const site: Metadata = {
@@ -45,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${body.variable} ${display.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" data-theme="light" suppressHydrationWarning className={`${body.variable} ${display.variable} ${geistMono.variable} h-full antialiased`}>
       <head>
         {/* the saved (or system) theme is applied before the first paint: no flash of the other theme */}
         <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

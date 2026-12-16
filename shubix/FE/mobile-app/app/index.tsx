@@ -1,5 +1,8 @@
-import { useRef, type ComponentRef } from "react";
-import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { Aurora, MotionOn } from "../components/organisms/home/Motion";
+import { memo, useCallback, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { useFocusEffect } from "expo-router";
+import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { useApi, useText } from "@mobile/hooks";
 import { Badge, Button, DraftCard, EmptyState, LockBadge, Page, Scroller, SectionHeader, TemplatePoster, TipCard } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
@@ -17,18 +20,44 @@ import { useDraftThumbs } from "../lib/thumbs";
  * a Reel, your drafts and saved Reels, the problem, every feature, templates, the studio, why Shubix, how it works, who
  * it is for, the rest of the app, tips, reviews, questions, the last call, About and the footer (owner 2026-12-15:
  * every page as the website's phone view). The same CMS texts and lists. */
+/** Home's parts, each kept as it is while what it shows stays the same: coming back to Home rebuilt every part (1 s) */
+const MAurora = memo(Aurora);
+const MStoryHero = memo(StoryHero);
+const MReelMarquee = memo(ReelMarquee);
+const MWaysSection = memo(WaysSection);
+const MProblemSection = memo(ProblemSection);
+const MFeaturesSection = memo(FeaturesSection);
+const MStudioSection = memo(StudioSection);
+const MWhySection = memo(WhySection);
+const MHowSection = memo(HowSection);
+const MWhoSection = memo(WhoSection);
+const MMoreSection = memo(MoreSection);
+const MFaqSection = memo(FaqSection);
+const MFinalCta = memo(FinalCta);
+const MHomeFooter = memo(HomeFooter);
+const MAdBanner = memo(AdBanner);
+
+/** Home's animations only while Home is on the screen (it stays loaded under the other pages). Its own small part: a
+ * change here redraws only the moving parts, not the whole page (flipping it in HomeScreen rebuilt all of Home: 1 s) */
+function MotionWhileShown({ children }: { children: ReactNode }) {
+  const [moving, setMoving] = useState(true);
+  useFocusEffect(useCallback(() => { setMoving(true); return () => setMoving(false); }, []));
+  return <MotionOn.Provider value={moving}>{children}</MotionOn.Provider>;
+}
+
 export default function HomeScreen() {
   const text = useText(), { me } = useApi(), width = useWindowDimensions().width, features = useFeatures(), lockOf = useLockCheck();
   const signedIn = !me?.authEnabled || !!me?.user, saved = useSavedReels(signedIn), drafts = useDrafts();
   const page = useRef<ComponentRef<typeof ScrollView>>(null), howAt = useRef(0);
+  const onHow = useCallback(() => page.current?.scrollTo({ y: howAt.current, animated: true }), []), onHowAt = useCallback((y: number) => { howAt.current = y; }, []);
   return (
-    <Page scrollRef={page}>
-      <View pointerEvents="none" className="absolute -left-32 -top-40 h-[420px] w-[420px] rounded-full bg-[#5b3df5] opacity-25" />
-      <View pointerEvents="none" className="absolute -right-24 top-10 h-[340px] w-[340px] rounded-full bg-[#c2307a] opacity-20" />
-      <StoryHero onHow={() => page.current?.scrollTo({ y: howAt.current, animated: true })} />
-      <ReelMarquee />
-      <WaysSection features={features} lockOf={lockOf} />
-      {!!drafts?.length && <Band><ContinueSection width={width} /></Band>}
+    <MotionWhileShown>
+    <Page scrollRef={page} foot={false}>
+      <MAurora width={width} />
+      <MStoryHero onHow={onHow} />
+      <MReelMarquee />
+      <MWaysSection features={features} lockOf={lockOf} />
+      {!!drafts?.length && <Band><MContinueSection width={width} /></Band>}
       {saved && saved.length > 0 && (
         <Band>
           <View className="gap-3">
@@ -47,28 +76,29 @@ export default function HomeScreen() {
           </View>
         </Band>
       )}
-      <ProblemSection />
-      <Band><AdBanner place="home" /></Band>
-      <FeaturesSection features={features} />
-      <Band><TemplatesSection width={width} /></Band>
-      <StudioSection />
-      <WhySection />
-      <HowSection onLayout={(y) => { howAt.current = y; }} />
-      <Band><AdBanner place="homeEnd" /></Band>
-      <WhoSection />
-      <MoreSection features={features} />
-      <Band><TipsSection width={width} /></Band>
-      <Band><ReviewsSection width={width} /></Band>
-      <FaqSection />
-      <FinalCta />
+      <MProblemSection />
+      <Band><MAdBanner place="home" /></Band>
+      <MFeaturesSection features={features} />
+      <Band><MTemplatesSection width={width} /></Band>
+      <MStudioSection />
+      <MWhySection />
+      <MHowSection onLayout={onHowAt} />
+      <Band><MAdBanner place="homeEnd" /></Band>
+      <MWhoSection />
+      <MMoreSection features={features} />
+      <Band><MTipsSection width={width} /></Band>
+      <Band><MReviewsSection width={width} /></Band>
+      <MFaqSection />
+      <MFinalCta />
       <Band>
         <View accessibilityLabel="About Shubix" className="gap-3 pb-4">
           {!!text("home.aboutBody") && <Text className="text-[14px] leading-[23px] text-muted">{text("home.aboutBody").replace(/\*\*|__/g, "")}</Text>}
           <Text className="text-[14px] leading-[23px] text-muted">{text("home.softwareNote")}</Text>
         </View>
       </Band>
-      <HomeFooter features={features} />
+      <MHomeFooter features={features} />
     </Page>
+    </MotionWhileShown>
   );
 }
 
@@ -155,3 +185,5 @@ function TipsSection({ width }: { width: number }) {
     </View>
   );
 }
+
+const MTemplatesSection = memo(TemplatesSection), MTipsSection = memo(TipsSection), MReviewsSection = memo(ReviewsSection), MContinueSection = memo(ContinueSection);

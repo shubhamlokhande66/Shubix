@@ -65,7 +65,7 @@ export const mobileApi = {
   helpOn: () => json<{ on: boolean }>("/api/help"),
   help: (messages: { role: "user" | "assistant"; content: string }[], page = "") => json<{ answer: string; needsHuman: boolean; suggestions: string[] }>("/api/help", { method: "POST", body: JSON.stringify({ messages, page }) }),
   /** the business details (Admin → Settings → Business details) */
-  site: () => json<{ businessName: string; supportEmail: string; supportPhone: string; businessAddress: string; playStoreUrl: string; appStoreUrl: string }>("/api/site"),
+  site: () => json<{ businessName: string; supportEmail: string; supportPhone: string; businessAddress: string; legalUpdated?: string; playStoreUrl: string; appStoreUrl: string }>("/api/site"),
   pricing: () => json<Pricing>("/api/plans"),
   ads: () => json<AdsConfig>("/api/ads"),
   /** an administrator's account (admin: its code entered today; otp: the code is still to come) */
@@ -126,7 +126,7 @@ export const mobileApi = {
   publish: (body: { reelId: string; platforms: SocialPlatform["id"][]; caption: string; title: string; at: string | null }) => json<{ posts: SocialPost[] }>("/api/social/posts", { method: "POST", body: JSON.stringify(body) }),
   cancelPost: (id: string) => json<{ ok: boolean }>(`/api/social/posts/${encodeURIComponent(id)}`, { method: "DELETE" }),
   writeCaption: (about: string, platform: SocialPlatform["id"]) => json<{ title: string; caption: string; charged: number }>("/api/social/caption", { method: "POST", body: JSON.stringify({ about, platform }) }),
-  absoluteAsset: (path: string) => path.startsWith("http") ? path : `${API_URL}${path}`,
+  absoluteAsset: (path: string) => /^(https?:|data:|file:|content:)/.test(path) ? path : `${API_URL}${path}`,   // (a saved Reel's picture comes as data: never a path)
   /** A saved Reel needs the sign-in token, which a video player cannot send: a copy to play (device.ts). */
   downloadReel: (id: string) => fetchWithToken(`${API_URL}/api/studio/reels/${encodeURIComponent(id)}/file`, `reel-${id}.mp4`),
 };

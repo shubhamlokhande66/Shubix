@@ -1,6 +1,8 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, FlatList, Image, Linking, Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { AppState, FlatList, Image, Linking, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
 import type { ImagePickerAsset } from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,6 +32,12 @@ const filePick = async ({ kind, limit }: Want): Promise<Asset[] | null> => {
     const image = !!f.mimeType?.startsWith("image/");
     return { uri: f.uri, fileName: f.name, fileSize: f.size, mimeType: f.mimeType, width: 0, height: 0, type: image ? "image" : "video", duration: image ? null : (await songLength(f.uri)) * 1000 || null };
   }));
+};
+
+/** Android's photo picker: the phone's photos and videos and, where it is set up, Google Photos' own; no permission */
+const photosPick = async ({ kind, limit }: Want): Promise<Asset[] | null> => {
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: kind === "both" ? ["videos", "images"] : kind === "image" ? ["images"] : ["videos"], allowsMultipleSelection: limit > 1, selectionLimit: limit, orderedSelection: true, quality: 1 });
+  return r.canceled || !r.assets.length ? null : r.assets.slice(0, limit);
 };
 
 /** The clips chosen, in the order tapped (null: closed without choosing). */
@@ -66,7 +74,7 @@ const Cell = memo(function Cell({ item, n, size, onTap }: { item: MediaLibrary.A
 });
 
 const Chip = ({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) => (
-  <Pressable onPress={onPress} className={`rounded-full border px-3.5 py-1.5 ${on ? "border-accent bg-accent" : "border-border bg-surface"}`}>
+  <Pressable onPress={onPress} className={`h-9 justify-center rounded-full border px-3.5 ${on ? "border-accent bg-accent" : "border-border bg-surface"}`}>
     <Text numberOfLines={1} className={`text-[12.5px] font-semibold ${on ? "text-background" : "text-foreground"}`}>{label}</Text>
   </Pressable>
 );
@@ -95,7 +103,14 @@ export function GalleryHost() {
   // on opening, and on coming back from the phone's Settings: what the phone allows now
   useEffect(() => {
     if (!want) return;
-    setAccess("checking"); void permission().then((p) => setAccess(accessOf(p)));
+    // not allowed yet but Android may still ask: ask at once with Android's own prompt (no screen of ours first, owner
+    // 2026-12-15: "why does another screen come for permission on Add videos"); ours shows only if it was refused
+    setAccess("checking");
+    void permission().then(async (p) => {
+      const now = accessOf(p);
+      if (now !== "ask") return setAccess(now);
+      setAccess(accessOf(await MediaLibrary.requestPermissionsAsync(false, ["photo", "video"]).catch(() => null)));
+    });
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") void permission().then((p) => setAccess((a) => (a === "ok" ? a : accessOf(p)))); });
     return () => sub.remove();
   }, [want]);
@@ -120,6 +135,7 @@ export function GalleryHost() {
   const tap = useCallback((a: MediaLibrary.Asset) => setPicked((p) => (p.some((x) => x.id === a.id) ? p.filter((x) => x.id !== a.id) : p.length < limit ? [...p, a] : p)), [limit]);
   async function finish() { setBusy(true); try { close(await Promise.all(picked.map(asAsset))); } finally { setBusy(false); } }
   async function files() { const w = want!, got = await filePick({ ...w, limit: w.limit - picked.length }).catch(() => null); if (got) close([...(await Promise.all(picked.map(asAsset))), ...got]); }
+  async function photos() { const w = want!, got = await photosPick({ ...w, limit: w.limit - picked.length }).catch(() => null); if (got) close([...(await Promise.all(picked.map(asAsset))), ...got]); }
   const cell = (width - GAP * 2) / 3, row = cell + GAP;
   const title = want?.kind === "image" ? "Choose photos" : "Choose clips";
 
@@ -147,10 +163,18 @@ export function GalleryHost() {
             </>}
           </View>
         ) : <>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="max-h-[52px] flex-grow-0" contentContainerClassName="items-center gap-2 px-3 py-2.5">
-          <Pressable onPress={() => void files()} className="flex-row items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 py-1.5">
-            <Icon name="upload" size={14} color="accent" /><Text className="text-[12.5px] font-semibold text-foreground">{words("Files")}</Text>
-          </Pressable>
+        {/* where the clips come from (owner 2026-12-15): this gallery, Google Photos (Android's photo picker), Drive and
+            Files (Android's file picker: Drive, Downloads… in its side menu) */}
+        <View className="flex-row gap-2 px-3 pt-2.5">
+          {([["grid", "Gallery", null], ["image", "Google Photos", photos], ["layers", "Drive", files], ["upload", "Files", files]] as const).map(([icon, label, go]) => (
+            <Pressable key={label} onPress={go ? () => void go() : undefined} accessibilityRole="button" accessibilityState={{ selected: !go }}
+              className={`h-[54px] flex-1 items-center justify-center gap-1 rounded-[12px] border ${!go ? "border-accent bg-accent/15" : "border-border bg-surface active:bg-surface-2"}`}>
+              <Icon name={icon} size={17} color={!go ? "accent" : "foreground"} />
+              <Text numberOfLines={1} className={`text-[11px] font-bold ${!go ? "text-accent" : "text-foreground"}`}>{words(label)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="h-[56px] flex-grow-0" contentContainerClassName="items-center gap-2 px-3">
           <Chip on={!album} label={words("All")} onPress={() => setAlbum(undefined)} />
           {albums.map((a) => <Chip key={a.id} on={album === a.id} label={`${a.title} · ${a.count}`} onPress={() => setAlbum(a.id)} />)}
         </ScrollView>

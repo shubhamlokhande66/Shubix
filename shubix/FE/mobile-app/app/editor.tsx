@@ -1,7 +1,12 @@
+import { markShown } from "../lib/wholeShown";
+import { usePathname as usePathNow } from "expo-router";
+import { FlowGlows } from "../components/organisms/home/Motion";
 import type { ImagePickerAsset } from "expo-image-picker";
 import type { TalkDone } from "@mobile/core/lib/talk-style";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, Image, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { useThumb } from "../lib/thumbs";
+import { BackHandler, Dimensions, Image, PanResponder, Platform, Pressable, ScrollView, Switch, View } from "react-native";
+import { Text, TextInput, useKeyboardHeight } from "@mobile/ui-mobile";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useStudioText } from "@mobile/hooks";
 import { asksForAllClips } from "@mobile/core/lib/chatSize";
@@ -90,8 +95,15 @@ function ReelPlayer({ p, look, layers, now, playing, sound, onTime, onEnd, onErr
   useEffect(() => { if (loaded) void ref.current?.setMuted(!sound).catch(() => {}); }, [sound, loaded]);
   useEffect(() => { if (loaded && Math.abs(now - told.current) > 0.25) { told.current = now; void ref.current?.seek(now).catch(() => {}); } }, [now, loaded]);
   useEffect(() => { if (!ShubixPreviewView || !spec) onLoaded?.(); }, [spec]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the Reel's first picture over the player until it first plays (the player shows nothing while it waits paused; the
+  // website's preview shows the first frame)
+  const first = p.clips[0], poster = useThumb(first?.uri, first?.kind === "image" ? "image" : "video", (first?.start ?? 0) + 0.1), [started, setStarted] = useState(false);
+  useEffect(() => { if (playing) setStarted(true); }, [playing]);
   if (!ShubixPreviewView) return null;
-  return <ShubixPreviewView ref={ref} style={{ flex: 1 }} onTime={(e) => { if (e.nativeEvent.playing) { told.current = e.nativeEvent.time; onTime(e.nativeEvent.time); } }} onEnded={onEnd} onError={(e) => onError(e.nativeEvent.message)} />;
+  return <View style={{ flex: 1 }}>
+    <ShubixPreviewView ref={ref} style={{ flex: 1 }} onTime={(e) => { if (e.nativeEvent.playing) { told.current = e.nativeEvent.time; onTime(e.nativeEvent.time); } }} onEnded={onEnd} onError={(e) => onError(e.nativeEvent.message)} />
+    {!started && poster ? <Image source={{ uri: poster }} resizeMode="cover" pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }} /> : null}
+  </View>;
 }
 type Fine = [string, string, number, number, number?];
 const CV_ID = [0, 0.25, 0.5, 0.75, 1];
@@ -199,9 +211,10 @@ const verBack = (v: Ver): Partial<ReelProject> => ({ clips: v.clips, overlays: v
 const sameVer = (a: Ver, b: Ver) => JSON.stringify([a.clips, a.overlays, a.settings ?? null]) === JSON.stringify([b.clips, b.overlays, b.settings ?? null]);
 
 export default function EditorScreen() {
-  const { id, made, broll } = useLocalSearchParams<{ id: string; made?: string; broll?: string }>(), words = useStudioText(), look = useColors();
+  const pathNow = usePathNow();   // (this page has drawn: the app's bars go, see wholeShown)
+  const { id, made, broll } = useLocalSearchParams<{ id: string; made?: string; broll?: string }>(), words = useStudioText(), look = useColors(), kb = useKeyboardHeight(), winH = Dimensions.get("window").height;
   const [p, setP] = useState<ReelProject | null>(null), [selected, setSelected] = useState(0), [playing, setPlaying] = useState(false), [local, setLocal] = useState(0);
-  const [mixing, setMixing] = useState(false);
+  const [mixing, setMixing] = useState(false), [full, setFull] = useState(false);
   // no "Reading your clips" popup over the editor (its Opening page and timeline show it), only while it is on screen
   useFocusEffect(useCallback(() => { quietReading(true); return () => quietReading(false); }, []));
   const [playError, setPlayError] = useState<string | null>(null);
@@ -373,7 +386,7 @@ export default function EditorScreen() {
     undo.current = s.undo; redo.current = s.redo; synced.current = null;
     setP(s.p); setSelected((i) => Math.min(i, Math.max(0, s.p.clips.length - 1)));
   };
-  backPress.current = () => { if (tool) void toolCancel(); else if (keeping) setKeeping(false); else if (leaving) setLeaving(false); else if (p && ready) back(); else if (p) leaveAsk(); else back(); };
+  backPress.current = () => { if (full) setFull(false); else if (tool) void toolCancel(); else if (keeping) setKeeping(false); else if (leaving) setLeaving(false); else if (p && ready) back(); else if (p) leaveAsk(); else back(); };
   const setClips = (next: ProjectClip[]) => { change({ clips: next }); setSelected((i) => Math.min(i, Math.max(0, next.length - 1))); };
   const patch = (x: Partial<ProjectClip>) => clip && setClips(clips.map((c, i) => (i === selected ? { ...c, ...x } : c)));
   const setMusicMix = async (patch: { musicVolume?: number; musicFadeIn?: number; musicFadeOut?: number; musicDucking?: boolean; musicDuckLevel?: number }) => {
@@ -1366,11 +1379,12 @@ export default function EditorScreen() {
         // the creator's changes after Shubix made it (this editor's Undo steps): Admin's "Kept as Shubix made it"
         void mobileApi.reelLog(p.id, { step: "export", msg: `Export started · ${p.clips.length} shots`, data: { changes: undo.current.length, opened: made !== "1", platform: "android", shots: p.clips.length } }).catch(() => undefined); };
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}>
+      {ready && <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}><FlowGlows width={Dimensions.get("window").width} /></View>}
       {ready && (
-        <View className="h-[52px] flex-row items-center gap-2 px-3">
-          <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={words("Close")} className="h-9 w-9 items-center justify-center rounded-[11px] bg-surface-2"><Text className="text-[15px] text-foreground">✕</Text></Pressable>
-          <Text numberOfLines={1} className="flex-1 text-[17px] font-extrabold text-foreground">{words("Your Reel is ready")}</Text>
+        <View className="h-14 flex-row items-center gap-3 px-3">
+          <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={words("Close")} className="h-9 w-9 items-center justify-center rounded-[11px] bg-foreground/[0.08]"><Text className="text-[15px] text-foreground">✕</Text></Pressable>
+          <Text numberOfLines={1} className="flex-1 font-display text-[17px] font-extrabold text-foreground">{words("Your Reel is ready")}</Text>
         </View>
       )}
       {planLocked.length > 0 && (
@@ -1382,27 +1396,21 @@ export default function EditorScreen() {
       {!tool && !ready && <StudioBar title={p.title} mine={!!p.rv?.open} onBack={leaveAsk} onExport={startExport} look={p.settings?.look ?? "vivid"} looks={LOOKS.map(([k, n]) => [k, n] as [string, string])}
         onLook={(v) => void choose("look", v, "look", "data-l", () => ({ clips: clips.map((c) => ({ ...c, filter: LOOKS.find((l) => l[0] === v)![2] })) }))} />}
       {/* the picture, as big as the space allows; the play row; then a tool opened (✕ / ✓) or the timeline and the tools */}
-      <View style={tool || ready ? { flex: 1, minHeight: 0 } : { height: "50%" }} className="justify-center bg-black/25 px-3 py-2" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
-          <Preview look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} onLoaded={() => setOpened(true)} /></Preview>
+      <View style={full && !ready ? { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 60, backgroundColor: "#000" } : tool || ready ? { flex: 1, minHeight: 0 } : { flex: 1, minHeight: "28%" }} className={ready ? "justify-center px-4 pt-1" : full ? "justify-center" : "justify-center bg-black/25 px-3 py-2"} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
+          <Preview ready={ready ? (p.rv?.on === "mine" ? words("✎ My edit") : "✦ Shubix AI") : undefined} look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} onLoaded={() => setOpened(true)} /></Preview>
+          {full && !ready && <Pressable onPress={() => setFull(false)} accessibilityRole="button" accessibilityLabel={words("Exit full screen")} hitSlop={8} style={{ position: "absolute", top: 16, right: 16 }} className="h-10 w-10 items-center justify-center rounded-full bg-black/55"><Text className="text-[16px] font-bold text-white">✕</Text></Pressable>}
       </View>
       {ready && p.rv ? <ReadyPanel two={!!p.rv.mine} on={p.rv.on} dur={total} shots={clips.length} talk={p.kind === "talking" ? (p.settings as { talkDone?: TalkDone } | undefined)?.talkDone : undefined} onShow={showVersion} onExport={startExport} onEdit={() => editCopy()} onChat={() => editCopy(true)} /> : <>
-      <Transport onCover={() => void saveCover()} canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
+      <Transport onFull={() => setFull(true)} canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
       {tool ? (
-        <View style={{ height: "42%" }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
+        <View style={{ height: kb ? Math.max(260, winH - kb - 180) : "42%", marginBottom: kb }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
       ) : (<>
-        <ScrollView style={{ flex: 1, minHeight: 0 }} className="border-t border-border" contentContainerClassName="pb-3" showsVerticalScrollIndicator={false}>
+        {/* as tall as its tracks (the website: up to 58%), the song never under the tools */}
+        <ScrollView style={{ flexGrow: 0, flexShrink: 1, maxHeight: "58%" }} className="border-t border-foreground/[0.08]" showsVerticalScrollIndicator={false}>
           <Timeline clips={clips} selected={selected} overlays={p.overlays} studioLayers={studioLayers} onLayer={(index) => { setStudioLayerIndex(index); void engine.tool("layerSelect", { index }).catch(() => {}); setTool({ key: "photo", name: "Photo" }); }} song={p.audioName} now={now} playing={playing} onSelect={(i) => { if (picked && i === selected) return setShotMenu(true); go(i); setPicked(true); }} onSeek={seek} onTrim={trimTimelineClip} onMove={moveTimelineClip} onAddClip={() => void addClips()} onText={() => setTool({ key: "text", name: "Text" })} onVoice={() => setTool({ key: "addsound", name: "Add a sound" })} onMusic={() => setTool({ key: "addmusic", name: "Add music" })} onSong={() => setTool({ key: "music", name: "Music" })} />
-          <View className="mt-3 flex-row items-center justify-between px-4">
-            <Text className="text-[13px] font-semibold text-foreground">{words("Shot")} {String(selected + 1).padStart(2, "0")} · {clip ? clipDuration(clip).toFixed(1) : "0.0"} s</Text>
-
-          </View>
-          <View className="mx-4 mt-2 gap-1">
-            <Button full icon="shuffle" variant="secondary" title={words(mixing ? "Making another mix…" : "Try another mix")} disabled={mixing || clips.length < 2} onPress={() => void mixVideo()} />
-            <Text className="text-center text-[11.5px] text-muted">{words("Same song and clips, arranged again · free · Undo brings this one back")}</Text>
-          </View>
         </ScrollView>
         {/* the tools' bar (the website's phone editor): Ask Shubix and every tool; a shot tapped: its own tools, ‹ back */}
-        <View className="border-t border-border py-1">
+        <View className="h-[72px] justify-center border-t border-foreground/[0.08]">
           {picked
             ? <ToolRow onBack={() => setPicked(false)} items={SHOT_ROW} onPress={(k) => use(k, SHOT_TOOLS.find((x) => x.key === k)?.name ?? k)} />
             : <ToolRow items={[{ key: "ask", name: "Ask Shubix", icon: "sparkle", accent: true }, ...DOCK]} onPress={(k) => { if (k === "ask") return setTool({ key: "ask", name: "Ask Shubix" }); use(k, DOCK.find((x) => x.key === k)?.name ?? k); }} />}

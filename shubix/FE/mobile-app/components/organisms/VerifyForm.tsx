@@ -1,4 +1,4 @@
-import { Text } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSignOut, useVerifyFlow } from "@mobile/hooks";
 import { Button, ErrorBanner, OtpInput } from "@mobile/ui-mobile";

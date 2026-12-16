@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."), web = path.join(root, "Shared"), phone = path.join(root, "FE/mobile-app/shared");
 const PACKAGES = ["core", "validations", "types", "utils", "video-engine"];
 const DIFFERENT = [
-  "core/src/lib/collections.ts", "core/src/lib/features-list.ts", "core/src/lib/nav.ts", "core/src/lib/plan-locks.ts",
+  "core/src/lib/features-list.ts", "core/src/lib/nav.ts", "core/src/lib/plan-locks.ts",
   "core/src/lib/shaders.ts",       // the app adds BEAUTY_FRAG (skin smoothing as one pass)
   "validations/src/editor.ts", "types/src/index.ts",
 ];

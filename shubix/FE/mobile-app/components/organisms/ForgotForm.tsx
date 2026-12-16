@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Text } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { router } from "expo-router";
 import { useForgotFlow } from "@mobile/hooks";
 import { Button, ErrorBanner, Field, Icon, Input, OtpInput, PasswordInput } from "@mobile/ui-mobile";

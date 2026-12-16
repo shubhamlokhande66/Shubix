@@ -1,5 +1,6 @@
 import { forwardRef, type ComponentRef, type ReactNode } from "react";
-import { TextInput, View, type TextInputProps } from "react-native";
+import { View, type TextInputProps } from "react-native";
+import { TextInput } from "./Font";
 import { useColors } from "../theme";
 /** The text box: an optional icon on the left and a slot on the right. `invalid`: red border. */
 export const Input = forwardRef<ComponentRef<typeof TextInput>, TextInputProps & { icon?: ReactNode; right?: ReactNode; invalid?: boolean }>(function Input({ icon, right, invalid, ...rest }, ref) {

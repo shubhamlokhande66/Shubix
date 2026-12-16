@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "./Font";
 
 /** The website's chip (Shared/ui-web/src/chip.ts): a pill to pick one of a few (a tab, a filter, a style). */
 export function Chip({ label, on = false, onPress, icon, count, tall = false }: { label: string; on?: boolean; onPress: () => void; icon?: ReactNode; count?: number; tall?: boolean }) {

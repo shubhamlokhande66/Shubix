@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable } from "react-native";
+import { Text } from "./Font";
 import type { IconName } from "@mobile/ui-core";
-import { useColors, type ColorName } from "../theme";
+import { useColors, useTheme, type ColorName } from "../theme";
 import { mix } from "../colors";
 import { Gold } from "./Gold";
 import { Icon } from "./Icon";
@@ -18,11 +19,13 @@ const VARIANT: Record<ButtonVariant, { box: string; text: string; color: ColorNa
   danger: { box: "border border-danger/35 bg-surface", text: "text-danger", color: "danger" as ColorName },
   destroy: { box: "border border-transparent bg-danger", text: "text-white", color: "#fff" as ColorName },
 };
+// the website's bx.ts BTN / .bx-btn: 14px corners (never a pill), 800 weight; sm 40, md 46, lg and the phones' bottom button 52
 const SIZE: Record<ButtonSize, { box: string; text: string; icon: number }> = {
-  sm: { box: "h-9 rounded-full px-4", text: "text-[12px]", icon: 15 },
-  md: { box: "h-11 rounded-full px-5", text: "text-[13px]", icon: 16 },
-  lg: { box: "h-[52px] rounded-full px-7", text: "text-[15px] font-extrabold", icon: 18 },
-  xl: { box: "h-[56px] rounded-full px-6", text: "text-[16px]", icon: 20 }, // the phones' bottom button (the studio's phoneBottomButton)
+  // the website's (Shared/ui-web button.ts): sm 36/12.5, md 44/13.5, lg 52/15, bold; xl: the create flow's bx button 52/16 extrabold
+  sm: { box: "h-9 rounded-[12px] px-4", text: "text-[12.5px] font-bold", icon: 15 },
+  md: { box: "h-11 rounded-[14px] px-5", text: "text-[13.5px] font-bold", icon: 16 },
+  lg: { box: "h-[52px] rounded-[14px] px-7", text: "text-[15px] font-bold", icon: 18 },
+  xl: { box: "h-[52px] rounded-[14px] px-5", text: "text-[16px] font-extrabold", icon: 18 },
 };
 
 /* The button pressed a moment ago is busy (spinner, no second press) while the calls it started run, with no code on each
@@ -42,15 +45,18 @@ export function Button({ title, onPress, variant = "primary", size = "md", full 
   const press = () => { pressed = { at: Date.now(), add: (n) => { if (alive.current) setCalls((c) => Math.max(0, c + n)); } }; onPress(); };
   // off: a solid, quieter look of its own, never see-through (a bottom button over the page must not show the page through it)
   const off = disabled && !busy;
-  const offBg = variant === "primary" ? mix(look.accent, look.raised, 0.24) : variant === "destroy" ? mix(look.danger, look.raised, 0.35) : look.raised;
-  const offInk = variant === "primary" ? mix(look.accent, look.foreground, 0.72) : look.muted;
+  // the website's "bx-btn off": white 8% (black 6% in light) with a 16% line and the words at 45%, here solid
+  const light = useTheme().theme === "light";
+  const offBg = variant === "destroy" ? mix(look.danger, look.raised, 0.35) : light ? "#e8e5de" : "#1e1d23";
+  const offInk = variant === "destroy" ? look.muted : light ? "#8f8b90" : "#747273";
+  const offLine = light ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.16)";
   return (
     <Pressable onPress={press} disabled={disabled || busy} accessibilityRole="button" accessibilityState={{ busy, disabled }}
-      style={off ? { backgroundColor: offBg } : undefined}
-      className={`flex-row items-center justify-center gap-2 overflow-hidden active:opacity-80 ${v.box} ${s.box} ${full ? "w-full" : "self-start"} ${className}`}>
+      style={off ? { backgroundColor: offBg, borderWidth: 1, borderColor: offLine } : undefined}
+      className={`flex-row items-center justify-center gap-2 overflow-hidden active:opacity-80 ${v.box} ${s.box} ${full ? "w-full" : /(^|\s)self-/.test(className) ? "" : "self-start"} ${className}`}>
       {variant === "primary" && !off && <Gold />}
       {busy ? <LoaderIcon size={18} dark={variant === "primary"} /> : typeof icon === "string" ? <Icon name={icon as IconName} size={s.icon} color={(off ? offInk : v.color) as ColorName} /> : icon}
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={off ? { color: offInk } : undefined} className={`font-bold ${v.text} ${s.text}`}>{title}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={off ? { color: offInk } : undefined} className={`${v.text} ${s.text}`}>{title}</Text>
       {iconAfter && <Icon name={iconAfter} size={s.icon} color={(off ? offInk : v.color) as ColorName} />}
     </Pressable>
   );

@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
+import { Text } from "../atoms/Font";
 import { posterShade, templateArt, templateArtFallback, tones, type IconName, type Tone } from "@mobile/ui-core";
-import { accentWash } from "../colors";
+import { accentWash, mix } from "../colors";
 import { useColors } from "../theme";
 import { Icon } from "../atoms/Icon";
 import { Paint } from "../atoms/Paint";
 import { Gold } from "../atoms/Gold";
-import { Badge, Heading } from "../atoms/Text";
+import { Badge } from "../atoms/Text";
 import { Card } from "../atoms/Card";
 
 /** The website's cards (components/molecules: CreateCard, TemplateCard, DraftCard, TipCard, EmptyState, ProBanner,
@@ -19,8 +20,8 @@ export const ToneFill = ({ tone }: { tone: Tone }) =>
 /** A figure with its name under it (the website's StatTile: invited, credits earned…). */
 export const StatTile = ({ value, label }: { value: ReactNode; label: string }) => (
   <View className="min-w-0 flex-1 gap-0.5 rounded-2xl border border-border bg-surface p-3">
-    <Text numberOfLines={1} className="text-[22px] font-semibold leading-[22px] tracking-[-0.2px] text-foreground">{value}</Text>
-    <Text numberOfLines={1} className="text-[11px] text-muted">{label}</Text>
+    <Text numberOfLines={1} className="font-display text-[21px] font-extrabold leading-[23px] tracking-[-0.63px] text-foreground">{value}</Text>
+    <Text numberOfLines={2} className="text-[11px] leading-[14px] text-muted">{label}</Text>
   </View>
 );
 
@@ -127,11 +128,15 @@ export function TipCard({ n, icon, color, title, text, width }: { n: number; ico
 
 /** The empty card: a round icon, a line, a hint and the next step. */
 export function EmptyState({ title, hint, action, icon = "sparkle" }: { title: string; hint?: string; action?: ReactNode; icon?: IconName }) {
+  const look = useColors();
   return (
-    <Card className="items-center gap-2 px-4 py-[22px]">
-      <View className="h-[54px] w-[54px] items-center justify-center rounded-full border-[1.5px] border-border"><Icon name={icon} size={24} color="accent" /></View>
-      <Heading className="text-center">{title}</Heading>
-      {hint && <Text className="max-w-[384px] text-center text-[12.5px] text-muted">{hint}</Text>}
+    <Card className="items-center gap-2.5 px-4 py-10">
+      {/* the website's (components/molecules/EmptyState.tsx): a 64px tile in the gold tint, with its glow */}
+      <View className="h-16 w-16 items-center justify-center rounded-[20px]" style={{ backgroundColor: mix(look.accent, look.surface, 0.14), shadowColor: "#d9a441", shadowOpacity: 0.45, shadowRadius: 17, shadowOffset: { width: 0, height: 14 }, elevation: 6 }}>
+        <Icon name={icon} size={24} color="accent" />
+      </View>
+      <Text accessibilityRole="header" className="text-center font-display text-[17px] font-bold leading-[21px] tracking-[-0.17px] text-foreground">{title}</Text>
+      {hint && <Text className="max-w-[384px] text-center text-[13.5px] leading-[21px] text-muted">{hint}</Text>}
       {action && <View className="mt-1">{action}</View>}
     </Card>
   );

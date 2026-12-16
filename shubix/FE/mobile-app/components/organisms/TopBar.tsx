@@ -1,6 +1,8 @@
 import { router } from "expo-router";
-import { Pressable, Text, View } from "react-native";
-import { Crown } from "lucide-react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
+import { Crown, Sparkles } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { colors, useColors, useTheme } from "@mobile/ui-mobile";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useCredits } from "../../lib/data";
@@ -22,12 +24,14 @@ export function TopBar({ pathname, onMenu }: { pathname: string; onMenu: () => v
       <Hairline />
       <View className="flex-row">
         {back && <IconButton icon="back" look="plain" label={text("common.back")} onPress={() => (router.canGoBack() ? router.back() : router.replace(back as never))} />}
-        <IconButton icon="menu" look="plain" iconSize={22} label={text("common.openMenu")} onPress={onMenu} />
+        {/* Home: the website's round .sx-thm menu button (40px, surface-2, line2); other pages: the plain one */}
+        {home ? <IconButton icon="menu" size={40} iconSize={19} label={text("common.openMenu")} onPress={onMenu} className="border-foreground/15 bg-surface-2" />
+          : <IconButton icon="menu" look="plain" iconSize={22} label={text("common.openMenu")} onPress={onMenu} />}
       </View>
       <View className={`min-w-0 flex-1 ${meta.left || home ? "items-start" : "items-center"}`}>
         {home ? <Logo height={42} /> : <>
           <Text className="mb-1 text-[10px] font-extrabold uppercase tracking-[1.6px] text-accent">{text("nav.eyebrow")}</Text>
-          <Text numberOfLines={1} className="text-[14px] font-semibold tracking-[-0.21px] text-foreground">{meta.tk ? text(meta.tk) : meta.title}</Text>
+          <Text numberOfLines={1} className="font-display text-[15px] font-semibold tracking-[-0.23px] text-foreground">{meta.tk ? text(meta.tk) : meta.title}</Text>
         </>}
       </View>
       {home && <ThemeButton />}
@@ -37,17 +41,28 @@ export function TopBar({ pathname, onMenu }: { pathname: string; onMenu: () => v
   );
 }
 
-/** The plan in the top bar, to your credits. Google Play: a label only, never an upgrade prompt: "Free", or the paid
- * plan's name with a crown. */
+/** The plan in the top bar, to your credits (the website's ProPill, compact on inner pages): a 36 px circle, the plan's
+ * sign in a 28 px gold disc: Pro a crown on a deeper gold with a gold ring, Editor a sparkle with a pale gold ring,
+ * Free a crown on gold in a plain ring. Google Play: a label to your credits, never an upgrade prompt. */
 function PlanPill() {
   const text = useText(), c = useCredits().data;
   if (!c || !("enabled" in c) || !c.enabled) return null;
-  const free = c.plan === "free";
+  const id = String(c.plan ?? "").toLowerCase(), tier = id === "free" ? "free" : id === "pro" || id === "business" ? "pro" : "editor";
+  const ring = tier === "pro" ? ["#fde68a", "#f5c84c", "#d4932c"] : tier === "editor" ? ["#f0d99b", "#d2b66e", "#a98a4a"] : null;
+  const disc = tier === "pro" ? ["#fde68a", "#f5c84c", "#c98a1f"] : ["#f5d88e", "#ebc66e", "#d9a441"];
+  const ink = tier === "pro" ? "#3a2604" : "#1a1405";
+  const inner = (
+    <View className="h-[34px] w-[34px] items-center justify-center rounded-full bg-surface">
+      <LinearGradient colors={disc as [string, string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" }}>
+        {tier === "editor" ? <Sparkles size={14} color={ink} strokeWidth={2.3} /> : <Crown size={14} color={ink} strokeWidth={2.3} />}
+      </LinearGradient>
+    </View>
+  );
   return (
-    <Pressable onPress={() => router.push("/credits")} accessibilityRole="button" accessibilityLabel={text("pricing.yourCredits")}
-      className={`h-9 flex-row items-center gap-1.5 rounded-full border px-3 ${free ? "border-border bg-surface" : "border-accent/40 bg-surface-2"}`}>
-      <Text className={`text-[13px] font-semibold ${free ? "text-muted" : "text-foreground"}`}>{free ? text("plan.free") : c.planName}</Text>
-      {!free && <Crown size={14} color={colors.accent} />}
+    <Pressable onPress={() => router.push("/credits")} accessibilityRole="button" accessibilityLabel={tier === "free" ? text("plan.free") : text("nav.planSuffix", { plan: c.planName ?? "" })}
+      style={tier === "pro" ? { shadowColor: "#d4932c", shadowOpacity: 0.75, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 6, borderRadius: 18 } : undefined}>
+      {ring ? <LinearGradient colors={ring as [string, string, string]} start={{ x: 0, y: 0.2 }} end={{ x: 1, y: 0.8 }} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" }}>{inner}</LinearGradient>
+        : <View className="h-9 w-9 items-center justify-center rounded-full border border-border">{inner}</View>}
     </Pressable>
   );
 }

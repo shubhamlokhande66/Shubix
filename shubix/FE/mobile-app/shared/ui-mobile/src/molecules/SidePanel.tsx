@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Modal, ScrollView, Text, View } from "react-native";
+import { Modal, ScrollView, View } from "react-native";
+import { Text } from "../atoms/Font";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IconButton } from "../atoms/Button";
 import { ThemeLayer } from "../theme";

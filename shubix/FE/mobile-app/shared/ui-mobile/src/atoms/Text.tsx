@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./Font";
+import type { IconName } from "@mobile/ui-core";
+import { Icon } from "./Icon";
 
-/** The website's headings (components/atoms/Heading.tsx), its phone sizes: page 24, title 17, section 15. */
+/** The website's headings (components/atoms/Heading.tsx), its phone sizes: page 28 (PageHeader), title 17, section 15. */
 export type HeadingSize = "page" | "title" | "section";
 const SIZE: Record<HeadingSize, string> = {
-  page: "font-display text-[28px] leading-[32px] tracking-[-0.8px]",
+  page: "font-display text-[28px] font-extrabold leading-[30px] tracking-[-0.84px]",   // PageHeader: clamp(28px, 7vw, 34px) on phones
   title: "text-[17px] leading-[21px] tracking-[-0.17px]",
   section: "text-[15px] tracking-[-0.08px]",
 };
@@ -28,10 +31,12 @@ const TONE: Record<BadgeTone, [string, string]> = {
 };
 /** a default class, unless the caller already set that property */
 const unless = (classes: string, prefix: string, fallback: string) => (new RegExp(`(^|\\s)${prefix}`).test(classes) ? "" : fallback);
-export function Badge({ tone = "neutral", className = "", textClassName = "", children }: { tone?: BadgeTone; className?: string; textClassName?: string; children: ReactNode }) {
+const ICON_COLOR = { neutral: "muted", brand: "accent", success: "success", warning: "warning", danger: "danger", dark: "#fff" } as const;
+export function Badge({ tone = "neutral", className = "", textClassName = "", icon, children }: { tone?: BadgeTone; className?: string; textClassName?: string; icon?: IconName; children: ReactNode }) {
   const [box, words] = TONE[tone];
   return (
     <View className={`flex-row items-center justify-center gap-1 overflow-hidden rounded-full ${unless(className, "h-", "h-[22px]")} ${unless(className, "px-", "px-2.5")} ${unless(className, "(self-|absolute)", "self-start")} ${box} ${className}`}>
+      {icon && <Icon name={icon} size={11} stroke={2.4} color={ICON_COLOR[tone]} />}
       <Text numberOfLines={1} className={`font-bold ${unless(textClassName, "text-\\[", "text-[11px]")} ${words} ${textClassName}`}>{children}</Text>
     </View>
   );

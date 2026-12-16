@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentRef } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text, TextInput } from "../atoms/Font";
 
 /** The website's six boxes for a one-time code (components/molecules/OtpInput.tsx): one hidden box takes the typing,
  * so the keyboard's code suggestion (from Messages / Mail) fills them all; the box being typed in is gold.

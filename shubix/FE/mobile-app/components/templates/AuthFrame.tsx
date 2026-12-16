@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@mobile/ui-mobile";
 import { router } from "expo-router";
 import { useText } from "@mobile/hooks";
 import { Card, Icon } from "@mobile/ui-mobile";

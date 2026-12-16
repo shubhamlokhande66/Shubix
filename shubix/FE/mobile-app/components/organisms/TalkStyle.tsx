@@ -3,7 +3,8 @@
  * website draws the same (web-app components/organisms/ClipsFinder.tsx), with the same words (Shared core
  * lib/talk-style.ts). The work is the engine's own Talking Reel (nativeEngine.ts talk). */
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Text, TextInput } from "@mobile/ui-mobile";
 import { LinearGradient } from "expo-linear-gradient";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useStudioText } from "@mobile/hooks";
@@ -30,39 +31,37 @@ const Tick = ({ st }: { st: "ok" | "now" | "wt" }) => (
 );
 
 /** Start (board TV-Phone 1): the talking Reel with its captions, what Shubix does to it, "Talk. We'll make it pop" */
-export function TalkStart({ onPick }: { onPick?: () => void }) {
-  const words = useStudioText();
+export function TalkStart(_: { onPick?: () => void }) {
+  const words = useStudioText(), gold = useColors().accent;   // (the look's gold: the light look's is darker, to be read)
   const tag = (t: string, style: object) => (
-    <View key={t} style={[{ position: "absolute", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: GOLD }, style]}><Text className="text-[12px] font-extrabold text-[#1a1405]">{words(t)}</Text></View>
+    <View key={t} style={[{ position: "absolute", height: 32, justifyContent: "center", borderRadius: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: gold, backgroundColor: gold + "29" }, style]}><Text className="text-[12.5px] font-bold" style={{ color: gold }}>{words(t)}</Text></View>
   );
   return (
     <View className="items-center gap-4 pt-2">
-      <View style={{ width: 290, height: 240 }}>
-        <View style={{ position: "absolute", left: 85, top: 0, width: 124, height: 220, borderRadius: 18, overflow: "hidden", borderWidth: 2, borderColor: "rgba(235,198,110,.7)" }}>
+      {/* the website's HERO (300 high, up to 330 wide): the Reel in its turning-colour ring (purple, pink, gold) */}
+      <View style={{ width: 330, maxWidth: "100%", height: 300 }}>
+        <View style={{ position: "absolute", left: "50%", marginLeft: -81, top: 0, width: 162, borderRadius: 26, padding: 2, overflow: "hidden" }}>
+          <LinearGradient colors={["#8b6cff", "#ff4f9a", "#ebc66e"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <View style={{ width: 158, height: 281, borderRadius: 24, overflow: "hidden", borderWidth: 4, borderColor: "#12101b" }}>
           <LinearGradient colors={["#2fd6f0", "#0e3a4f", "#06121a"]} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }} style={{ flex: 1 }} />
-          <View style={{ position: "absolute", left: "19%", bottom: 0, width: "62%", height: "58%", borderTopLeftRadius: 60, borderTopRightRadius: 60, backgroundColor: "rgba(0,0,0,.35)" }} />
+          <View style={{ position: "absolute", left: "50%", marginLeft: -21, top: "30%", width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(0,0,0,.35)" }} />
+          <View style={{ position: "absolute", left: "19%", bottom: 0, width: "62%", height: "50%", borderTopLeftRadius: 60, borderTopRightRadius: 60, backgroundColor: "rgba(0,0,0,.35)" }} />
           <View style={{ position: "absolute", left: 6, right: 6, bottom: "22%", flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 3 }}>
-            {["THIS", "ONE", "TRICK", "SAVED", "ME"].map((w) => <Text key={w} style={{ fontSize: 12, fontWeight: "900", color: w === "TRICK" ? "#0a0910" : "#fff", backgroundColor: w === "TRICK" ? GOLD : "transparent", paddingHorizontal: w === "TRICK" ? 4 : 0, borderRadius: 4 }}>{w}</Text>)}
+            {["THIS", "ONE", "TRICK", "SAVED", "ME"].map((w) => <Text key={w} style={{ fontSize: 13, fontWeight: "900", color: w === "TRICK" ? "#0a0910" : "#fff", backgroundColor: w === "TRICK" ? GOLD : "transparent", paddingHorizontal: w === "TRICK" ? 4 : 0, borderRadius: 4 }}>{w}</Text>)}
           </View>
         </View>
-        {tag(TALK_START.tags[0], { left: 0, top: 50 })}
-        {tag(TALK_START.tags[1], { right: 0, top: 110 })}
-        {tag(TALK_START.tags[2], { left: 14, top: 180 })}
+        </View>
+        {tag(TALK_START.tags[0], { left: "4%", top: "18%" })}
+        {tag(TALK_START.tags[1], { right: "2%", top: "44%" })}
+        {tag(TALK_START.tags[2], { left: "8%", bottom: "14%" })}
       </View>
-      <Text className="text-center text-[30px] font-extrabold leading-[34px] text-foreground">{words(TALK_START.h1[0])}{"\n"}<Text className="text-accent">{words(TALK_START.h1[1])}</Text></Text>
+      <Text className="text-center font-display text-[30px] font-extrabold leading-[33px] text-foreground">{words(TALK_START.h1[0])}{"\n"}<Text className="text-accent">{words(TALK_START.h1[1])}</Text></Text>
       <View className="gap-2 self-stretch px-4">
         {TALK_START.checks.map((c) => (
           <View key={c} className="flex-row items-center gap-2.5"><Tick st="ok" /><Text className="flex-1 text-[14px] text-foreground">{words(c)}</Text></View>
         ))}
       </View>
-      {/* the add box (the website's DROPREF): +, Add your video, its gold tag */}
-      {onPick && (
-        <Pressable onPress={onPick} accessibilityRole="button" className="h-[186px] items-center justify-center gap-1.5 self-stretch rounded-[22px] border-2 border-dashed border-accent/55 bg-accent/[0.06] px-4 active:opacity-80">
-          <View className="h-[58px] w-[58px] items-center justify-center rounded-full bg-accent"><Text className="text-[30px] font-extrabold text-on-accent">+</Text></View>
-          <Text className="text-[19px] font-extrabold text-foreground">{words(TALK_START.drop)}</Text>
-          <View className="mt-1 rounded-[9px] bg-accent px-2.5 py-[5px]"><Text className="text-[11.5px] font-extrabold text-on-accent">{words(TALK_START.dropTag)}</Text></View>
-        </Pressable>
-      )}
+      {/* (the website's drop box is for computers only: on a phone the bottom button adds the video) */}
     </View>
   );
 }
@@ -80,7 +79,7 @@ export function TalkHearing({ uri, name, heard }: { uri: string; name: string; h
           <Text numberOfLines={1} className="text-[13px] text-muted">{name}</Text>
         </View>
       </View>
-      <View className="gap-2.5 rounded-2xl border border-foreground/10 bg-surface px-3.5 py-3">
+      <View className="gap-2.5 rounded-2xl border border-foreground/10 bg-foreground/[0.05] px-3.5 py-3">
         <View className="flex-row items-center gap-2.5"><Tick st={heard ? "ok" : "now"} /><Text className="flex-1 text-[14px] font-extrabold text-foreground">{words("Reading your video")}</Text></View>
         <View className="flex-row items-center gap-2.5"><Tick st={heard ? "now" : "wt"} /><Text className={`flex-1 text-[14px] ${heard ? "font-extrabold text-foreground" : "text-muted"}`}>{words("Listening for your voice")}</Text></View>
       </View>
@@ -152,7 +151,7 @@ export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAn
   );
   return (
     <View className="gap-3 pt-1">
-      <View className="flex-row items-center gap-2.5 rounded-2xl border border-foreground/10 bg-surface px-2.5 py-2">
+      <View className="flex-row items-center gap-2.5 rounded-2xl border border-foreground/10 bg-foreground/[0.05] px-2.5 py-2">
         <TalkVideo uri={uri} width={44} />
         <View className="min-w-0 flex-1">
           <Text numberOfLines={1} className="text-[13px] font-bold text-foreground">{clips > 1 ? words("{n} clips", { n: clips }) : name} · {clock(seconds)}</Text>
@@ -192,7 +191,7 @@ export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAn
               <View className="flex-row items-baseline"><Text className="flex-1 text-[15px] font-extrabold text-foreground">{words("{n} moments found", { n: moments.length })}</Text>
                 <Text className="text-[11px] text-muted">{words(by === "ai" ? "Picked by Shubix AI · best first" : "Quick picks · best first")}</Text></View>
               {moments.map((c, i) => (
-                <View key={`${c.start}-${c.end}`} className="gap-1 rounded-[14px] border border-foreground/10 bg-surface p-2.5">
+                <View key={`${c.start}-${c.end}`} className="gap-1 rounded-[14px] border border-foreground/10 bg-foreground/[0.05] p-2.5">
                   <Text className="text-[13px] font-bold leading-snug text-foreground">“{c.title}”</Text>
                   <Text className="text-[11px] text-muted">{clock(c.start)}–{clock(c.end)} · {Math.round(c.end - c.start)} s{c.hook && c.hook !== c.title ? ` · ${words("Hook")}: “${c.hook}”` : ""}</Text>
                   <View className="flex-row items-center gap-1.5">
@@ -208,7 +207,7 @@ export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAn
           <Text className="text-[11.5px] text-muted">{words("Each Reel gets your settings: captions, language, pictures, dub.")}</Text>
         </View>
       )}
-      <View className="rounded-2xl border border-foreground/10 bg-surface px-3.5">
+      <View className="rounded-2xl border border-foreground/10 bg-foreground/[0.05] px-3.5">
         <View className="flex-row items-baseline gap-2 pt-2.5 pb-0.5"><Text className="flex-1 text-[15px] font-extrabold text-foreground">{words(many ? "Your Reels" : "Your Reel")}</Text><Text className="text-[11px] text-muted">{words("Change any of it later")}</Text></View>
         {opt("Aa", TALK_OPTIONS.captions, <Switch value={settings.captions !== false} onValueChange={(captions) => onSettings({ captions })} trackColor={{ true: look.accent }} />, false, true)}
         {capsOn && opt("✦", TALK_OPTIONS.aiCaps, <Switch value={settings.aiCaps !== false} onValueChange={(aiCaps) => onSettings({ aiCaps })} trackColor={{ true: look.accent }} />, settings.aiCaps !== false)}

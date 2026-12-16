@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Animated, Easing, Image, Text, View } from "react-native";
+import { Animated, Easing, Image, View } from "react-native";
+import { Text } from "./Font";
 import { useColors } from "../theme";
 
 /** The app's one loader, as on the website (components/atoms/Spinner.tsx, the "Shubix loader" design 2026-12-09): the
