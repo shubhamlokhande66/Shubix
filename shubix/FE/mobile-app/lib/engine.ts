@@ -72,7 +72,6 @@ const native = files ? createNativeEngine({
   ask: async (q) => { const v = await askAction({ title: q.title, body: [q.text, q.bal == null ? "" : `You have ${q.bal} credits`].filter(Boolean).join(" · "), list: q.list, ok: q.ok, ...(q.no ? { cancel: q.no } : {}) }); return v === 0 ? true : v === 1 && q.no ? false : null; },
   // (during an Ask Shubix change the editor stays usable: its line goes to the chat panel, not a full-screen popup)
   stat: (text, err) => { if (chatting) { chatSays.forEach((f) => f(text && !err ? text.replace(/…$/, "") : "")); return; } if (!text) return tasks.clear("ai"); if (text.endsWith("…")) { tasks.start("ai", "ai", "Shubix at work", text.slice(0, -1)); return; } if (err) tasks.fail("ai", text); else tasks.done("ai", text); },
-  spent: () => tasks.lock(),
   clipDone: (name, ok, best) => clipRead?.(name, ok, best),
   readBytes: async (path, at, length) => { const h = new File(`file://${path}`).open(); try { h.offset = at; return h.readBytes(length); } finally { h.close(); } },
   tell: (text) => tell(text, "danger"),
@@ -331,7 +330,7 @@ function onTask(t: TaskEvent) {
 }
 // everything starts again: what it was doing stops, no card stays
 function restart() {
-  native?.fresh(); held = ""; shown.forEach((id) => tasks.clear(id)); shown.clear(); tasks.unlock();
+  native?.fresh(); held = ""; shown.forEach((id) => tasks.clear(id)); shown.clear();
 }
 
 /* Several Reels from a long video (the website's ClipsFinder, board TV-Phone 5-6): the voice is read on this phone part by

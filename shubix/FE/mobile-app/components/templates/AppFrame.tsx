@@ -3,8 +3,8 @@ import { Animated, BackHandler, Easing, Platform, View } from "react-native";
 import { Text } from "@mobile/ui-mobile";
 import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useApi, useStudioText, useText } from "@mobile/hooks";
-import { Button, FeedbackHost, TaskHost } from "@mobile/ui-mobile";
+import { useApi, useText } from "@mobile/hooks";
+import { Button, FeedbackHost } from "@mobile/ui-mobile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { tokenStore } from "../../lib/device";
 import { mobileApi } from "../../lib/api";
@@ -40,8 +40,7 @@ function WakeMark() {
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname(), { me, refresh } = useApi(), insets = useSafeAreaInsets(), text = useText();
   const shownWhole = useShownWhole(), wasWhole = useRef(false), lastPath = useRef(pathname);   // (before any early return: hooks)
-  const words = useStudioText();
-  const feedback = <><TaskHost cancel={words("Stop")} cancelReel={words("Discard Reel")} cantCancel={words("Shubix AI is making your Reel now and finishes it. If it fails, no credits are used.")} hide={words("Hide")} words={words} /><FeedbackHost ok={text("common.ok")} cancel={text("common.cancel")} /></>;
+  const feedback = <FeedbackHost ok={text("common.ok")} cancel={text("common.cancel")} />;
   const [menu, setMenu] = useState(false), [noToken, setNoToken] = useState(false), [slow, setSlow] = useState(false);
   const access = useQuery({ queryKey: ["native-access"], queryFn: mobileApi.access, staleTime: 60_000, retry: 1 }).data ?? DEFAULT_ACCESS;
   const authPage = AUTH_PAGES.includes(pathname), open = authPage || PUBLIC_PAGES.includes(pathname) || isOpen(pathname, access);

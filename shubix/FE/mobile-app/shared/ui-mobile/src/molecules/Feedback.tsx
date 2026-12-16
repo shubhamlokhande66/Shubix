@@ -39,8 +39,6 @@ export const confirmAction = (a: ConfirmAsk) => open(a).then((picked) => picked 
 export const chooseAction = (a: ChoiceAsk) => open(a);
 export const askAction = (a: ConfirmAsk) => open(a);
 const answer = (picked: number) => { const a = ask; ask = null; showNext(); a?.resolve(picked); };
-/** a popup of this file is open (the task popup steps aside for it: only one shows) */
-export const useAskOpen = () => useSyncExternalStore(subscribe, () => !!ask);
 
 /** The popup, as the website's ConfirmDialog (components/molecules/ConfirmDialog.tsx): on a phone a card at the
  * bottom (16px from the edges), rounded-2xl, border, surface, p-5, gap-3; the title 17px bold, the words 12.5px muted;
