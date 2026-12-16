@@ -65,7 +65,7 @@ export const mobileApi = {
   helpOn: () => json<{ on: boolean }>("/api/help"),
   help: (messages: { role: "user" | "assistant"; content: string }[], page = "") => json<{ answer: string; needsHuman: boolean; suggestions: string[] }>("/api/help", { method: "POST", body: JSON.stringify({ messages, page }) }),
   /** the business details (Admin → Settings → Business details) */
-  site: () => json<{ businessName: string; supportEmail: string; supportPhone: string; businessAddress: string; playStoreUrl: string; appStoreUrl: string }>("/api/site"),
+  site: () => json<{ businessName: string; supportEmail: string; supportPhone: string; businessAddress: string; legalUpdated?: string; playStoreUrl: string; appStoreUrl: string }>("/api/site"),
   pricing: () => json<Pricing>("/api/plans"),
   ads: () => json<AdsConfig>("/api/ads"),
   /** an administrator's account (admin: its code entered today; otp: the code is still to come) */
