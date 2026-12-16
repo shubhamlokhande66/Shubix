@@ -84,10 +84,16 @@ export async function exportReel(p: ReelProject, onProgress: (done: number) => v
   const clips = studio ? await Promise.all(p.clips.map(async (c) => c.reverse && c.kind !== "image" ? { ...c, uri: await ShubixVideo!.reverseCopy(c.uri, c.start, c.end), start: 0, end: c.end - c.start, reverse: false } : c)) : p.clips;
   // Smooth slow-mo (the studio's cs.smooth, on a slowed shot): its blended copy, made before the export (SmoothCopy.kt). The
   // export plays that file instead (smoothUri) and keeps the shot's own times for its other effects. Only with the studio's
-  // mix (the copy has no sound); an older app without it exports the shot as before
-  if (studio && mix && ShubixVideo.smoothCopy) for (const [i, c] of clips.entries()) {
+  // mix (the copy has no sound); an older app without it exports the shot as before.
+  // A sped-up shot too, with or without the mix: Media3's own speed change on a fast shot broke the whole export ("Muxer
+  // error": the sound it fills in ran at the shot's old length, 2026-12-16); its copy at its speed plays at 1×. An older
+  // app makes no copy of a fast shot ("") and exports as before
+  const fastRamp = (c: (typeof clips)[number]) => (c.speedRamp ?? []).some((k) => Number((k as { speed?: number }).speed) > 1.015);
+  if (studio && ShubixVideo.smoothCopy) for (const [i, c] of clips.entries()) {
     const sm = Number((c.cs as { smooth?: number } | undefined)?.smooth) || 0;
-    if (sm <= 0 || c.kind === "image" || c.reverse || (c.speed >= 0.985 && !c.speedRamp?.length)) continue;
+    if (c.kind === "image" || c.reverse) continue;
+    const fast = c.speed > 1.015 || fastRamp(c), slow = mix && sm > 0 && (c.speed < 0.985 || !!c.speedRamp?.length);
+    if (!fast && !slow) continue;
     try {
       const made = await ShubixVideo.smoothCopy(c.uri, c.start, c.end, c.speed, c.speedRamp?.length ? JSON.stringify(c.speedRamp) : "", studio.plan.fps || 30, 1920);
       if (made) clips[i] = { ...c, smoothUri: made } as typeof c;

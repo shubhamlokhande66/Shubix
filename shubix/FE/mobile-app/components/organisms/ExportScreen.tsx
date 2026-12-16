@@ -59,6 +59,8 @@ const clock = (p: ReelProject | null) => { const t = Math.round(p?.clips.reduce(
  * into an MP4 on this phone (Cancel stops it), then the Reel to watch, Download, Share and the caption for the post. */
 
 /** Format (board 38): the shape the Reel is posted in; it is edited 1:1 */
+/** the studio's export sizes (engine/brain/host.ts XQ) */
+const QUALITY = { "720": { scale: 2 / 3, bitrate: 6e6 }, "1080": { scale: 1, bitrate: 12e6 }, "4k": { scale: 2, bitrate: 35e6 } };
 const FORMATS: [string, string][] = [["9:16", "Reels"], ["1:1", "Post"], ["4:5", "Feed"], ["16:9", "YouTube"]];
 const RATIO: Record<string, number> = { "9:16": 9 / 16, "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9 };
 export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelProject | null; format?: string; onFormat?: (a: string) => void; onClose: () => void }) {
@@ -85,8 +87,19 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
     const silent = (p: ReelProject): ReelProject => ({ ...p, audioUri: undefined, clips: p.clips.map((c) => ({ ...c, muted: true })) });
     const make = async (): Promise<Made> => {
       if (reel.studio) {
-        if (!engine.holds(reel.id)) throw new Error("The original Studio editing session is not available. Reopen this Reel from Fast Studio before exporting so its advanced effects and layers are preserved.");
-        if (!(await engine.edit(reel))) throw new Error("Studio could not sync this edit. Your advanced effects have been kept; reopen the Reel in Fast Studio and try Export again.");
+        const held = engine.holds(reel.id);
+        if (!held || !(await engine.edit(reel))) {
+          // a Reel opened again after the app was closed (the studio holds only the Reel it made since), or changed so the studio cannot take it back: the phone's own
+          // renderer makes it from the saved Reel, with the plan's rules (watermark, quality, frame rate) as the studio
+          // applies them (engine/brain/host.ts exportPlan). It refused before: "Reopen this Reel from Fast Studio" (2026-12-16)
+          const o = allowed ?? await engine.exportOptions(choice).catch(() => null);
+          const res = (([choice.res, "1080", "720"] as const).find((r) => o && !o.res[r]?.locked) ?? "720") as keyof typeof QUALITY;
+          const fps = choice.fps > 30 && (!o || o.fps60Locked) ? 30 : choice.fps;
+          const plan = { watermark: !(o?.watermarkOff && choice.noWatermark), fps, bitrate: QUALITY[res].bitrate * (fps > 30 ? 1.5 : 1), scale: QUALITY[res].scale };
+          // (also when the studio cannot take the phone's changes back: its layers still go in)
+          const rows = held ? await engine.tool("layerList").catch(() => []) : [], layers = Array.isArray(rows) ? rows as NativeLayerRow[] : [];
+          return exportReel(choice.noSong ? silent(reel) : reel, (p) => live && setPct(p), { mix: null, layers, plan });
+        }
         // the Reel's sound from the brain, the picture and its layers from the phone's export
         const { path, plan, tip } = await engine.exportMix(`${reel.id}-mix.wav`, { ...choice, fixLocked: true }); // the person saw the list and chose Export
         if (tip) setSongTip(tip);
@@ -127,7 +140,11 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
         if ((await MediaLibrary.requestPermissionsAsync(true)).granted) { await MediaLibrary.createAssetAsync(r.uri); if (live) { setSaved(true); tell(words("Saved to your phone"), "success"); } }
         else if (live) setNotice(words("Your Reel is ready. Allow Photos access to save it to your gallery."));
       } catch { if (live) setNotice(words("Your Reel is ready. You can still share it or save it later.")); }
-    }).catch((e) => { if (live) { tell(errorMessage(e), "danger"); setNotice(words("Export failed. Your draft is still saved. Try again when you are ready.")); setFailed(true); } });
+    }).catch((e) => {
+      // the video engine's own words ("Muxer error") are for the Reel's log; the person reads ours
+      const engineFault = (e as { code?: string } | null)?.code === "E_EXPORT";
+      if (engineFault) void mobileApi.reelLog(reel.id, { step: "export", msg: `Export failed: ${errorMessage(e)}`.slice(0, 500), data: { platform: "android", shots: reel.clips.length } }).catch(() => undefined);
+      if (live) { tell(engineFault ? words("The video could not be made on this phone. Please try again.") : errorMessage(e), "danger"); setNotice(words("Export failed. Your draft is still saved. Try again when you are ready.")); setFailed(true); } });
     return () => { live = false; };
   }, [step, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 

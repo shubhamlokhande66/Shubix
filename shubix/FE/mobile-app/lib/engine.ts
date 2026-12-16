@@ -35,13 +35,27 @@ let held = "", clipRead: ((name: string, ok: boolean, best?: number | null) => v
 export const onClipRead = (fn: typeof clipRead) => { clipRead = fn; };
 /** The person's work goes on while they are away (the screen off, another app): a notification says so, the screen stays on
  * while they watch. Counted: it ends when the last job has ended. The JS task only keeps the app's timers running. */
-let working = 0, endTask: (() => void) | null = null;
+let working = 0, endTask: (() => void) | null = null, awake = false, ending: ReturnType<typeof setTimeout> | null = null;
 if (Platform.OS === "android") AppRegistry.registerHeadlessTask("ShubixWork", () => () => new Promise<void>((done) => { endTask = done; }));
 export const keepAwake = (on: boolean, title = "Shubix is working on your Reel") => {
   working = Math.max(0, working + (on ? 1 : -1));
   if (on ? working !== 1 : working !== 0) return;
-  try { ShubixVideo?.keepAwake?.(on, title); } catch { /* an older build: nothing */ }
-  if (!on) { endTask?.(); endTask = null; }
+  if (on) {
+    if (ending) { clearTimeout(ending); ending = null; }
+    if (awake) return;   // still on from a job that just ended
+    awake = true;
+    try { ShubixVideo?.keepAwake?.(true, title); } catch { /* an older build: nothing */ }
+    return;
+  }
+  // the end a few seconds later: Android closes the whole app when its work notice is taken down before it is up (a job
+  // that ended at once, an export that failed at its start: 2026-12-16), and a job right after keeps it on
+  if (ending) clearTimeout(ending);
+  ending = setTimeout(() => {
+    ending = null; if (working) return;
+    awake = false;
+    try { ShubixVideo?.keepAwake?.(false, title); } catch { /* an older build: nothing */ }
+    endTask?.(); endTask = null;
+  }, 4000);
 };
 const files = ShubixVideo ? ShubixVideo.fileServer(API_URL) : null;
 
