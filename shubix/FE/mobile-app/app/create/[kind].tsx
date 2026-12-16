@@ -37,7 +37,14 @@ import { FlowAdjust, FlowChoose, FlowClips, FlowHead, FlowIntro, KINDS, ORDER, t
 /** Create (/create/music, /talking, /photo, /copy): the song and the clips are chosen without waiting: each is read behind
  * the screen, one job after another, and shows how it goes on its own card. Make Reel opens the one popup, with the steps
  * done so far, then Shubix AI; then the editor opens. What was chosen stays as a draft until the Reel is made. */
+/** a new kind (Beat Reel → Vlog from the menu: the same screen, another kind) starts at its own first step, never with
+ * the other kind's step, song and clips */
 export default function CreateScreen() {
+  const { kind } = useLocalSearchParams<{ kind: string }>();
+  return <KindFlow key={kind} />;
+}
+
+function KindFlow() {
   const { kind } = useLocalSearchParams<{ kind: string }>();
   if (kind === "manual") return <ManualEdit />;   // Manual edit (the + sheet): the clips whole on the timeline
   // Copy a Reel and Story Maker open on their plan (the website's /create/copy, /create/story)
@@ -545,7 +552,8 @@ function CreateFlowScreen() {
         }
         if (v === 1) void AsyncStorage.removeItem(DRAFT);
       }
-      if (await AsyncStorage.getItem("create-intro-seen").catch(() => null)) go(order[1]);
+      // (Vlog and Match a Reel: their start every time, as the website: ClipsFinder, and Match's first button picks the Reel)
+      if (!talking && kind !== "copy" && await AsyncStorage.getItem("create-intro-seen").catch(() => null)) go(order[1]);
       else void AsyncStorage.setItem("create-intro-seen", "1").catch(() => undefined);
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -566,11 +574,11 @@ function CreateFlowScreen() {
   const talkSecs = media.reduce((a, m) => a + (m.duration ?? 0) / 1000, 0);
   const talkMany = talking && step === "clips" && engineOn && media.length === 1 && (talkSecs > TALK_ONE_MAX || (settings.way === "many" && talkSecs >= TALK_MANY_MIN));
   const bottom = talkMany ? null : matchButton ?? button;
-  const title = kind === "copy" && refView ? words(refView === "read" ? "Reading the Reel" : "Style found") : { intro: words(KINDS[kind].title), choose: kind === "copy" ? words("Music") : words("Your song"), adjust: words("Your song"), clips: words(talking ? (media.length ? "Your Reel" : "Your video") : "Add your clips"), analyse: "" }[step];
+  const title = kind === "copy" && refView ? words(refView === "read" ? "Reading the Reel" : "Style found") : { intro: words(talking ? TALK_START.title : KINDS[kind].title), choose: kind === "copy" ? words("Music") : words("Your song"), adjust: words("Your song"), clips: words(talking ? (media.length ? "Your Reel" : "Your video") : "Add your clips"), analyse: "" }[step];
   return (
     <View className="flex-1 bg-background">
       <FlowGlows width={winW} />
-      <FlowHead title={title} at={{ intro: 1, choose: 1, adjust: 1, clips: 2, analyse: 3 }[step]} onBack={back} credits={price?.on ? price.balance ?? null : null} />
+      <FlowHead title={title} at={step === "intro" && (talking || kind === "copy") ? 0 : { intro: 1, choose: 1, adjust: 1, clips: 2, analyse: 3 }[step] ?? 1} onBack={back} credits={price?.on ? price.balance ?? null : null} />
       <KeyboardScroll className="flex-1" contentContainerClassName="px-4 pb-[64px] pt-2" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
         {kind === "copy" && refView === "read" && <MatchReading uri={refUri.current} what={refProg.what} p={refProg.p} reading={refProg.reading || !refInfo} textsBusy={!!refInfo?.textsBusy} />}
         {kind === "copy" && refView === "style" && refInfo && <StyleFound info={refInfo} ownSong={ownSong} onChange={() => void pickRef()} onWords={(on) => { setRefInfo((o) => o && { ...o, words: on }); void engine.refWords(on); void AsyncStorage.setItem("shubix.refWords", on ? "1" : "0").catch(() => undefined); }}
@@ -637,7 +645,7 @@ function CreateFlowScreen() {
         </Pressable>
       </Modal>
       {/* the website's FOOT: the page fading into the bottom, the button, the line under it (bx.ts UNDER) */}
-      {bottom && <View className="gap-1.5 px-4 pt-3" style={{ paddingBottom: Math.max(12, insets.bottom + 4) }}><LinearGradient pointerEvents="none" colors={["transparent", look.background, look.background]} locations={[0, 0.28, 1]} style={{ position: "absolute", left: 0, right: 0, top: -24, bottom: 0 }} />{step === "clips" && badNow > 0 && <Text className="text-center text-[12.5px] font-semibold text-warning">{words(badNow > 1 ? "{n} clips couldn't be read and will be left out. Remove them or continue without them." : "1 clip couldn't be read and will be left out. Remove it or continue without it.", { n: String(badNow) })}</Text>}<Button full size="xl" title={bottom.title} variant={kind === "copy" && refView === "read" ? "secondary" : undefined} disabled={!bottom.on} onPress={() => { Keyboard.dismiss(); bottom.press(); }} />{step === "clips" && !(kind === "copy" && refView) && ((kind === "music" || kind === "copy") && price?.on && media.length > 0 ? <Text className="text-center text-[11.5px] text-foreground/45">{words(how === "ai" && !price.cost ? "In your plan · a failed Reel costs nothing" : makeLine(how, price.cost, price.balance ?? 0, "phone"))}</Text> : !!priceLine && <Text className="text-center text-[11.5px] text-foreground/45">{priceLine}</Text>)}{step === "clips" && !media.length && !talking && <Text className="text-center text-[11.5px] text-foreground/45">{words(photos ? "Add your photos first" : "Add your clips first")}</Text>}{kind === "copy" && refView === "style" && <Text className="text-center text-[11.5px] text-muted">{words(MATCH_NOTE)}</Text>}</View>}
+      {bottom && <View className="gap-1.5 px-4 pt-3" style={{ paddingBottom: Math.max(12, insets.bottom + 4) }}><LinearGradient pointerEvents="none" colors={["transparent", look.background, look.background]} locations={[0, 0.28, 1]} style={{ position: "absolute", left: 0, right: 0, top: -24, bottom: 0 }} />{step === "clips" && badNow > 0 && <Text className="text-center text-[12.5px] font-semibold text-warning">{words(badNow > 1 ? "{n} clips couldn't be read and will be left out. Remove them or continue without them." : "1 clip couldn't be read and will be left out. Remove it or continue without it.", { n: String(badNow) })}</Text>}<Button full size="xl" title={bottom.title} variant={kind === "copy" && refView === "read" ? "secondary" : undefined} disabled={!bottom.on} onPress={() => { Keyboard.dismiss(); bottom.press(); }} />{step === "intro" && talking && <Text className="text-center text-[11.5px] leading-[16px] text-muted">{words(TALK_START.under)}</Text>}{step === "clips" && !(kind === "copy" && refView) && ((kind === "music" || kind === "copy") && price?.on && media.length > 0 ? <Text className="text-center text-[11.5px] text-foreground/45">{words(how === "ai" && !price.cost ? "In your plan · a failed Reel costs nothing" : makeLine(how, price.cost, price.balance ?? 0, "phone"))}</Text> : !!priceLine && <Text className="text-center text-[11.5px] text-foreground/45">{priceLine}</Text>)}{step === "clips" && !media.length && !talking && <Text className="text-center text-[11.5px] text-foreground/45">{words(photos ? "Add your photos first" : "Add your clips first")}</Text>}{kind === "copy" && refView === "style" && <Text className="text-center text-[11.5px] text-muted">{words(MATCH_NOTE)}</Text>}</View>}
     </View>
   );
 }

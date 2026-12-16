@@ -19,6 +19,7 @@ import { STORY_EXAMPLES, STORY_LOOKS, STORY_MAX_LETTERS, STORY_MAX_SCENES, STORY
 import { errorMessage } from "@mobile/api-client";
 import { PlanGate } from "../../components/templates/PlanGate";
 import { FlowHead } from "../../components/organisms/CreateFlow";
+import { HeroScene, StartHero } from "../../components/organisms/StartHero";
 import { pickInOrder } from "../../components/organisms/Gallery";
 import { engine, engineOn, keepAwake, serverCall, shotsOf } from "../../lib/engine";
 import { keepPickedAssets, keepPickedFile, saveProject } from "../../lib/projects";
@@ -161,18 +162,16 @@ function StoryMaker() {
 
   const start = (
     <View className="items-center gap-4 pt-2">
-      <View style={{ width: 290, height: 250 }}>
-        {[[0, 30, -9], [2, 186, 9]].map(([i, left, rot]) => (
-          <View key={i} style={{ position: "absolute", left, top: 40, width: 74, height: 132, borderRadius: 14, overflow: "hidden", transform: [{ rotate: `${rot}deg` }] }}><Scene i={i} /></View>
-        ))}
-        <View style={{ position: "absolute", left: 83, top: 0, width: 124, height: 220, borderRadius: 18, overflow: "hidden", borderWidth: 2, borderColor: "rgba(235,198,110,.7)" }}>
-          <Scene i={2} />
+      <StartHero sides={[<HeroScene key="l" glow="#ffb36b" />, <HeroScene key="r" glow="#2fd6f0" />]} center={
+        <>
+          <HeroScene glow="#ff4f9a" />
           <View style={{ position: "absolute", left: 6, right: 6, bottom: "20%", flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 3 }}>
-            {["THE", "THIRSTY", "CROW"].map((w) => <Text key={w} style={{ fontSize: 12, fontWeight: "900", color: w === "THIRSTY" ? "#0a0910" : "#fff", backgroundColor: w === "THIRSTY" ? GOLD : "transparent", paddingHorizontal: w === "THIRSTY" ? 4 : 0, borderRadius: 4 }}>{w}</Text>)}
+            {["THE", "THIRSTY", "CROW"].map((w) => <Text key={w} style={{ fontSize: 13, fontWeight: "900", color: w === "THIRSTY" ? "#0a0910" : "#fff", backgroundColor: w === "THIRSTY" ? GOLD : "transparent", paddingHorizontal: w === "THIRSTY" ? 4 : 0, borderRadius: 4 }}>{w}</Text>)}
           </View>
-        </View>
-      </View>
-      <Text className="text-center text-[30px] font-extrabold leading-[34px] text-foreground">{words(STORY_START.h1)}{"\n"}<Text className="text-accent">{words(STORY_START.h1b)}</Text></Text>
+        </>
+      } />
+      <Text className="-mb-2 text-[11px] font-extrabold uppercase tracking-[2.2px] text-accent">{words(STORY_START.title)}</Text>
+      <Text className="text-center font-display text-[30px] font-extrabold leading-[33px] text-foreground">{words(STORY_START.h1)}{"\n"}<Text className="text-accent">{words(STORY_START.h1b)}</Text></Text>
       <View className="gap-2 self-stretch px-4">
         {STORY_START.checks.map((c) => (
           <View key={c} className="flex-row items-center gap-2.5"><View className="h-5 w-5 items-center justify-center rounded-full bg-[#2ee6b0]"><Icon name="check" size={11} stroke={3.4} color="#0a0910" /></View><Text className="flex-1 text-[14px] text-foreground">{words(c)}</Text></View>
@@ -276,12 +275,12 @@ function StoryMaker() {
     : { t: words("✦ Make the story Reel"), on: true, press: () => void make(), under: `${words("{n} scenes", { n: scenes })}${cost.total ? ` · ${cost.total} ${words("credits")}` : ""}${balance !== null && cost.total ? ` · ${words("you have {n}", { n: balance })}` : ""}` };
   return (
     <View className="flex-1 bg-background">
-      <FlowHead title={title} at={at} onBack={back} />
+      <FlowHead title={title} at={view === "start" ? 0 : at} onBack={back} />
       <KeyboardScroll className="flex-1" contentContainerClassName="px-4 pb-6 pt-2" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
         {view === "start" ? start : view === "write" ? write : lookView}
       </KeyboardScroll>
       <View className="gap-1.5 px-4 pt-2" style={{ paddingBottom: Math.max(12, insets.bottom + 4) }}>
-        <Button full title={bottom.t} disabled={!bottom.on} onPress={bottom.press} />
+        <Button full size="xl" title={bottom.t} disabled={!bottom.on} onPress={bottom.press} />
         {bottom.under ? <Text className="text-center text-[11.5px] text-muted">{bottom.under}</Text> : null}
       </View>
       {sheet}

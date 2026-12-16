@@ -62,9 +62,9 @@ export function FlowHead({ title, at, onBack, onSkip, credits }: { title: string
         {onSkip ? <Button variant="ghost" size="sm" title={words("Skip")} onPress={onSkip} /> : null}
         {credits != null && <View className="h-6 justify-center rounded-lg bg-accent/15 px-2.5"><Text className="text-[11.5px] font-extrabold text-accent">{credits} {words(credits === 1 ? "credit" : "credits")}</Text></View>}
       </View>
-      <View accessibilityLabel={`${words("Step")} ${at} / ${DOTS.length}: ${words(DOTS[at - 1] ?? "")}`} className="flex-row gap-1.5">
+      {at > 0 && <View accessibilityLabel={`${words("Step")} ${at} / ${DOTS.length}: ${words(DOTS[at - 1] ?? "")}`} className="flex-row gap-1.5">
         {DOTS.map((name, i) => <View key={name} className={`h-1 flex-1 rounded-sm ${i + 1 <= at ? "bg-accent" : "bg-foreground/10"}`} />)}
-      </View>
+      </View>}
     </View>
   );
 }
@@ -226,7 +226,7 @@ function LibrarySongs({ busy, song, onPick }: { busy: boolean; song: Song | null
 }
 
 export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRecent, onForget, fromVideo = false }: { fromVideo?: boolean; kind: FlowKind; song: Song | null; recent: Song[]; busy: boolean; onPick: () => void; onPickReel: () => void; onRecent: (s: Song) => void; onForget: (uri: string) => void }) {
-  const words = useStudioText();
+  const words = useStudioText(), [allRecent, setAllRecent] = useState(false);
   return (
     <View className="gap-4">
       {kind === "copy" && (
@@ -264,7 +264,8 @@ export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRec
           {recent.length > 0 && (
             <View className="gap-2">
               <Text className="text-[12.5px] font-bold text-muted">{words("Recent songs")}</Text>
-              {recent.map((r) => {
+              {/* the last 3 (as the website: a short list, not every song ever used), the rest one tap away */}
+              {(allRecent ? recent : recent.slice(0, 3)).map((r) => {
                 const on = song?.uri === r.uri;
                 return (
                   <View key={r.uri} className={`flex-row items-center gap-2.5 rounded-2xl border px-3 py-[9px] ${on ? "border-accent bg-accent/10" : "border-foreground/10 bg-foreground/[0.05]"}`}>
@@ -277,6 +278,11 @@ export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRec
                   </View>
                 );
               })}
+              {!allRecent && recent.length > 3 && (
+                <Pressable onPress={() => setAllRecent(true)} accessibilityRole="button" className="items-center py-2 active:opacity-60">
+                  <Text className="text-[13px] font-bold text-accent">{words("All recent songs")} ({recent.length})</Text>
+                </Pressable>
+              )}
             </View>
           )}
           <LibrarySongs busy={busy} song={song} onPick={onRecent} />
