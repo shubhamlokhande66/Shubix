@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Image, ScrollView, View, useWindowDimensions } from "react-native";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const SOFT = require("../../../../assets/glow/soft.png");
@@ -27,12 +27,19 @@ export function PageGlow() {
 
 /** A page's content inside the app's frame (the bars handle the phone's edges): the website's phone padding,
  * 16px at the sides and the top, 40px below; the field being typed in stays above the keyboard. `scrollRef`: to scroll to a part of the page. */
-export function Page({ children, scroll = true, scrollRef }: { children: ReactNode; scroll?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>> }) {
+/** the app's footer under every page (the website's AppShell .shell-foot: Home's footer); the app sets it once */
+export const PageFoot = createContext<ReactNode>(null);
+
+export function Page({ children, scroll = true, scrollRef, foot = true }: { children: ReactNode; scroll?: boolean; scrollRef?: Ref<ComponentRef<typeof ScrollView>>; foot?: boolean }) {
+  const footer = useContext(PageFoot);
   return (
     <View className="flex-1 bg-background">
       <PageGlow />
       {scroll
-        ? <KeyboardScroll ref={scrollRef} className="flex-1" contentContainerClassName="px-4 pb-10 pt-4" showsVerticalScrollIndicator={false}>{children}</KeyboardScroll>
+        ? <KeyboardScroll ref={scrollRef} className="flex-1" contentContainerClassName="px-4 pb-10 pt-4" showsVerticalScrollIndicator={false}>
+            {children}
+            {foot && !!footer && <View className="mt-12">{footer}</View>}
+          </KeyboardScroll>
         : <View className="flex-1 px-4 pt-4">{children}</View>}
     </View>
   );

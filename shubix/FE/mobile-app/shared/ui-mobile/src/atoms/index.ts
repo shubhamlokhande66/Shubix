@@ -13,3 +13,4 @@ export * from "./GoldText";
 export * from "./Slider";
 export * from "./Loader";
 export * from "./Font";
+export * from "./Select";

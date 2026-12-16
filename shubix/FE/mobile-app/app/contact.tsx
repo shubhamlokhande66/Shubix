@@ -4,7 +4,7 @@ import { Text } from "@mobile/ui-mobile";
 import { useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useApi, useText } from "@mobile/hooks";
-import { Button, Card, Chip, ErrorBanner, Field, Heading, Icon, IconTile, Input, Page, TextArea, tell } from "@mobile/ui-mobile";
+import { Button, Card, ErrorBanner, Select, Field, Heading, Icon, IconTile, Input, Page, TextArea, tell } from "@mobile/ui-mobile";
 import type { IconName, Tone } from "@mobile/ui-core";
 import { emailOk } from "@mobile/validations";
 import { errorMessage } from "@mobile/api-client";
@@ -45,8 +45,10 @@ export default function ContactScreen() {
   return (
     <Page>
       <View className="gap-4">
-        <View><Heading size="page">{text("contact.title")}</Heading><Text className="mt-1 text-[13.5px] leading-5 text-muted">{text("contact.sub")}</Text></View>
+        <View className="mb-1"><Heading size="page">{text("contact.title")}</Heading><Text className="mt-2 text-[14px] leading-[22px] text-muted">{text("contact.sub")}</Text></View>
         <View className="gap-3">
+          {/* the website's small heading over the ways to reach us: a gold line and the title in capitals */}
+          <View className="mb-1 flex-row items-center gap-2 px-1"><View className="h-px w-5 bg-accent/70" /><Text className="text-[10px] font-extrabold uppercase tracking-[1.8px] text-muted">{text("contact.title")}</Text></View>
           {site?.supportEmail ? <Way href={`mailto:${site.supportEmail}`} icon="mail" tone="talk" title={text("contact.email")} line={site.supportEmail} /> : null}
           {wa ? <Way href={`https://wa.me/${wa}`} icon="chat" tone="story" title={text("contact.whatsapp")} line={site!.supportPhone} /> : null}
           {ways.map((w) => <Way key={w.id} href={w.link!} icon={(w.icon || "send") as IconName} tone={(w.tone || "brand") as Tone} title={w.title!} line={w.text ?? ""} />)}
@@ -68,7 +70,7 @@ export default function ContactScreen() {
               </Field>
               <Field label={text("contact.yourName")}><Input value={name} onChangeText={setName} autoComplete="name" maxLength={80} placeholder={text("contact.namePlaceholder")} /></Field>
               <Field label={text("contact.topic")}>
-                <View className="flex-row flex-wrap gap-2">{TOPICS.map((k) => <Chip key={k} label={text(`contact.topic.${k}`)} on={topic === k} onPress={() => setTopic(k)} />)}</View>
+                <Select label={text("contact.topic")} value={topic} onChange={setTopic} options={TOPICS.map((k) => ({ value: k, label: text(`contact.topic.${k}`) }))} />
               </Field>
               <Field label={text("contact.message")}><TextArea value={message} onChangeText={setMessage} maxLength={4000} placeholder={text("contact.messagePlaceholder")} /></Field>
               {error ? <ErrorBanner message={error} /> : null}

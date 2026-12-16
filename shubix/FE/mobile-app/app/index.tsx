@@ -52,7 +52,7 @@ export default function HomeScreen() {
   const onHow = useCallback(() => page.current?.scrollTo({ y: howAt.current, animated: true }), []), onHowAt = useCallback((y: number) => { howAt.current = y; }, []);
   return (
     <MotionWhileShown>
-    <Page scrollRef={page}>
+    <Page scrollRef={page} foot={false}>
       <MAurora width={width} />
       <MStoryHero onHow={onHow} />
       <MReelMarquee />

@@ -31,7 +31,7 @@ export function TopBar({ pathname, onMenu }: { pathname: string; onMenu: () => v
       <View className={`min-w-0 flex-1 ${meta.left || home ? "items-start" : "items-center"}`}>
         {home ? <Logo height={42} /> : <>
           <Text className="mb-1 text-[10px] font-extrabold uppercase tracking-[1.6px] text-accent">{text("nav.eyebrow")}</Text>
-          <Text numberOfLines={1} className="text-[14px] font-semibold tracking-[-0.21px] text-foreground">{meta.tk ? text(meta.tk) : meta.title}</Text>
+          <Text numberOfLines={1} className="font-display text-[15px] font-semibold tracking-[-0.23px] text-foreground">{meta.tk ? text(meta.tk) : meta.title}</Text>
         </>}
       </View>
       {home && <ThemeButton />}

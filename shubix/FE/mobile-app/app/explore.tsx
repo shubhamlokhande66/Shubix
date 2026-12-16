@@ -24,22 +24,33 @@ export default function ExploreScreen() {
   const d = q.data;
   return (
     <Page>
-      <View className="gap-5">
-        <View className="gap-1">
-          <Text className="font-display text-[28px] leading-[32px] tracking-[-0.8px] text-foreground">{text("explore.title")}</Text>
-          <Text className="text-[13.5px] text-muted">{text("explore.sub")}</Text>
+      <View className="gap-6">
+        <View className="gap-1.5">
+          <Text className="font-display text-[30px] font-extrabold leading-[34px] tracking-[-0.6px] text-foreground">{text("explore.title")}</Text>
+          <Text className="text-[15px] leading-[22px] text-muted">{text("explore.sub")}</Text>
         </View>
         {d.challenge && <Challenge c={d.challenge} />}
-        <Week week={d.week} />
         <Feed feed={d.feed} />
+        <Week week={d.week} />
         {d.songs.length > 0 && <Songs songs={d.songs} />}
         <Learn />
-        <View className="gap-3 rounded-[20px] border border-accent/30 bg-accent/10 p-4">
-          <Text className="text-[15px] font-extrabold text-foreground">🎁 {text("explore.invite")}</Text>
-          <Button size="md" iconAfter="send" title={text("explore.inviteButton")} onPress={() => open("/rewards")} className="self-start" />
-        </View>
+        <Invite />
       </View>
     </Page>
+  );
+}
+
+/** the website's Invite: the gold-tinted card and its button */
+function Invite() {
+  const text = useText(), look = useColors();
+  return (
+    <View className="gap-3 overflow-hidden rounded-[20px] border border-accent/30 p-5">
+      <Fill colors={[`${look.accent}2e`, look.surface]} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={StyleSheet.absoluteFill} />
+      <Text className="text-[15px] font-extrabold text-foreground">🎁 {text("explore.invite")}</Text>
+      <Pressable onPress={() => open("/rewards")} accessibilityRole="button" className="h-10 flex-row items-center gap-2 self-start rounded-[14px] bg-accent px-5 active:opacity-80">
+        <Text className="text-[13.5px] font-extrabold text-on-accent">{text("explore.inviteButton")}</Text><Icon name="send" size={14} color="onAccent" />
+      </Pressable>
+    </View>
   );
 }
 
@@ -69,17 +80,22 @@ function Challenge({ c }: { c: NonNullable<Explore["challenge"]> }) {
 function Week({ week }: { week: Explore["week"] }) {
   const text = useText(), letters = text("explore.days").split(",");
   return (
-    <View className="gap-3 rounded-[20px] border border-foreground/10 bg-surface p-4">
-      <View className="flex-row items-center justify-between">
-        <Text className="text-[17px] font-extrabold text-foreground">{text("explore.week")}</Text>
-        {week && week.streak > 0 && <View className="rounded-full bg-accent px-3 py-1"><Text className="text-[12px] font-extrabold text-on-accent">🔥 {text("explore.streak", { n: week.streak })}</Text></View>}
+    <View className="gap-3 rounded-[20px] border border-foreground/10 bg-surface p-5">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text className="font-display text-[18px] font-extrabold text-foreground">{text("explore.week")}</Text>
+        {week && week.streak > 0 && (
+          <View className="overflow-hidden rounded-[10px] px-3 py-1">
+            <Fill colors={["#ebc66e", "#ff4f9a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+            <Text className="text-[12px] font-extrabold text-[#1a1206]">🔥 {text("explore.streak", { n: week.streak })}</Text>
+          </View>
+        )}
       </View>
       {week ? (
         <>
           <View className="flex-row justify-between">
             {week.days.map((on, i) => (
               <View key={i} className="items-center gap-1">
-                <View className={`h-9 w-9 items-center justify-center overflow-hidden rounded-full ${on ? "" : "border border-foreground/15"}`}>
+                <View className={`h-9 w-9 items-center justify-center overflow-hidden rounded-full ${on ? "" : "border border-foreground/10"}`}>
                   {on && <Fill colors={["#13b98a", "#7be36a"]} style={StyleSheet.absoluteFill} />}
                   {on && <Text className="text-[13px] font-extrabold text-white">✓</Text>}
                 </View>
@@ -87,9 +103,9 @@ function Week({ week }: { week: Explore["week"] }) {
               </View>
             ))}
           </View>
-          <Text className="text-[12.5px] text-muted">{text("explore.weekHint")}</Text>
+          <Text className="text-[13px] text-muted">{text("explore.weekHint")}</Text>
         </>
-      ) : <Text className="text-[12.5px] text-muted">{text("explore.weekSignIn")}</Text>}
+      ) : <Text className="text-[13px] text-muted">{text("explore.weekSignIn")}</Text>}
     </View>
   );
 }
@@ -98,11 +114,17 @@ function Feed({ feed }: { feed: Explore["feed"] }) {
   const text = useText(), width = useWindowDimensions().width, col = (width - 32 - 12) / 2;
   return (
     <View className="gap-3">
-      <Text className="text-[19px] font-extrabold text-foreground">{text("explore.feed")}</Text>
+      <Text className="font-display text-[22px] font-extrabold text-foreground">{text("explore.feed")}</Text>
       {!feed.length ? (
-        <View className="items-center gap-3 rounded-[20px] border border-foreground/10 bg-surface p-6">
-          <Text className="text-center text-[13.5px] text-muted">{text("explore.empty")}</Text>
-          <Button size="md" icon="plus" title={text("nav.newReel")} onPress={() => open("/create/music")} />
+        <View className="items-center gap-3 rounded-[20px] border border-foreground/10 bg-surface p-8">
+          <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-[18px]">
+            <Fill colors={["#7a4dff", "#c13bff"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+            <Icon name="video" size={26} color="#fff" />
+          </View>
+          <Text className="text-center text-[14px] leading-[21px] text-muted">{text("explore.empty")}</Text>
+          <Pressable onPress={() => open("/create/music")} accessibilityRole="button" className="h-11 flex-row items-center gap-2 rounded-[14px] bg-accent px-5 active:opacity-80">
+            <Icon name="plus" size={16} color="onAccent" /><Text className="text-[14px] font-extrabold text-on-accent">{text("nav.newReel")}</Text>
+          </Pressable>
         </View>
       ) : (
         <View className="flex-row flex-wrap gap-3">
@@ -131,22 +153,23 @@ function FeedItem({ r }: { r: Explore["feed"][number] }) {
   };
   return (
     <View className="gap-2">
-      <Pressable onPress={() => setPlay(!play)} accessibilityRole="button" accessibilityLabel={r.handle ? `@${r.handle}` : text("explore.feed")} className="aspect-[9/16] w-full overflow-hidden rounded-[18px] bg-black">
+      <Pressable onPress={() => setPlay(!play)} accessibilityRole="button" accessibilityLabel={r.handle ? `@${r.handle}` : text("explore.feed")} className="aspect-[9/16] w-full overflow-hidden rounded-[18px] border border-foreground/10 bg-black">
         {play ? <Player url={mobileApi.absoluteAsset(r.url)} /> : (
           <>
             <Fill colors={["#2a1f4a", "#120d22"]} style={StyleSheet.absoluteFill} />
             <View className="absolute inset-0 items-center justify-center"><View className="h-12 w-12 items-center justify-center rounded-full border border-white/50 bg-black/30"><Icon name="play" size={20} color="#fff" /></View></View>
           </>
         )}
-        {!!r.handle && <Text className="absolute bottom-2.5 left-2.5 text-[12px] font-bold text-white">@{r.handle}</Text>}
+        <Fill pointerEvents="none" colors={["transparent", "rgba(0,0,0,.75)"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 96 }} />
+        {!!r.handle && <Text className="absolute bottom-2.5 left-2.5 text-[12.5px] font-bold text-white">@{r.handle}</Text>}
         <Pressable onPress={() => void like()} accessibilityRole="button" accessibilityState={{ selected: liked }} accessibilityLabel={text("explore.like")}
-          className={`absolute bottom-2 right-2 h-8 flex-row items-center rounded-full px-2.5 ${liked ? "bg-[#ff4f9a]" : "bg-black/50"}`}>
+          className={`absolute bottom-2 right-2 h-8 flex-row items-center rounded-[10px] px-2.5 ${liked ? "bg-[#ff4f9a]" : "bg-black/45"}`}>
           <Text className="text-[12px] font-extrabold text-white">♥ {likes}</Text>
         </Pressable>
       </Pressable>
       <Pressable onPress={() => open(`/create/copy?ref=${encodeURIComponent(r.url)}`)} accessibilityRole="button"
         className="h-9 flex-row items-center justify-center gap-1.5 rounded-full border border-foreground/15 active:opacity-70">
-        <Icon name="copy" size={14} color="foreground" /><Text className="text-[12px] font-bold text-foreground">{text("explore.remix")}</Text>
+        <Icon name="copy" size={14} color="foreground" /><Text className="text-[12.5px] font-bold text-foreground">{text("explore.remix")}</Text>
       </Pressable>
     </View>
   );
@@ -160,8 +183,8 @@ function Player({ url }: { url: string }) {
 function Songs({ songs }: { songs: Explore["songs"] }) {
   const text = useText();
   return (
-    <View className="gap-2.5 rounded-[20px] border border-foreground/10 bg-surface p-4">
-      <Text className="text-[17px] font-extrabold text-foreground">{text("explore.songs")}</Text>
+    <View className="gap-2.5 rounded-[20px] border border-foreground/10 bg-surface p-5">
+      <Text className="font-display text-[18px] font-extrabold text-foreground">{text("explore.songs")}</Text>
       {songs.map((s, i) => (
         <View key={s.id} className="flex-row items-center gap-3">
           <Text className="w-5 font-display text-[18px] text-accent">{i + 1}</Text>
@@ -169,7 +192,9 @@ function Songs({ songs }: { songs: Explore["songs"] }) {
             <Text numberOfLines={1} className="text-[14px] font-bold text-foreground">{s.name}{s.artist ? ` · ${s.artist}` : ""}</Text>
             <Text className="text-[12px] text-muted">{text("explore.songUses", { n: s.uses })}{s.bpm ? ` · ${s.bpm} BPM` : ""}</Text>
           </View>
-          <Button size="sm" variant="secondary" title={text("explore.useSong")} onPress={() => open(`/create/music?song=${s.id}`)} />
+          <Pressable onPress={() => open(`/create/music?song=${s.id}`)} accessibilityRole="button" className="h-8 justify-center rounded-[10px] border border-foreground/15 px-3 active:opacity-70">
+            <Text className="text-[12px] font-bold text-foreground">{text("explore.useSong")}</Text>
+          </Pressable>
         </View>
       ))}
     </View>
@@ -180,14 +205,20 @@ function Learn() {
   const text = useText(), tips = useList("home.tips").filter((t) => t.title).slice(0, 4);
   if (!tips.length) return null;
   return (
-    <View className="gap-2 rounded-[20px] border border-foreground/10 bg-surface p-4">
-      <Text className="text-[17px] font-extrabold text-foreground">{text("explore.learn")}</Text>
-      {tips.map((t) => (
-        <View key={t.id} className="gap-0.5 rounded-[14px] border border-foreground/10 px-3.5 py-2.5">
-          <Text className="text-[13.5px] font-bold text-foreground">▶ {t.title}</Text>
-          {!!t.text && <Text className="text-[12.5px] leading-[18px] text-muted">{t.text}</Text>}
-        </View>
-      ))}
+    <View className="gap-2 rounded-[20px] border border-foreground/10 bg-surface p-5">
+      <Text className="font-display text-[18px] font-extrabold text-foreground">{text("explore.learn")}</Text>
+      {tips.map((t) => <Tip key={t.id} title={t.title} body={t.text} />)}
     </View>
+  );
+}
+
+/** a tip shut until tapped (the website's <details>) */
+function Tip({ title, body }: { title: string; body?: string }) {
+  const [on, setOn] = useState(false);
+  return (
+    <Pressable onPress={() => setOn(!on)} accessibilityRole="button" accessibilityState={{ expanded: on }} className="gap-1.5 rounded-[14px] border border-foreground/10 px-3.5 py-2.5">
+      <Text className="text-[13.5px] font-bold text-foreground">{on ? "▼" : "▶"} {title}</Text>
+      {on && !!body && <Text className="text-[13px] leading-[20px] text-muted">{body}</Text>}
+    </Pressable>
   );
 }

@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { Text } from "./Font";
 
-/** The website's headings (components/atoms/Heading.tsx), its phone sizes: page 24, title 17, section 15. */
+/** The website's headings (components/atoms/Heading.tsx), its phone sizes: page 28 (PageHeader), title 17, section 15. */
 export type HeadingSize = "page" | "title" | "section";
 const SIZE: Record<HeadingSize, string> = {
-  page: "font-display text-[28px] leading-[32px] tracking-[-0.8px]",
+  page: "font-display text-[28px] font-extrabold leading-[30px] tracking-[-0.84px]",   // PageHeader: clamp(28px, 7vw, 34px) on phones
   title: "text-[17px] leading-[21px] tracking-[-0.17px]",
   section: "text-[15px] tracking-[-0.08px]",
 };

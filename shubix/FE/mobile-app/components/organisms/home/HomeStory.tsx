@@ -486,7 +486,7 @@ export function HomeFooter({ features }: { features: Features }) {
   const cols: [string, [string, string][]][] = [
     [text("home.footMake"), ([["/create/music", text("nav.music")], ["/create/copy", text("nav.copy")], ["/create/vlog", text("nav.vlog")], ["/create/photo", text("nav.photo")], ["/create/story", text("nav.story")]] as [string, string][]).filter(on)],
     [text("home.footLearn"), ([["/guides", text("legal.guides")], ["/blog", "Blog"], ["/trends", text("home.more5Title")], ["/templates", text("nav.templates")]] as [string, string][]).filter(on)],
-    [text("home.footCompany"), [["/about", text("legal.about")], ["/contact", text("legal.contact")], ["/privacy", text("legal.privacy")], ["/terms", text("legal.terms")], ["/refunds", text("legal.refunds")]]],
+    [text("home.footCompany"), [["/about", text("legal.about")], ["/credits", text("legal.pricing")], ["/contact", text("legal.contact")], ["/privacy", text("legal.privacy")], ["/terms", text("legal.terms")], ["/refunds", text("legal.refunds")]]],
   ];
   return (
     <View className="-mx-4 flex-row flex-wrap gap-y-6 px-4 py-10" style={{ borderTopWidth: 1, borderColor: look.foreground + "17" }}>

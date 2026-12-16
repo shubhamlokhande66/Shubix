@@ -6,7 +6,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiProvider } from "@mobile/hooks";
-import { ThemeProvider, themes } from "@mobile/ui-mobile";
+import { PageFoot, ThemeProvider, themes } from "@mobile/ui-mobile";
+import { HomeFooter } from "../components/organisms/home/HomeStory";
+import { useFeatures } from "../lib/data";
 import { api } from "../lib/session";
 import { useThemePref } from "../lib/theme";
 import { AppFrame } from "../components/templates/AppFrame";
@@ -17,13 +19,17 @@ import { loadLang } from "../lib/lang";
 reportErrors();
 void loadLang(); // the language chosen on this phone (EN / हिन्दी / मराठी)
 
+/** the footer under every page, as the website's (AppShell .shell-foot); Home has its own */
+function SiteFooter() { return <HomeFooter features={useFeatures()} />; }
+const FOOT = <SiteFooter />;
+
 export default function RootLayout() {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 45_000, retry: 1 } } }));
   const look = useThemePref();
   return (
     <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><ApiProvider api={api}><QueryClientProvider client={client}><ThemeProvider {...look}>
       <StatusBar style={look.theme === "dark" ? "light" : "dark"} />
-      <AppFrame><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: themes[look.theme].background }, animation: "none", freezeOnBlur: true }} /></AppFrame>
+      <PageFoot.Provider value={FOOT}><AppFrame><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: themes[look.theme].background }, animation: "none", freezeOnBlur: true }} /></AppFrame></PageFoot.Provider>
       <GalleryHost />
     </ThemeProvider></QueryClientProvider></ApiProvider></SafeAreaProvider></GestureHandlerRootView>
   );
