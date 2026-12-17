@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * additions). They are not checked, but the list may only shrink: a file made alike again must leave it, and a new
  * difference is never added here without a reason next to it. */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."), web = path.join(root, "Shared"), phone = path.join(root, "FE/mobile-app/shared");
-const PACKAGES = ["core", "validations", "types", "utils", "video-engine"];
+const PACKAGES = ["core", "validations", "types", "utils"];   // (video-engine: no copy since 2026-12-17, see below)
 const DIFFERENT = [
   "core/src/lib/features-list.ts", "core/src/lib/nav.ts", "core/src/lib/plan-locks.ts",
   "core/src/lib/shaders.ts",       // the app adds BEAUTY_FRAG (skin smoothing as one pass)
@@ -32,8 +32,13 @@ describe("the shared files the website and the Android app both have", () => {
   it("the list of files that differ only shrinks", () => {
     expect(DIFFERENT.filter((f) => !inBoth.includes(f) || alike(f))).toEqual([]);
   });
-  it("the files a Reel is made by are in both copies and never on that list", () => {
-    expect(ENGINE.filter((f) => !inBoth.includes(f) || DIFFERENT.includes(f))).toEqual([]);
+  it("the files a Reel is made by are ONE copy: the app links Shared/video-engine, it keeps no copy of its own", () => {
+    // 2026-12-17: FE/mobile-app/package.json "@mobile/video-engine": "link:../../Shared/video-engine" (the brains, the
+    // review, the dub: every file below); a copy back in FE/mobile-app/shared would drift again
+    expect(fs.existsSync(path.join(phone, "video-engine"))).toBe(false);
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "FE/mobile-app/package.json"), "utf8"));
+    expect(pkg.dependencies["@mobile/video-engine"]).toBe("link:../../Shared/video-engine");
+    expect(ENGINE.filter((f) => !fs.existsSync(path.join(web, f)) || DIFFERENT.includes(f))).toEqual([]);
     expect(inBoth.length).toBeGreaterThan(20);
   });
 });
