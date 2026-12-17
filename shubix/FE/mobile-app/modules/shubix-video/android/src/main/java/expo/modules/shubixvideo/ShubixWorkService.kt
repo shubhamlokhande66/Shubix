@@ -21,7 +21,7 @@ class ShubixWorkService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     try {
-      val note = notice(intent?.getStringExtra(TITLE) ?: "Shubix is working on your Reel")
+      val note = noticeFor(this, intent?.getStringExtra(TITLE) ?: "Shubix is working on your Reel")
       when {
         Build.VERSION.SDK_INT >= 35 -> startForeground(NOTE, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
         Build.VERSION.SDK_INT >= 29 -> startForeground(NOTE, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -44,17 +44,17 @@ class ShubixWorkService : Service() {
     super.onDestroy()
   }
 
-  private fun notice(title: String): Notification {
-    val open = packageManager.getLaunchIntentForPackage(packageName)?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
-    val build = if (Build.VERSION.SDK_INT >= 26) {
-      val all = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-      if (all.getNotificationChannel(CHANNEL) == null) all.createNotificationChannel(NotificationChannel(CHANNEL, "Reels being made", NotificationManager.IMPORTANCE_LOW))
-      Notification.Builder(this, CHANNEL)
-    } else @Suppress("DEPRECATION") Notification.Builder(this)
-    return build.setContentTitle(title).setSmallIcon(android.R.drawable.stat_sys_upload).setOngoing(true).setContentIntent(open).build()
-  }
-
   companion object {
+    fun noticeFor(context: Context, title: String): Notification {
+      val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
+      val build = if (Build.VERSION.SDK_INT >= 26) {
+        val all = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (all.getNotificationChannel(CHANNEL) == null) all.createNotificationChannel(NotificationChannel(CHANNEL, "Reels being made", NotificationManager.IMPORTANCE_LOW))
+        Notification.Builder(context, CHANNEL)
+      } else @Suppress("DEPRECATION") Notification.Builder(context)
+      // Shubix's own mark (a frame with a spark): the upload arrow said "uploading" while a song was read or a Reel exported
+      return build.setContentTitle(title).setSmallIcon(R.drawable.shubix_work).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open).build()
+    }
     private const val NOTE = 4711; private const val CHANNEL = "shubix-work"; private const val TITLE = "title"
     private const val MAX_MS = 2 * 60 * 60 * 1000L
     @Volatile private var wanted = false
@@ -63,6 +63,12 @@ class ShubixWorkService : Service() {
       wanted = true
       val intent = Intent(context, ShubixWorkService::class.java).putExtra(TITLE, title)
       runCatching { if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent) }
+    }
+    /** the notice's words for a newer job; only while it is up (else the next start shows them) */
+    fun retitle(context: Context, title: String) {
+      if (!up || !wanted) return
+      // the same notice, posted again with the new words (no service start: refused from the background on Android 12+)
+      runCatching { (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTE, noticeFor(context, title)) }
     }
     /** ends the work; before the notice is up the service ends itself once it is (see onStartCommand) */
     fun stop(context: Context) { wanted = false; if (up) runCatching { context.stopService(Intent(context, ShubixWorkService::class.java)) } }

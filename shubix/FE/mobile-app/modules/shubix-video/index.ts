@@ -14,6 +14,8 @@ type Engine = {
   /** why Android closed the app after `since` (ms): JSON [{ at, reason, description, pss, rss, trace }] */
   lastExits?(since: number): string;
   keepAwake?(on: boolean, title: string): void;
+  /** the work notice's words while the work goes on (a newer job started) */
+  workTitle?(title: string): void;
   /** bytes free where the app writes its files (the smaller of its cache and files folders); -1 unknown. Older apps: none */
   freeSpace?(): number;
   /** the tiny web server on the phone (127.0.0.1): it serves the engine page from the APK, reads the app's files for it,

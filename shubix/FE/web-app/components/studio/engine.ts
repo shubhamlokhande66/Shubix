@@ -3931,6 +3931,17 @@ const rvApi = {
     notify(rv.from === 'ai' ? 'Your edit was thrown away. Shubix\'s Reel is as it was.' : 'Your changes were thrown away. My edit is as it was.');
   },
   rvBack(){ rv.open = null; void saveNow(); notify('Back to your Reel. Nothing was changed.'); },
+  // Chat on Your Reel is ready (owner, 2026-12-17): the chat opens there as a popup, not the editor. It changes a copy
+  // (as Edit does); closed, a change is kept as My edit (Shubix's Reel stays), no change leaves the Reel as it was.
+  rvChat(){
+    if(!rv.seen) return;
+    if(!rv.open){ if(playing) stopAll(); rv.from = rv.on; rv[rv.on] = rvSnap(); rv.open = rv[rv.on]; histRebase(); void saveNow(); }
+    chatOpen(true);
+  },
+  rvChatDone(){
+    if(!rv.open) return;
+    if(rvSig(rvSnap()) !== rvSig(rv.open)) rvApi.rvKeep(); else { rv.open = null; void saveNow(); }
+  },
 };
 function histUI(){ const u = $('undo'), r = $('redo'); if(u) u.disabled = !hist.u.length; if(r) r.disabled = !hist.r.length; }
 setInterval(histTick, 500);

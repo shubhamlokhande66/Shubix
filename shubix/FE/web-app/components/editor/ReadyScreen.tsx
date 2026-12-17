@@ -4,6 +4,7 @@
  * versions, ✦ Shubix AI and ✎ My edit, each watched and exported from here. Phones and computers. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Live, press, rvOf, studioOf, type EditorState } from "./studioLink";
+import { AskSheet } from "./AskSheet";
 import { LOW_MATCH, MATCH_PARTS, lowMatchWhy, matchLine } from "@shubix/core/lib/match-style";
 import { talkBeforeAfter, talkDidLine, type TalkDone } from "@shubix/core/lib/talk-style";
 
@@ -112,11 +113,17 @@ export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) 
     auto.current = true; const t = setTimeout(() => { if (!studioOf(root)?.playing) press(root, "#play"); }, 250);
     return () => clearTimeout(t);
   }, [root, s.loading, s.playing]);
-  const edit = (chat = false) => {
-    st?.rvEdit?.();
-    press(root, "#fedit");
-    if (chat) setTimeout(() => press(root, "#tbchat"), 350);
-  };
+  const edit = () => { st?.rvEdit?.(); press(root, "#fedit"); };
+  // ✦ Chat: the chat as a popup here, not the editor (owner, 2026-12-17: "I did not tap the editor"); closed, a change is
+  // kept as My edit and no change leaves the Reel as it was (engine rvChat / rvChatDone)
+  const chatting = useRef(false);
+  const chat = () => { chatting.current = true; st?.rvChat?.(); };
+  useEffect(() => {
+    const box = root.querySelector<HTMLElement>("#chatbox"); if (!box) return;
+    const mo = new MutationObserver(() => { if (box.hidden && chatting.current) { chatting.current = false; rvOf(root)?.rvChatDone?.(); } });
+    mo.observe(box, { attributes: true, attributeFilter: ["hidden"] });
+    return () => mo.disconnect();
+  }, [root]);
   const show = (w: "ai" | "mine") => { if (w !== s.rv.on) st?.rvShow?.(w); };
   const btn = "flex h-12 items-center justify-center gap-1.5 rounded-[14px] text-[15px] font-extrabold";
   return (
@@ -163,10 +170,11 @@ export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) 
           <div className="flex items-center gap-2.5 rounded-[14px] border border-accent/35 bg-accent/8 p-2.5">
             <span className="grid size-8 flex-none place-items-center rounded-[10px] bg-gold text-[14px] font-extrabold text-[#1a1405]">✦</span>
             <div className="min-w-0 flex-1"><b className="block text-[13px]">Want something changed?</b><small className="block text-[11.5px] text-muted">Tell Shubix AI in your words: &quot;slow the sunset&quot;</small></div>
-            <button type="button" onClick={() => edit(true)} className="h-8 flex-none rounded-[10px] bg-gold px-3 text-[12px] font-extrabold text-[#1a1405]">✦ Chat</button>
+            <button type="button" onClick={chat} className="h-8 flex-none rounded-[10px] bg-gold px-3 text-[12px] font-extrabold text-[#1a1405]">✦ Chat</button>
           </div>
         </div>
       </div>
+      <AskSheet root={root} />
     </div>
   );
 }

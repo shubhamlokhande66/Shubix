@@ -285,7 +285,10 @@ export default function EditorScreen() {
   /* Your Reel is ready (owner, 2026-12-12, as the website's): after Making, Shubix's Reel shows first (Export / Edit in the
    * editor); the editor edits a copy and Shubix's stays (p.rv); ✕ after a change asks Keep your edit?; a kept edit is a
    * second version. A Talking Reel opens in the editor as before. */
-  const ready = !!p?.rv && !p.rv.open;
+  // ✦ Chat on Your Reel is ready (owner, 2026-12-17, as the website's): the chat as a sheet over it, not the editor; it
+  // changes a copy, and closed, a change is kept as My edit (Shubix's Reel stays), no change leaves the Reel as it was
+  const [readyChat, setReadyChat] = useState(false);
+  const ready = !!p?.rv && (!p.rv.open || readyChat);
   const rvFirst = useRef(false);
   useEffect(() => {
     if (!p || rvFirst.current) return;
@@ -309,6 +312,18 @@ export default function EditorScreen() {
     undo.current = []; redo.current = [];
     tell(words("This is your copy. Shubix's Reel stays as it is."), "success");
     if (chat) setTool({ key: "ask", name: "Ask Shubix" });
+  };
+  const chatOnReady = () => {
+    if (!p?.rv) return;
+    setPlaying(false);
+    if (!p.rv.open) { const cur = verOf(p), rv = p.rv; setP({ ...p, rv: { ...rv, from: rv.on, open: cur, ...(rv.on === "mine" ? { mine: cur } : { ai: cur }) } }); undo.current = []; redo.current = []; }
+    setReadyChat(true);
+  };
+  const chatOnReadyDone = () => {
+    setReadyChat(false); setReview(false);
+    if (!p?.rv?.open) return;
+    if (!sameVer(verOf(p), p.rv.open)) return keepEdit();
+    setP((o) => o?.rv ? { ...o, rv: { ...o.rv, open: undefined } } : o);
   };
   const keepEdit = () => {
     setKeeping(false); setPlaying(false);
@@ -386,7 +401,7 @@ export default function EditorScreen() {
     undo.current = s.undo; redo.current = s.redo; synced.current = null;
     setP(s.p); setSelected((i) => Math.min(i, Math.max(0, s.p.clips.length - 1)));
   };
-  backPress.current = () => { if (full) setFull(false); else if (tool) void toolCancel(); else if (keeping) setKeeping(false); else if (leaving) setLeaving(false); else if (p && ready) setLeaving(true);   /* as the website: Your Reel is ready asks first too (Leave the editor?) */ else if (p) leaveAsk(); else back(); };
+  backPress.current = () => { if (full) setFull(false); else if (readyChat) chatOnReadyDone(); else if (tool) void toolCancel(); else if (keeping) setKeeping(false); else if (leaving) setLeaving(false); else if (p && ready) setLeaving(true);   /* as the website: Your Reel is ready asks first too (Leave the editor?) */ else if (p) leaveAsk(); else back(); };
   const setClips = (next: ProjectClip[]) => { change({ clips: next }); setSelected((i) => Math.min(i, Math.max(0, next.length - 1))); };
   const patch = (x: Partial<ProjectClip>) => clip && setClips(clips.map((c, i) => (i === selected ? { ...c, ...x } : c)));
   const setMusicMix = async (patch: { musicVolume?: number; musicFadeIn?: number; musicFadeOut?: number; musicDucking?: boolean; musicDuckLevel?: number }) => {
@@ -1400,7 +1415,7 @@ export default function EditorScreen() {
           <Preview ready={ready ? (p.rv?.on === "mine" ? words("✎ My edit") : "✦ Shubix AI") : undefined} look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} onLoaded={() => setOpened(true)} /></Preview>
           {full && !ready && <Pressable onPress={() => setFull(false)} accessibilityRole="button" accessibilityLabel={words("Exit full screen")} hitSlop={8} style={{ position: "absolute", top: 16, right: 16 }} className="h-10 w-10 items-center justify-center rounded-full bg-black/55"><Text className="text-[16px] font-bold text-white">✕</Text></Pressable>}
       </View>
-      {ready && p.rv ? <ReadyPanel two={!!p.rv.mine} on={p.rv.on} dur={total} shots={clips.length} talk={p.kind === "talking" ? (p.settings as { talkDone?: TalkDone } | undefined)?.talkDone : undefined} onShow={showVersion} onExport={startExport} onEdit={() => editCopy()} onChat={() => editCopy(true)} /> : <>
+      {ready && p.rv ? <ReadyPanel two={!!p.rv.mine} on={p.rv.on} dur={total} shots={clips.length} talk={p.kind === "talking" ? (p.settings as { talkDone?: TalkDone } | undefined)?.talkDone : undefined} onShow={showVersion} onExport={startExport} onEdit={() => editCopy()} onChat={chatOnReady} /> : <>
       <Transport onFull={() => setFull(true)} canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
       {tool ? (
         <View style={{ height: kb ? Math.max(260, winH - kb - 180) : "42%", marginBottom: kb }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
@@ -1422,7 +1437,12 @@ export default function EditorScreen() {
       {!ready && <FirstTips />}
       <ExportScreen reel={exporting ? p : null} format={p.settings?.aspect ?? "9:16"} onFormat={(a) => void choose("aspect", a, "aspect", "data-a", () => ({}))} onClose={() => setExporting(null)} />
       {/* board 37: after a Shubix AI change, with the chat closed: what happened and Undo */}
-      {review && tool?.key !== "ask" && (
+      {ready && readyChat && (
+        <View className="absolute inset-x-0 bottom-0 bg-background" style={{ height: kb ? Math.max(260, winH - kb - 120) : "62%", marginBottom: kb }}>
+          <ToolSheet tool={{ key: "ask", name: "Ask Shubix" }} onCancel={chatOnReadyDone} onKeep={chatOnReadyDone}>{askEl}</ToolSheet>
+        </View>
+      )}
+      {review && tool?.key !== "ask" && !readyChat && (
         <View pointerEvents="box-none" className="absolute inset-x-3 bottom-24 flex-row items-center gap-2.5 rounded-[16px] border border-border bg-surface p-2.5 pl-3 shadow-lg">
           <View className="h-7 w-7 items-center justify-center rounded-full bg-accent"><Text className="text-[13px] font-black text-on-accent">✓</Text></View>
           <Text numberOfLines={2} className="flex-1 text-[13px] font-bold text-foreground">{words("Shubix changed your Reel")}</Text>
