@@ -1307,3 +1307,5 @@ export * from "./songAlign";
 export * from "./refReader";
 // the Reel brain's pure helpers, one copy for the website and the Android app
 export * from "./reelPure";
+// making the Reel (makeEditNow, the story's edit, the review), one copy for the website and the Android app
+export * from "./reelBrain";

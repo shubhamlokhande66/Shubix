@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const read = (f: string) => fs.readFileSync(path.resolve(__dirname, f), "utf8").replace(/\r\n/g, "\n");
 const web = read("../components/studio/engine.ts");
 const B = "../../mobile-app/engine/brain/";
-const edit = read(B + "edit.ts"), reel = read(B + "reel.ts"), chat = read(B + "chat.ts"), core = read(B + "core.ts"), ai = read(B + "ai.ts");
+const edit = read(B + "edit.ts"), reel = read("../../../Shared/video-engine/src/reelBrain.ts")   /* making the Reel: one copy for both since 2026-12-17 */, chat = read(B + "chat.ts"), core = read(B + "core.ts"), ai = read(B + "ai.ts");
 const native = read("../../mobile-app/lib/nativeEngine.ts");
 const flat = (s: string) => s.replace(/\b(ES|EH)\./g, "");
 

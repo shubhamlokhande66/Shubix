@@ -34,14 +34,23 @@ describe("the website's engine and the Android app's brain pick the same moments
   for (const [what, head, file] of alike) {
     it(what, () => { expect(norm(fn(brain(file), head.replace("function ", "function "))) === norm(fn(web, head))).toBe(true); });
   }
-  // (2026-12-17: Android had lost "|| fitOn()" here, and slowed 3 clips to 0.34x over a 44 s song; then both let each of a
-  // clip's shots have the whole clip, and moved the drop a beat early. "Make the Reel as long as my clips" is fitOn() on
-  // the website, ES.fitClips on the phone: the one difference allowed)
-  it("In my order: the cuts fitted to the clips, the drops and the last clip", () => {
-    const w = part(web, "    const footAll = ", "  // In my order moved the cuts").replace(/fitOn\(\)/g, "fitClips !== false");
-    const b = part(brain("reel.ts"), "    const footAll = ", "  // In my order moved the cuts");
-    expect(w.length).toBeGreaterThan(1500);
-    expect(norm(b)).toBe(norm(w));
+  // Making the Reel (makeEditNow: In my order fitted to the clips, the drops, the last clip; Mix all clips: the picker, the
+  // takes and the repairs; the story's edit; the review) is ONE copy since 2026-12-17: Shared/video-engine/src/reelBrain.ts.
+  // (2026-12-17 before it: Android had lost "|| fitOn()" and slowed 3 clips to 0.34x; both let a clip's shots each have the
+  // whole clip, and moved the drop a beat early.) Neither engine may grow its own copy again.
+  it("making the Reel: one shared copy, none of its own in either engine", () => {
+    const shared = read(path.join(root, "Shared/video-engine/src/reelBrain.ts"));
+    for (const k of ["    const footAll = ", "  const pick = (i, allowNeighbour", "function landTransitions(list){", "const at = (j) => j ? (sc[j-1].b + sc[j].a)/2 : 0;", "ES.fitClips !== false"]) {
+      expect([k, shared.includes(k)]).toEqual([k, true]);
+      expect([k, web.includes(k)]).toEqual([k, false]);
+      for (const f of fs.readdirSync(path.join(root, "FE/mobile-app/engine/brain")).filter((x) => x.endsWith(".ts"))) expect([f, k, brain(f).includes(k)]).toEqual([f, k, false]);
+    }
+    for (const n of ["landTransitions", "reviewOf", "colourMatch", "tasteFx", "motionMatch"]) expect([n, new RegExp(`^function ${n}\\(`, "m").test(web)]).toEqual([n, false]);
+    // the website's bridge: the brain made once, "as long as my clips" read from the box, the three ways in
+    expect(web).toContain("return (reelBrainMade = createReelBrain(ES, EH, { repace, TR_DUR }));");
+    expect(web).toContain("get fitClips(){ return fitOn(); }");
+    for (const n of ["makeEditNow", "editReview", "storyEdit"]) expect(web).toContain(`function ${n}(){ return reelBrain().${n}(); }`);
+    expect(brain("reel.ts")).toContain("return createSharedReelBrain(ES, EH, { repace, TR_DUR });");
   });
   // The pure helpers (a moment's reading, black parts, AI's look, cuts on the beat, the split of a long take, speeds...) are
   // ONE copy since 2026-12-17: Shared/video-engine/src/reelPure.ts, used by both (shared-copies.test keeps the app's copy
@@ -55,11 +64,5 @@ describe("the website's engine and the Android app's brain pick the same moments
     for (const f of fs.readdirSync(path.join(root, "FE/mobile-app/engine/brain")).filter((x) => x.endsWith(".ts"))) expect([f, own(brain(f))]).toEqual([f, []]);
     expect(web).toMatch(/from '@shubix\/video-engine';   \/\/ the Reel brain's pure helpers/);
     expect(brain("pure.ts")).toContain('from "@mobile/video-engine"');
-  });
-  it("Mix all clips: the picker, the takes and the repairs", () => {
-    const w = part(web, "  const pick = (i, allowNeighbour", "  const useCount = sources.map");
-    const b = part(brain("reel.ts"), "  const pick = (i, allowNeighbour", "  const useCount = ES.sources.map");
-    expect(w.length).toBeGreaterThan(2000);
-    expect(norm(b) === norm(w)).toBe(true);
   });
 });

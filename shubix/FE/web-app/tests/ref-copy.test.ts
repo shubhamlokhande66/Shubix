@@ -82,11 +82,13 @@ describe("Copy a Reel: what is known only by its look", () => {
     expect(web).toContain("refBoxesSoon(refProfile);"); expect(app).toContain("await host.brain.photoBoxes(0, \"ref\")");
   });
   it("a copy lands each transition where the reference's new shot is fully in and adds no effect or move of its own (46 Reels, 2026-11-26)", () => {
-    const reel = read("../../mobile-app/engine/brain/reel.ts"), flow = read("../components/studio/flow.ts"), native = read("../../mobile-app/lib/nativeEngine.ts");
+    // (making the Reel is one copy for the website and the app since 2026-12-17: Shared/video-engine reelBrain.ts)
+    const reel = read("../../../Shared/video-engine/src/reelBrain.ts"), flow = read("../components/studio/flow.ts"), native = read("../../mobile-app/lib/nativeEngine.ts");
     // the reader gives a transition's END since 2026-11-28 (800737e4): the whole lead, no half-lead in either engine
     expect(web).not.toContain("copyTimed()) L = L/2;"); expect(reel).not.toContain("copyTimed()) L = L/2;");
-    expect(web).toContain("as the studio plans one: the whole lead"); expect(reel).toContain("as the studio plans one: the whole lead");
-    expect(web).toContain("if(!dirInfo && shared && !copyExact())"); expect(reel).toContain("if(!dirInfo && shared && !EH.copyExact())");
+    expect(reel).toContain("as the studio plans one: the whole lead");
+    expect(reel).toContain("if(!dirInfo && shared && !EH.copyExact())");
+    expect(web).toContain("import { createReelBrain } from '@shubix/video-engine'"); expect(read("../../mobile-app/engine/brain/reel.ts")).toContain("from '@mobile/video-engine'");
     // another Reel to match: the last one's photo boxes go, and its song follows when the song was the last Reel's own
     expect(web).toContain("await photoBoxes(0, 'ref', R.boxes)"); expect(web).toContain("layers = layers.filter(L => L.boxes !== 'ref')");
     expect(native).toContain('L.boxes !== "ref"'); expect(flow).toContain('(!done("s1") || songFollows)');
