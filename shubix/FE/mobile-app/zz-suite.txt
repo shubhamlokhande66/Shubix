@@ -1,0 +1,12 @@
+
+ RUN  v5.0.5 D:/Project/AI_reels_App/shubix/FE/mobile-app
+
+
+ Test Files  44 passed | 1 skipped (45)
+      Tests  411 passed | 1 skipped (412)
+   Start at  09:09:52
+   Duration  601.38s (tests 98%, import 1%)
+
+    Isolate  45 workers spawned · ~792ms startup each (spawn + environment, per file)
+             at least ~11.08s faster with isolate: false — reuses workers across files instead of one per file
+

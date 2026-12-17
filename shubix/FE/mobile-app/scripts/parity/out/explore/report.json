@@ -1,0 +1,2051 @@
+{
+ "name": "explore",
+ "compare": {
+  "only_web": [
+   "Admin · all open plan",
+   "Reels made with Shubix, today's challenge and your week",
+   "Made with Shubix",
+   "No Reels here yet. Make one and press “Get featured” when you export it."
+  ],
+  "only_app": [
+   "Tools",
+   "Pro plan",
+   "🔥 2-day streak",
+   "Invite friends",
+   "Shubix - Video Maker",
+   "India's AI Reel maker. Made in India.",
+   "Make",
+   "Learn",
+   "Beat Reel",
+   "Guides",
+   "Match a Reel's Style",
+   "Blog",
+   "Vlog / Talking video",
+   "Trends",
+   "Photo Reel",
+   "Story Maker",
+   "Company",
+   "About"
+  ],
+  "moved": [
+   {
+    "text": "Open the Help chat",
+    "web": [
+     878,
+     1628
+    ],
+    "app": [
+     883,
+     1786
+    ]
+   },
+   {
+    "text": "Back",
+    "web": [
+     39,
+     28
+    ],
+    "app": [
+     34,
+     0
+    ]
+   },
+   {
+    "text": "Open menu",
+    "web": [
+     163,
+     28
+    ],
+    "app": [
+     158,
+     0
+    ]
+   },
+   {
+    "text": "SHUBIX · STUDIO",
+    "web": [
+     423,
+     43
+    ],
+    "app": [
+     391,
+     11
+    ]
+   },
+   {
+    "text": "Explore",
+    "web": [
+     482,
+     83
+    ],
+    "app": [
+     463,
+     60
+    ]
+   },
+   {
+    "text": "Notifications",
+    "web": [
+     939,
+     39
+    ],
+    "app": [
+     922,
+     0
+    ]
+   },
+   {
+    "text": "Home",
+    "web": [
+     73,
+     1888
+    ],
+    "app": [
+     72,
+     2126
+    ]
+   },
+   {
+    "text": "Templates",
+    "web": [
+     251,
+     1888
+    ],
+    "app": [
+     251,
+     2126
+    ]
+   },
+   {
+    "text": "Create",
+    "web": [
+     456,
+     1784
+    ],
+    "app": [
+     489,
+     2126
+    ]
+   },
+   {
+    "text": "My Reels",
+    "web": [
+     685,
+     1888
+    ],
+    "app": [
+     686,
+     2126
+    ]
+   },
+   {
+    "text": "Account",
+    "web": [
+     900,
+     1888
+    ],
+    "app": [
+     901,
+     2126
+    ]
+   },
+   {
+    "text": "New Reel",
+    "web": [
+     417,
+     1161
+    ],
+    "app": [
+     481,
+     166
+    ]
+   },
+   {
+    "text": "Your week",
+    "web": [
+     103,
+     1475
+    ],
+    "app": [
+     91,
+     442
+    ]
+   },
+   {
+    "text": "✓",
+    "web": [
+     143,
+     1603
+    ],
+    "app": [
+     254,
+     554
+    ]
+   },
+   {
+    "text": "M",
+    "web": [
+     145,
+     1692
+    ],
+    "app": [
+     121,
+     634
+    ]
+   },
+   {
+    "text": "T",
+    "web": [
+     276,
+     1692
+    ],
+    "app": [
+     260,
+     634
+    ]
+   },
+   {
+    "text": "W",
+    "web": [
+     398,
+     1692
+    ],
+    "app": [
+     389,
+     634
+    ]
+   },
+   {
+    "text": "F",
+    "web": [
+     659,
+     1692
+    ],
+    "app": [
+     665,
+     634
+    ]
+   },
+   {
+    "text": "S",
+    "web": [
+     784,
+     1692
+    ],
+    "app": [
+     798,
+     634
+    ]
+   },
+   {
+    "text": "Make one Reel today to keep your streak going.",
+    "web": [
+     103,
+     1772
+    ],
+    "app": [
+     91,
+     708
+    ]
+   },
+   {
+    "text": "Learn in 60 s",
+    "web": [
+     103,
+     1993
+    ],
+    "app": [
+     91,
+     923
+    ]
+   }
+  ],
+  "sized": [
+   {
+    "text": "Home",
+    "web_h": 120,
+    "app_h": 44
+   },
+   {
+    "text": "Templates",
+    "web_h": 120,
+    "app_h": 44
+   },
+   {
+    "text": "Create",
+    "web_h": 224,
+    "app_h": 44
+   },
+   {
+    "text": "My Reels",
+    "web_h": 120,
+    "app_h": 44
+   },
+   {
+    "text": "Account",
+    "web_h": 120,
+    "app_h": 44
+   }
+  ],
+  "buttons_only_web": [
+   "Admin · all open plan"
+  ],
+  "buttons_only_app": [
+   "About",
+   "Beat Reel",
+   "Blog",
+   "Guides",
+   "Invite friends",
+   "Match a Reel's Style",
+   "Photo Reel",
+   "Pro plan",
+   "Story Maker",
+   "Trends",
+   "Vlog / Talking video"
+  ]
+ },
+ "pixels": 26.046979697969796,
+ "readable": true,
+ "web": [
+  {
+   "text": "Open the Help chat",
+   "x": 878,
+   "y": 1628,
+   "w": 158,
+   "h": 158,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 45
+  },
+  {
+   "text": "Back",
+   "x": 39,
+   "y": 28,
+   "w": 124,
+   "h": 124,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 45
+  },
+  {
+   "text": "Open menu",
+   "x": 163,
+   "y": 28,
+   "w": 124,
+   "h": 124,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 45
+  },
+  {
+   "text": "SHUBIX · STUDIO",
+   "x": 423,
+   "y": 43,
+   "w": 268,
+   "h": 35,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 25
+  },
+  {
+   "text": "Explore",
+   "x": 482,
+   "y": 83,
+   "w": 150,
+   "h": 50,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 42
+  },
+  {
+   "text": "Admin · all open plan",
+   "x": 827,
+   "y": 39,
+   "w": 101,
+   "h": 101,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 45
+  },
+  {
+   "text": "Notifications",
+   "x": 939,
+   "y": 39,
+   "w": 101,
+   "h": 101,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 45
+  },
+  {
+   "text": "Home",
+   "x": 73,
+   "y": 1888,
+   "w": 87,
+   "h": 120,
+   "tap": true,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "Templates",
+   "x": 251,
+   "y": 1888,
+   "w": 155,
+   "h": 120,
+   "tap": true,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "Create",
+   "x": 456,
+   "y": 1784,
+   "w": 169,
+   "h": 224,
+   "tap": true,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "My Reels",
+   "x": 685,
+   "y": 1888,
+   "w": 133,
+   "h": 120,
+   "tap": true,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "Account",
+   "x": 900,
+   "y": 1888,
+   "w": 126,
+   "h": 120,
+   "tap": true,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "Explore",
+   "x": 45,
+   "y": 239,
+   "w": 301,
+   "h": 101,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 84
+  },
+  {
+   "text": "Reels made with Shubix, today's challenge and your week",
+   "x": 45,
+   "y": 372,
+   "w": 908,
+   "h": 121,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 42
+  },
+  {
+   "text": "Made with Shubix",
+   "x": 45,
+   "y": 573,
+   "w": 535,
+   "h": 75,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 62
+  },
+  {
+   "text": "No Reels here yet. Make one and press “Get featured” when you export it.",
+   "x": 144,
+   "y": 976,
+   "w": 793,
+   "h": 113,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 39
+  },
+  {
+   "text": "New Reel",
+   "x": 417,
+   "y": 1161,
+   "w": 247,
+   "h": 54,
+   "tap": true,
+   "screen": 0,
+   "label": false,
+   "font": 39
+  },
+  {
+   "text": "Your week",
+   "x": 103,
+   "y": 1475,
+   "w": 256,
+   "h": 61,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 51
+  },
+  {
+   "text": "✓",
+   "x": 143,
+   "y": 1603,
+   "w": 31,
+   "h": 50,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 37
+  },
+  {
+   "text": "M",
+   "x": 145,
+   "y": 1692,
+   "w": 27,
+   "h": 42,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "T",
+   "x": 276,
+   "y": 1692,
+   "w": 19,
+   "h": 42,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "W",
+   "x": 398,
+   "y": 1692,
+   "w": 30,
+   "h": 42,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "T",
+   "x": 531,
+   "y": 1692,
+   "w": 19,
+   "h": 42,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "F",
+   "x": 659,
+   "y": 1692,
+   "w": 16,
+   "h": 42,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "S",
+   "x": 784,
+   "y": 1692,
+   "w": 21,
+   "h": 42,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "S",
+   "x": 911,
+   "y": 1692,
+   "w": 21,
+   "h": 42,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "Make one Reel today to keep your streak going.",
+   "x": 103,
+   "y": 1772,
+   "w": 796,
+   "h": 50,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 37
+  },
+  {
+   "text": "Learn in 60 s",
+   "x": 103,
+   "y": 1993,
+   "w": 308,
+   "h": 61,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 51
+  },
+  {
+   "text": "Open the Help chat",
+   "x": 878,
+   "y": 1786,
+   "w": 158,
+   "h": 158,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 45
+  },
+  {
+   "text": "Back",
+   "x": 39,
+   "y": 28,
+   "w": 124,
+   "h": 124,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 45
+  },
+  {
+   "text": "Open menu",
+   "x": 163,
+   "y": 28,
+   "w": 124,
+   "h": 124,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 45
+  },
+  {
+   "text": "SHUBIX · STUDIO",
+   "x": 423,
+   "y": 43,
+   "w": 268,
+   "h": 35,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 25
+  },
+  {
+   "text": "Explore",
+   "x": 482,
+   "y": 83,
+   "w": 150,
+   "h": 50,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 42
+  },
+  {
+   "text": "Admin · all open plan",
+   "x": 827,
+   "y": 39,
+   "w": 101,
+   "h": 101,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 45
+  },
+  {
+   "text": "Notifications",
+   "x": 939,
+   "y": 39,
+   "w": 101,
+   "h": 101,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 45
+  },
+  {
+   "text": "Home",
+   "x": 73,
+   "y": 2046,
+   "w": 87,
+   "h": 120,
+   "tap": true,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "Templates",
+   "x": 251,
+   "y": 2046,
+   "w": 155,
+   "h": 120,
+   "tap": true,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "Create",
+   "x": 456,
+   "y": 1942,
+   "w": 169,
+   "h": 224,
+   "tap": true,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "My Reels",
+   "x": 685,
+   "y": 2046,
+   "w": 133,
+   "h": 120,
+   "tap": true,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "Account",
+   "x": 900,
+   "y": 2046,
+   "w": 126,
+   "h": 120,
+   "tap": true,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "Made with Shubix",
+   "x": 45,
+   "y": -73,
+   "w": 535,
+   "h": 75,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 62
+  },
+  {
+   "text": "No Reels here yet. Make one and press “Get featured” when you export it.",
+   "x": 144,
+   "y": 330,
+   "w": 793,
+   "h": 113,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 39
+  },
+  {
+   "text": "New Reel",
+   "x": 417,
+   "y": 515,
+   "w": 247,
+   "h": 54,
+   "tap": true,
+   "screen": 1,
+   "label": false,
+   "font": 39
+  },
+  {
+   "text": "Your week",
+   "x": 103,
+   "y": 829,
+   "w": 256,
+   "h": 61,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 51
+  },
+  {
+   "text": "✓",
+   "x": 143,
+   "y": 957,
+   "w": 31,
+   "h": 50,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 37
+  },
+  {
+   "text": "M",
+   "x": 145,
+   "y": 1046,
+   "w": 27,
+   "h": 42,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "T",
+   "x": 276,
+   "y": 1046,
+   "w": 19,
+   "h": 42,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "W",
+   "x": 398,
+   "y": 1046,
+   "w": 30,
+   "h": 42,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "T",
+   "x": 531,
+   "y": 1046,
+   "w": 19,
+   "h": 42,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "F",
+   "x": 659,
+   "y": 1046,
+   "w": 16,
+   "h": 42,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "S",
+   "x": 784,
+   "y": 1046,
+   "w": 21,
+   "h": 42,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "S",
+   "x": 911,
+   "y": 1046,
+   "w": 21,
+   "h": 42,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 31
+  },
+  {
+   "text": "Make one Reel today to keep your streak going.",
+   "x": 103,
+   "y": 1126,
+   "w": 796,
+   "h": 50,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 37
+  },
+  {
+   "text": "Learn in 60 s",
+   "x": 103,
+   "y": 1347,
+   "w": 308,
+   "h": 61,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 51
+  },
+  {
+   "text": "▶ Add a strong hook",
+   "x": 145,
+   "y": 1471,
+   "w": 380,
+   "h": 51,
+   "tap": true,
+   "screen": 1,
+   "label": false,
+   "font": 38
+  },
+  {
+   "text": "▶ Use trending music",
+   "x": 145,
+   "y": 1611,
+   "w": 405,
+   "h": 51,
+   "tap": true,
+   "screen": 1,
+   "label": false,
+   "font": 38
+  },
+  {
+   "text": "▶ Keep it short and engaging",
+   "x": 145,
+   "y": 1750,
+   "w": 541,
+   "h": 51,
+   "tap": true,
+   "screen": 1,
+   "label": false,
+   "font": 38
+  },
+  {
+   "text": "▶ Add text and captions",
+   "x": 145,
+   "y": 1890,
+   "w": 451,
+   "h": 51,
+   "tap": true,
+   "screen": 1,
+   "label": false,
+   "font": 38
+  },
+  {
+   "text": "🎁 Invite a friend: both get credits",
+   "x": 103,
+   "y": 2139,
+   "w": 707,
+   "h": 58,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 42
+  }
+ ],
+ "app": [
+  {
+   "text": "Tools",
+   "x": 926,
+   "y": 397,
+   "w": 73,
+   "h": 73,
+   "tap": false,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Back",
+   "x": 34,
+   "y": 0,
+   "w": 124,
+   "h": 124,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Open menu",
+   "x": 158,
+   "y": 0,
+   "w": 124,
+   "h": 124,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "SHUBIX · STUDIO",
+   "x": 391,
+   "y": 11,
+   "w": 301,
+   "h": 40,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Explore",
+   "x": 463,
+   "y": 60,
+   "w": 157,
+   "h": 52,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Pro plan",
+   "x": 801,
+   "y": 11,
+   "w": 101,
+   "h": 102,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Notifications",
+   "x": 922,
+   "y": 0,
+   "w": 124,
+   "h": 124,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "New Reel",
+   "x": 368,
+   "y": 151,
+   "w": 344,
+   "h": 98,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "New Reel",
+   "x": 481,
+   "y": 166,
+   "w": 181,
+   "h": 55,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Your week",
+   "x": 91,
+   "y": 442,
+   "w": 258,
+   "h": 62,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "🔥 2-day streak",
+   "x": 704,
+   "y": 450,
+   "w": 254,
+   "h": 46,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "✓",
+   "x": 254,
+   "y": 554,
+   "w": 31,
+   "h": 51,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "✓",
+   "x": 389,
+   "y": 554,
+   "w": 31,
+   "h": 51,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "M",
+   "x": 121,
+   "y": 634,
+   "w": 27,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "T",
+   "x": 260,
+   "y": 634,
+   "w": 19,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "W",
+   "x": 389,
+   "y": 634,
+   "w": 31,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "T",
+   "x": 529,
+   "y": 634,
+   "w": 19,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "F",
+   "x": 665,
+   "y": 634,
+   "w": 17,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "S",
+   "x": 798,
+   "y": 634,
+   "w": 21,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "S",
+   "x": 933,
+   "y": 634,
+   "w": 21,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Make one Reel today to keep your streak going.",
+   "x": 91,
+   "y": 708,
+   "w": 898,
+   "h": 52,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Learn in 60 s",
+   "x": 91,
+   "y": 923,
+   "w": 898,
+   "h": 62,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "▶ Add a strong hook",
+   "x": 91,
+   "y": 1005,
+   "w": 898,
+   "h": 108,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "▶ Add a strong hook",
+   "x": 128,
+   "y": 1032,
+   "w": 824,
+   "h": 53,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "▶ Use trending music",
+   "x": 91,
+   "y": 1132,
+   "w": 898,
+   "h": 108,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "▶ Use trending music",
+   "x": 128,
+   "y": 1159,
+   "w": 824,
+   "h": 53,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "▶ Keep it short and engaging",
+   "x": 91,
+   "y": 1260,
+   "w": 898,
+   "h": 108,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "▶ Keep it short and engaging",
+   "x": 128,
+   "y": 1287,
+   "w": 824,
+   "h": 53,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "▶ Add text and captions",
+   "x": 91,
+   "y": 1387,
+   "w": 898,
+   "h": 108,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "▶ Add text and captions",
+   "x": 128,
+   "y": 1414,
+   "w": 824,
+   "h": 53,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "🎁 Invite a friend: both get credits",
+   "x": 91,
+   "y": 1658,
+   "w": 898,
+   "h": 59,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Invite friends",
+   "x": 91,
+   "y": 1747,
+   "w": 406,
+   "h": 99,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Invite friends",
+   "x": 140,
+   "y": 1769,
+   "w": 248,
+   "h": 53,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Shubix - Video Maker",
+   "x": 39,
+   "y": 1999,
+   "w": 254,
+   "h": 5,
+   "tap": false,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Open the Help chat",
+   "x": 883,
+   "y": 1786,
+   "w": 158,
+   "h": 158,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Home",
+   "x": 10,
+   "y": 2034,
+   "w": 212,
+   "h": 146,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Home",
+   "x": 72,
+   "y": 2126,
+   "w": 87,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Templates",
+   "x": 222,
+   "y": 2034,
+   "w": 212,
+   "h": 146,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Templates",
+   "x": 251,
+   "y": 2126,
+   "w": 154,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Create",
+   "x": 434,
+   "y": 2027,
+   "w": 212,
+   "h": 154,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Create",
+   "x": 489,
+   "y": 2126,
+   "w": 101,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "My Reels",
+   "x": 646,
+   "y": 2034,
+   "w": 212,
+   "h": 146,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "My Reels",
+   "x": 686,
+   "y": 2126,
+   "w": 132,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Account",
+   "x": 858,
+   "y": 2034,
+   "w": 212,
+   "h": 146,
+   "tap": true,
+   "screen": 0,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Account",
+   "x": 901,
+   "y": 2126,
+   "w": 125,
+   "h": 44,
+   "tap": false,
+   "screen": 0,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Tools",
+   "x": 926,
+   "y": 397,
+   "w": 73,
+   "h": 73,
+   "tap": false,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Back",
+   "x": 34,
+   "y": 0,
+   "w": 124,
+   "h": 124,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Open menu",
+   "x": 158,
+   "y": 0,
+   "w": 124,
+   "h": 124,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "SHUBIX · STUDIO",
+   "x": 391,
+   "y": 11,
+   "w": 301,
+   "h": 40,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Explore",
+   "x": 463,
+   "y": 60,
+   "w": 157,
+   "h": 52,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Pro plan",
+   "x": 801,
+   "y": 11,
+   "w": 101,
+   "h": 102,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Notifications",
+   "x": 922,
+   "y": 0,
+   "w": 124,
+   "h": 124,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "▶ Add a strong hook",
+   "x": 91,
+   "y": 159,
+   "w": 898,
+   "h": 108,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "▶ Add a strong hook",
+   "x": 128,
+   "y": 186,
+   "w": 824,
+   "h": 53,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "▶ Use trending music",
+   "x": 91,
+   "y": 286,
+   "w": 898,
+   "h": 108,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "▶ Use trending music",
+   "x": 128,
+   "y": 313,
+   "w": 824,
+   "h": 53,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "▶ Keep it short and engaging",
+   "x": 91,
+   "y": 414,
+   "w": 898,
+   "h": 108,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "▶ Keep it short and engaging",
+   "x": 128,
+   "y": 441,
+   "w": 824,
+   "h": 53,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "▶ Add text and captions",
+   "x": 91,
+   "y": 541,
+   "w": 898,
+   "h": 108,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "▶ Add text and captions",
+   "x": 128,
+   "y": 568,
+   "w": 824,
+   "h": 53,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "🎁 Invite a friend: both get credits",
+   "x": 91,
+   "y": 812,
+   "w": 898,
+   "h": 59,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Invite friends",
+   "x": 91,
+   "y": 901,
+   "w": 406,
+   "h": 99,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Invite friends",
+   "x": 140,
+   "y": 923,
+   "w": 248,
+   "h": 53,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Shubix - Video Maker",
+   "x": 39,
+   "y": 1153,
+   "w": 254,
+   "h": 96,
+   "tap": false,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "India's AI Reel maker. Made in India.",
+   "x": 39,
+   "y": 1273,
+   "w": 1002,
+   "h": 60,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Make",
+   "x": 39,
+   "y": 1393,
+   "w": 472,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Learn",
+   "x": 540,
+   "y": 1393,
+   "w": 472,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Beat Reel",
+   "x": 39,
+   "y": 1468,
+   "w": 471,
+   "h": 55,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Beat Reel",
+   "x": 39,
+   "y": 1468,
+   "w": 471,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Guides",
+   "x": 540,
+   "y": 1468,
+   "w": 471,
+   "h": 55,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Guides",
+   "x": 540,
+   "y": 1468,
+   "w": 471,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Match a Reel's Style",
+   "x": 39,
+   "y": 1542,
+   "w": 471,
+   "h": 55,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Match a Reel's Style",
+   "x": 39,
+   "y": 1542,
+   "w": 471,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Blog",
+   "x": 540,
+   "y": 1542,
+   "w": 471,
+   "h": 55,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Blog",
+   "x": 540,
+   "y": 1542,
+   "w": 471,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Vlog / Talking video",
+   "x": 39,
+   "y": 1617,
+   "w": 471,
+   "h": 55,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Vlog / Talking video",
+   "x": 39,
+   "y": 1617,
+   "w": 471,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Trends",
+   "x": 540,
+   "y": 1617,
+   "w": 471,
+   "h": 55,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Trends",
+   "x": 540,
+   "y": 1617,
+   "w": 471,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Photo Reel",
+   "x": 39,
+   "y": 1692,
+   "w": 471,
+   "h": 55,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Photo Reel",
+   "x": 39,
+   "y": 1692,
+   "w": 471,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Templates",
+   "x": 540,
+   "y": 1692,
+   "w": 471,
+   "h": 55,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Templates",
+   "x": 540,
+   "y": 1692,
+   "w": 471,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Story Maker",
+   "x": 39,
+   "y": 1766,
+   "w": 471,
+   "h": 55,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Story Maker",
+   "x": 39,
+   "y": 1766,
+   "w": 471,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Company",
+   "x": 39,
+   "y": 1880,
+   "w": 472,
+   "h": 55,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "About",
+   "x": 39,
+   "y": 1955,
+   "w": 471,
+   "h": 49,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "About",
+   "x": 39,
+   "y": 1955,
+   "w": 471,
+   "h": 49,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Open the Help chat",
+   "x": 883,
+   "y": 1786,
+   "w": 158,
+   "h": 158,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Home",
+   "x": 10,
+   "y": 2034,
+   "w": 212,
+   "h": 146,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Home",
+   "x": 72,
+   "y": 2126,
+   "w": 87,
+   "h": 44,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Templates",
+   "x": 222,
+   "y": 2034,
+   "w": 212,
+   "h": 146,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Templates",
+   "x": 251,
+   "y": 2126,
+   "w": 154,
+   "h": 44,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Create",
+   "x": 434,
+   "y": 2027,
+   "w": 212,
+   "h": 154,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Create",
+   "x": 489,
+   "y": 2126,
+   "w": 101,
+   "h": 44,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "My Reels",
+   "x": 646,
+   "y": 2034,
+   "w": 212,
+   "h": 146,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "My Reels",
+   "x": 686,
+   "y": 2126,
+   "w": 132,
+   "h": 44,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  },
+  {
+   "text": "Account",
+   "x": 858,
+   "y": 2034,
+   "w": 212,
+   "h": 146,
+   "tap": true,
+   "screen": 1,
+   "label": true,
+   "font": 0
+  },
+  {
+   "text": "Account",
+   "x": 901,
+   "y": 2126,
+   "w": 125,
+   "h": 44,
+   "tap": false,
+   "screen": 1,
+   "label": false,
+   "font": 0
+  }
+ ]
+}

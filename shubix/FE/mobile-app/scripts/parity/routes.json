@@ -1,0 +1,82 @@
+{
+ "home": {
+  "web": "",
+  "app": ""
+ },
+ "explore": {
+  "web": "explore",
+  "app": "explore"
+ },
+ "reels": {
+  "web": "reels",
+  "app": "reels"
+ },
+ "templates": {
+  "web": "templates",
+  "app": "templates"
+ },
+ "trends": {
+  "web": "trends",
+  "app": "trends"
+ },
+ "account": {
+  "web": "account",
+  "app": "account"
+ },
+ "credits": {
+  "web": "pricing",
+  "app": "credits"
+ },
+ "rewards": {
+  "web": "rewards",
+  "app": "rewards"
+ },
+ "voices": {
+  "web": "voices",
+  "app": "voices"
+ },
+ "brands": {
+  "web": "brands",
+  "app": "brands"
+ },
+ "contact": {
+  "web": "contact",
+  "app": "contact"
+ },
+ "terms": {
+  "web": "terms",
+  "app": "terms"
+ },
+ "privacy": {
+  "web": "privacy",
+  "app": "privacy"
+ },
+ "login": {
+  "web": "login",
+  "app": "login"
+ },
+ "forgot": {
+  "web": "forgot",
+  "app": "forgot"
+ },
+ "beat-sync": {
+  "web": "create/music",
+  "app": "create/music"
+ },
+ "match-reel": {
+  "web": "create/copy",
+  "app": "create/copy"
+ },
+ "talking": {
+  "web": "create/talking",
+  "app": "create/talking"
+ },
+ "story": {
+  "web": "create/story",
+  "app": "create/story"
+ },
+ "editor": {
+  "web": "editor",
+  "app": "editor"
+ }
+}
