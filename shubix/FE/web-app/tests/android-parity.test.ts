@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 /** What the website's engine does that the Android brain must do alike (found missing on Android, 2026-11-29). */
 const read = (f: string) => fs.readFileSync(path.resolve(__dirname, f), "utf8").replace(/\r\n/g, "\n");
 // the website's engine: engine.ts and the shared brain it runs (one copy with the app since 2026-12-17)
-const web = ["../components/studio/engine.ts", "../../../Shared/video-engine/src/reelPure.ts", "../../../Shared/video-engine/src/reelBrain.ts", "../../../Shared/video-engine/src/editBrain.ts"].map(read).join("\n");
+const web = ["../components/studio/engine.ts", "../../../Shared/video-engine/src/reelPure.ts", "../../../Shared/video-engine/src/reelBrain.ts", "../../../Shared/video-engine/src/editBrain.ts", "../../../Shared/video-engine/src/coreBrain.ts"].map(read).join("\n");
 const B = "../../mobile-app/engine/brain/";
-const edit = read("../../../Shared/video-engine/src/editBrain.ts"), reel = read("../../../Shared/video-engine/src/reelBrain.ts")   /* making the Reel: one copy for both since 2026-12-17 */, chat = read(B + "chat.ts"), core = read(B + "core.ts"), ai = read(B + "ai.ts");
+const edit = read("../../../Shared/video-engine/src/editBrain.ts"), reel = read("../../../Shared/video-engine/src/reelBrain.ts")   /* making the Reel: one copy for both since 2026-12-17 */, chat = read(B + "chat.ts"), core = read("../../../Shared/video-engine/src/coreBrain.ts") + "\n" + read(B + "core.ts")   /* the core: one shared copy since 2026-12-17, the app's own parts in core.ts */, ai = read(B + "ai.ts");
 const native = read("../../mobile-app/lib/nativeEngine.ts");
 const flat = (s: string) => s.replace(/\b(ES|EH)\./g, "");
 
@@ -43,11 +43,11 @@ describe("Android does what the website does", () => {
     expect(flat(core)).toContain("if(editGen !== gen || run !== brandBusy) return;");
   });
   it("Copy a Reel's colour look is measured at the reference's own moments", () => {
-    expect(web).toContain("if(!edit.length || !R || !R.lookAt || R.lookAt.length < 3) return null;");
+    expect(flat(web)).toContain("if(!edit.length || !R || !R.lookAt || R.lookAt.length < 3) return null;");
     expect(native).toContain("pts: Pt[] | null = at.length >= 3 ? Array.from({ length: k }, (_, i) => at[Math.floor(i * at.length / k)]) : null;");
     expect(native).toContain("[srcPos(e, local(e))]");
     // each moment against its own frame, the shared lookStep: what the moments agree on, not their average (2026-11-30)
-    expect(web).toContain("Object.assign(G, lookStep(Os ? pts.map(p => p.look) : [T], Os || [O], G, k, pass === 0));");
+    expect(flat(web)).toContain("Object.assign(G, lookStep(Os ? pts.map(p => p.look) : [T], Os || [O], G, k, pass === 0));");
     expect(native).toContain("V.GRADES.copy = lookStep(paired ? targets : [T], paired ? looks : [O],");
   });
 });

@@ -1311,3 +1311,4 @@ export * from "./reelPure";
 export * from "./reelBrain";
 // the edit's core (the picker, the song's parts, the camera, Copy a Reel, the undo history), one copy for the website and the app
 export * from "./editBrain";
+export * from "./coreBrain";
