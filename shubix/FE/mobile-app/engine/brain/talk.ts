@@ -11,7 +11,6 @@ import { findRetakes, wordsWithout } from '@mobile/video-engine';
 import { activity } from './dub';
 
 export function createTalkBrain(ES, EH){
-const PACE = { tight: { pre: 0.08, post: 0.12, merge: 0.22 }, natural: { pre: 0.12, post: 0.2, merge: 0.42 }, relaxed: { pre: 0.18, post: 0.3, merge: 0.8 } };
 const VOICE_RMS = 0.12;   // about -18 dBFS of speech: room for the music and the limiter
 if(ES.talkPace === undefined) ES.talkPace = 'natural';
 if(ES.talkMusic === undefined) ES.talkMusic = 0.09;
@@ -34,16 +33,8 @@ async function voiceOf(src, si){
   src.voice = { has: true, raw: pcm, clean: null, pcm, sr, probs, hop, how };
   return src.voice;
 }
-// speech parts of a clip in seconds: in above 0.5, out after 0.2 s below 0.35, then padded and short pauses kept
-function speechParts(v, dur, pace){
-  if(pace === 'off') return [[0, dur]];
-  const P = PACE[pace] || PACE.natural, out = [], h = v.hop; let on = -1, low = 0;
-  v.probs.forEach((p, k) => { if(on < 0){ if(p > 0.5) on = k; } else if(p < 0.35){ if(++low*h >= 0.2){ out.push([on*h, (k-low+1)*h]); on = -1; low = 0; } } else low = 0; });
-  if(on >= 0) out.push([on*h, v.probs.length*h]);
-  const pad = out.filter(([a,b]) => b - a >= 0.12).map(([a,b]) => [Math.max(0, a - P.pre), Math.min(dur, b + P.post)]), merged = [];
-  for(const s of pad){ const L = merged[merged.length-1]; if(L && s[0] - L[1] < P.merge) L[1] = Math.max(L[1], s[1]); else merged.push(s.slice()); }
-  return merged.filter(([a,b]) => b - a >= 0.25);
-}
+// where people speak in a clip: the shared edit brain's (Shared/video-engine editBrain.ts), one copy with the website
+const speechParts = (v, dur, pace) => EH.speechParts(v, dur, pace);
 // Retakes (Shared/video-engine retakes.ts): a line the creator stopped and said again soon after is left out, the last
 // take kept, as an editor does. Found from the captions' words once they are heard (no second transcription: the words
 // move with their parts), for the clips and pace they were heard with; not for a saved Reel.

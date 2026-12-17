@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest";
 
 /** What the website's engine does that the Android brain must do alike (found missing on Android, 2026-11-29). */
 const read = (f: string) => fs.readFileSync(path.resolve(__dirname, f), "utf8").replace(/\r\n/g, "\n");
-const web = read("../components/studio/engine.ts");
+// the website's engine: engine.ts and the shared brain it runs (one copy with the app since 2026-12-17)
+const web = ["../components/studio/engine.ts", "../../../Shared/video-engine/src/reelPure.ts", "../../../Shared/video-engine/src/reelBrain.ts", "../../../Shared/video-engine/src/editBrain.ts"].map(read).join("\n");
 const B = "../../mobile-app/engine/brain/";
-const edit = read(B + "edit.ts"), reel = read("../../../Shared/video-engine/src/reelBrain.ts")   /* making the Reel: one copy for both since 2026-12-17 */, chat = read(B + "chat.ts"), core = read(B + "core.ts"), ai = read(B + "ai.ts");
+const edit = read("../../../Shared/video-engine/src/editBrain.ts"), reel = read("../../../Shared/video-engine/src/reelBrain.ts")   /* making the Reel: one copy for both since 2026-12-17 */, chat = read(B + "chat.ts"), core = read(B + "core.ts"), ai = read(B + "ai.ts");
 const native = read("../../mobile-app/lib/nativeEngine.ts");
 const flat = (s: string) => s.replace(/\b(ES|EH)\./g, "");
 
@@ -16,11 +17,11 @@ describe("Android does what the website does", () => {
       "const LIFE_TAGS = /travel|wedding|devot|temple|prayer|festival|diwali|holi|ganpati|puja|family|home|house|food|nature|landscape|baby|kid|child|garden|decor|rangoli|light/;",
       "return life > 0 || (faces/n >= 0.3 && period >= 0.6) || period >= 0.66;",
       "const keep = !last || (part && since >= 2.4) || since >= want - 0.1 || s.end - last.start > 8.5;",
-    ]) { expect(web).toContain(line); expect(flat(edit)).toContain(line); }
+    ]) { expect(flat(web)).toContain(line); expect(flat(edit)).toContain(line); }
     expect(flat(edit)).toContain("|| (!ai && naturalFootage()) ||");
     // clips shorter than the Reel play slowed to fill it: never "as filmed" (QA 2026-11-29: it ran a 4 s clip past its end)
     const short = "if(buf && sources.reduce((a, s) => a + (s.removed ? 0 : s.dur || 0), 0) < buf.duration) return false;";
-    expect(web).toContain(short); expect(flat(edit)).toContain(short);
+    expect(flat(web)).toContain(short); expect(flat(edit)).toContain(short);
     expect(flat(reel)).toContain("if(!e.fxByDir){ e.efx = 'none'; e.why = 'natural: the clip as filmed'; }");
     expect(flat(reel)).toContain("if(!natural) motionMatch();");
   });

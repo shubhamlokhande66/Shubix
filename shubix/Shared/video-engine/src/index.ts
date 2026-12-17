@@ -1309,3 +1309,5 @@ export * from "./refReader";
 export * from "./reelPure";
 // making the Reel (makeEditNow, the story's edit, the review), one copy for the website and the Android app
 export * from "./reelBrain";
+// the edit's core (the picker, the song's parts, the camera, Copy a Reel, the undo history), one copy for the website and the app
+export * from "./editBrain";

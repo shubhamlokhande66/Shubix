@@ -19,21 +19,6 @@ const fn = (text: string, head: string) => { const i = text.indexOf(head); if (i
 const part = (text: string, from: string, to: string) => { const i = text.indexOf(from), j = text.indexOf(to, i); return i < 0 || j < 0 ? "(not found: " + from + ")" : text.slice(i, j); };
 
 describe("the website's engine and the Android app's brain pick the same moments", () => {
-  const alike: [string, string, string][] = [
-    ["In my order: which clip each shot shows", "function seqSlots(n){", "edit.ts"],
-    ["In my order: the moment of the clip", "function seqPick(seq, res, gmax){", "edit.ts"],
-    ["In my order: the teaser that opens the Reel", "function teaserOpen(seq, res, gmax){", "edit.ts"],
-    ["each shot's part in the story", "function storyRole(i){", "edit.ts"],
-    ["shot flow: a moment's look", "function flowLook(src, a, b, st, m){", "edit.ts"],
-    ["shot flow: the looks of the shots beside it", "function flowNear(i, res, gmax){", "edit.ts"],
-    ["cuts too close together", "function noFlashCuts(", "edit.ts"],
-    ["the pace of creators' beat Reels", "function paceWell(p){", "edit.ts"],
-    // a Talking Reel: where its pauses are cut and its long takes split (2026-11-27: the app made none before)
-    ["Talking Reel: the speech parts of a clip", "function speechParts(v, dur, pace){", "talk.ts"],
-  ];
-  for (const [what, head, file] of alike) {
-    it(what, () => { expect(norm(fn(brain(file), head.replace("function ", "function "))) === norm(fn(web, head))).toBe(true); });
-  }
   // Making the Reel (makeEditNow: In my order fitted to the clips, the drops, the last clip; Mix all clips: the picker, the
   // takes and the repairs; the story's edit; the review) is ONE copy since 2026-12-17: Shared/video-engine/src/reelBrain.ts.
   // (2026-12-17 before it: Android had lost "|| fitOn()" and slowed 3 clips to 0.34x; both let a clip's shots each have the
@@ -47,10 +32,29 @@ describe("the website's engine and the Android app's brain pick the same moments
     }
     for (const n of ["landTransitions", "reviewOf", "colourMatch", "tasteFx", "motionMatch"]) expect([n, new RegExp(`^function ${n}\\(`, "m").test(web)]).toEqual([n, false]);
     // the website's bridge: the brain made once, "as long as my clips" read from the box, the three ways in
-    expect(web).toContain("return (reelBrainMade = createReelBrain(ES, EH, { repace, TR_DUR }));");
+    expect(web).toContain("return (reelBrain.made = createReelBrain(ES, EH, { repace, TR_DUR }));");
     expect(web).toContain("get fitClips(){ return fitOn(); }");
     for (const n of ["makeEditNow", "editReview", "storyEdit"]) expect(web).toContain(`function ${n}(){ return reelBrain().${n}(); }`);
     expect(brain("reel.ts")).toContain("return createSharedReelBrain(ES, EH, { repace, TR_DUR });");
+  });
+  // The edit's core (the song's parts, the picker In my order and in Mix: seqSlots, seqPick, teaserOpen, storyRole, the shot
+  // flow, noFlashCuts, paceWell; the camera; Copy a Reel; Talking's speech parts; the undo history) is ONE copy since
+  // 2026-12-17: Shared/video-engine/src/editBrain.ts. These parts were compared line by line before; now neither engine
+  // may have its own copy of any of them.
+  it("the edit's core: one shared copy, none of its own in either engine", () => {
+    const shared = read(path.join(root, "Shared/video-engine/src/editBrain.ts"));
+    const own = [...shared.matchAll(/^function (\w+)\(|^const (\w+) = (?:\(|\w+ =>|async)/gm)].map((m) => m[1] || m[2]);
+    expect(own.length).toBeGreaterThan(100);
+    for (const n of ["seqSlots", "seqPick", "teaserOpen", "storyRole", "flowLook", "flowNear", "noFlashCuts", "paceWell", "speechParts", "scoreWindow", "buildPlan", "copyPlan"]) expect(own).toContain(n);
+    // the website: only its one-line ways in (editBrain().name), never the code
+    const webOwn = own.filter((n) => new RegExp(`^(async )?function ${n}\\((?!\\)\\{ return editBrain\\(\\)\\.)`, "m").test(web) || new RegExp(`^const ${n} = `, "m").test(web));
+    expect(webOwn).toEqual([]);
+    expect(web).toContain("return (editBrain.made = createEditBrain(ES, EH, { TR_DUR, sfxRecorded, describeCut, soundMap, sectionsOf }));");
+    // the app: the brain's parts only pass it on
+    for (const f of fs.readdirSync(path.join(root, "FE/mobile-app/engine/brain")).filter((x) => x.endsWith(".ts"))) {
+      const b = brain(f); expect([f, own.filter((n) => new RegExp(`^\\s*(async )?function ${n}\\(`, "m").test(b))]).toEqual([f, []]);
+    }
+    expect(brain("edit.ts")).toContain("return createSharedEditBrain(ES, EH, { TR_DUR, sfxRecorded, describeCut, soundMap, sectionsOf });");
   });
   // The pure helpers (a moment's reading, black parts, AI's look, cuts on the beat, the split of a long take, speeds...) are
   // ONE copy since 2026-12-17: Shared/video-engine/src/reelPure.ts, used by both (shared-copies.test keeps the app's copy
