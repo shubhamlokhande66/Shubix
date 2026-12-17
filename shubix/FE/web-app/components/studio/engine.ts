@@ -20,6 +20,7 @@ import { budgetEffects, budgetLiftFrom, describeBudget, shotWords, momentsFound,
 import { compareMoments, applyCompared, keepOneComparison } from '@shubix/video-engine';
 import { findRetakes, wordsWithout } from '@shubix/video-engine';
 import { clipUse, wasteShare, absorbRepeats } from '@shubix/video-engine';
+import { srcPosF, fmt, endWell, nearestS, crossesScene, clipBytes, whatClip, splitPoint, rmsOf, statsIndex, lowerB, upperB, useOf, TAIL, blackPart, blackEnds, windowStats, velocitySpeed, leadSpeed, rampSpeed, panClamp, keyframesFor, aiBonus, songSample, toSlots, suitFx, seqFoot, goodSecs, moveWords, curveSpeed, srcPos, csFilter, wrapLines, isIndic, buildCapLines, maskPath, revFrame, shotBeats, beatFxOf, colourD, histD, seqBeatCuts, SCENE_FEAT, findScenes as findScenesShared } from '@shubix/video-engine';   // the Reel brain's pure helpers: one copy with the Android app (Shared/video-engine/src/reelPure.ts)
 import { storyRoles, storyBonus, teaserCut, teaserWorth, teaserFree, flowBonus, reactionBonus, reactionsOf, clipAdvice, adviceLine, boxFit, boxWords } from '@shubix/video-engine';
 import { boxShots, boxShotsAt, boxSources, boxCrop, boxLayers, bumpAt, BOX_ASPECT, instaCardStart, coverMove, tiltMove, styleKindOrder, styleFxShots, REF_FX, REF_TRX, refTrOf, popScore, popAlpha, popShots, popWindow, popLayer, popAt, popSteady, POP_SIDE, handleOf, endCardTime, MARK, END_LOGO, barsBand, tintPulses, tintAt, bwShots, pictureOf, pictureWords, fitLook } from '@shubix/video-engine';
 import { showablePhoto } from '@/lib/heic';
@@ -221,7 +222,6 @@ function smoothLive(e, local){ const v = e.el; if(!v || v.readyState < 2 || !v.r
   // picture standing still while the song plays (2026-12-12)
   if(Math.abs(v.currentTime - v.__mt) > 0.15) return v;
   return smoothPic(e, v, v.__mt, srcPos(e, local), v.__dt || 1/30); }
-const fmt = t => { t = Math.max(0,t); const m = Math.floor(t/60), s = t - m*60; return m + ':' + (s<10?'0':'') + s.toFixed(2); };
 let ctx = null, buf = null, mono = null;
 let period = 0, phase = 0, hopSec = 0, rmsF = null, hitsStr = [], barOff = 0, beatLvl = [];
 let onEnv=null, onFps=0, onOff=0, hitsRaw=[];
@@ -821,7 +821,6 @@ function withPartCuts(p){
     p.splice(k + 1, 0, { ...s, start: t, type: T, fx: T === 'drop' ? 'Best shot · flash + zoom-in' : T === 'break' ? 'Slow-mo / freeze / text' : 'Hard cut' }); s.end = t; });
   return p;
 }
-function endWell(p){ while(p.length > 1 && p[p.length-1].end - p[p.length-1].start < 1){ const l = p.pop(); p[p.length-1].end = l.end; } return p; }
 function partsOfSong(){
   if(song && song.r && song.partsOf !== song.r){ try{ song.parts = songParts(song.mono, song.buf.sampleRate, song.r.beats); }catch(e){ console.warn('song parts', e); song.parts = []; }
     song.partsOf = song.r; }
@@ -1175,7 +1174,7 @@ async function scanMotion(src, onProgress, faces){
     const end = k < S.length ? S[k-1].t + step : 0, b4 = S.slice(Math.max(0, k - 10), k).map(x => x.m).sort((x, y) => x - y);
     if(end > 0.5 && src.dur - end >= 0.1 && src.dur - end <= 1.5 && b4.length && b4[b4.length >> 1] > 4*STILL){ src.dur = end; S.length = H.length = LM.length = k; } }
   // scene changes inside the clip (hard cuts, fades through black, dissolves): no shot may cross one
-  try{ src.scenes = await findScenes(rd, src, S, H, LM); } finally { rd.close(); }
+  try{ src.scenes = await findScenesIn(rd, src, S, H, LM); } finally { rd.close(); }
   // a cut inside the clip looks like a burst of "action": the samples at a cut get the motion of their neighbours
   for(const sc of src.scenes){ S.forEach((s,i)=>{ if(s.t >= sc.t0-0.01 && s.t <= sc.t1+0.3){ const a=S[i-2]||S[i+2]||s; s.m = Math.min(s.m, a.m); s.sw = 0; s.cut = true; } }); }
   // smooth motion a little
@@ -1186,7 +1185,7 @@ async function scanMotion(src, onProgress, faces){
 // What a scene looks like, for spotting a change of scene: a 4x4x4 RGB colour histogram (blind to motion, very sensitive
 // to new colours), a 16-bin brightness histogram and the brightness of an 8x5 grid of blocks (these two catch the cuts a
 // colour histogram cannot see: black and white footage, night scenes, two shots in the same colours). Normalised.
-const FEAT = 64 + 16 + 40;
+const FEAT = SCENE_FEAT;
 function colorHist(d){
   const h = new Float32Array(FEAT), gs = new Float32Array(40); let n = 0;
   for(let i=0;i<d.length;i+=4){
@@ -1217,11 +1216,6 @@ function saliency(d){
 // 0 = the same scene, 1 = nothing shared: the strongest of the three views (colours, brightness, layout)
 // (brightness: the earth mover's distance between the two histograms, i.e. how far the brightness moved, so a change of
 // grain or compression on a flat picture does not count, a jump to a darker or brighter scene does)
-const colourD = (a, b) => { let c=0; for(let k=0;k<64;k++) c += Math.abs(a[k]-b[k]); return c/2; };
-const histD = (a, b) => { let c=0, l=0, ca=0, cb=0, g=0; for(let k=0;k<64;k++) c += Math.abs(a[k]-b[k]);
-  for(let k=64;k<80;k++){ ca += a[k]; cb += b[k]; l += Math.abs(ca-cb); }
-  for(let k=80;k<FEAT;k++) g += Math.abs(a[k]-b[k]);
-  return Math.max(c/2, Math.min(1, 2.5*l/15), Math.min(1, 2.5*g/40)); };
 // camera motion is estimated as one global shift (block matching on the 48x27 frame), what still differs after that
 // shift is the subject: its centre, its weight and how concentrated it is
 function subjectMotion(prev, cur){
@@ -1244,99 +1238,24 @@ function subjectMotion(prev, cur){
 }
 // Candidates come from the samples (adaptive threshold: a cut is a spike far above the change around it, a fast pan is
 // not; a flash returns to the same picture and is not a cut). Hard cuts are then pinned to the frame by bisection.
-async function findScenes(rd, src, S, H, LM){
-  const n = S.length, out = []; if(n < 3) return out;
-  const c = new Float32Array(n); for(let i=1;i<n;i++) c[i] = histD(H[i-1], H[i]);
-  const isCut = new Uint8Array(n);
-  for(let i=1;i<n;i++){
-    let s=0, k=0; for(let j=Math.max(1,i-5); j<=Math.min(n-1,i+5); j++) if(Math.abs(j-i)>1){ s+=c[j]; k++; }
-    const local = k ? s/k : 0;
-    if(c[i] < 0.28 || c[i] < 2.6*local + 0.08) continue;
-    if(c[i] < c[i-1] || (i+1<n && c[i] < c[i+1])) continue;   // the peak of a two-sample change
-    // a flash or a passing object: the picture soon returns to what it was
-    let back = false; for(let j=i+1; j<n && S[j].t <= S[i].t+0.5; j++) if(histD(H[i-1], H[j]) < 0.45*c[i]){ back = true; break; }
-    if(back) continue;
-    // and the picture well before must differ from the picture well after (coming back from a flash is not a cut)
-    const pre = nearestS(S, S[i-1].t-0.45), post = nearestS(S, S[i].t+0.35);
-    if(histD(H[pre], H[post]) < 0.5*c[i]) continue;
-    isCut[i] = 1;
-  }
+async function findScenesIn(rd, src, S, H, LM){
+  // the scene changes are found by the shared findScenes (one copy with the Android app); reading the frames is the website's
   const histOf = v => { const cv = histOf.cv || (histOf.cv = Object.assign(document.createElement('canvas'), {width:SW, height:SH})), g = cv.getContext('2d', {willReadFrequently:true});
     g.drawImage(v,0,0,SW,SH); return colorHist(g.getImageData(0,0,SW,SH).data); };
-  // every moment the bisections below may ask for, decoded in one pass (asked one by one, each is decoded from the key
-  // frame before it: 57 cuts took 20 s)
+  // every moment the bisections may ask for, decoded in one pass (asked one by one, each is decoded from the key frame before
+  // it: 57 cuts took 20 s)
   const ahead = new Map();
-  if(rd.fast){
+  const before = async pairs => {
+    if(!rd.fast) return;
     const ts = [], halve = (lo, hi, it) => { if(it >= 4 || hi - lo <= 1/60) return; const mid = (lo+hi)/2; ts.push(mid); halve(lo, mid, it+1); halve(mid, hi, it+1); };
-    for(let i=1;i<n;i++) if(isCut[i]) halve(S[i-1].t, S[i].t, 0);
+    for(const [lo, hi] of pairs) halve(lo, hi, 0);
     ts.sort((x, y) => x - y);
     try{ let k = 0; for await (const v of rd.frames(ts)){ const t = ts[k++]; if(v) ahead.set(t, histOf(v)); { const b = breatheSoon(); if(b) await b; } } }catch(e){ /* asked one by one */ }
-  }
+  };
   const grabH = async (t) => { if(ahead.has(t)) return ahead.get(t); let v; try{ v = await rd.at(t); }catch(e){ return null; } return v ? histOf(v) : null; };
-  for(let i=1;i<n;i++) if(isCut[i]){
-    // bisection between the last sample of the old scene and the first of the new one, to about one frame
-    let lo = S[i-1].t, hi = S[i].t; const hA = H[i-1], hB = H[i];
-    for(let it=0; it<8 && hi-lo > 1/60; it++){
-      const mid = (lo+hi)/2, h = await grabH(mid); if(!h) break;
-      if(histD(h, hA) <= histD(h, hB)) lo = mid; else hi = mid;
-    }
-    out.push({t0:lo, t1:hi, kind:'cut'});
-  }
-  // fade through black (or white): the picture goes to one flat level and comes back. The whole fade is covered: from
-  // where the brightness starts to slide until it stops. A white flash in one scene is not a fade (same picture after).
-  const gap = n > 1 ? (S[n-1].t - S[0].t)/(n-1) : 0.2;
-  for(let i=1;i<n-1;i++){
-    const dark = S[i].b < 0.05, flat = dark || S[i].b > 0.96; if(!flat) continue;
-    const same = j => dark ? S[j].b < 0.05 : S[j].b > 0.96;
-    let a=i; while(a>0 && same(a-1)) a--;
-    let b=i; while(b<n-1 && same(b+1)) b++;
-    if(a>0 && b<n-1){
-      const sl = (j, k) => dark ? S[j].b > S[k].b + 0.004 : S[j].b < S[k].b - 0.004;   // still sliding towards the flat level
-      let a2 = a-1; while(a2>0 && sl(a2-1, a2) && S[a].t - S[a2-1].t < 2) a2--;
-      let b2 = b+1; while(b2<n-1 && sl(b2+1, b2) && S[b2+1].t - S[b].t < 2) b2++;
-      // the picture just before the fade against just after it (a flash returns to the same picture)
-      const pre = nearestS(S, S[a2].t-0.2), post = nearestS(S, S[b2].t+0.2);
-      // through white, the colours must change (a camera pan changes the layout, not the colours: a flash in a pan is no cut)
-      const changes = (dark ? histD(H[pre], H[post]) : colourD(H[pre], H[post])) > 0.3, long = dark && S[b].t - S[a].t >= 0.1;
-      if(changes || long) out.push({t0:S[a2].t - gap, t1:S[b2].t + gap, kind:'fade', tc:(S[a].t + S[b].t)/2, white: !dark});   // tc: the darkest / brightest moment
-    }
-    i = b;
-  }
-  // dissolve: a short stretch (0.25-2.2 s) of steady change between two still stretches, ending on a different picture,
-  // where each pixel of the middle frame is a blend of the frames before and after (a camera pan is not a blend)
-  const cs = [...c].slice(1).sort((x,y)=>x-y), base = cs[cs.length>>1] || 0, thr = Math.max(0.03, 2.5*base);
-  // settled: the picture barely changes in the two samples before a (it is where a transition starts) / after b (ends)
-  const calmTh = Math.max(0.06, 1.5*base);
-  const settledBefore = a => { const v = [c[a], c[a-1]].filter(x=>x!==undefined); return !v.length || v.reduce((q,x)=>q+x,0)/v.length < calmTh; };
-  const settledAfter = b => { const v = [c[b+1], c[b+2]].filter(x=>x!==undefined); return !v.length || v.reduce((q,x)=>q+x,0)/v.length < calmTh; };
-  for(let i=1;i<n;i++){
-    if(c[i] <= thr) continue;
-    let j = i; while(j+1<n && c[j+1] > thr) j++;
-    const a = i-1, b = j, dur = S[b].t - S[a].t;
-    if(dur >= 0.25 && dur <= 2.2 && histD(H[a], H[b]) >= 0.35){
-      const m = (a+b)>>1, A = LM[a], B = LM[b], M = LM[m];
-      let dA=0, dB=0; for(let k=0;k<M.length;k++){ dA += Math.abs(M[k]-A[k]); dB += Math.abs(M[k]-B[k]); }
-      let be = Infinity; for(let al=0.05; al<0.96; al+=0.05){ let e=0; for(let k=0;k<M.length;k++) e += Math.abs(M[k] - (al*A[k] + (1-al)*B[k])); be = Math.min(be, e); }
-      if(be < 0.5*Math.min(dA, dB)) out.push({t0:S[a].t - gap, t1:S[b].t + gap, kind:'dissolve'});   // a full sample of margin: its first / last frames are faint
-      else if(dur <= 0.5 && settledBefore(a) && settledAfter(b)) out.push({t0:S[a].t, t1:S[b].t, kind:'cut'});   // a quick slide / whip / zoom into another scene
-    } else if(dur > 0.05 && dur < 0.25 && histD(H[a], H[b]) >= 0.35 && settledBefore(a) && settledAfter(b) && !out.some(o=>o.t1 >= S[a].t - 0.05 && o.t0 <= S[b].t + 0.05)){
-      out.push({t0:S[a].t, t1:S[b].t, kind:'cut'});
-    }
-    i = j;
-  }
-  // merge what overlaps (a cut found inside a fade is the fade)
-  out.sort((x,y)=>x.t0-y.t0);
-  const merged = [];
-  for(const o of out){ const l = merged[merged.length-1]; if(l && o.t0 <= l.t1 + 0.05){ l.t1 = Math.max(l.t1, o.t1); if(l.kind==='cut'){ l.kind = o.kind; if(o.tc !== undefined){ l.tc = o.tc; l.white = o.white; } } } else merged.push({...o}); }
-  return merged;
+  return findScenesShared(grabH, S, H, LM, before);
 }
-function nearestS(S, t){ let lo=0, hi=S.length-1; while(lo<hi){ const m=(lo+hi)>>1; if(S[m].t < t) lo=m+1; else hi=m; } return (lo>0 && Math.abs(S[lo-1].t-t) < Math.abs(S[lo].t-t)) ? lo-1 : lo; }
 // does the stretch of footage [a,b] cross a scene change? (a small margin either side)
-function crossesScene(src, a, b){
-  const sc = src.scenes; if(!sc || !sc.length) return false;
-  for(const s of sc){ if(s.t0 > b + 0.06) break; if(s.t1 >= a - 0.03 && s.t0 <= b + 0.06) return true; }
-  return false;
-}
 // faces: up to 2.5 looks a second (at most about 60 per clip), then cleaned up over time (see trackFaces). faceScanner
 // gives the times it wants and takes their frames from any reader: its own (scanFaces), or the motion pass on an
 // iPhone (one decode of the clip for both)
@@ -1653,11 +1572,6 @@ function previewBatchClose(){
   previewBatchUi = null;
   previewBatchCompressed=0; previewBatchDetected=0;
 }
-function clipBytes(bytes){
-  if(!Number.isFinite(bytes)) return '—';
-  if(bytes < 1024*1024) return (bytes/1024).toFixed(0)+' KB';
-  return (bytes/1024/1024).toFixed(2)+' MB';
-}
 function updateClipHoverInfo(src){
   if(!src || !src.card || !src.file) return;
   // only what helps: its length and size, and whether its light copy is ready (no file name, format, bitrate, copy
@@ -1675,13 +1589,6 @@ function updateClipHoverInfo(src){
  * recordings (a varying frame rate): an H.264 1080p 30 fps SDR copy, made on this device, read by the preview, the
  * clip reading and the export. What this browser cannot decode at all (ProRes, 4:2:2, old codecs) is converted by
  * Shubix (signed in, up to 95 MB). Kept with the draft on this device (v2), so a reopened Reel does not convert again. */
-function whatClip(f){
-  const k = [];
-  if(f){ const ls = Math.max(f.width||0, f.height||0); if(ls >= 7000) k.push('8K'); else if(ls >= 3800) k.push('4K'); else if(ls > 2600) k.push(Math.round(ls/1000*10)/10 + 'K');
-    if(f.hdr) k.push('HDR'); if(f.tenBit && !f.hdr) k.push('10-bit'); if(f.chroma422) k.push('camera 4:2:2');
-    if(f.fps > 31) k.push(Math.round(f.fps) + ' fps'); if(f.vfr) k.push('changing frame rate'); }
-  return k.length ? k.join(' · ') : 'this format';
-}
 // smooth copies made behind the reading (bgCopy), one at a time; the export waits for them (copiesReady)
 const copyJobs = new Set(); let copyChain = Promise.resolve();
 function bgCopy(src, job){
@@ -2082,12 +1989,6 @@ function speechParts(v, dur, pace){
   return merged.filter(([a,b]) => b - a >= 0.25);
 }
 // where to split a long take: the quietest moment (lowest speech probability) 2.5-4.5 s in
-function splitPoint(v, a, b){
-  const h = v.hop; let best = Math.min(b, a + 3.2), bp = Infinity;
-  for(let t = a + 2.5; t <= Math.min(b - 1, a + 4.5); t += h){ const p = v.probs[Math.round(t/h)] ?? 1; if(p < bp){ bp = p; best = t; } }
-  return best;
-}
-function rmsOf(x, gate = 0.01){ let s2 = 0, n = 0; for(let i=0;i<x.length;i+=4){ const v = x[i]; if(Math.abs(v) > gate){ s2 += v*v; n++; } } return Math.sqrt(s2/Math.max(1, n)); }
 // Retakes (Shared/video-engine retakes.ts): a line the creator stopped and said again soon after is left out, the last
 // take kept, as an editor does. Found from the captions' words once they are heard (no second transcription: the words
 // move with their parts), for the clips, pace and cleanup they were heard with; not for a dubbed talk or a saved Reel.
@@ -2332,54 +2233,14 @@ let hookNone = true; try{ hookNone = localStorage.getItem('shubix.openText') !==
 function rng(){ seed = (seed*16807) % 2147483647; return (seed-1)/2147483646; }
 // Window statistics in O(log n): prefix sums over the clip's samples and faces (built once per clip). The edit scores
 // thousands of windows, so a plain loop here froze the page on long videos.
-function statsIndex(src){
-  if(src._st && src._st.cd) return src._st;   // (an index kept from before `cd` was in it is made again)
-  const S = src.samples, n = S.length, T = new Float64Array(n), cm = new Float64Array(n+1), cb = new Float64Array(n+1), cc = new Float64Array(n+1), cs = new Float64Array(n+1), cd = new Float64Array(n+1);
-  // cd: how many readings so far are black (brightness under 0.08), so a window knows how much of it is
-  for(let i=0;i<n;i++){ T[i]=S[i].t; cm[i+1]=cm[i]+S[i].m; cb[i+1]=cb[i]+S[i].b; cc[i+1]=cc[i]+S[i].cx*S[i].m; cs[i+1]=cs[i]+S[i].sh; cd[i+1]=cd[i]+(S[i].b < 0.08 ? 1 : 0); }
-  const F = src.faces || [], k = F.length, FT = new Float64Array(k), cn = new Float64Array(k+1), cfx = new Float64Array(k+1), cfy = new Float64Array(k+1), cfs = new Float64Array(k+1);
-  for(let i=0;i<k;i++){ const f=F[i], on=f.n?1:0; FT[i]=f.t; cn[i+1]=cn[i]+on; cfx[i+1]=cfx[i]+(on?f.fx:0); cfy[i+1]=cfy[i]+(on?f.fy:0); cfs[i+1]=cfs[i]+(on?f.fs:0); }
-  return (src._st = {T, cm, cb, cc, cs, cd, FT, cn, cfx, cfy, cfs});
-}
-const lowerB = (A, x) => { let lo=0, hi=A.length; while(lo<hi){ const m=(lo+hi)>>1; if(A[m]<x) lo=m+1; else hi=m; } return lo; };
-const upperB = (A, x) => { let lo=0, hi=A.length; while(lo<hi){ const m=(lo+hi)>>1; if(A[m]<=x) lo=m+1; else hi=m; } return lo; };
 // the part of a clip that is footage (video-engine clipUse.ts), read again when its readings change
-function useOf(src){ const k = src._use;
-  if(k && k.s === src.samples && k.r === src.reacts && k.a === src.ai && k.d === src.dur) return k.u;
-  const u = clipUse(src); src._use = { s: src.samples, r: src.reacts, a: src.ai, d: src.dur, u }; return u; }
-const TAIL = 0.15;   // seconds of clip kept free after a shot's window
-// A clip's black part that is a fault in it: some of it black (brightness under 0.08), but under four fifths, so it is
-// not a dark clip (night, a stage: that is the clip as filmed).
-function blackPart(src){ if(src._bp === undefined){ const S = src.samples || [], d = S.filter(x => x.b < 0.08).length; src._bp = S.length > 0 && d > 0 && d < S.length*0.8; } return src._bp; }
 // How long such a clip is black at its start and at its end (a fade in, the lens covered, a cut to black), in seconds:
 // [0, 0] for a clip with no such fault, for under 0.2 s of it, and when less than half a second of picture would be left.
-function blackEnds(src){
-  if(src._be) return src._be;
-  const S = src.samples || []; let lead = 0, trail = 0;
-  if(blackPart(src)){
-    const a = S.findIndex(x => x.b >= 0.08); let b = S.length - 1; while(b >= 0 && S[b].b < 0.08) b--;
-    if(a > 0) lead = S[a].t; if(b >= 0 && b < S.length - 1) trail = Math.max(0, (src.dur || 0) - S[b + 1].t);
-    if(lead < 0.2) lead = 0; if(trail < 0.2) trail = 0;
-    if((src.dur || 0) - lead - trail < 0.5 + TAIL) lead = trail = 0;
-  }
-  return (src._be = [lead, trail]);
-}
 // The footage of a clip that In my order walks through at its own speed: from its first picture to its last (not a black
 // start or end, not what clipUse.ts leaves out), less TAIL. What a clip is given of the song is never more than this: the
 // code never slows a clip down to fill time (slow motion is only where the beat style or Shubix AI chose it for a shot).
 // a clip other than si that holds a shot of this much footage at its own speed (mix: it is taken instead of slowing one)
 const longEnough = (need, si) => sources.some((o, k) => k !== si && !o.removed && o.dur - TAIL >= need);
-function seqFoot(src){ const [lead, black] = blackEnds(src), part = useOf(src), from = Math.max(lead, part.from), trail = Math.max(black, src.dur - part.to); return { from, foot: Math.max(0.05, src.dur - TAIL - trail - from) }; }
-function windowStats(src, a, b){
-  const X = statsIndex(src);
-  let i0 = lowerB(X.T, a), i1 = upperB(X.T, b), n = i1 - i0, m, br, cx, sh, dk;
-  if(n > 0){ m = X.cm[i1]-X.cm[i0]; br = X.cb[i1]-X.cb[i0]; cx = X.cc[i1]-X.cc[i0]; sh = X.cs[i1]-X.cs[i0]; dk = X.cd[i1]-X.cd[i0]; }
-  else { const k = Math.min(Math.max(i0,0), src.samples.length-1), k2 = Math.max(0, k-1), s = Math.abs(src.samples[k2].t-a) < Math.abs(src.samples[k].t-a) ? src.samples[k2] : src.samples[k];
-    m = s.m; br = s.b; cx = s.cx*s.m; sh = s.sh; dk = s.b < 0.08 ? 1 : 0; n = 1; }
-  const f0 = lowerB(X.FT, a-0.5), f1 = upperB(X.FT, b+0.5), fT = f1-f0, fN = X.cn[f1]-X.cn[f0];
-  return { m: m/n, b: br/n, dark: dk/n, cx: m>1e-6 ? cx/m : 0.5, sh: sh/n, face: fT ? fN/fT : 0,
-    fx: fN ? (X.cfx[f1]-X.cfx[f0])/fN : 0.5, fy: fN ? (X.cfy[f1]-X.cfy[f0])/fN : 0.5, fs: fN ? (X.cfs[f1]-X.cfs[f0])/fN : 0 };
-}
 /* ---- editing style: transition in, effect during, speed ---- */
 const SPEED = {
   normal: {label:'1×', at:()=>1, pos:l=>l},
@@ -2387,23 +2248,11 @@ const SPEED = {
   fast:   {label:'Fast 1.6×', at:()=>1.6, pos:l=>1.6*l},
 };
 // velocity edit: slow-mo after each beat, fast whoosh into the next one
-function velocitySpeed(len, bl){
-  const pts = [0, ...bl.filter(b=>b>0.15 && b<len-0.1), len], segs = [];
-  let acc = 0;
-  for(let k=0;k<pts.length-1;k++){ const a=pts[k], b=pts[k+1], T=b-a, m=a+0.6*T;
-    segs.push([a,m,0.45,acc]); acc += 0.45*(m-a); segs.push([m,b,2.2,acc]); acc += 2.2*(b-m); }
-  const find = l => segs.find(s=>l<=s[1]) || segs[segs.length-1];
-  return {label:'Velocity (beat)', at:l=>find(l)[2], pos:l=>{ const s=find(l); return s[3] + s[2]*(l-s[0]); }};
-}
 // photo snap: freeze 0.32 s like a camera shot, then play
 const SNAP_T = 0.32;
 const snapSpeed = {label:'Freeze → 1×', at:l=> l<SNAP_T ? 0 : 1, pos:l=> l<SNAP_T ? 0 : l-SNAP_T};
 // the same speed on a shot that now starts L s earlier (landTransitions): the lead plays at the speed it opens with, then
 // the curve stays on its beats. Without it the curve ran out L s before the cut and the picture stood still there.
-function leadSpeed(sp, L){ if(!/^(Velocity|Ramp|Custom)/.test(sp.label)) return sp;
-  const r = sp.at(0); return { label: sp.label, at: l => l < L ? r : sp.at(l - L), pos: l => l < L ? r*l : r*L + sp.pos(l - L) }; }
-function rampSpeed(len){ const sp = 0.45*len;   // fast, then slow into the next beat
-  return {label:'Ramp 1.8×→0.6×', at:l=> l<sp ? 1.8 : 0.6, pos:l=> l<sp ? 1.8*l : 1.8*sp + 0.6*(l-sp)}; }
 function styleEdit(){
   // pros mostly hard-cut; special transitions go on hits, drops and section changes, never twice in a row
   // every Reel (and New mix) its own order of transitions and effects; the same Reel edited again keeps its order
@@ -2501,7 +2350,6 @@ function uAt(list, l){
   return list[list.length-1];
 }
 // a shot that is moved, made smaller or turned shows black around it (not stretched edge pixels)
-function panClamp(p, W, dw){ return dw <= W + 0.5 ? (W - dw)/2 : Math.min(0, Math.max(W - dw, p)); }
 // The AI director's keyframes on the hits inside a shot, on top of the shot's own effect: a punch (quick zoom), a shake,
 // a flash of light or a small pulse, each starting exactly on its hit and gone within 0.4 s.
 const ACCENTS = ['punch','shake','flash','pulse'], ACC_T = 0.4;
@@ -2514,24 +2362,6 @@ function accentAt(e, local){
     else if(a.do==='shake'){ sh += Math.exp(-d/0.12); s *= 1.04; }
     else if(a.do==='flash') ex += 0.85*Math.exp(-d/0.08); }
   return any ? {s, sh, ex, rgb} : null;
-}
-function keyframesFor(e){
-  const L = e.end - e.start;
-  switch(e.efx){
-    case 'snap': return {expo:[[0,1.1],[0.14,0,'outCubic']]};
-    case 'hook': return {scale:[[0,1.4],[0.55,1,'outExpo']], zblur:[[0,1],[0.35,0,'outCubic']], rgb:[[0,12],[0.3,0,'outCubic']], bounce:[[0,1]]};
-    case 'zoomburst': return {scale:[[0,1.32],[0.45,1,'outExpo']], zblur:[[0,1],[0.3,0,'outCubic']], expo:[[0,0.9],[0.28,0,'outCubic']], rgb:[[0,16],[0.3,0,'outCubic']], vig:[[0,0.35]]};
-    case 'punch': return {scale:[[0,1.16],[0.32,1,'outBack']], rgb:[[0,7],[0.16,0,'outCubic']]};
-    case 'tilt': return {scale:[[0,1.18],[0.3,1.02,'outBack']], rot:[[0,-4],[0.3,0,'outBack']]};
-    case 'shake': return {scale:[[0,1.08]], shake:[[0,1],[0.3,0,'outCubic']], rgb:[[0,5],[0.12,0]]};
-    case 'pan': return {scale:[[0,1.04],[L,1.14,'inOut']], x:[[0,-0.02],[L,0.02,'inOut']], bounce:[[0,1]]};
-    case 'pan-soft': return {scale:[[0,1.02],[L,1.09,'inOut']], x:[[0,-0.015],[L,0.015,'inOut']]};
-    case 'drift': return {scale:[[0,1],[L,1.07,'inOut']], bright:[[0,0.86]], vig:[[0,0.6]]};
-    case 'bounce': return {scale:[[0,1.06],[0.25,1,'outCubic']], bounce:[[0,1]]};
-    case 'punch-soft': return {scale:[[0,1.07],[0.3,1,'outCubic']]};
-    case 'jump': return {scale:[[0,1.14]]};   // a jump cut inside one take: framed closer, so the cut reads as intended
-    default: return {};
-  }
 }
 
 let dupCount = 0;
@@ -2841,18 +2671,6 @@ function aiAt(src, a, b){
 // coming into view) far more than on action, ease in with reveals and details, and end on a shot the AI scores low (a
 // logo, a fade, a quiet look). So the hook goes by reveal, the setup by reveal and detail, and the last shot by the AI's
 // "ending" alone, without its quality score (with it, editors' last shots ranked 26%; without, 41%).
-function aiBonus(ai, slot, last, part, at){
-  const role = slot==='hook' ? 'hook' : (slot==='drop' || slot==='hit') ? 'action' : slot==='break' ? 'calm' : null;
-  let fit = 0;
-  if(slot==='hook') fit = 0.6*(ai.roles.reveal || 0) + 0.3*(ai.roles.hook || 0);
-  else if(last) fit = 0.6*(ai.roles.ending || 0);
-  else if(part==='setup') fit = 0.4*((ai.roles.reveal || 0) + (ai.roles.detail || 0));
-  else if(role) fit = 0.6*(ai.roles[role] || 0);
-  // the Reel's moments seen side by side (compare-shots): what opens best among them, and where each belongs
-  if(ai.open != null && slot==='hook') fit = 1.6*(ai.open - 0.5);
-  else if(ai.pos != null && !last && part !== 'setup' && at != null) fit += 1.2*(0.35 - Math.abs(ai.pos - at));
-  return ai.conf * ((last || (slot==='hook' && ai.open != null) ? 0 : 2.2*(ai.score - 0.5)) + fit);
-}
 // which moments to show: evenly over the clip, the sharpest well-lit moment of each part, never on a scene change
 function aiTimes(src){
   const n = Math.max(3, Math.min(5, Math.round(src.dur/3))), out = [];
@@ -3861,13 +3679,6 @@ function dirRequest(cands){
   return { req, ctx };
 }
 // the AI's answer -> one entry per cut (its shot as a moment of a clip)
-function toSlots(list, cands){
-  const slots = [];
-  // an answer that is not a list of cuts (a broken reply) gives no slots: the phone's own edit stays
-  for(const d of Array.isArray(list) ? list : []){ if(!d || typeof d !== 'object' || !Number.isInteger(d.i) || d.i < 0 || d.i > 999) continue; const c = (cands[d.i]||[]).find(x=>x.id===d.shot);
-    slots[d.i] = { cand: c ? {src:c.si, in:c.a} : null, tr: d.transition, fx: d.effect, sp: d.speed, keys: Array.isArray(d.keys) ? d.keys : [], move: Array.isArray(d.move) ? d.move : [], cs: d.clip && typeof d.clip === 'object' ? d.clip : null, why: d.why || '', ...(d.auto ? { auto: true } : {}) }; }
-  return slots;
-}
 // An AI plan made for other cuts (the song's part moved), fitted to these: every cut takes the choices of the AI's cut
 // whose music is most alike (a drop's transition goes to the new drop, the hook stays the hook), its keyframes land on
 // this cut's own hits, and its moments of the clips are kept where this cut can use them. withShots false: the phone
@@ -4073,14 +3884,6 @@ function paceMaybe(){
   paceRun(key);
 }
 /* a part of the song as a 16 kHz mono WAV: what Shubix AI hears */
-function songSample(M, sr, from, secs){
-  const a = Math.max(0, Math.round(from*sr)), n = Math.min(Math.round(secs*16000), Math.floor((M.length - a)*16000/sr)); if(n < 16000) return null;
-  let pk = 0; const y = new Float32Array(n); for(let i=0;i<n;i++){ const p = a + i*sr/16000, k = Math.floor(p), f = p - k, v = (M[k] || 0)*(1 - f) + (M[k+1] || 0)*f; y[i] = v; if(Math.abs(v) > pk) pk = Math.abs(v); }
-  const dv = new DataView(new ArrayBuffer(44 + n*2)), str = (o, x) => { for(let i=0;i<x.length;i++) dv.setUint8(o+i, x.charCodeAt(i)); }, gain = pk > 0 ? 0.9/pk : 1;
-  str(0,'RIFF'); dv.setUint32(4, 36 + n*2, true); str(8,'WAVE'); str(12,'fmt '); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true); dv.setUint32(24,16000,true); dv.setUint32(28,32000,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true); str(36,'data'); dv.setUint32(40,n*2,true);
-  for(let i=0;i<n;i++) dv.setInt16(44 + i*2, Math.max(-1, Math.min(1, y[i]*gain))*32767, true);
-  return new Uint8Array(dv.buffer);
-}
 // Shubix AI hears 30 s of the part the Reel uses, once per song and part; a failure never stands in the way of the Reel
 // (started with the clips' look, aiRun: the pace and the plan wait for that same hearing, never ask it twice)
 let songHeard = '', songFeel = null, songHearing = Promise.resolve();
@@ -4295,14 +4098,6 @@ function camAt(e, local){
 }
 // Should this shot get a zoom effect at all? A punch on a big face or on footage that already moves a lot looks messy,
 // and a punch in the middle of a long calm shot is out of place: those get a softer move instead.
-function suitFx(e){
-  e.why = '';
-  if(!['punch','tilt','zoomburst','hook','bounce'].includes(e.efx)) return;
-  const len = e.end - e.start;
-  if((e.face||0) > 0.3 && (e.fs||0) > 0.28){ e.efx = (e.efx==='zoomburst' || e.efx==='hook') ? 'punch-soft' : 'none'; e.why = 'close-up: kept gentle'; }
-  else if((e.mot||0) > 0.75 && e.efx!=='hook'){ e.efx = 'punch-soft'; e.why = 'busy shot: softer zoom'; }
-  else if(len > 2.2 && (e.efx==='punch' || e.efx==='tilt')){ e.efx = 'pan'; e.why = 'long shot: slow move instead'; }
-}
 // how good footage [a, a+need] of src is for cut i (the rules, plus the AI's opinion of the moment when it is on)
 // a clip that is bad all through (shaky handheld, out of focus) looks fine next to itself: judged against the other
 // clips. Shaky = the camera's own movement jumps around from frame to frame; soft = far fewer fine edges than the rest.
@@ -4313,12 +4108,6 @@ function suitFx(e){
  * Very little video (2 to 5 s: one short clip): no question and no "add more clips". The song decides
  * (video-engine short.ts): slow motion under a slow song, as filmed under a fast one. Under 2 s: more clips. ---- */
 const fmtS = s => s >= 60 ? Math.floor(s/60) + ':' + String(Math.round(s % 60)).padStart(2, '0') + ' min' : Math.round(s) + ' s';
-function goodSecs(src){
-  const S = src.samples || [], med = src.shMed || 1, usable = Math.max(0, (src.dur || 0) - TAIL);
-  if(!S.length) return usable;
-  const u = useOf(src);   // (the part of it that is footage: clipUse.ts)
-  return usable * S.filter(x => x.t >= u.from && x.t <= u.to && (x.sh || 0) / med >= 0.45 && (x.b ?? 1) >= 0.08).length / S.length;
-}
 // "Make the Reel as long as my clips" (on by default): the Reel's length follows the good footage, the rest of the song
 // is left out, quietly. Off: a line under it says so; nothing pops up while the person works (Make Reel asks: askShort).
 let footTimer = 0;
@@ -4488,26 +4277,6 @@ let seqOn = true; root.classList.add('seqon');   // In my order by default, as o
 // the Reel's start, so a cut moved does not push the ones after it), among the beats its clip reaches at its own speed.
 // A clip that runs out before the next beat is cut on the beat before it (a few of its last frames left out), not
 // between two beats (2026-12-01: 5 of 26 cuts 95-613 ms off the beat). A clip shorter than one beat ends with its footage.
-function seqBeatCuts(start, L, cap, beats, keep = []){
-  const lead = 1/30, gaps = beats.slice(1).map((b, k) => b - beats[k]).filter(g => g > 0.2).sort((a, b) => a - b), per = gaps.length ? gaps[gaps.length >> 1] : 0.5;
-  const cuts = []; let t = start, want = start;
-  for(let i = 0; i < L.length - 1; i++){
-    want += L[i];
-    let c = Math.min(want, t + cap(i)), best = null;
-    for(const b0 of beats){
-      const b = b0 - lead;
-      if(b - t < 0.35 || b - t > cap(i) + 1e-6 || Math.abs(b - want) > Math.max(0.3, per*1.05)) continue;
-      if(best == null || Math.abs(b - want) < Math.abs(best - want)) best = b;
-    }
-    if(best != null) c = best;
-    // the song's drop (keep[i]: the cut that starts the drop's shot) stays where the song has it, when the clip reaches it
-    // and it is no more than two beats from where the cut falls: In my order moved it a beat early (13.46 s for a drop at
-    // 14 s), and the drop's flash and punch went off before the song's drop (2026-12-17)
-    const d = keep[i]; if(d != null && d - t >= 0.35 && d - t <= cap(i) + 1e-6 && Math.abs(d - want) <= Math.max(1, per*2.1)) c = d;
-    c = Math.max(c, t + 0.05); cuts.push(c); t = c;
-  }
-  return cuts;
-}
 function seqSlots(n){
   // each clip's share of the Reel's time is its own footage (as filmed: a 0.8 s clip a little, an 8 s clip a lot)
   const S = sources, w = S.map(s => seqFoot(s).foot), tot = w.reduce((a,b)=>a+b,0);
@@ -5138,15 +4907,6 @@ function captureLoop(){
     showSafe=sv; hookText=h; pos = at(); return prepare(segAt(pos), pos); }).then(()=>{ drawFrame(pos); if(kfOpen()) kfSync(); });
 }
 // an AI camera move in words: "zoom 1.00→1.18, slides right, turns 4°, fast then settles"
-function moveWords(K){
-  const a = K[0], b = K[K.length-1], w = [];
-  if(Math.abs(b.s - a.s) > 0.02) w.push('zoom ' + a.s.toFixed(2) + '→' + b.s.toFixed(2));
-  if(Math.abs(b.x - a.x) > 0.01) w.push(b.x > a.x ? 'slides right' : 'slides left');
-  if(Math.abs(b.y - a.y) > 0.01) w.push(b.y > a.y ? 'slides down' : 'slides up');
-  if(Math.abs(b.r - a.r) >= 1) w.push('turns ' + Math.round(b.r - a.r) + '°');
-  const ez = { outExpo: 'fast then settles', outCubic: 'quick then eases', outBack: 'overshoots', inOut: 'smooth', lin: 'steady' }[b.ez];
-  return (w.join(', ') || 'moves') + (ez ? ' · ' + ez : '') + ' · ' + K.length + ' keyframes';
-}
 function kfSummary(e){
   const cam = e.cam ? {face:'camera follows the face', subject:'camera follows the subject', still:'camera locked on the subject'}[e.cam.mode] : '';
   const notes = [e.dirWhy && aiOn ? 'Shubix: ' + e.dirWhy : '', e.aiNote && aiOn ? 'Shubix saw: ' + e.aiNote : '', e.why, cam].filter(Boolean).join(' · ');
@@ -5164,13 +4924,6 @@ const holdSpeed = {label:'Freeze frame', at:()=>0, pos:()=>0};   // the picture 
 SPEED_KEYS.curve = 'Custom curve';
 /* a custom speed curve: five speeds across the shot (start, 1/4, middle, 3/4, end; 0.2x-4x), smooth in between; the clip
  * time is the integral of the speed (precomputed in 96 steps) */
-function curveSpeed(len, cv){
-  const v = ['a','b','c','d','e'].map(k => Math.min(4, Math.max(0.2, +(cv && cv[k]) || 1)));
-  const at = l => { const x = Math.min(1, Math.max(0, l/Math.max(1e-6, len)))*4, i = Math.min(3, Math.floor(x)), f = x - i, s2 = f*f*(3 - 2*f); return v[i] + (v[i+1] - v[i])*s2; };
-  const N = 96, cum = new Float64Array(N + 1); for(let k = 0; k < N; k++){ const a = k*len/N, b = (k + 1)*len/N; cum[k+1] = cum[k] + (at(a) + at(b))/2*(b - a); }
-  const pos = l => { const x = Math.min(N, Math.max(0, l/Math.max(1e-6, len)*N)), i = Math.min(N - 1, Math.floor(x)); return cum[i] + (cum[i+1] - cum[i])*(x - i) + Math.max(0, l - len)*v[4]; };   // (past its end, under the next transition: it plays on)
-  return { label:'Custom curve', at, pos };
-}
 function speedFor(key, e){
   const len = e.end - e.start, bl = beats.filter(b=>b>e.start+0.15 && b<e.end-0.1).map(b=>b-e.start);
   if(key==='slow') return SPEED.slow; if(key==='fast') return SPEED.fast; if(key==='ramp') return rampSpeed(len);
@@ -5621,8 +5374,6 @@ async function prepare(i, t, quick, lead = 0){
   e.el.pause(); const r0 = rateAt(e, local); if(r0>0) e.el.playbackRate = r0;
   if(Math.abs(e.el.currentTime - target) > 0.04){ e.el.currentTime = target; try{ await waitEv(e.el,'seeked', quick ? 300 : 4000); }catch(err){} }
 }
-const srcPosF = (e, l) => e.in + e.sp.pos(l)*e.scaleR;
-const srcPos = (e, l) => e.cs && e.cs.rev ? e.in + (e.sp.pos(e.end - e.start) - e.sp.pos(l))*e.scaleR : srcPosF(e, l);
 const rateAt = (e, l) => { const r = e.sp.at(l)*e.scaleR; return r<=0 ? 0 : Math.max(0.0625, Math.min(16, r)); };
 // faster than a video can play (16x, a very fast shot "In my order"): the preview shows it frame by frame, by seeking
 const PLAY_MAX = 16, rawRate = (e, l) => e.sp.at(l)*e.scaleR;
@@ -5733,8 +5484,6 @@ function canvasPat(g, W, H, k, col){
   else if(k === 'grid'){ g.fillRect(-W, -H, 3*W, 3*H); g.fillStyle = L; for(let x = 0; x < W; x += 64*z) g.fillRect(x, 0, 4*z, H); for(let y = 0; y < H; y += 64*z) g.fillRect(0, y, W, 4*z); }
   else for(let y = 0, j = 0; y < H; y += 72*z, j++) for(let x = 0, i = 0; x < W; x += 72*z, i++) if((i + j) % 2) g.fillRect(x, y, 72*z, 72*z);
 }
-function csFilter(c){ if(!c.bri && !c.con && !c.sat && !c.warm) return '';
-  return ` brightness(${(1+c.bri*0.5).toFixed(3)}) contrast(${(1+c.con).toFixed(3)}) saturate(${(1+c.sat).toFixed(3)})` + (c.warm ? (c.warm > 0 ? ` sepia(${(c.warm*0.25).toFixed(3)})` : ` hue-rotate(${(c.warm*-12).toFixed(1)}deg)`) : ''); }
 // the picture in its display rect: turned, then mirrored / flipped
 function csDraw(g, v, c, x, y, w, h){
   if(!c.rot && !c.fh && !c.fv){ g.drawImage(v, x, y, w, h); return; }
@@ -6223,8 +5972,6 @@ $('lyedit').addEventListener('click', e => { const t = e.target.closest('button'
   else if(t.dataset.lykey){ L.key = { ...(L.key || { tol: 0.35 }), on: true, c: t.dataset.lykey }; lyUI(); redrawFrame(); }
   else if(t.dataset.lydel){ layers.splice(lySel, 1); lySel = Math.min(lySel, layers.length - 1); clipMixKey = ''; lyUI(); redrawFrame(); }
 }, SIG);
-function wrapLines(g, text, maxW){ const words=text.split(/\s+/), lines=[]; let cur='';
-  words.forEach(w=>{ const tryL = cur ? cur+' '+w : w; if(g.measureText(tryL).width > maxW && cur){ lines.push(cur); cur=w; } else cur=tryL; }); if(cur) lines.push(cur); return lines; }
 /* ---- text: the hook word by word on the beats, captions of the song word by word ----
    Styles: pop (each word pops in on its beat / when it is sung), karaoke (the line is shown, the sung word lights up),
    box (words on coloured boxes), clean (calm, small). Everything stays inside Instagram's safe area (the top 220 px and
@@ -6276,7 +6023,6 @@ async function planCaptionsSoon(){
   }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('caption design failed:', err); }
   finally{ capPlanBusy = false; }
 }
-const isIndic = s2 => /[ऀ-෿]/.test(s2);
 const fontFor = (txt, px, weight=800) => isIndic(txt) ? `${weight} ${px}px "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Kohinoor Devanagari", sans-serif` : `${weight} ${px}px "Bricolage Grotesque", "Arial Black", system-ui, sans-serif`;
 const shown = txt => isIndic(txt) ? txt : txt.toUpperCase();
 // words laid out in lines centred on (W/2, cy): [{word, x, y, w}], wrapped to maxW
@@ -6327,15 +6073,6 @@ function drawHook(t){
     const cur = !coverMode && since < 0.45; drawWord(og, w, fs, textStyle, textStyle === 'karaoke' ? 2 : (cur ? 1 : 2), a, sc); });
 }
 // lines of the song's words: a new line at a pause, after 4 words, or when it gets long
-function buildCapLines(words){
-  const lines = []; let cur = [];
-  const flush = () => { if(cur.length) lines.push(cur); cur = []; };
-  words.forEach((w,i)=>{ const prev = cur[cur.length-1], chars = cur.reduce((q,x)=>q+x.text.length+1,0) + w.text.length;
-    if(prev && (w.start - prev.end > 0.45 || cur.length >= 4 || chars > (isIndic(w.text) ? 20 : 24) || /[.,!?।]$/.test(prev.text))) flush();
-    cur.push(w); });
-  flush();
-  return lines.map((ws,k)=>({ words: ws, a: ws[0].start - 0.12, b: ws[ws.length-1].end + 0.3 })).map((l,k,arr)=>({ ...l, b: arr[k+1] ? Math.min(l.b, arr[k+1].a - 0.02) : l.b }));
-}
 // where a face is on the screen at t (fraction of the height), if the shot follows one
 function facePosOnScreen(t){
   if(!edit.length) return null;
@@ -7429,16 +7166,6 @@ function shotKey(t){
   chromaKey(q, W, H, k);
   og.save(); og.setTransform(1, 0, 0, 1, 0, 0); og.globalAlpha = 1; og.globalCompositeOperation = 'source-over'; og.fillStyle = k.bg || '#000000'; og.fillRect(0, 0, W, H); og.drawImage(ckBuf, 0, 0); og.restore();
 }let mkBuf = null;
-function maskPath(q, m, W, H){
-  const w = m.w*W, h = m.h*W, R = Math.hypot(W, H)*2;   // sized on the width, so a circle stays round
-  q.translate(m.x*W, m.y*H); q.rotate((m.a || 0)*Math.PI/180); q.beginPath();
-  if(m.s === 'rect') q.rect(-w/2, -h/2, w, h);
-  else if(m.s === 'heart'){ const s = w/2; q.moveTo(0, s*0.9); q.bezierCurveTo(-s*1.7, -s*0.15, -s*0.65, -s*1.35, 0, -s*0.45); q.bezierCurveTo(s*0.65, -s*1.35, s*1.7, -s*0.15, 0, s*0.9); }
-  else if(m.s === 'star'){ for(let k = 0; k < 10; k++){ const r = k % 2 ? w*0.21 : w/2, a = -Math.PI/2 + k*Math.PI/5; q.lineTo(Math.cos(a)*r, Math.sin(a)*r); } q.closePath(); }
-  else if(m.s === 'split') q.rect(-R, 0, 2*R, R);      // one side of a line through the centre
-  else if(m.s === 'film') q.rect(-R, -h/2, 2*R, h);    // a band across the frame
-  else q.ellipse(0, 0, w/2, h/2, 0, 0, 2*Math.PI);
-}
 function shotMask(t){
   const e = edit[segAt(t)], m = e && e.cs && e.cs.mk && csOf(e, t - e.start).mk; if(!m) return;
   const W = out.width, H = out.height;
@@ -7532,10 +7259,6 @@ function upSharp(e, dh){ const src = sources[e.src], h = src && (src.h || src.w)
  * The preview plays it from its frames, decoded once at a small size (rc); the export decodes it forwards in windows of
  * a dozen frames (a ring of canvases, so a long or 4K shot never fills the memory) and hands them out backwards. ---- */
 const REV_MAX = 8;   // seconds of clip a shot may play backwards
-function revFrame(e, local){
-  const rc = e.rc, st = srcPos(e, local), k = Math.max(0, Math.min(rc.frames.length - 1, Math.round((st - rc.a)/rc.dt)));
-  return rc.frames[k] || e.el;
-}
 async function revCache(e){
   const need = e.sp.pos(e.end - e.start)*e.scaleR, key = e.src + '|' + e.in.toFixed(3) + '|' + need.toFixed(3);
   if(e.rc && e.rc.key === key) return;
@@ -7587,7 +7310,6 @@ function lensOf(e){ const c = csOf(e), W = out.width, H = out.height;
  * a white-edged frame on its own blurred copy, bumping on the beats · mirror, kaleido · triple: the shot three times,
  * one band a beat · vhs: retro tape. Shot without beats (talking): a step every 0.6 s. Drawn by the WebGL renderer. */
 const SHAPE_K = { boxgrow:1, grid:2, strips:3, circle:4, heartbeat:5, starbeat:6, frame:7, mirror:8, kaleido:9, triple:10, vhs:11 };
-const shotBeats = e => { const L = e.end - e.start, b = (e.beatsIn || []).filter(x => x > 0.08 && x < L - 0.05); if(b.length) return b; const o = []; for(let x = 0.6; x < L - 0.1; x += 0.6) o.push(x); return o; };
 function shapeAt(e, local, B){
   const k = SHAPE_K[e.efx]; if(!k) return null;
   const W = out.width, H = out.height, bts = shotBeats(e), past = bts.filter(b => local >= b), n = past.length, since = n ? local - past[n-1] : local;
@@ -7610,12 +7332,6 @@ function shapeAt(e, local, B){
   return { a: [k, lv, cx, cy], b: [cells, 0, 0, 0] };
 }
 // beat effects that ride on the picture's own settings: an RGB split or a blur on each beat
-function beatFxOf(e, local){
-  if(e.efx !== 'rgbpulse' && e.efx !== 'blurpulse' && e.efx !== 'vhs') return null;
-  if(e.efx === 'vhs') return { rgb: 5 + 3*Math.abs(Math.sin(local*7)), zb: 0 };
-  let r = 0; for(const b of shotBeats(e)){ const d = local - b; if(d >= 0 && d < 0.4) r = Math.max(r, Math.exp(-d/0.09)); }
-  return e.efx === 'rgbpulse' ? { rgb: 18*r, zb: 0 } : { rgb: 0, zb: 1.4*r };
-}
 function drawFrameGL(t){
   const W=out.width, H=out.height, i = segAt(t), e = edit[i], local = t - e.start, pe = edit[i-1], pl = pe ? pe.end-pe.start : 0;
   const d = trDur(e), p = d ? Math.min(1, local/d) : 1, q = EASE.outCubic(p);

@@ -6,7 +6,7 @@
 // export work as for a song. The video is shown as it was filmed: no punch-in, a video wider than the Reel fitted whole.
 // The phone has no RNNoise: the voice is used as recorded (the website, too, when its cleanup cannot run).
 // @ts-nocheck
-import { keyframesFor } from './pure';
+import { keyframesFor, splitPoint, rmsOf } from './pure';   // (splitPoint, rmsOf: the shared copy, Shared/video-engine reelPure.ts)
 import { findRetakes, wordsWithout } from '@mobile/video-engine';
 import { activity } from './dub';
 
@@ -44,13 +44,6 @@ function speechParts(v, dur, pace){
   for(const s of pad){ const L = merged[merged.length-1]; if(L && s[0] - L[1] < P.merge) L[1] = Math.max(L[1], s[1]); else merged.push(s.slice()); }
   return merged.filter(([a,b]) => b - a >= 0.25);
 }
-// where to split a long take: the quietest moment (lowest speech probability) 2.5-4.5 s in
-function splitPoint(v, a, b){
-  const h = v.hop; let best = Math.min(b, a + 3.2), bp = Infinity;
-  for(let t = a + 2.5; t <= Math.min(b - 1, a + 4.5); t += h){ const p = v.probs[Math.round(t/h)] ?? 1; if(p < bp){ bp = p; best = t; } }
-  return best;
-}
-function rmsOf(x, gate = 0.01){ let s2 = 0, n = 0; for(let i=0;i<x.length;i+=4){ const v = x[i]; if(Math.abs(v) > gate){ s2 += v*v; n++; } } return Math.sqrt(s2/Math.max(1, n)); }
 // Retakes (Shared/video-engine retakes.ts): a line the creator stopped and said again soon after is left out, the last
 // take kept, as an editor does. Found from the captions' words once they are heard (no second transcription: the words
 // move with their parts), for the clips and pace they were heard with; not for a saved Reel.

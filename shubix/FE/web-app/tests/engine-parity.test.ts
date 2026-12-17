@@ -26,16 +26,11 @@ describe("the website's engine and the Android app's brain pick the same moments
     ["each shot's part in the story", "function storyRole(i){", "edit.ts"],
     ["shot flow: a moment's look", "function flowLook(src, a, b, st, m){", "edit.ts"],
     ["shot flow: the looks of the shots beside it", "function flowNear(i, res, gmax){", "edit.ts"],
-    ["what Shubix AI's look adds to a moment", "function aiBonus(ai, slot, last, part, at){", "pure.ts"],
-    ["the reading of a moment (movement, light, black, sharpness, faces)", "function windowStats(src, a, b){", "pure.ts"],
-    ["the index those readings come from", "function statsIndex(src){", "pure.ts"],
-    ["a clip's black part", "function blackPart(src){", "pure.ts"],
-    ["a clip's black start and end", "function blackEnds(src){", "pure.ts"],
     ["cuts too close together", "function noFlashCuts(", "edit.ts"],
     ["the pace of creators' beat Reels", "function paceWell(p){", "edit.ts"],
     // a Talking Reel: where its pauses are cut and its long takes split (2026-11-27: the app made none before)
     ["Talking Reel: the speech parts of a clip", "function speechParts(v, dur, pace){", "talk.ts"],
-    ["Talking Reel: where a long take is split", "function splitPoint(v, a, b){", "talk.ts"],  ];
+  ];
   for (const [what, head, file] of alike) {
     it(what, () => { expect(norm(fn(brain(file), head.replace("function ", "function "))) === norm(fn(web, head))).toBe(true); });
   }
@@ -48,8 +43,18 @@ describe("the website's engine and the Android app's brain pick the same moments
     expect(w.length).toBeGreaterThan(1500);
     expect(norm(b)).toBe(norm(w));
   });
-  it("In my order: a cut on the beat, the song's drop kept", () => {
-    expect(norm(fn(brain("pure.ts"), "function seqBeatCuts("))).toBe(norm(fn(web, "function seqBeatCuts(")));
+  // The pure helpers (a moment's reading, black parts, AI's look, cuts on the beat, the split of a long take, speeds...) are
+  // ONE copy since 2026-12-17: Shared/video-engine/src/reelPure.ts, used by both (shared-copies.test keeps the app's copy
+  // the same text). Neither engine may grow its own copy again: that is how the two drifted.
+  it("the pure helpers: one shared copy, none of their own in either engine", () => {
+    const shared = read(path.join(root, "Shared/video-engine/src/reelPure.ts"));
+    const names = [...shared.matchAll(/^export (?:async )?(?:function (\w+)|const (\w+) =)/gm)].map((m) => m[1] || m[2]);
+    expect(names).toEqual(expect.arrayContaining(["windowStats", "statsIndex", "blackPart", "blackEnds", "aiBonus", "seqBeatCuts", "seqFoot", "splitPoint", "findScenes"]));
+    const own = (text: string) => names.filter((n) => new RegExp(`^[ \\t]*(export )?(async )?(function ${n}\\(|const ${n} = )`, "m").test(text));
+    expect(own(web)).toEqual([]);
+    for (const f of fs.readdirSync(path.join(root, "FE/mobile-app/engine/brain")).filter((x) => x.endsWith(".ts"))) expect([f, own(brain(f))]).toEqual([f, []]);
+    expect(web).toMatch(/from '@shubix\/video-engine';   \/\/ the Reel brain's pure helpers/);
+    expect(brain("pure.ts")).toContain('from "@mobile/video-engine"');
   });
   it("Mix all clips: the picker, the takes and the repairs", () => {
     const w = part(web, "  const pick = (i, allowNeighbour", "  const useCount = sources.map");

@@ -1305,3 +1305,5 @@ export * from "./refCopy";
 export * from "./refread";
 export * from "./songAlign";
 export * from "./refReader";
+// the Reel brain's pure helpers, one copy for the website and the Android app
+export * from "./reelPure";
