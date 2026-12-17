@@ -926,7 +926,10 @@ function seqPick(seq, res, gmax){
     const fastNeed = sum(need.filter((x, k) => fast[ids[k]])), spare = foot - sum(need);
     // a clip a little short for its shots (the cuts land on beats, not on its last picture) plays a hair slower over
     // them (seqFloor: 0.95 when the clips fill the Reel), instead of standing still on its last picture until the cut
-    const fit = spare < 0 ? Math.max(ES.seqFloor, foot/sum(need)*0.98) : 1;
+    // (the floor is how slow the clip plays, its shots' own lengths against the footage they show: a speed ramp shows more
+    // footage than its length, so the floor on the ramp's footage kept the clip from reaching its cut, and it stood still
+    // there, 0.23 s, in a Fast Reel of 9 s of clips over 20 s, 2026-12-17)
+    const fit = spare < 0 ? Math.max(ES.seqFloor*sum(ids.map(i => lenOf(i)))/Math.max(1e-6, sum(need)), foot/sum(need)*0.98) : 1;
     const scale = ids.map(i => spare < 0 ? fit : fast[i] && fastNeed > 0 ? Math.min(EH.SEQ_MAX, 1 + spare*0.6/fastNeed) : 1);
     const use = need.map((x, k) => x*scale[k]);
     let cur = from;

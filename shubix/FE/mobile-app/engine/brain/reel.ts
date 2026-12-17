@@ -138,20 +138,50 @@ function makeEditNow(){
     // footage(): no more than this footage In my order). Only footage short of the Reel (a length set by hand) is still
     // filled the old way (slower, down to 0.25x).
     const footAll = [...new Set(seq)].reduce((a, si) => a + seqFoot(ES.sources[si]).foot, 0), reelLen = ES.plan[ES.plan.length-1].end - ES.plan[0].start;
-    ES.seqFloor = footAll >= reelLen*0.97 ? 0.95 : Math.min(0.4, Math.max(0.25, footAll/reelLen*0.98));
-    const cap = i => Math.max(0.3, seqFoot(ES.sources[seq[i]]).foot/ES.seqFloor), len = i => ES.plan[i].end - ES.plan[i].start;
-    if(ES.plan.some((_, i) => len(i) > cap(i) + 0.02)){
-      // each shot at most what its clip fills; the time over goes to the shots with room, in proportion to it
-      const L = ES.plan.map((_, i) => Math.min(len(i), cap(i)));
+    // as the website's (studio engine.ts: `|| fitOn()`): with "Make the Reel as long as my clips" on (the default), clips are
+    // never slowed to fill; the Reel ends with the footage. Android had lost this: 3 clips were slowed to 0.34x over a 44 s
+    // song (owner's phone, 2026-12-16). Only a length the person set by hand with the box off is filled the old way.
+    ES.seqFloor = footAll >= reelLen*0.97 || ES.fitClips !== false ? 0.95 : Math.min(0.4, Math.max(0.25, footAll/reelLen*0.98));
+    // a clip that is several shots (seqKeepCuts) has its footage once for all of them: each shot was let have the whole
+    // clip, so 5 shots of 8.5 s were asked of a clip with 5.4 s and went back in it (seen once clips were no longer
+    // slowed to fill, 2026-12-17). The limit is the clip's: its shots together, at most what it fills.
+    const gCap = si => Math.max(0.3, seqFoot(ES.sources[si]).foot/ES.seqFloor), len = i => ES.plan[i].end - ES.plan[i].start, shots = new Map();
+    seq.forEach((si, i) => { if(!shots.has(si)) shots.set(si, []); shots.get(si).push(i); });
+    const gSum = (L, si) => shots.get(si).reduce((a, i) => a + L[i], 0), lens = ES.plan.map((_, i) => len(i));
+    if([...shots.keys()].some(si => gSum(lens, si) > gCap(si) + 0.02)){
+      // each clip's shots at most what the clip fills (each shrunk alike); the time over goes to the clips with room, in
+      // proportion to it, and within a clip to its shots in proportion to their lengths
+      const L = lens.slice();
+      for(const si of shots.keys()){ const tot = gSum(L, si), c = gCap(si); if(tot > c) shots.get(si).forEach(i => { L[i] *= c/tot; }); }
       for(let pass = 0; pass < 6; pass++){
-        const D = reelLen - L.reduce((a, b) => a + b, 0), room = L.map((l, i) => Math.max(0, cap(i) - l)), R = room.reduce((a, b) => a + b, 0);
+        const D = reelLen - L.reduce((a, b) => a + b, 0), room = new Map([...shots.keys()].map(si => [si, Math.max(0, gCap(si) - gSum(L, si))]));
+        const R = [...room.values()].reduce((a, b) => a + b, 0);
         if(D <= 0.01 || R <= 0.01) break;
-        L.forEach((l, i) => { L[i] = l + Math.min(room[i], D*room[i]/R); });
+        for(const [si, r] of room){ if(r <= 0) continue; const add = Math.min(r, D*r/R), tot = gSum(L, si), idx = shots.get(si);
+          idx.forEach(i => { L[i] += tot > 0 ? add*L[i]/tot : add/idx.length; }); }
       }
-      // the cuts again from these lengths, each on a beat its clip reaches (seqBeatCuts)
-      const cuts = seqBeatCuts(ES.plan[0].start, L, cap, ES.beats); let t = ES.plan[0].start;
+      // the cuts again from these lengths, each on a beat its clip reaches (seqBeatCuts): a shot may reach a beat by its
+      // share of its clip's footage still free, never more, so a clip's shots together stay within it
+      const spare = new Map([...shots.keys()].map(si => [si, Math.max(0, gCap(si) - gSum(L, si))/shots.get(si).length]));
+      const cap = i => Math.max(0.3, L[i] + spare.get(seq[i]));
+      const dropAt = ES.plan.map((s, i) => i && s.type === 'drop' ? s.start : null).slice(1);   // where the song's drops are
+      const cuts = seqBeatCuts(ES.plan[0].start, L, cap, ES.beats, dropAt); let t = ES.plan[0].start;
       for(let i = 0; i < ES.plan.length - 1; i++){ ES.plan[i] = { ...ES.plan[i], start: t, end: cuts[i] }; t = cuts[i]; }
       ES.plan[ES.plan.length-1] = { ...ES.plan[ES.plan.length-1], start: t };
+      // a drop's cut the clips could not reach (no footage to spare): that shot is a cut on a beat, not the drop; its flash
+      // and punch went off a beat before the song's drop, in the quiet before it (26.95 s for a drop at 28 s, 2026-12-17)
+      for(let i = 1; i < ES.plan.length; i++) if(ES.plan[i].type === 'drop' && dropAt[i-1] != null && Math.abs(ES.plan[i].start - dropAt[i-1]) > 0.15) ES.plan[i] = { ...ES.plan[i], type: 'hit' };
+      // as long as the clips (on): what the clips cannot fill is not shown either. The last shot ends where its clip's footage
+      // does (what the clip's shots before it left; on a beat just before it when one is near), never past it: a clip of
+      // 8 s under 13 s froze on its last picture (the twin of the other engine: website engine.ts / Android brain/reel.ts)
+      if(ES.fitClips !== false){ const k = ES.plan.length - 1, s0 = ES.plan[k].start, before = shots.get(seq[k]).filter(i => i < k).reduce((a, i) => a + len(i), 0);
+        const most = s0 + Math.max(0.3, (gCap(seq[k]) - before) * 0.95);
+        if(ES.plan[k].end > most + 0.05){ const b = ES.beats.filter(x => x > s0 + 0.5 && x <= most).pop(); ES.plan[k] = { ...ES.plan[k], end: b !== undefined && most - b < 0.6 ? b : most }; } }
+      // off: the length is the person's, filled. What the last clip cannot fill (the time the clips before it left over, on
+      // their beats) is filled by playing it a little slower, down to 0.25x as a length longer than all the clips, never by
+      // standing still on its last picture (9.9 s asked of a 9 s clip at the end of a Smooth Reel, 2026-12-17)
+      else { const k = ES.plan.length - 1, before = shots.get(seq[k]).filter(i => i < k).reduce((a, i) => a + len(i), 0), left = (gCap(seq[k]) - before) * ES.seqFloor, need = len(k);
+        if(need * ES.seqFloor > left) ES.seqFloor = Math.max(0.25, Math.min(ES.seqFloor, left / Math.max(0.05, need) * 0.98)); }
     }
   }
   // In my order moved the cuts to fit the clips (above), after Shubix AI's plan was looked for: the plan was asked for
@@ -341,7 +371,13 @@ function makeEditNow(){
           });
         }
       }
-      if(!natural && !ES.slowAll && e.type === 'drop' && shared.speed > 1.05 && (e.end - e.start) >= 0.4) e.sp = rampSpeed(e.end - e.start);
+      // a ramp shows more footage than the shot's length (1.8x, then 0.6x): it goes on only where the clip has that footage,
+      // to its end and to the next shot of the same clip after it; the shot's footage was counted at its own speed, and the
+      // ramp ran past the clip's last picture and stood still there (0.23 s, a Fast Reel In my order, 2026-12-17)
+      if(!natural && !ES.slowAll && e.type === 'drop' && shared.speed > 1.05 && (e.end - e.start) >= 0.4){
+        const r = rampSpeed(e.end - e.start), src = ES.sources[e.src], upto = Math.min(src ? src.dur - TAIL : 0, ...ES.edit.filter((x, k) => k !== i && x.src === e.src && x.in >= e.in).map(x => x.in));
+        if(e.in + r.pos(e.end - e.start)*(e.scaleR || 1) <= upto + 0.02) e.sp = r;
+      }
     }
     if(shared && !e.why) e.why = shared.reason;
     if(natural){   // the clip as it was filmed: the AI's own explicit choices stay

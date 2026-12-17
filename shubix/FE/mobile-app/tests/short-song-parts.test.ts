@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 
 // A Reel's song (under 40 beats): bass coming in for a few bars, then going, is the song's change, and gets a cut there
 // (QA 2026-11-18: an 18 s song, bass in at 7.7 s and out at 10.4 s, and one soft shot over both). A bass that comes and

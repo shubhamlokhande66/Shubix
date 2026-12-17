@@ -350,7 +350,7 @@ export function limitStereo(L, R, sr){
 // the Reel's start, so a cut moved does not push the ones after it), among the beats its clip reaches at its own speed.
 // A clip that runs out before the next beat is cut on the beat before it (a few of its last frames left out), not
 // between two beats (2026-12-01: 5 of 26 cuts 95-613 ms off the beat). A clip shorter than one beat ends with its footage.
-export function seqBeatCuts(start, L, cap, beats){
+export function seqBeatCuts(start, L, cap, beats, keep = []){
   const lead = 1/30, gaps = beats.slice(1).map((b, k) => b - beats[k]).filter(g => g > 0.2).sort((a, b) => a - b), per = gaps.length ? gaps[gaps.length >> 1] : 0.5;
   const cuts = []; let t = start, want = start;
   for(let i = 0; i < L.length - 1; i++){
@@ -362,6 +362,10 @@ export function seqBeatCuts(start, L, cap, beats){
       if(best == null || Math.abs(b - want) < Math.abs(best - want)) best = b;
     }
     if(best != null) c = best;
+    // the song's drop (keep[i]: the cut that starts the drop's shot) stays where the song has it, when the clip reaches it
+    // and it is no more than two beats from where the cut falls: In my order moved it a beat early (13.46 s for a drop at
+    // 14 s), and the drop's flash and punch went off before the song's drop (2026-12-17)
+    const d = keep[i]; if(d != null && d - t >= 0.35 && d - t <= cap(i) + 1e-6 && Math.abs(d - want) <= Math.max(1, per*2.1)) c = d;
     c = Math.max(c, t + 0.05); cuts.push(c); t = c;
   }
   return cuts;

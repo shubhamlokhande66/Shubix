@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 
 // "In my order" with clips shorter than the song's shots: the cuts are moved to fit the clips after Shubix AI's plan is
 // looked for. The plan was asked for those moved cuts (dirKey), so it must still be used: its transitions and effects

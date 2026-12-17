@@ -142,7 +142,7 @@ export function createNativeEngine(io: NativeIo) {
   // My brand (the app keeps it: lib/engine.ts): every new Reel's host gets it
   let brand: { handle: string; logoPath: string | null; logoW?: number; logoH?: number; mark: boolean; end: boolean } | null = null;
   const make = () => { const h = make0(); h.ES.brand = brand; (h.values as Record<string, unknown>).copyLookSoon = () => { void copyAfterEdit(h); }; return h; };
-  let host = make(), signedIn = false;
+  let host = make(), signedIn = false, planReadAt = 0;   // (planReadAt: when the plan was last read for an export)
   /** Shubix AI did not edit this Reel: the reason, in Ask Shubix's history (it was silent before) */
   function aiWhyOff() {
     const i = host.ES.aiInfo as { available?: boolean; planAi?: boolean } | null;
@@ -653,6 +653,7 @@ export function createNativeEngine(io: NativeIo) {
       if (a.mode) { const R = host.ES.refProfile; host.ES.mode = a.mode === "auto" && R && !R.learned ? "copy" : String(a.mode); }
       if (a.template !== undefined) await templateKind(String(a.template));
       if (a.order) host.ES.seqOn = a.order === "order";
+      if (a.fit !== undefined) host.ES.fitClips = a.fit !== false;   // "Make the Reel as long as my clips" (reel.ts: never slowed to fill)
       if (a.text) { host.ES.hookNone = a.text === "none"; if (a.text === "auto") { host.ES.autoHookOff = false; host.ES.autoHookUsed = false; } else host.ES.overlays = host.ES.overlays.filter((o: { auto?: boolean }) => !o.auto); }   // Opening text (engine.ts setHookPref alike)
       if (a.aspect) host.ES.aspect = String(a.aspect);
       if (a.length !== undefined) { host.sec.len = Number(a.length); host.sec.auto = true; await host.useSection(); }
@@ -751,6 +752,9 @@ export function createNativeEngine(io: NativeIo) {
     refNow: () => refSummary(),
     smoothSlow: (a) => { host.ES.smoothAuto = !!a.on; if (host.ES.edit?.length && host.brain?.smoothSlowShots) host.brain.smoothSlowShots(); return { ok: true }; },
     exportOptions: async (a) => {
+      // the person's plan read again, as the website reads it at every export (planLoad): a Reel opened from drafts or My Reels
+      // had never read it (only Make Reel and Shubix AI did), and Free exported 1080p on the code's own defaults (2026-12-17)
+      if (Date.now() - planReadAt > 60_000) { planReadAt = Date.now(); signedIn = true; await host.account().catch(() => { planReadAt = 0; return false; }); }
       const base = host.exportOptions(a) as Args, u = await myReelsRoom();
       return u ? { ...base, myReels: true, myReelsNote: `Also kept in your account, to watch, download or share anywhere · ${u.used} of ${u.limit} used` } : base;
     },

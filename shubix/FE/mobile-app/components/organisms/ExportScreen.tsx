@@ -13,7 +13,8 @@ import * as Sharing from "expo-sharing";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStudioText } from "@mobile/hooks";
-import { Button, Chip, IconButton, ThemeLayer, colors, tell } from "@mobile/ui-mobile";
+import { Button, Chip, IconButton, ThemeLayer, askAction, colors, tell } from "@mobile/ui-mobile";
+import { PLAN_NAME, type PlanId } from "@mobile/core/lib/plan-locks";
 import { errorMessage } from "@mobile/api-client";
 import type { ReelProject } from "@mobile/validations";
 import { canUseSharedAndroidRenderer, cancelExport, exportReel, exportReelWithSharedRenderer, nativeExportGaps, type NativeLayerRow } from "../../lib/video";
@@ -159,7 +160,19 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
       await MediaLibrary.createAssetAsync(done.uri); setSaved(true); tell(words("Saved to your phone"), "success");
     } catch { tell(words("Couldn't save to Photos. Your exported video is still available to Share."), "danger"); }
   };
-  const pro = (on?: boolean) => (on ? " · Pro" : "");
+  // the plan a locked choice needs, by its name (as the website: 4K is Pro, 1080p and 60 fps are Editor); it said "Pro" for all
+  const pro = (on?: boolean, need: PlanId = "creator") => (on ? ` · ${PLAN_NAME[need]}` : "");
+  const planOf = (need: string) => PLAN_NAME[need as PlanId] ?? need;
+  // Export with things the plan does not include: asked first, as the website's export (planGate): Upgrade Now (the plans,
+  // the Reel kept) or take them out and export. It exported at once before, the 1080p a Free plan does not have taken out
+  // without a word (owner 2026-12-17)
+  const go = async () => {
+    if (!locked.length) return setStep("make");
+    const v = await askAction({ title: words("Your Reel uses features your plan does not include"),
+      body: locked.slice(0, 8).map((x) => `• ${x.name} · ${planOf(x.need)}`).join("\n") + "\n" + words("They are taken out when you export."),
+      ok: words("Take them out and export"), cancel: words("Upgrade Now") });
+    if (v === 0) setStep("make"); else if (v === 1) router.push("/credits");
+  };
   const set = (patch: Partial<typeof choice>) => setChoice((c) => ({ ...c, ...patch }));
   const label = (s: string) => <Text className="px-1 text-[11px] font-bold uppercase tracking-[2px] text-muted">{words(s)}</Text>;
   const toggle = (title: string, sub: string, on: boolean, change: (v: boolean) => void, disabled = false) => (
@@ -184,7 +197,7 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
                     <Text className={`text-[13.5px] font-bold ${format === a ? "text-accent" : "text-foreground"}`}>{a}</Text><Text className="text-[10.5px] font-semibold text-muted">{words(n)}</Text>
                   </Pressable>))}</View></>}
               {label("Quality")}
-              <View className="flex-row flex-wrap gap-2">{RES.filter(([r]) => !allowed?.res[r].off).map(([r, name]) => <Chip key={r} label={name + pro(allowed?.res[r].locked)} on={choice.res === r} onPress={() => set({ res: r })} />)}</View>
+              <View className="flex-row flex-wrap gap-2">{RES.filter(([r]) => !allowed?.res[r].off).map(([r, name]) => <Chip key={r} label={name + pro(allowed?.res[r].locked, r === "4k" ? "pro" : "creator")} on={choice.res === r} onPress={() => set({ res: r })} />)}</View>
               {label("Frame rate")}
               <View className="flex-row flex-wrap gap-2">{([25, 30, 60] as const).map((f) => <Chip key={f} label={`${f} fps${f === 60 ? pro(allowed?.fps60Locked) : ""}`} on={choice.fps === f} onPress={() => set({ fps: f })} />)}</View>
               {!!allowed?.size && <Text className="px-1 text-[12.5px] text-muted">{allowed.size}</Text>}
@@ -195,11 +208,11 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
               {locked.length > 0 && (
                 <View className="gap-1 rounded-2xl border border-accent/30 bg-accent/5 px-4 py-3">
                   <Text className="text-[14px] font-semibold text-foreground">{words("Your Reel uses features your plan does not include")}</Text>
-                  {locked.map((x) => <Text key={x.name} className="text-[12.5px] text-muted">• {x.name} · {x.need}</Text>)}
+                  {locked.map((x) => <Text key={x.name} className="text-[12.5px] text-muted">• {x.name} · {planOf(x.need)}</Text>)}
                   <Text className="mt-1 text-[12px] text-muted">{words("They are taken out when you export.")}</Text>
                 </View>
               )}
-              <Button full size="xl" icon="download" title={words(locked.length ? "Take them out and export" : "Export to phone")} onPress={() => setStep("make")} />
+              <Button full size="xl" icon="download" title={words("Export to phone")} onPress={() => void go()} />
             </>
           ) : step === "make" ? (
             // board BS-Phone 9, Exporting: the ring, what is made (quality · frame rate · length), Cancel export at the bottom

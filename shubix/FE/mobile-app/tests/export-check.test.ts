@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkExportedReel, type ExportSample } from "@mobile/video-engine";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 
 // The finished video read back (the phone's clip scan) and checked against the edit that made it (exportCheck.ts).
 const want = { dur: 10, cuts: [2, 4, 6, 8] };

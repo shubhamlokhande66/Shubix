@@ -39,6 +39,18 @@ describe("the website's engine and the Android app's brain pick the same moments
   for (const [what, head, file] of alike) {
     it(what, () => { expect(norm(fn(brain(file), head.replace("function ", "function "))) === norm(fn(web, head))).toBe(true); });
   }
+  // (2026-12-17: Android had lost "|| fitOn()" here, and slowed 3 clips to 0.34x over a 44 s song; then both let each of a
+  // clip's shots have the whole clip, and moved the drop a beat early. "Make the Reel as long as my clips" is fitOn() on
+  // the website, ES.fitClips on the phone: the one difference allowed)
+  it("In my order: the cuts fitted to the clips, the drops and the last clip", () => {
+    const w = part(web, "    const footAll = ", "  // In my order moved the cuts").replace(/fitOn\(\)/g, "fitClips !== false");
+    const b = part(brain("reel.ts"), "    const footAll = ", "  // In my order moved the cuts");
+    expect(w.length).toBeGreaterThan(1500);
+    expect(norm(b)).toBe(norm(w));
+  });
+  it("In my order: a cut on the beat, the song's drop kept", () => {
+    expect(norm(fn(brain("pure.ts"), "function seqBeatCuts("))).toBe(norm(fn(web, "function seqBeatCuts(")));
+  });
   it("Mix all clips: the picker, the takes and the repairs", () => {
     const w = part(web, "  const pick = (i, allowNeighbour", "  const useCount = sources.map");
     const b = part(brain("reel.ts"), "  const pick = (i, allowNeighbour", "  const useCount = ES.sources.map");
