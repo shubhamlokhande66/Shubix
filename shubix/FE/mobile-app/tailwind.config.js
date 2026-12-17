@@ -8,7 +8,7 @@ const dark = { ...palette, ...surfaces.dark }, ivory = { ...light, ...surfaces.l
 const colors = Object.fromEntries(Object.keys(dark).map((k) => [kebab(k), hex(dark[k]) && hex(ivory[k]) ? `rgba(var(--c-${kebab(k)}), <alpha-value>)` : `var(--c-${kebab(k)})`]));
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}", "./shared/ui-mobile/src/**/*.{ts,tsx}"],
+  content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}", "./lib/**/*.{ts,tsx}", "./shared/ui-mobile/src/**/*.{ts,tsx}", "../../Shared/ui/src/**/*.{ts,tsx}"],
   presets: [require("nativewind/preset")],
   darkMode: "class",
   theme: { extend: { colors, fontFamily: { display: ["Bricolage"] }, borderRadius: { luxe: `${radii.card}px`, "3xl": "16px" } } },

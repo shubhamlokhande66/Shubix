@@ -8,8 +8,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiProvider } from "@mobile/hooks";
 import { PageFoot, ThemeProvider, themes } from "@mobile/ui-mobile";
-import { HomeFooter } from "../components/organisms/home/HomeStory";
-import { useFeatures } from "../lib/data";
+import { View } from "react-native";
+import { HomeFooter } from "@shubix/ui/home";
+import { AppHome } from "../lib/homeKit";
 import { api } from "../lib/session";
 import { useThemePref } from "../lib/theme";
 import { AppFrame } from "../components/templates/AppFrame";
@@ -22,7 +23,7 @@ reportErrors();
 void loadLang(); // the language chosen on this phone (EN / हिन्दी / मराठी)
 
 /** the footer under every page, as the website's (AppShell .shell-foot); Home has its own */
-function SiteFooter() { return <HomeFooter features={useFeatures()} />; }
+function SiteFooter() { return <View className="-mx-4"><AppHome><HomeFooter /></AppHome></View>; }
 const FOOT = <SiteFooter />;
 
 export default function RootLayout() {
