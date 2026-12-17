@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
-  resolve: { alias: { "@": import.meta.dirname } },
+  resolve: { alias: { "@": import.meta.dirname, "react-native": "react-native-web" } },
   test: {
     environment: "jsdom",
     setupFiles: ["./tests/setup.ts"],
