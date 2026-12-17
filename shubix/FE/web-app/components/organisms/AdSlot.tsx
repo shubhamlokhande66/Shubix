@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { Button } from "@/components/atoms/Button";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { liveHost } from "@/lib/adsFile";
 import { useCredits, useText } from "@/hooks/useApi";
 import { api, type AdPlace } from "@/lib/api";
 import { useSafeQuery as useQuery } from "@/lib/useSafeQuery";
@@ -24,7 +25,10 @@ export function AdSlot({ place }: { place: AdPlace }) {
   const show = !!c && c.enabled && !!plan && (plan.ads ?? plan.id === "free") && ads.data?.enabled !== false && ads.data?.places?.[place] !== false;
   // AdSense only where the page has content of its own (Home): Google does not allow its ads on app screens (My Reels,
   // Invite & earn, My account), which get the app's own card instead
-  const adsense = show && ADSENSE_PLACES.includes(place) && !!ads.data?.client && !!ads.data?.slot;
+  // and only on the live site (qa and uat show the app's own card: lib/adsFile.ts)
+  const [live, setLive] = useState(false);
+  useEffect(() => setLive(liveHost(window.location.hostname)), []);
+  const adsense = live && show && ADSENSE_PLACES.includes(place) && !!ads.data?.client && !!ads.data?.slot;
   const ins = useRef<HTMLModElement>(null);
   useEffect(() => {
     if (!adsense || !ads.data) return;
