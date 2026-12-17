@@ -20,7 +20,8 @@ import { budgetEffects, budgetLiftFrom, describeBudget, shotWords, momentsFound,
 import { compareMoments, applyCompared, keepOneComparison } from '@shubix/video-engine';
 import { findRetakes, wordsWithout } from '@shubix/video-engine';
 import { clipUse, wasteShare, absorbRepeats } from '@shubix/video-engine';
-import { createReelBrain, createEditBrain, createCoreBrain, FILLS } from '@shubix/video-engine';   // making the Reel: one copy with the Android app (reelBrain.ts)
+import { createReelBrain, createEditBrain, createCoreBrain, FILLS } from '@shubix/video-engine';
+import { createSmallBrain, createCommonBrain, createAiBrain, createChatBrain, createTalkBrain, FX_NAME, SIZES, SPEED, SNAP_T, snapSpeed, ACCENTS, TR_STYLE, RECIPES, SEQ_FAST, SEQ_MAX, SPEED_KEYS, holdSpeed, REF_TR, TEAM_MSG, CHAT_SAME, VOICE_RMS } from '@shubix/video-engine';   // the brain's other parts and the values both apps share (partsBrain.ts)   // making the Reel: one copy with the Android app (reelBrain.ts)
 import { srcPosF, fmt, endWell, nearestS, crossesScene, clipBytes, whatClip, splitPoint, rmsOf, statsIndex, lowerB, upperB, useOf, TAIL, blackPart, blackEnds, windowStats, velocitySpeed, leadSpeed, rampSpeed, panClamp, keyframesFor, aiBonus, songSample, toSlots, suitFx, seqFoot, goodSecs, moveWords, curveSpeed, srcPos, csFilter, wrapLines, isIndic, buildCapLines, maskPath, revFrame, shotBeats, beatFxOf, colourD, histD, seqBeatCuts, SCENE_FEAT, findScenes as findScenesShared } from '@shubix/video-engine';   // the Reel brain's pure helpers: one copy with the Android app (Shared/video-engine/src/reelPure.ts)
 import { storyRoles, storyBonus, teaserCut, teaserWorth, teaserFree, flowBonus, reactionBonus, reactionsOf, clipAdvice, adviceLine, boxFit, boxWords } from '@shubix/video-engine';
 import { boxShots, boxShotsAt, boxSources, boxCrop, boxLayers, bumpAt, BOX_ASPECT, instaCardStart, coverMove, tiltMove, styleKindOrder, styleFxShots, REF_FX, REF_TRX, refTrOf, popScore, popAlpha, popShots, popWindow, popLayer, popAt, popSteady, POP_SIDE, handleOf, endCardTime, MARK, END_LOGO, barsBand, tintPulses, tintAt, bwShots, pictureOf, pictureWords, fitLook } from '@shubix/video-engine';
@@ -140,12 +141,8 @@ let playGen = 0, starting = false;   // Preview's start / stop number (startPlay
 const PLAN_KEY = 'brs-plan';
 let planNow = 'free', planOpen = false, LOCKS = needMap(DEFAULT_LOCKS), EXR = DEFAULT_LOCKS.export;
 try{ const c = JSON.parse(localStorage.getItem(PLAN_KEY) || 'null'); if(c && Date.now() - c.at < 7*864e5){ planNow = c.plan; planOpen = !!c.open; if(c.need) LOCKS = c.need; if(c.ex) EXR = c.ex; } }catch(e){}
-const lockNeed = (cat, key) => LOCKS[cat + ':' + key] || 'free';
 const asFree = () => root.classList.contains('admin') && root.classList.contains('asfree');
 const allOpen = () => !asFree() && (planOpen || root.classList.contains('planadmin'));
-// the editor is open and free (the owner, 2026-12-10): every tool, effect, transition and filter for everyone; plans
-// still decide the export (exRule: 4K, 60 fps, no watermark) and Shubix AI's credits
-const isLocked = (cat, key) => cat === 'export' && !allOpen() && planRank(lockNeed(cat, key)) > planRank(asFree() ? 'free' : planNow);
 const crown = (cat, key, name) => (isLocked(cat, key) ? '👑 ' : '') + name;
 const exRule = () => allOpen() ? { maxRes: '4k', fps60: true, noWatermark: true } : asFree() ? EXR.free : (EXR[planNow] || EXR.free);
 function planLoad(first = false){
@@ -506,7 +503,6 @@ let song = null, sec = { len: 0, auto: true, start: 0 }, secStart = 0, dragStart
 const secLenNow = () => partBeats(sec.len).len;
 // which part of the song a moment (in the Reel's time) is in: intro, up (build), drop, break
 let songPartsRel = [];
-const isPartStart = t => songPartsRel.some(x => Math.abs(x.t - t) < 0.08);
 async function useSection(token = musicToken){
   if(!song || !song.r) return;
   footCheckSoon();   // the Reel's length may change (another song, length, part): enough clips?
@@ -1530,8 +1526,7 @@ let kind = 'music', talkPace = 'natural', talkMusic = 0.09, talk = null, talkTok
 let talkStat = null;
 // AI dub (components/studio/dub.ts): the talk's voice in another language, made once per talk + language + voice
 let dub = null, dubLang = '', dubVoice = '', dubToken = 0;
-const PACE = { tight: { pre: 0.08, post: 0.12, merge: 0.22 }, natural: { pre: 0.12, post: 0.2, merge: 0.42 }, relaxed: { pre: 0.18, post: 0.3, merge: 0.8 } };
-const VOICE_RMS = 0.12;   // about -18 dBFS of speech: room for the music and the limiter
+const PACE = { tight: { pre: 0.08, post: 0.12, merge: 0.22 }, natural: { pre: 0.12, post: 0.2, merge: 0.42 }, relaxed: { pre: 0.18, post: 0.3, merge: 0.8 } };   // about -18 dBFS of speech: room for the music and the limiter
 async function voiceOf(src){
   if(src.voice) return src.voice;
   // each step's time goes to the Reel's log (Admin → Errors): where a phone stalls on a Talking Reel (an iPhone hung, 2026-12-07)
@@ -1563,8 +1558,6 @@ async function voiceOf(src){
 // take kept, as an editor does. Found from the captions' words once they are heard (no second transcription: the words
 // move with their parts), for the clips, pace and cleanup they were heard with; not for a dubbed talk or a saved Reel.
 let talkDrop = { base: '', keys: new Set() };
-const talkBase0 = () => sources.map(s => fpOf(s)).join(',') + '|' + talkPace + '|' + (denoiseOn ? 'clean' : 'raw');
-const partKey = p => p.si + ':' + p.a.toFixed(2);
 function dropRetakes(lang){
   if(kind !== 'talk' || !talk || keepSaved || dub || !capAll || capAll.from) return false;
   const base0 = talkBase0(); if(talkDrop.base === base0) return false;   // these clips' words were looked at already
@@ -1790,8 +1783,7 @@ dz.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventD
 ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev, e=>{ e.preventDefault(); dz.classList.remove('over'); }));
 dz.addEventListener('drop', e=>addVideos(e.dataTransfer.files));
 
-let aspect = '1:1';   // a new Reel is edited square; Export's Format gives it the shape it is posted in (a saved Reel keeps its own)
-const SIZES = {'9:16':[1080,1920], '4:5':[1080,1350], '1:1':[1080,1080], '16:9':[1920,1080], '3:4':[1080,1440], '4:3':[1440,1080], '2:1':[1920,960], '2.35:1':[1920,816]};   // + CapCut's other formats   // Instagram / YouTube full HD
+let aspect = '1:1';   // + CapCut's other formats   // Instagram / YouTube full HD
 $('aspect').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; aspect=b.dataset.a; root.dataset.asp = aspect; // the preview card takes this shape too
   [...$('aspect').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); setCanvas(); if(edit.length && !playing && !recording) captureLoop();
   if(!$('xsheet').hidden) sheetPaint(); }); // Export's Format: its size line follows
@@ -1800,16 +1792,6 @@ $('aspect').addEventListener('click', e=>{ const b=e.target.closest('button'); i
 let edit = [], seed = 1, autoHookUsed = false, autoHookOff = false;   // autoFinish: the opening words
 // Opening text: None unless the person chose Auto (2026-11-28, the owner: no words over a Reel by default)
 let hookNone = true; try{ hookNone = localStorage.getItem('shubix.openText') !== 'auto'; }catch(e){}
-/* ---- editing style: transition in, effect during, speed ---- */
-const SPEED = {
-  normal: {label:'1×', at:()=>1, pos:l=>l},
-  slow:   {label:'Slow 0.5×', at:()=>0.5, pos:l=>0.5*l},
-  fast:   {label:'Fast 1.6×', at:()=>1.6, pos:l=>1.6*l},
-};
-// velocity edit: slow-mo after each beat, fast whoosh into the next one
-// photo snap: freeze 0.32 s like a camera shot, then play
-const SNAP_T = 0.32;
-const snapSpeed = {label:'Freeze → 1×', at:l=> l<SNAP_T ? 0 : 1, pos:l=> l<SNAP_T ? 0 : l-SNAP_T};
 const TR_NAME = {hard:'Hard cut', fadein:'Fade-in', flash:'Exposure flash', whip:'Whip pan (blur)', zoom:'Zoom-through', glitch:'Glitch RGB', dip:'Dip to black', dissolve:'Dissolve',
   iris:'Mask: iris', wipe:'Mask: soft wipe', bars:'Mask: bars', spin:'Spin + blur', diamond:'Mask: diamond', heart:'Mask: heart', star:'Mask: star',
   slideleft:'Push left', slideright:'Push right', slideup:'Push up', slidedown:'Push down', swipeup:'Swipe up (feed scroll)', zoomout:'Zoom out', blur:'Blur through', flip:'Card flip',
@@ -1817,11 +1799,6 @@ const TR_NAME = {hard:'Hard cut', fadein:'Fade-in', flash:'Exposure flash', whip
   stripes:'Stripes', blinds:'Blinds', checker:'Checkerboard', dots:'Dots', noise:'Noise dissolve', splith:'Split open', wave:'Wave wipe', dipwhite:'Dip to white', chroma:'Colour split', tiles:'Random tiles', panels:'Panels build', hpanels:'Row panels', vpanels:'Column panels', window:'Sliding window',
   zoomblur:'Zoom blur', flashblur:'Flash blur', stretch:'Stretch smear', shake:'Shake', squeeze:'Squeeze', rotatein:'Rotate in',
   cube:'3D cube', cubeup:'3D cube (up)', flip3d:'3D card flip', swing:'3D door swing'};
-const FX_NAME = {jump:'Punch-in (jump cut)', 'punch-soft':'Soft zoom', 'pan-soft':'Ken Burns (soft)', snap:'Photo snap (freeze + flash)', hook:'Hook zoom + RGB', none:'—', pan:'Ken Burns + beat bounce', zoomburst:'Zoom burst + RGB', drift:'Slow drift + vignette', punch:'Zoom punch', tilt:'Tilt punch', shake:'Shake', bounce:'Beat bounce',
-  boxgrow:'Shape: box grows on the beat', grid:'Shape: grid opens on the beat', strips:'Shape: strips on the beat', circle:'Shape: circle pulse', heartbeat:'Shape: heart pulse', starbeat:'Shape: star pulse',
-  frame:'Frame in frame', mirror:'Mirror', kaleido:'Kaleidoscope', triple:'Triple split', vhs:'VHS retro', strobe:'Strobe on the beat', rgbpulse:'RGB split on the beat', blurpulse:'Blur pulse on the beat',
-  grain:'Film grain', leak:'Light leak', rainbow:'Rainbow', negative:'Negative', halftone:'Halftone', pixel8:'8-bit pixels', crt:'CRT screen', fisheye:'Fisheye', swirl:'Swirl', sketch:'Sketch', duotone:'Duotone', zoom3d:'3D zoom',
-  glow:'Soft glow', shine:'Light sweep', chromatic:'Chromatic', glitchfx:'Digital glitch', sparkle:'Sparkles', bokeh:'Bokeh lights', snow:'Snow', rain:'Rain', tiltshift:'Tilt-shift', thermal:'Thermal', xray:'X-ray', comic:'Comic', radialblur:'Radial blur', quad:'Four split'};
 const trDur = e => e.trd ?? (TR_DUR[e.tr] || 0);   // a shot's own (shorter) transition, else the transition's usual length
 
 
@@ -1839,7 +1816,7 @@ const UK0 = {x:0, y:0, s:1, r:0, o:1}, UK_PROPS = ['x','y','s','r','o'];
 // a shot that is moved, made smaller or turned shows black around it (not stretched edge pixels)
 // The AI director's keyframes on the hits inside a shot, on top of the shot's own effect: a punch (quick zoom), a shake,
 // a flash of light or a small pulse, each starting exactly on its hit and gone within 0.4 s.
-const ACCENTS = ['punch','shake','flash','pulse'], ACC_T = 0.4;
+const ACC_T = 0.4;
 
 let dupCount = 0;
 // how many takes the last edit had, and which one was kept (1 = the first: nothing in it another take could better)
@@ -1858,9 +1835,6 @@ let aiDoneSig = null, regenOk = false, leavingOk = false;
 // it: the better beats came after Shubix AI made the Reel and moved the best part's start, and the Reel said "You changed
 // your Reel" and Ask Shubix refused every ask (QA 2026-11-28)
 const inputSig = () => [song && song.file ? fileFp(song.file) : '', (+sec.len || 0).toFixed(2), sec.auto ? 'auto' : (+sec.start || 0).toFixed(2), ...[...$('clips').children].map(c => c.__src && !c.__src.removed ? fileFp(c.__src.file) : '').filter(Boolean)].join(';');
-const aiHeldBack = () => !!aiDoneSig && !regenOk && inputSig() !== aiDoneSig;
-// a Reel has its plan: the AI plans again only when it is asked (Make new Reel, or the chat, which have their charges), never by itself
-const planIsFinal = () => !!aiDoneSig && !regenOk && !chatWaiting;
 // Next on the steps: 'same' (nothing changed: the same Reel), 'new' (a new Reel, its credits are asked next), 'old' (keep the old Reel), 'stay' (closed)
 async function changeGate(){
   if(!aiDoneSig) return 'go';
@@ -1895,9 +1869,6 @@ async function makeChangedReel(){
 function keepOldReel(){ if(proj){ leavingOk = true; location.assign('/editor?p=' + encodeURIComponent(proj.id)); } }
 let reelId = '', aiReel = '', gateP = null, chatUsed = 0;   // aiReel: the Reel the person said yes to ('no:' + id: said no); chatUsed: Ask Shubix changes on it (the plan's first few are free)
 const newId = () => { try{ return crypto.randomUUID().replace(/-/g, '').slice(0, 20); }catch(e){ return Math.random().toString(36).slice(2, 12) + Date.now().toString(36); } };
-const aiCostOf = k => (aiInfo && aiInfo.costs && Number(aiInfo.costs[k])) || 0;
-const aiBal = () => aiInfo && typeof aiInfo.balance === 'number' ? aiInfo.balance : null;
-const creditWord = n => n + ' credit' + (n === 1 ? '' : 's');
 const aiFreeChats = () => (aiInfo && Number(aiInfo.freeChats)) || 0;
 const chatSync = res => { if(res && res.chat && typeof res.chat.used === 'number') chatUsed = res.chat.used; };
 // one question at a time: a second one asked while one is open waits for it (it took the first one's buttons, and the
@@ -2027,7 +1998,6 @@ function aiGate(again = false){
   })().finally(() => { gateP = null; });
   return gateP;
 }
-const aiReelOk = () => aiOn && !!reelId && aiReel === reelId;
 // Free (no Shubix AI in the plan): on Generate, once per Reel, what Shubix AI would do and the way to it.
 // 'upgrade' (to Plans), 'basic' (the phone's own edit), 'close' (✕: nothing) or 'skip' (a plan with Shubix AI, or already asked)
 let upsold = '';
@@ -2117,7 +2087,6 @@ async function upsell(){
   return 'close';
 }
 const aiCache = new Map();
-const fpOf = src => [src.name, src.file ? src.file.size : 0, src.file ? src.file.lastModified : 0].join('|');
 function aiStat(t, err){ if(err && t) t = safeMessage(t); const el = $('aistat'); el.hidden = !t; el.textContent = t || '';
   if(!t) tasks.clear('ai'); else if(/…$/.test(t)){ tasks.start('ai', 'ai', 'Shubix at work', t.replace(/…$/, '')); tasks.units('ai', sources.filter(x => !x.removed).length); } else if(err) tasks.fail('ai', t); else if(tasks.has('ai')) tasks.done('ai', t); el.style.color = err ? 'var(--drop)' : ''; }
 async function aiFrames(src){
@@ -2147,21 +2116,6 @@ if(aiHeld) fetch('/api/health').catch(() => {});
 // the Reel's moments side by side (compare-shots): asked once the clips are seen, so Shubix knows which one opens best and
 // what belongs where. Only a help: when it fails or takes too long the Reel is made as before.
 const aiPics = new WeakMap();
-async function aiCompare(stop){
-  const list = sources.filter(s=>!s.removed), want = compareMoments(list); if(want.length < 3) return;
-  const cut = new AbortController(), end = () => cut.abort(), timer = setTimeout(end, 30000); stop.addEventListener('abort', end);
-  try{
-    aiStat('Shubix is comparing your best moments…');
-    for(const s of list) if(s.ai && !aiPics.has(s)){ if(cut.signal.aborted) return; aiPics.set(s, await aiFrames(s)); }   // (seen in an earlier Reel)
-    const moments = want.map(([i, k]) => ({ id: i + '_' + k, image: (aiPics.get(list[i]).find(f => Math.abs(f.t - list[i].ai.frames[k].t) < 0.02) || {}).image })).filter(m => m.image);
-    if(cut.signal.aborted || moments.length < 3) return;
-    const r = await apiFetch('/api/studio/compare-shots', { method:'POST', headers:{'Content-Type':'application/json'}, signal: cut.signal, body: JSON.stringify({ moments }) });
-    if(!r.ok) return;
-    const res = await r.json(); if(cut.signal.aborted) return;
-    if(applyCompared(list, res.moments)) for(const s of list) if(s.ai){ const fp = fpOf(s); aiCache.set(fp, s.ai); try{ localStorage.setItem('brs-ai:'+fp, JSON.stringify(s.ai)); }catch(e){} }
-  }catch(e){ console.info('moments not compared:', e && e.message); }
-  finally{ clearTimeout(timer); stop.removeEventListener('abort', end); list.forEach(s => aiPics.delete(s)); keepOneComparison(list); }
-}
 async function aiRun(){
   // keepSaved: a Reel opened with its own edit is not looked at again by itself (a change, Make new Reel or the chat does)
   if(!aiOn || aiBusy || !sources.length || aiHeldBack() || keepSaved || manual) return;
@@ -2237,11 +2191,7 @@ async function aiRun(){
  * the creator's wish, which wins over the style and over the house taste (tastePlan / tasteFx step aside for the AI's
  * choices then). A few plain words also work without the AI: faster / calmer switch the style, "new version" remixes. */
 let wish = '', chatMsgs = [], chatWaiting = false, chatAsk = null, chatN = 0;
-const CHAT_KEEP = 40;   // the chat and Shubix AI's history kept with the Reel (the newest)
-// asked for anything in the chat: the AI's choices stand (the house taste steps aside)
-// the AI's plan is applied as it is: its transitions, keyframes and effects are not cut back by the rules' taste (that is
-// for a Reel made without the AI); what the creator asks for in Ask Shubix comes first
-const aiTrusted = () => aiOn && !!director && director.key === dirKey();
+const CHAT_KEEP = 40;
 function chatSay(who, text, wait, at){
   const p = document.createElement('p'); p.className = who + (wait ? ' wait' : ''); p.textContent = text;
   if(!wait) p.appendChild(chatTime(at));
@@ -2255,7 +2205,6 @@ function chatTime(at){
   return t;
 }
 function chatClearWait(){ $('chatlog').querySelectorAll('.wait').forEach(x => x.remove()); }
-function chatAnswer(text){ chatClearWait(); chatSay('ai', text); chatMsgs.push({ at: Date.now(), who: 'ai', text }); chatWaiting = false; $('chatsend').disabled = false; }
 // chatLocalDone: the last chatSend changed the Reel itself, with no Shubix AI plan (slow motion, a change to every clip, the
 // Free plan's style words); chatApp then hands the phone the new shots, or its "Done ✓" changed nothing there
 let chatPending = null, chatReported = '', chatLocalDone = false;
@@ -2352,25 +2301,6 @@ function chatReportAuto(){
   if(chatWaiting || chatPending || !aiOn || !director || director.key !== dirKey() || chatReported === director.key) return;
   chatReported = director.key; const rep = planData(director.slots, director.story, null, true); aiLog(rep.head + (rep.story ? ' — ' + rep.story : ''), rep);
 }
-// the phone app's Ask Shubix: the website's own chat (the same AI, its credit questions asked on the phone); the plan it
-// makes is applied at once (the phone has no Generate button of the studio's), and the answer goes back to the phone
-async function chatApp(text){
-  const before = chatMsgs.length;
-  chatLocalDone = false;
-  await chatSend(text);
-  const t0 = Date.now(), wait = ms => new Promise(r => setTimeout(r, ms));
-  while((chatWaiting || dirBusy || paceBusy) && Date.now() - t0 < 240000) await wait(300);
-  let applied = false;
-  if(chatPending && chatPending.key === dirKey()){
-    const pd = chatPending; chatPending = null; chatReported = pd.key;
-    director = { key: pd.key, slots: pd.slots, story: pd.story }; dirCache.set(pd.key, director);
-    makeEdit(); await aiApply(pd); try{ applyChatVisualIntent(pd.intent, pd.slots); }catch(e){}
-    applied = !!edit.length; if(applied){ chatMsgs.push({ at: Date.now(), who: 'ai', text: 'Done ✓' }); saveNow(); }
-  }
-  const said = chatMsgs.slice(before).filter(m => m.who === 'ai').map(m => m.text).filter(t => t !== 'Done ✓').pop() || '';
-  if(!applied && chatLocalDone && edit.length) return { applied: true, answer: said || 'Done ✓' };
-  return { applied, answer: applied ? 'Done ✓ Your Reel is edited the way you asked' + (director && director.story ? ': ' + director.story : '.') : said || (chatWaiting ? 'Shubix is still working on it. Ask again in a moment.' : 'OK') };
-}
 function chatRestore(list){
   if(!Array.isArray(list)) return; chatMsgs = list.filter(m => m && typeof m.text === 'string').slice(-CHAT_KEEP);
   $('chatlog').innerHTML = ''; chatMsgs.forEach(m => { if(m.rep && Array.isArray(m.rep.items)) $('chatlog').appendChild(reportBox(m.rep, m.at)); else chatSay(m.who === 'me' ? 'me' : 'ai', m.text, false, m.at); });
@@ -2425,38 +2355,8 @@ function reviewOffer(before){
 }
 function reviewDone(){ if(chatReview){ chatReview.remove(); chatReview = null; } }
 function setModeQuiet(m){ mode = m; [...$('mode').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); modeWords(m); if(buf) plan = adaptPlan(); }
-let chatCost = 0;
-// a small change: only the shots it is about come back from the AI; every other shot stays exactly as it is
-// the Reel as it is now, cut by cut, sent with a chat change: the server gives the credits back when its answer changes
-// nothing (chat.unchanged), and the chat says so instead of offering a plan that is the Reel as it is
-const chatCurrent = () => edit.slice(0, 150).map((e, i) => ({ i, clip: 'c' + (e.src + 1), at: +e.in.toFixed(2), transition: e.tr || 'hard', effect: e.efx || 'none', speed: speedKey(e.sp) }));
-const CHAT_SAME = 'Sorry, I didn\'t get that, or your Reel is already that way. Tell me how it should feel, for example "faster cuts" or "more of the beach". No credit was used for this.';   // (boards Desk-3 / Phone-2: the server gave the credit back: nothing changed)
+let chatCost = 0;   // (boards Desk-3 / Phone-2: the server gave the credit back: nothing changed)
 let chatSame = false;
-async function chatPatch(text, n, id){
-  chatWaiting = true; chatPending = null; $('chatsend').disabled = true; chatSay('ai', 'Changing just that part', true);
-  const tm = timeoutSignal(45000);
-  try{
-    const cands = directorCandidates(); dirCands = cands;
-    const { req } = dirRequest(cands), key = dirKey(), len = i => edit[i].end - edit[i].start;
-    req.patch = { ask: text, current: chatCurrent() };
-    req.chat = { n, id, text };
-    const r = await apiFetch('/api/studio/direct', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req), signal: tm.signal });
-    const res = await r.json().catch(() => ({}));
-    if(!r.ok) throw new Error((res.error && res.error.message) || ('Shubix could not change it (' + r.status + ').'));
-    chatSync(res); if(typeof res.balance === 'number' && aiInfo){ aiInfo.balance = res.balance; window.dispatchEvent(new Event('brs-credits')); }
-    if(res.chat && res.chat.unchanged){ chatAnswer(CHAT_SAME); return; }
-    const base = director && director.key === key ? director.slots.slice() : edit.map((e, i) => ({ cand: { src: e.src, in: e.in }, tr: e.tr, fx: e.efx, sp: speedKey(e.sp),
-      keys: (e.acc || []).map(q => ({ at: q.at, do: q.do })), move: (e.ak || []).map(q => ({ at: q.t / Math.max(0.05, len(i)), s: q.s, x: q.x, y: q.y, r: q.r, ez: q.ez })), cs: e.cs || null, why: '' }));
-    const got = toSlots(res.slots, cands), changed = new Set();
-    got.forEach((x, i) => { if(x && base[i] !== undefined){ base[i] = { ...x, cand: x.cand || base[i].cand }; changed.add(i); } });
-    const intent = parseDirectorVisualIntent(text);
-    if(intent.transitionAll || intent.effectsAll) edit.forEach((_, i) => changed.add(i));
-    if(!changed.size && !intent.openingText && !intent.squareFrameAll && !intent.transitionAll && !intent.effectsAll){ chatAnswer('I could not tell which shot to change. Name it, e.g. "shot 3: slow-mo" or "the first clip: the dance".'); return; }
-    chatPending = { key, slots: base, story: res.story || '', texts: res.texts, actions: res.actions, changed, cost: chatCost, intent };
-    chatProposal(chatPending);
-  }catch(e){ chatFail(tm.timedOut() ? 'Shubix took too long this time. Try again in a moment.' : String(e && e.message || 'Shubix could not change it right now.')); }
-  finally{ tm.done(); }
-}
 async function chatSend(text){
   remakeOk();
   text = String(text || '').trim().slice(0, 300); if(!text || chatWaiting) return;
@@ -2676,12 +2576,9 @@ slashMenu($('chatin'), false); slashMenu($('askin'), true);
    must still be free (no footage twice, no scene crossing, not the same clip as a neighbour), the transition must fit
    the shot and the style and stay within its ration, effects and speeds must suit the cut. Whatever fails keeps the
    rule choice. One plan per edit (style, mix and clips); a new mix or style asks again. */
-let director = null, dirBusy = false, dirFailedKey = '', dirCands = null, dirPlannedReel = '', aiGaveUp = '';   // dirPlannedReel: this Reel got a plan (its credits are spent)
-const dirKey = () => [wish, tplKind, mode, mode === 'copy' && refProfile ? refProfile.name + '|' + refProfile.dur : '', mixNo, plan.length, plan.map(s=>s.start.toFixed(2)).join(','), sources.map(fpOf).join(';')].join('#');
+let director = null, dirBusy = false, dirFailedKey = '', dirCands = null, dirPlannedReel = '', aiGaveUp = '';
 let slowAll = false;   // slow motion on every shot, asked for in words (slowWish): kept while this Reel is made again
-let mixNo = 0;   // which mix: 0 = the AI's plan, 1-4 = its other mixes (one call), then the phone's own mixes in its style
-const dirSlotOf = i => { const d = (aiOn && director && director.key===dirKey() && director.slots[i]) || null; return d && !d.auto ? d : null; };   // an auto cut: the phone picks its moment too
-const dirShot = i => { const d = dirSlotOf(i); return d && d.cand ? d.cand : null; };
+let mixNo = 0;
 // the beat shapes and beat effects (drawn in drawFrameGL; see shapeAt)
 const BEAT_FX = ['boxgrow','grid','strips','circle','heartbeat','starbeat','frame','mirror','kaleido','triple','vhs','strobe','rgbpulse','blurpulse'];
 const FX_OK = { smooth: ['none','pan-soft','drift'], auto: ['none','zoomburst','punch','punch-soft','tilt','shake','bounce','pan','pan-soft','drift','snap'], fast: ['none','zoomburst','punch','punch-soft','tilt','shake','bounce','pan','pan-soft','drift','snap'] };
@@ -2701,25 +2598,13 @@ let lastBudget = null, budgetTold = '';
  * (heart, star, split, kaleidoscope) at most once, on a fast Reel's drop. Applied to the rules' and the AI's choices
  * alike; a copied Reel keeps its reference's own edit, and the person can still pick anything by hand afterwards. */
 const TR_CLASSY = new Set(['dissolve','fadein','dip','flash','whip','zoom','glitch','slideleft','slideright','swipeup','burn','luma','blur','zoomout']);
-const TR_STYLE = { smooth: ['dissolve', 'dip'], fast: ['whip', 'flash'], auto: ['flash', 'dissolve'] };
 const ZOOM_FX = new Set(['bounce','zoomburst','punch','tilt','shake','jump']);
 const MOVE_FX = new Set(['pan','pan-soft','drift','punch-soft']);
-// an editor's recipes: each Reel gets one (by its song, and the next one with each Remix), all of them clean. What
-// changes is how the drop lands (its transition and its zoom) and how a break opens; the rules around them stay.
-const RECIPES = [
-  { name: 'Clean cut', drop: 'flash', zoom: 'punch', brk: 'dip' },
-  { name: 'Drop punch', drop: 'whip', zoom: 'zoomburst', brk: 'dissolve' },
-  { name: 'Zoom in', drop: 'zoom', zoom: 'punch', brk: 'blur' },
-  { name: 'Cinematic', drop: 'dissolve', zoom: 'zoomburst', brk: 'dip' },
-  { name: 'Flash beat', drop: 'flash', zoom: 'zoomburst', brk: 'luma' },
-];
 // The AI's plans, kept per song, clips and style (not per part of the song): moving the song's part fits them to the
 // new cuts on this phone (by what the music does under each cut), and New mix uses the AI's other mixes, asked once.
 // The AI is asked again only for a new song, other clips or another style.
 const VARIANTS = 4;
-const aiMixes = new Map();   // dirBase -> { plans: [{ slots, ctx, sig, story }] by mix, asked, busy }
-const dirBase = () => [wish, mode, mode === 'copy' && refProfile ? refProfile.name + '|' + refProfile.dur : '', sources.map(fpOf).join(';'), song ? song.key : ''].join('#');
-const planSig = () => plan.length + ':' + plan.map(s=>s.start.toFixed(2)).join(',');
+const aiMixes = new Map();
 /* ---- every Reel feels new: the tools each finished Reel used are kept on the phone (last 6 Reels) and the AI is told
  * which ones this creator used lately, most used first, so it makes other choices ---- */
 const RECENT_KEY = 'brs-recent-tools';
@@ -2729,33 +2614,7 @@ function recentTools(){ let L = []; try{ L = JSON.parse(localStorage.getItem(REC
 function rememberTools(){ if(!edit.length) return; const used = new Set();
   for(const e of edit){ if(e.tr && e.tr !== 'hard') used.add(e.tr); if(e.efx && e.efx !== 'none') used.add(e.efx); if(e.sp && e.sp.label && e.sp.label !== '1×') used.add('speed ' + e.sp.label); }
   try{ const L = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); L.push([...used].slice(0, 30)); localStorage.setItem(RECENT_KEY, JSON.stringify(L.slice(-6))); }catch(e){} }
-// New mix: the AI's other plans for these cuts, all in one call (the input is sent once)
-async function variantsRun(st){
-  st.asked = true; st.busy = true;
-  aiStat('Shubix is making ' + VARIANTS + ' more versions for Change Reel…');
-  const tm = timeoutSignal(90000);
-  let n = 0;
-  try{
-    const cands = directorCandidates(), { req, ctx } = dirRequest(cands), sig = planSig();
-    const r = await apiFetch('/api/studio/direct', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...req, variants: VARIANTS }), signal: tm.signal });
-    const res = await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error((res.error && res.error.message) || ('Shubix could not make the mixes (' + r.status + ').'));
-    let k = 1;
-    for(const pl of res.plans || []){ while(st.plans[k]) k++; st.plans[k] = { slots: toSlots(pl.slots, cands), ctx, sig, story: pl.story || '' }; n++; }
-    aiStat('Shubix made ' + n + ' more version' + (n === 1 ? '' : 's') + ' · press Change Reel to see each.');
-    if(n) aiLog('Shubix AI made ' + n + ' more version' + (n === 1 ? '' : 's') + ' of your Reel (Change Reel shows each).');
-  }catch(e){
-    if(!(e && e.name==='AbortError') || tm.timedOut()) console.warn('AI mixes not used:', e);
-    aiStat('Change Reel uses the phone\'s own versions in Shubix\'s style.');
-  }finally{ st.busy = false; tm.done(); }
-  if(mixNo > 0 && buf && sources.length && !recording) makeEdit();
-}
 const dirCache = new Map();
-// a request that gives up after ms (the phone's own edit is already on screen, so nobody waits for a slow AI)
-/* Every call to Shubix's server is tried 3 times by itself when the server could not answer (no answer, 408, 429, 5xx),
- * 1 s then 2 s apart; after the third it fails and the person gets the popup (Retry / Close). A real "no" (no credits, not
- * allowed, a bad request) is answered at once. Shubix AI never falls back to the phone's own edit: aiDown. */
-const TEAM_MSG = 'Our team is working on it. Please try again in a little while. No credits were used.';
 // is the server there? (8 s at most: a down or sleeping server is not waited for minutes)
 // is the server there? A sleeping server takes 20-60 s to wake (its first answer is slow, or a 502/503 meanwhile): that is
 // waited for, saying so. Down = no answer for 75 s, or no network at all (then at once). 8 s was too short: a waking
@@ -2801,12 +2660,6 @@ function aiRetry(){
   const go = $('aiaskgo'); if(!go.dataset.down) return false;
   delete go.dataset.down; const id = reelIdNow(); aiRetries = aiRetryReel === id ? aiRetries + 1 : 1; aiRetryReel = id; aiDownAt = ''; root.classList.remove('aineed'); aiGaveUp = ''; dirFailedKey = ''; paceFailedKey = ''; aiRun(); return true;
 }
-function timeoutSignal(ms){
-  const c = new AbortController(); let late = false;
-  const t = setTimeout(()=>{ late = true; c.abort(); }, ms), stop = () => c.abort();
-  ac.signal.addEventListener('abort', stop); aiStopper.signal.addEventListener('abort', stop);
-  return { signal: c.signal, timedOut: () => late, done: () => { clearTimeout(t); ac.signal.removeEventListener('abort', stop); } };
-}
 /* ---- the sound map: what the AI hears (components/studio/soundmap.ts), measured once per song part ---- */
 let smapKey = '', smapVal = null;
 /* ---- the AI's first decision: how fast to cut in each section of the song ----
@@ -2815,68 +2668,14 @@ let smapKey = '', smapVal = null;
    the phone's own pace shows first and the AI's replaces it when it arrives. */
 let pacing = null, paceBusy = false, paceFailedKey = '';
 const paceCache = new Map();
-const paceKey = () => [wish, tplKind, musicKey, mode, mode === 'copy' && refProfile ? refProfile.name + '|' + refProfile.dur : '', root.classList.contains('photomode') ? 'p' : 'v', sources.length, Math.round(sources.reduce((a,s)=>a+(s.removed?0:s.dur||0),0))].join('#');
-const paceUsable = () => aiOn && kind !== 'talk' && buf && beats.length >= 8 && sources.length && !recording && !(mode === 'copy' && refProfile);   // a copied Reel keeps its own rhythm
-const paceNow = () => (paceUsable() && pacing && pacing.key === paceKey()) ? pacing : null;
-const paceWanted = () => paceUsable() && !paceNow() && paceFailedKey !== paceKey();
 // The pace is asked for every section of the whole song (when a part of it is used), so moving the part needs no new
 // question: each of the part's sections takes the pace of the song's section it lies in.
-const songPace = new Map();   // paceSongKey -> { secs: [{ t, len, every }] in the song's time, story }
-const paceSongKey = () => song ? [song.key, mode, mode === 'copy' && refProfile ? refProfile.name + '|' + refProfile.dur : '', root.classList.contains('photomode') ? 'p' : 'v', sources.length, Math.round(sources.reduce((a,s)=>a+(s.removed?0:s.dur||0),0))].join('#') : '';
-const partOn = () => !!song && buf !== song.buf;
+const songPace = new Map();
 let wholeMapKey = '', wholeMap = null;
 /* a part of the song as a 16 kHz mono WAV: what Shubix AI hears */
 // Shubix AI hears 30 s of the part the Reel uses, once per song and part; a failure never stands in the way of the Reel
 // (started with the clips' look, aiRun: the pace and the plan wait for that same hearing, never ask it twice)
 let songHeard = '', songFeel = null, songHearing = Promise.resolve();
-function hearSong(){
-  if(!song || !song.mono || kind === 'talk') return Promise.resolve();
-  const key = song.key + '|' + Math.round(secStart || 0); if(songHeard === key) return songHearing;
-  const body = songSample(song.mono, song.buf.sampleRate, secStart || 0, 30); if(!body) return Promise.resolve();
-  songHeard = key; songFeel = null;
-  return songHearing = (async () => {
-    const tm = timeoutSignal(45000);   // the AI hears the song with retries on the server (20 s was cut short on QA, 2026-11-18)
-    try{ const r = await apiFetch('/api/studio/song?reel=' + encodeURIComponent(reelIdNow()), { method:'POST', headers:{'Content-Type':'audio/wav'}, body, signal: tm.signal });
-      if(!r.ok) throw new Error('song ' + r.status); const feel = await r.json(); if(songHeard === key) songFeel = feel; }
-    catch(e){ if(songHeard === key) songHeard = ''; console.warn('The song was not heard:', e); }
-    finally{ tm.done(); }
-  })();
-}
-async function paceRun(key){
-  const sm = getSoundMap(); if(!sm){ paceFailedKey = key; return; }
-  const whole = wholeSections(), songKey = paceSongKey();
-  const secs = whole || sectionsOf(sm, basePlan, beats, period, buf.duration).slice(0, 24);
-  if(!secs.length){ paceFailedKey = key; return; }
-  paceBusy = true; aiStat('Shubix is listening to the song and choosing the pace…');
-  await hearSong();
-  const tm = timeoutSignal(25000);
-  try{
-    const req = { mode, reelId: reelIdNow(), ...(tplKind ? { reelKind: tplKind } : {}), wish: wish.slice(-800), duration: +(whole ? song.buf.duration : buf.duration).toFixed(2), bpm: +(60/(whole ? song.r.period : period)).toFixed(1), clips: sources.filter(s=>!s.removed).length,
-      footage: +sources.reduce((a,s)=>a+(s.removed?0:s.dur||0),0).toFixed(1), kind: root.classList.contains('photomode') ? 'photo' : 'music', sections: secs, reference: refContext(), ...(songFeel ? { song: songFeel } : {}), about: sources.map(s=>!s.removed && s.ai && s.ai.about).filter(Boolean).join('; ').slice(0, 400),
-      ...(whole ? { reel: +buf.duration.toFixed(2) } : {}) };
-    const r = await apiFetch('/api/studio/pace', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(req), signal: tm.signal });
-    const res = await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error((res.error && res.error.message) || ('Shubix could not choose the pace (' + r.status + ').'));
-    tasks.lock();
-    const every = new Map((res.sections || []).map(x=>[x.i, x.every]));
-    const answer = secs.map(s=>({ t: s.t, len: s.len, every: every.get(s.i) || s.now }));
-    if(whole) songPace.set(songKey, { secs: answer, story: res.story || '' });   // kept even if the part moved meanwhile
-    if(paceKey() !== key){ paceBusy = false; if(buf && sources.length && !recording) paceMaybe(); return; }
-    if(whole){ const p = paceFromSong(songPace.get(songKey)); pacing = p ? { key, ...p, why: res.sections || [] } : null; }
-    else pacing = { key, story: res.story || '', secs: answer, why: res.sections || [] };
-    if(!pacing){ paceFailedKey = key; paceBusy = false; return; }
-    paceCache.set(key, pacing);
-    aiStat('Shubix chose the pace' + (pacing.story ? ': ' + pacing.story : '') + '. Now planning the shots…');
-    aiLog('Shubix AI chose the pace' + (pacing.story ? ': ' + pacing.story : '.'));
-    paceBusy = false; makeEdit();
-  }catch(e){
-    paceFailedKey = key;
-    if(!(e && e.name==='AbortError') || tm.timedOut()) console.warn('AI pace not used:', e);
-    paceBusy = false; if(buf && sources.length && !recording) directorMaybe();
-    // the director did not start (already planned, or no edit yet): the line must not stay on "choosing the pace…"
-    if(!dirBusy && /…$/.test($('aistat').textContent || '')) aiStat('Your Reel keeps the song\'s own pace.');
-  }finally{ paceBusy = false; tm.done(); aiSettle(); }
-}
 // no Shubix AI work running any more, but its line still ends "…" ("…Now planning the shots…" when no plan was needed or
 // asked: a saved Reel opened again, the plan already made): closed, so the "Shubix at work" popup never stays on
 function aiSettle(){
@@ -3089,7 +2888,6 @@ let seqOn = true; root.classList.add('seqon');
 // (its drop; else its break; else where a new part of the song begins) and in slow motion (half speed) from there. Where
 // in the clip the take begins is chosen as any moment is: the stretch that scores best over all its shots. A song part
 // with no such moment (after 1.5 s, with 2 s left): the walk below, as before.
-const SEQ_FAST = 0.5, SEQ_MAX = 40;
 let seqFloor = 0.4;
 function setSeq(on, remake = true){
   seqOn = on; root.classList.toggle('seqon', on);
@@ -3769,6 +3567,186 @@ function nextUntitled(){ return coreBrain().nextUntitled.apply(undefined, argume
 function idb(){ return coreBrain().idb.apply(undefined, arguments); }
 function restoreEdit(){ return coreBrain().restoreEdit.apply(undefined, arguments); }
 function forgetSong(){ return coreBrain().forgetSong.apply(undefined, arguments); }
+// partsBrain.ts: the brain's other parts (the small rules, the values both apps share, Shubix AI's steps, Ask Shubix's
+// answers, Talking's keys). What is this page's own (its dialogs and screens, how it reads the clips for Shubix AI, how it
+// hears a voice) stays here and the brain asks for it through EH.
+function partsBrain(){
+  if(partsBrain.made) return partsBrain.made;
+  const ES = {
+    get LOCKS(){ return LOCKS; },
+    get aiBusy(){ return aiBusy; },
+    get aiDoneSig(){ return aiDoneSig; },
+    get aiInfo(){ return aiInfo; },
+    get aiOn(){ return aiOn; },
+    get aiReel(){ return aiReel; },
+    get aiStopper(){ return aiStopper; },
+    get au(){ return au; },
+    get basePlan(){ return basePlan; },
+    get beats(){ return beats; },
+    get buf(){ return buf; },
+    get chatCost(){ return chatCost; },
+    get chatLocalDone(){ return chatLocalDone; }, set chatLocalDone(v){ chatLocalDone = v; },
+    get chatMsgs(){ return chatMsgs; },
+    get chatPending(){ return chatPending; }, set chatPending(v){ chatPending = v; },
+    get chatReported(){ return chatReported; }, set chatReported(v){ chatReported = v; },
+    get chatWaiting(){ return chatWaiting; }, set chatWaiting(v){ chatWaiting = v; },
+    get denoiseOn(){ return denoiseOn; },
+    get dirBusy(){ return dirBusy; },
+    get dirCache(){ return dirCache; },
+    get dirCands(){ return dirCands; }, set dirCands(v){ dirCands = v; },
+    get director(){ return director; }, set director(v){ director = v; },
+    get edit(){ return edit; },
+    get kind(){ return kind; },
+    get layers(){ return layers; },
+    get mixNo(){ return mixNo; },
+    get mode(){ return mode; },
+    get musicKey(){ return musicKey; },
+    get ovSel(){ return ovSel; }, set ovSel(v){ ovSel = v; },
+    get ovSeq(){ return ovSeq; }, set ovSeq(v){ ovSeq = v; },
+    get overlays(){ return overlays; }, set overlays(v){ overlays = v; },
+    get paceBusy(){ return paceBusy; }, set paceBusy(v){ paceBusy = v; },
+    get paceCache(){ return paceCache; },
+    get paceFailedKey(){ return paceFailedKey; }, set paceFailedKey(v){ paceFailedKey = v; },
+    get pacing(){ return pacing; }, set pacing(v){ pacing = v; },
+    get period(){ return period; },
+    get plan(){ return plan; },
+    get planNow(){ return planNow; },
+    get recording(){ return recording; },
+    get reelId(){ return reelId; },
+    get refProfile(){ return refProfile; },
+    get regenOk(){ return regenOk; },
+    get secStart(){ return secStart; },
+    get song(){ return song; },
+    get songFeel(){ return songFeel; }, set songFeel(v){ songFeel = v; },
+    get songHeard(){ return songHeard; }, set songHeard(v){ songHeard = v; },
+    get songHearing(){ return songHearing; }, set songHearing(v){ songHearing = v; },
+    get songPace(){ return songPace; },
+    get songPartsRel(){ return songPartsRel; },
+    get sources(){ return sources; },
+    get talkPace(){ return talkPace; },
+    get tplKind(){ return tplKind; },
+    get wish(){ return wish; },
+  };
+  const EH = {
+    get CANVAS_PATS(){ return CANVAS_PATS; },
+    get CS0(){ return CS0; },
+    get VARIANTS(){ return VARIANTS; },
+    get ac(){ return ac; },
+    get aiApply(){ return aiApply; },
+    get aiCache(){ return aiCache; },
+    get aiFrames(){ return aiFrames; },
+    get aiLog(){ return aiLog; },
+    get aiPics(){ return aiPics; },
+    get aiSettle(){ return aiSettle; },
+    get aiSpent(){ return aiSpent; },
+    get aiStat(){ return aiStat; },
+    get aiStatText(){ return aiStatText; },
+    get allOpen(){ return allOpen; },
+    get apiFetch(){ return apiFetch; },
+    get applyChatVisualIntent(){ return applyChatVisualIntent; },
+    get asFree(){ return asFree; },
+    get chatClearWait(){ return chatClearWait; },
+    get chatFail(){ return chatFail; },
+    get chatProposal(){ return chatProposal; },
+    get chatSay(){ return chatSay; },
+    get chatSend(){ return chatSend; },
+    get chatSync(){ return chatSync; },
+    get chatUiBusy(){ return chatUiBusy; },
+    get creditsChanged(){ return creditsChanged; },
+    get dirKey(){ return partsBrain.made.dirKey; },
+    get dirRequest(){ return dirRequest; },
+    get directorCandidates(){ return directorCandidates; },
+    get directorMaybe(){ return directorMaybe; },
+    get fpOf(){ return partsBrain.made.fpOf; },
+    get fxCache(){ return fxCache; },
+    get getSoundMap(){ return getSoundMap; },
+    get inputSig(){ return inputSig; },
+    get isPhotoMode(){ return isPhotoMode; },
+    get keepAiPick(){ return keepAiPick; },
+    get kxAt(){ return kxAt; },
+    get loadFont(){ return loadFont; },
+    get makeEdit(){ return makeEdit; },
+    get paceFromSong(){ return paceFromSong; },
+    get paceKey(){ return partsBrain.made.paceKey; },
+    get paceMaybe(){ return paceMaybe; },
+    get paceSongKey(){ return partsBrain.made.paceSongKey; },
+    get parseDirectorVisualIntent(){ return parseDirectorVisualIntent; },
+    get planSig(){ return partsBrain.made.planSig; },
+    get redraw(){ return redraw; },
+    get reelIdNow(){ return reelIdNow; },
+    get reelLen(){ return partsBrain.made.reelLen; },
+    get refAlign(){ return refAlign; },
+    get refContext(){ return refContext; },
+    get renderOvList(){ return renderOvList; },
+    get saveNow(){ return saveNow; },
+    get speedKey(){ return partsBrain.made.speedKey; },
+    get timeoutSignal(){ return partsBrain.made.timeoutSignal; },
+    get toSlots(){ return toSlots; },
+    get voiceFx(){ return voiceFx; },
+    get wholeSections(){ return wholeSections; },
+  };
+  const deps = { planRank, sectionsOf, TEXT_TEMPLATES, STICKERS };
+  return (partsBrain.made = Object.assign({}, createSmallBrain(ES, EH, deps), createCommonBrain(ES, EH, deps), createAiBrain(ES, EH, deps), createChatBrain(ES, EH, deps), createTalkBrain(ES, EH, deps)));
+}
+// what the shared parts ask of this page
+function keepAiPick(fp, ai){ try{ localStorage.setItem('brs-ai:'+fp, JSON.stringify(ai)); }catch(e){} }
+function aiSpent(){ tasks.lock(); }
+function aiStatText(){ return ($('aistat') && $('aistat').textContent) || ''; }
+function creditsChanged(){ window.dispatchEvent(new Event('brs-credits')); }
+function chatUiBusy(busy){ $('chatsend').disabled = !!busy; }
+// the other parts the rest of the page calls
+function lockNeed(){ return partsBrain().lockNeed.apply(undefined, arguments); }
+function isLocked(){ return partsBrain().isLocked.apply(undefined, arguments); }
+function isPartStart(){ return partsBrain().isPartStart.apply(undefined, arguments); }
+function talkBase0(){ return partsBrain().talkBase0.apply(undefined, arguments); }
+function partKey(){ return partsBrain().partKey.apply(undefined, arguments); }
+function aiHeldBack(){ return partsBrain().aiHeldBack.apply(undefined, arguments); }
+function planIsFinal(){ return partsBrain().planIsFinal.apply(undefined, arguments); }
+function aiCostOf(){ return partsBrain().aiCostOf.apply(undefined, arguments); }
+function aiBal(){ return partsBrain().aiBal.apply(undefined, arguments); }
+function creditWord(){ return partsBrain().creditWord.apply(undefined, arguments); }
+function aiReelOk(){ return partsBrain().aiReelOk.apply(undefined, arguments); }
+function fpOf(){ return partsBrain().fpOf.apply(undefined, arguments); }
+function aiCompare(){ return partsBrain().aiCompare.apply(undefined, arguments); }
+function aiTrusted(){ return partsBrain().aiTrusted.apply(undefined, arguments); }
+function chatAnswer(){ return partsBrain().chatAnswer.apply(undefined, arguments); }
+function chatApp(){ return partsBrain().chatApp.apply(undefined, arguments); }
+function chatCurrent(){ return partsBrain().chatCurrent.apply(undefined, arguments); }
+function chatPatch(){ return partsBrain().chatPatch.apply(undefined, arguments); }
+function dirKey(){ return partsBrain().dirKey.apply(undefined, arguments); }
+function dirSlotOf(){ return partsBrain().dirSlotOf.apply(undefined, arguments); }
+function dirShot(){ return partsBrain().dirShot.apply(undefined, arguments); }
+function dirBase(){ return partsBrain().dirBase.apply(undefined, arguments); }
+function planSig(){ return partsBrain().planSig.apply(undefined, arguments); }
+function variantsRun(){ return partsBrain().variantsRun.apply(undefined, arguments); }
+function timeoutSignal(){ return partsBrain().timeoutSignal.apply(undefined, arguments); }
+function paceKey(){ return partsBrain().paceKey.apply(undefined, arguments); }
+function paceNow(){ return partsBrain().paceNow.apply(undefined, arguments); }
+function paceWanted(){ return partsBrain().paceWanted.apply(undefined, arguments); }
+function paceSongKey(){ return partsBrain().paceSongKey.apply(undefined, arguments); }
+function partOn(){ return partsBrain().partOn.apply(undefined, arguments); }
+function hearSong(){ return partsBrain().hearSong.apply(undefined, arguments); }
+function paceRun(){ return partsBrain().paceRun.apply(undefined, arguments); }
+function speedKey(){ return partsBrain().speedKey.apply(undefined, arguments); }
+function lyOf(){ return partsBrain().lyOf.apply(undefined, arguments); }
+function rateAt(){ return partsBrain().rateAt.apply(undefined, arguments); }
+function lyOn(){ return partsBrain().lyOn.apply(undefined, arguments); }
+function reelLen(){ return partsBrain().reelLen.apply(undefined, arguments); }
+function aiTexts(){ return partsBrain().aiTexts.apply(undefined, arguments); }
+function csOf(){ return partsBrain().csOf.apply(undefined, arguments); }
+function hexRgb(){ return partsBrain().hexRgb.apply(undefined, arguments); }
+function csFade(){ return partsBrain().csFade.apply(undefined, arguments); }
+function refKeyOf(){ return partsBrain().refKeyOf.apply(undefined, arguments); }
+function copyTimed(){ return partsBrain().copyTimed.apply(undefined, arguments); }
+function copyExact(){ return partsBrain().copyExact.apply(undefined, arguments); }
+function clip(){ return partsBrain().clip.apply(undefined, arguments); }
+function musicOut(){ return partsBrain().musicOut.apply(undefined, arguments); }
+function csVoiced(){ return partsBrain().csVoiced.apply(undefined, arguments); }
+function clipVoiced(){ return partsBrain().clipVoiced.apply(undefined, arguments); }
+function ttsPcm(){ return partsBrain().ttsPcm.apply(undefined, arguments); }
+function AI_CS(){ return partsBrain().AI_CS.apply(undefined, arguments); }
+function storySentences(){ return partsBrain().storySentences.apply(undefined, arguments); }
+function fileFp(){ return partsBrain().fileFp.apply(undefined, arguments); }
 // the edit brain's parts the rest of the page calls
 function flickPick(){ return editBrain().flickPick.apply(undefined, arguments); }
 function withMarks(){ return editBrain().withMarks.apply(undefined, arguments); }
@@ -3870,12 +3848,8 @@ function captureLoop(){
   return prepare(0, 0.6).then(()=>{ loopImg=null; const sv=showSafe, h=hookText; showSafe=false; hookText=''; drawFrame(0.6);
     const c=document.createElement('canvas'); c.width=out.width; c.height=out.height; c.getContext('2d').drawImage(out,0,0); loopImg=c;
     showSafe=sv; hookText=h; pos = at(); return prepare(segAt(pos), pos); }).then(()=>{ drawFrame(pos); if(kfOpen()) kfSync(); });
-}
-/* ---- manual control: change any shot, the rest stays ---- */
-const SPEED_KEYS = {normal:'1×', slow:'Slow 0.5×', fast:'Fast 1.6×', velocity:'Velocity (beat)', ramp:'Ramp 1.8×→0.6×', freeze:'Freeze → 1×', hold:'Freeze frame'};
-const holdSpeed = {label:'Freeze frame', at:()=>0, pos:()=>0};   // the picture stands still for the whole shot
+}   // the picture stands still for the whole shot
 SPEED_KEYS.curve = 'Custom curve';
-const speedKey = sp => (Object.keys(SPEED_KEYS).find(k=>SPEED_KEYS[k]===sp.label) || (sp.label.startsWith('Ramp') ? 'ramp' : 'normal'));
 /* ---- shot tools (as in every editor): split, duplicate, delete, replace. The song's timing stays: a shot's time goes to
  * its neighbours, so the Reel keeps its length and every cut stays on the beat. ---- */
 const MIN_SHOT = 0.3;
@@ -3909,7 +3883,6 @@ function shotTrimIn(i, to){
 // again when the song or the clips change, because an older edit would not fit them.
 const hist = { u: [], r: [], cur: null, cand: '', base: '' };
 const HIST_MAX = 60;
-const lyOf = () => layers.map(L => { const c = JSON.parse(JSON.stringify({ ...L, fc: undefined, _box: undefined })); return c; });
 // a made (or re-made) edit: Undo / Redo hold only what the creator changes from here (the timeline, the tools, the texts)
 // How many changes the creator made after Shubix made the Reel (Undo starts at Shubix's plan: its steps, and a change not
 // yet a step), for the export's log line: Admin → Overview's "Kept as Shubix made it" (BE/api server/studio/accuracy.ts).
@@ -4060,7 +4033,6 @@ async function prepare(i, t, quick, lead = 0){
   e.el.pause(); const r0 = rateAt(e, local); if(r0>0) e.el.playbackRate = r0;
   if(Math.abs(e.el.currentTime - target) > 0.04){ e.el.currentTime = target; try{ await waitEv(e.el,'seeked', quick ? 300 : 4000); }catch(err){} }
 }
-const rateAt = (e, l) => { const r = e.sp.at(l)*e.scaleR; return r<=0 ? 0 : Math.max(0.0625, Math.min(16, r)); };
 // faster than a video can play (16x, a very fast shot "In my order"): the preview shows it frame by frame, by seeking
 const PLAY_MAX = 16, rawRate = (e, l) => e.sp.at(l)*e.scaleR;
 const ease = x => 1 - Math.pow(1-Math.min(1,Math.max(0,x)),3);
@@ -4195,7 +4167,6 @@ async function addLayerMedia(file){
   await new Promise((res, rej) => { el.onloadedmetadata = res; el.onerror = () => rej(new Error('This video cannot be opened.')); });
   return { kind:'video', file, url, el, w: el.videoWidth, h: el.videoHeight, dur: el.duration, name: file.name };
 }
-const lyOn = (L, t) => t >= L.t0 && t < L.t1;
 const lyTime = (L, t) => L.in + (t - L.t0);
 // the layer's picture, cropped, masked and faded, in its own canvas; then placed on the frame
 const gifFrame = (M, t) => { const T = ((t % M.gdur) + M.gdur) % M.gdur; let k = 0; while(k + 1 < M.times.length && M.times[k + 1] <= T) k++; return M.frames[k]; };
@@ -4761,7 +4732,6 @@ const OV_PRESETS = {
   diwali:  { text: 'शुभ दीपावली 🪔', style: 'neon', color: '#FFD54A', y: 0.28, size: 1, all: true },
   hdiwali: { text: 'Happy Diwali 🪔', style: 'neon', color: '#FFD54A', y: 0.28, size: 1, all: true },
 };
-const reelLen = () => (buf ? buf.duration : 0);
 function setOverlaysFromNative(list){
   const D = reelLen(), incoming = Array.isArray(list) ? list : [];
   overlays = incoming.map(o => {
@@ -4793,17 +4763,6 @@ function addTemplate(key, words, at, len, ai){
     t0: q.start, t1: Math.min(L, q.end), x: q.x, y: q.y, size: q.size, all: false, tpl: key, ...(ai ? { aiIntent: 'ai' } : {}) };
     overlays.push(ov); if(ov.font) loadFont(ov.font).then(redraw); }
   ovSel = overlays.length - 1; renderOvList(); redraw(); return parts.length;
-}
-/* ---- Shubix AI as the editor: what a person does with the tools (texts and their keyframes, video boxes, the look, captions,
- * the song's sound, the voice), the AI does with the same tools; its steps are used as it gave them ---- */
-function aiTexts(list){
-  if(!Array.isArray(list) || !list.length) return 0;
-  const D = reelLen();
-  overlays = overlays.filter(o => o.aiIntent !== 'ai').concat(list.map(x => ({ id: ++ovSeq, aiIntent: 'ai', text: x.text, emoji: !!x.emoji || !!STICKERS[x.stk], ...(STICKERS[x.stk] ? { stk: x.stk } : {}), style: x.style, color: x.color, anim: x.anim,
-    loop: x.loop === 'none' ? undefined : x.loop, out: x.out === 'none' ? undefined : x.out, font: x.font || undefined, behind: !!x.behind, track: !!x.track, x: x.x, y: x.y, size: x.size, all: false, ...(Number.isFinite(x.focus) ? { focus: x.focus } : {}),
-    t0: Math.max(0, Math.min(D - 0.1, x.start)), t1: Math.max(0.1, Math.min(D, x.end)), uk: (x.keys || []).map(k => ({ t: k.at, x: k.x, y: k.y, s: k.s, r: k.r, o: k.o, ez: k.ez })) })));
-  overlays.filter(o => o.font).forEach(o => loadFont(o.font).then(redraw));
-  ovSel = -1; renderOvList(); redraw(); return list.length;
 }
 const BLENDS = ['source-over','multiply','screen','overlay','darken','lighten','color-dodge','color-burn','hard-light','soft-light','difference','exclusion','hue','saturation','color','luminosity','matte','matte-inv'];
 // shot steps change the shots' numbers: the last shot's first, so each step's number is the shot the AI meant
@@ -5619,11 +5578,7 @@ function shotMask(t){
  * ease, a field a key leaves out is the shot's own value. Once a shot has keys, changing one of these at the playhead
  * changes (or adds) the key there, as in CapCut. ---- */
 const KX = ['bri','con','sat','warm','hi','sh','hue','vig','sharp','zoom','cx','cy','vol'], KX_MK = ['x','y','w','h','a','f'], KX_D = { cx: 0.5, cy: 0.5 };
-// a shot's settings (at `l` seconds into it, when it has keyframes)
-const csOf = (e, l) => e && e.cs ? kxAt({ ...CS0, ...e.cs }, l) : CS0;
 const ROTI = [[1,0,0,1],[0,1,-1,0],[-1,0,0,-1],[0,-1,1,0]];
-const hexRgb = h => { const n = parseInt(String(h).replace('#',''), 16) || 0; return [(n>>16&255)/255, (n>>8&255)/255, (n&255)/255]; };
-const csFade = (c, local, L) => Math.min(c.fin > 0 ? Math.min(1, local/c.fin) : 1, c.fout > 0 ? Math.min(1, Math.max(0, (L-local)/c.fout)) : 1);
 /* ---- Reverse: a shot played backwards ----
  * The preview plays it from its frames, decoded once at a small size (rc); the export decodes it forwards in windows of
  * a dozen frames (a ring of canvases, so a long or 4K shot never fills the memory) and hands them out backwards. ---- */
@@ -6701,7 +6656,6 @@ async function frameSource(file, player, w, h, dur){
 // a canvas as pixels (the shared reader's Pic)
 const picOf = c => ({ width: c.width, height: c.height, data: c.getContext('2d', {willReadFrequently:true}).getImageData(0, 0, c.width, c.height).data });
 const greyOf = c => greyPic(picOf(c));
-const refKeyOf = f => f ? f.name + '|' + f.size + '|' + (f.lastModified || 0) : '';
 async function analyzeReference(file, onP){
   const url = URL.createObjectURL(file);
   try{
@@ -6740,11 +6694,6 @@ async function analyzeReference(file, onP){
     return { name: file.name, key: refKeyOf(file), audio: refAudio, w, h, size: file.size, samples, music, ...read };
   } finally { setTimeout(()=>URL.revokeObjectURL(url), 1000); }
 }
-// Copy a Reel with the Reel's own song (the usual case: its song comes with it): every shot at its own time, to the frame,
-// not fitted again to beats found in the song: a cut on each eighth note, a stutter of a tenth of a second and a flicker
-// land exactly where they were. Another song: copyPlan (the shots' lengths in beats, on that song's beats).
-const copyTimed = () => mode === 'copy' && !!refProfile && !refProfile.learned && !!song && !!song.file && (refProfile.moments || []).some(m => m.at !== undefined)
-  && ((!!refProfile.key && refKeyOf(song.file) === refProfile.key) || refAlign() !== null);
 // The same song given as its own file (an mp3, another length, from the song's start): the Reel's sound found in it, to a
 // millisecond (songAlign.ts), so every cut lands at its own moment of the song all the same. null: not the same music.
 // Where the Reel's first frame is in the song (s): 0 for the Reel's own file.
@@ -6766,17 +6715,7 @@ function refAlign(){
   return out;
 }
 const refSongAt = () => { const a = refAlign(); return a ? a.at : 0; };
-// the reference's mix of transitions and effects, placed where they suit (energetic ones on drops and hits, soft ones
-// on calm, long shots), counted so the shares match
-const REF_TR = { hard:'hard', dissolve:'dissolve', fade:'dip', flash:'flash', whip:'whip', zoom:'zoom', glitch:'glitch', spin:'spin', iris:'iris', diamond:'diamond', heart:'heart', star:'star', wipe:'wipe', bars:'bars', blur:'blur',
-  burn:'burn', zoomblur:'zoomblur', doors:'doors', wave:'wave', flashblur:'flashblur', stretch:'stretch', zoomout:'zoomout', slideleft:'slideleft', slideright:'slideright', panels:'panels', hpanels:'hpanels', vpanels:'vpanels' };
 let copyBudget = null;
-// The exact copy: each shot does what the reference's shot at the same place did (copyPlan's s.ref), measured shot by
-// shot: the transition into it, its camera move (zoom, position, turn and its ease, as keyframes), a shake, a zoom.
-// The shares above stay for shots the reference has no reading of (past its 40th shot, or a style without shots).
-// A learned style keeps the transition shares (what Reels of its kind have in common, moved by the creator's
-// corrections) and takes the rhythm and camera moves of its most typical Reel.
-const copyExact = () => mode === 'copy' && !!refProfile && (refProfile.moments || []).length >= 2;
 // How close the new Reel is to the one copied, shot by shot (shown under it, and read by the checks): each shot's
 // length (half or double the reference's = 0), the transition into it, whether its camera moves, and the colour look
 // measured on the rendered edit. The last shot is not counted (the song's end cuts it).
@@ -6933,7 +6872,6 @@ function refLookApply(R){
  * change made to a shot's transition, effect or speed is sent too, so the learned styles follow the creator's taste. */
 const STYLE_KINDS = { wedding: 'Wedding', travel: 'Travel', festival: 'Festival', dance: 'Dance', talking: 'Talking', product: 'Product', food: 'Food', fitness: 'Fitness', vlog: 'Vlog', birthday: 'Birthday', car: 'Car & bike', shop: 'Shop & opening', event: 'Event & party', other: 'Other' };
 let learnedKind = '', editsQ = [], editsT = 0;
-const clip = (x, a, b) => Math.min(b, Math.max(a, Number.isFinite(x) ? x : a));
 // everything the reader measured in a Reel, for the style library (styles.ts Reading): kept beside its fingerprint, so
 // the styles are learned again from it without the Reel. Not its sound (refAudio) and never the video.
 const READER_VERSION = 'web-2026-12-15';
@@ -7153,8 +7091,7 @@ function voStat(t){ $('vostat').textContent = t; }
 // people speak), all (every shot's sound, a little under the song)
 // sfx: the automatic sound effects, on by default and few (sfxEvents: a boom on the drop, a whoosh now and then, at most
 // one every 6 s); off in one tap (Music → Sound effects), and more can be added by hand
-const AU0 = { mvol: 1, mfin: 0, mfout: 0, mfoutManual: false, vfx: 'none', ai: true, clip: 'mute', sfx: true, sfxv: 0.6, mcut: [], moff: [] };   // mcut: where the song was split (s); moff: its parts taken out (silent), [from, to]
-const musicOut = () => au.mfoutManual ? au.mfout : (au.ai ? 0.8 : 0);
+const AU0 = { mvol: 1, mfin: 0, mfout: 0, mfoutManual: false, vfx: 'none', ai: true, clip: 'mute', sfx: true, sfxv: 0.6, mcut: [], moff: [] };
 let au = { ...AU0 }, clipMixKey = '';
 const fxCache = new Map();
 // a shot's own sound, decoded once per clip (null: the clip has no sound)
@@ -7167,12 +7104,9 @@ async function clipPcm(si){
   try{ s.pcm = await clipMono(s.file, most).catch(e => { if(s.edFile && s.edAudio) return clipMono(new File([s.edFile], 'copy.' + (/webm/.test(s.edFile.type) ? 'webm' : 'mp4'), { type: s.edFile.type })); throw e; }); }catch(e){ s.pcm = null; }
   return s.pcm;
 }
-const csVoiced = e => !!(e.cs && (e.cs.vol > 0 || (e.cs.kx || []).some(k => k.vol > 0)));   // the shot's own sound plays (its volume, or a volume keyframe)
-const clipVoiced = () => kind !== 'talk' && edit.some(e => csVoiced(e));
 /* ---- text to speech (the server's AI voices, lib/tts/client.ts): each piece of speech starts at its time and is mixed like the
  * voiceover (the voice changer works on it too; the song steps back while it speaks) ---- */
 let ttsClips = [], ttsSeq = 0;
-const ttsPcm = (c) => { if(!c.pcm) return null; if(au.vfx === 'none') return c.pcm; const k = 'tts' + c.id + '|' + au.vfx; if(!fxCache.has(k)) fxCache.set(k, voiceFx(c.pcm, c.sr, au.vfx)); return fxCache.get(k); };
 async function ttsMake(c, quiet){
   if(c.pcm || !tts) return; const id = 'tts' + c.id;
   if(!quiet) tasks.start(id, 'voice', 'Making the voice', '"' + c.text.slice(0, 40) + (c.text.length > 40 ? '…' : '') + '"');
@@ -7246,24 +7180,6 @@ $('sfxadd').addEventListener('click', e => { const b = e.target.closest('[data-s
 $('sfxon').addEventListener('change', e => { au = { ...au, sfx: e.target.checked }; clipMixKey = ''; ensureMix(); }, SIG);
 $('sfxv').addEventListener('input', e => { au = { ...au, sfxv: +e.target.value }; const o = e.target.parentElement.querySelector('output'); if(o) o.textContent = Math.round(au.sfxv*100) + '%'; clipMixKey = ''; }, SIG);
 $('sfxv').addEventListener('change', () => ensureMix(), SIG);
-
-/* ---- AI touch-ups: after the edit is made, the AI uses the same clip tools a person would ----
- * - a clip that would lose most of its picture to the crop (a landscape clip in a Reel) and has no face to follow is
- *   fitted whole on a blurred copy of itself
- * - a dark shot gets brighter (a very bright one a little darker)
- * - a shot where someone speaks keeps its own sound under the music (the music steps back)
- * - one strong hit or drop, past the opening, plays backwards
- * - the last shot fades out with the music
- * What the AI set is listed in cs.auto; anything the creator changes is theirs and stays. Off: au.ai = false. ---- */
-// the AI's shot settings, each a known field of the clip tools in its range (the server checked them too)
-const AI_CS = c => { const o = {}, n = (k, a, b) => { const v = Number(c[k]); if(Number.isFinite(v) && v) o[k] = Math.min(b, Math.max(a, v)); };
-  if([90,180,270].includes(c.rot)) o.rot = c.rot; for(const k of ['fh','fv','fit','enh']) if(c[k] === true) o[k] = true;
-  if(o.fit){ if(c.bg === 'blur' || c.bg === 'color' || CANVAS_PATS.includes(c.bg)) o.bg = c.bg; if(/^#[0-9a-f]{6}$/i.test(c.bgc || '')) o.bgc = c.bgc; n('bd', 0, 1); if(/^#[0-9a-f]{6}$/i.test(c.bdc || '')) o.bdc = c.bdc; }
-  n('stab', 0, 1); n('smooth', 0, 1); n('bri', -1, 1); n('con', -1, 1); n('sat', -1, 1); n('warm', -1, 1); n('hi', -1, 1); n('sh', -1, 1); n('hue', -1, 1); n('sharp', 0, 1); n('vig', 0, 1); n('beauty', 0, 1); n('fin', 0, 1.5); n('fout', 0, 1.5);
-  // reverse, zoom, the clip's sound, and the mask / green screen / curves / HSL objects (the server checked their fields)
-  if(c.rev === true) o.rev = true; n('zoom', 1, 3); n('pitch', -12, 12); for(const k of ['vol','mus']) if(Number.isFinite(Number(c[k])) && c[k] !== undefined) o[k] = Math.min(2, Math.max(0, Number(c[k])));
-  for(const k of ['mk','ck','cv','hsl','kx']) if(c[k] && typeof c[k] === 'object') o[k] = JSON.parse(JSON.stringify(c[k]));
-  return o; };
 // the shot's picture as the phone knows it (the ranking AI's frames, the faces, the scan's light): told to the director,
 // and its look for the shot fitted to it (Shared/video-engine lookFit.ts)
 function shotPic(s, a, b, st){ return pictureOf(aiOn && s.ai ? s.ai.frames : null, s.faces, a, b, st ? st.b : undefined, out.height/out.width); }
@@ -7282,8 +7198,7 @@ let speechBusy = false;
  * narration is the Reel's voiceover (the song, if any, plays quietly under it), each sentence is a scene cut from the
  * creator's clips or photos (a soft zoom or drift on each shot, a dissolve between scenes), and the captions are the
  * story's own words timed to the speech (Text & shapes: an animated card per scene instead, cards.ts, no captions). ---- */
-let story = null;   // { scenes: [{ a, b, text }], dur }
-const storySentences = (t) => (t.replace(/\s+/g, ' ').match(/[^.!?।]+[.!?।]*/g) || []).map(s => s.trim()).filter(s => s.length > 1);
+let story = null;
 // a quiet track the length of the story, for a Reel without a song (the edit needs a sound to follow)
 function silentWav(sec, name = 'Story.wav'){
   const sr = 22050, n = Math.ceil(sec*sr), b = new ArrayBuffer(44 + n*2), v = new DataView(b), s = (o, t) => { for(let i=0;i<t.length;i++) v.setUint8(o + i, t.charCodeAt(i)); };
@@ -7472,7 +7387,6 @@ if(location.pathname.startsWith('/create') && location.pathname !== '/create/edi
 // a saved Reel, opened: its edit is kept as it was saved (no new plan, no rebuild when the clips' check or the beats
 // finish) until the creator asks for a change that needs one (Change Reel, a style, the chat, clips, the song or its part)
 let keepSaved = false;
-const fileFp = f => f ? [f.name, f.size, f.lastModified].join('|') : '';
 let voF = null; const voFile = () => (voF && voF.name === 'voiceover-' + vo.key + '.f32') ? voF : (voF = new File([vo.raw], 'voiceover-' + vo.key + '.f32', { type: 'application/octet-stream', lastModified: parseInt(vo.key, 36) || 1 }));
 function pdb(){ return new Promise((res, rej) => { const r = indexedDB.open(PDB, 2);
   r.onupgradeneeded = () => { const d = r.result; if(!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'id' }); if(!d.objectStoreNames.contains('files')) d.createObjectStore('files');

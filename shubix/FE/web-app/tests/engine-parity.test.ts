@@ -75,6 +75,26 @@ describe("the website's engine and the Android app's brain pick the same moments
     }
     expect(brain("core.ts")).toContain("const C = createSharedCoreBrain(ES, EH, { parseDirectorVisualIntent, TR_DUR, autoHook, safeMessage });");
   });
+  // The brain's other parts (the small rules, the values both share, Shubix AI's steps, Ask Shubix's answers, Talking's keys)
+  // and the AI dub are ONE copy since 2026-12-17: Shared/video-engine/src/partsBrain.ts and dub.ts. The speeds, sizes and
+  // recipes are one object each for both (a shot's speed is compared by identity: e.sp === SPEED.slow).
+  it("the brain's other parts: one shared copy, none of their own in either engine", () => {
+    const shared = read(path.join(root, "Shared/video-engine/src/partsBrain.ts"));
+    const values = [...shared.matchAll(/^export const (\w+) = /gm)].map((m) => m[1]);
+    expect(values).toEqual(expect.arrayContaining(["SPEED", "SIZES", "FX_NAME", "RECIPES", "SPEED_KEYS", "REF_TR", "TEAM_MSG", "CHAT_SAME", "VOICE_RMS"]));
+    // a value is imported by the page, never made a function of the same name (that hid RECIPES once: 2026-12-17)
+    for (const v of values) expect([v, new RegExp(`^function ${v}\\(`, "m").test(web)]).toEqual([v, false]);
+    // each part's own: what its factory hands out
+    const own = [...shared.matchAll(/^return \{ ([^}]*) \};$/gm)].flatMap((m) => m[1].split(",").map((x) => x.trim()));
+    expect(own).toEqual(expect.arrayContaining(["aiHeldBack", "copyTimed", "dirKey", "paceRun", "hearSong", "chatPatch", "chatAnswer", "talkBase0"]));
+    for (const n of [...own, ...values]) {
+      expect([n, new RegExp(`^(async )?function ${n}\\((?!\\)\\{ return partsBrain\\(\\)\\.)`, "m").test(web) || new RegExp(`^const ${n} = `, "m").test(web)]).toEqual([n, false]);
+    }
+    for (const f of fs.readdirSync(path.join(root, "FE/mobile-app/engine/brain")).filter((x) => x.endsWith(".ts") && x !== "host.ts")) {
+      const b = brain(f); expect([f, [...own, ...values].filter((n) => new RegExp(`^\\s*(export )?((async )?function ${n}\\(|const ${n} = )`, "m").test(b))]).toEqual([f, []]);
+    }
+    for (const f of ["small.ts", "shared.ts", "ai.ts", "chat.ts", "talk.ts"]) expect(brain(f)).toContain("const S = createSharedPart(ES, EH");
+  });
   // The pure helpers (a moment's reading, black parts, AI's look, cuts on the beat, the split of a long take, speeds...) are
   // ONE copy since 2026-12-17: Shared/video-engine/src/reelPure.ts, used by both (shared-copies.test keeps the app's copy
   // the same text). Neither engine may grow its own copy again: that is how the two drifted.

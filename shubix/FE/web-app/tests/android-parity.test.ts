@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 /** What the website's engine does that the Android brain must do alike (found missing on Android, 2026-11-29). */
 const read = (f: string) => fs.readFileSync(path.resolve(__dirname, f), "utf8").replace(/\r\n/g, "\n");
 // the website's engine: engine.ts and the shared brain it runs (one copy with the app since 2026-12-17)
-const web = ["../components/studio/engine.ts", "../../../Shared/video-engine/src/reelPure.ts", "../../../Shared/video-engine/src/reelBrain.ts", "../../../Shared/video-engine/src/editBrain.ts", "../../../Shared/video-engine/src/coreBrain.ts"].map(read).join("\n");
+const web = ["../components/studio/engine.ts", "../../../Shared/video-engine/src/reelPure.ts", "../../../Shared/video-engine/src/reelBrain.ts", "../../../Shared/video-engine/src/editBrain.ts", "../../../Shared/video-engine/src/coreBrain.ts", "../../../Shared/video-engine/src/partsBrain.ts"].map(read).join("\n");
 const B = "../../mobile-app/engine/brain/";
-const edit = read("../../../Shared/video-engine/src/editBrain.ts"), reel = read("../../../Shared/video-engine/src/reelBrain.ts")   /* making the Reel: one copy for both since 2026-12-17 */, chat = read(B + "chat.ts"), core = read("../../../Shared/video-engine/src/coreBrain.ts") + "\n" + read(B + "core.ts")   /* the core: one shared copy since 2026-12-17, the app's own parts in core.ts */, ai = read(B + "ai.ts");
+const edit = read("../../../Shared/video-engine/src/editBrain.ts"), reel = read("../../../Shared/video-engine/src/reelBrain.ts")   /* making the Reel: one copy for both since 2026-12-17 */, chat = read("../../../Shared/video-engine/src/partsBrain.ts") + "\n" + read(B + "chat.ts")   /* the other parts: one shared copy since 2026-12-17 */, core = read("../../../Shared/video-engine/src/coreBrain.ts") + "\n" + read(B + "core.ts")   /* the core: one shared copy since 2026-12-17, the app's own parts in core.ts */, ai = read("../../../Shared/video-engine/src/partsBrain.ts") + "\n" + read(B + "ai.ts");
 const native = read("../../mobile-app/lib/nativeEngine.ts");
-const flat = (s: string) => s.replace(/\b(ES|EH)\./g, "");
+const flat = (s: string) => s.replace(/\b(ES|EH|S)\./g, "");   // (S.: an app part asking its shared rules)
 
 describe("Android does what the website does", () => {
   it("Natural edit: family, festival and travel clips as filmed, one shot per phrase", () => {

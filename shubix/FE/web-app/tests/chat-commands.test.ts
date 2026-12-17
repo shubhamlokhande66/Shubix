@@ -33,7 +33,7 @@ describe("Ask Shubix commands", () => {
     expect(parseDirectorVisualIntent("sliding window transition on all clips")).toMatchObject({ transitionType: "window" });
   });
   it("every id is one the website and the app have", () => {
-    for (const src of [read("../components/studio/engine.ts")]) {
+    for (const src of [read("../components/studio/engine.ts") + "\n" + read("../../../Shared/video-engine/src/partsBrain.ts")]) {   // (FX_NAME: one shared copy since 2026-12-17)
       const tr = keysOf(src, "TR_NAME"), fx = keysOf(src, "FX_NAME");
       for (const t of COMMAND_TRANSITIONS) expect(tr.has(t.id), t.id).toBe(true);
       for (const f of COMMAND_EFFECTS) expect(fx.has(f.id), f.id).toBe(true);

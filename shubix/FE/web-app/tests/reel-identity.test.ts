@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (f: string) => fs.readFileSync(path.resolve(__dirname, f), "utf8").replace(/\r\n/g, "\n");
 // the website's engine: engine.ts and the shared brain it runs; the app's edit: the shared edit brain (one copy since 2026-12-17)
-const web = ["../components/studio/engine.ts", "../../../Shared/video-engine/src/reelPure.ts", "../../../Shared/video-engine/src/reelBrain.ts", "../../../Shared/video-engine/src/editBrain.ts", "../../../Shared/video-engine/src/coreBrain.ts"].map(read).join("\n"), app = read("../../../Shared/video-engine/src/editBrain.ts");
+const web = ["../components/studio/engine.ts", "../../../Shared/video-engine/src/reelPure.ts", "../../../Shared/video-engine/src/reelBrain.ts", "../../../Shared/video-engine/src/editBrain.ts", "../../../Shared/video-engine/src/coreBrain.ts", "../../../Shared/video-engine/src/partsBrain.ts"].map(read).join("\n"), app = read("../../../Shared/video-engine/src/editBrain.ts");
 
 describe("a reopened Reel is the same Reel to the server", () => {
   it("saves its id, Shubix AI choice, plan and Ask Shubix count with the draft", () => {

@@ -6,7 +6,7 @@ import { TR_DUR } from "@shubix/core/lib/shaders";
 
 const read = (f: string) => fs.readFileSync(path.resolve(__dirname, f), "utf8").replace(/\r\n/g, "\n");
 // the website's engine: engine.ts and the shared brain it runs; the app's edit: the shared edit brain (one copy since 2026-12-17)
-const web = ["../components/studio/engine.ts", "../../../Shared/video-engine/src/reelPure.ts", "../../../Shared/video-engine/src/reelBrain.ts", "../../../Shared/video-engine/src/editBrain.ts", "../../../Shared/video-engine/src/coreBrain.ts"].map(read).join("\n"), app = read("../../../Shared/video-engine/src/editBrain.ts"), api = read("../../../BE/api/src/server/studio/direct.ts");
+const web = ["../components/studio/engine.ts", "../../../Shared/video-engine/src/reelPure.ts", "../../../Shared/video-engine/src/reelBrain.ts", "../../../Shared/video-engine/src/editBrain.ts", "../../../Shared/video-engine/src/coreBrain.ts", "../../../Shared/video-engine/src/partsBrain.ts"].map(read).join("\n"), app = read("../../../Shared/video-engine/src/editBrain.ts"), api = read("../../../BE/api/src/server/studio/direct.ts");
 const KINDS = { hard: "hard", fade: "dip", whip: "whip" }, yes = () => true;
 
 describe("Copy a Reel: what is known only by its look", () => {
