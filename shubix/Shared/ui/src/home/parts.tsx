@@ -29,7 +29,9 @@ export function H({ as = "h2", id, size: [min, vw, max], lh = 1.5, className, ch
 /** sx.css .sx-badge (`live`: the teal one with the blinking dot). On the website the live one takes its colours from
  * sx.css (darker in the light look); the others their own colours. */
 export function Badge({ children, live, color, bg, className }: { children: string; live?: boolean; color?: string; bg?: string; className?: string }) {
-  const c = live ? (web ? undefined : TEAL) : color, b = live ? (web ? undefined : "rgba(46,230,176,0.14)") : bg;
+  const { light } = useHome();
+  // the live one in the app: sx.css's colours, the darker green in the light look (as [data-theme="light"] .sx-badge.live)
+  const c = live ? (web ? undefined : light ? "#0b8a66" : TEAL) : color, b = live ? (web ? undefined : "rgba(46,230,176,0.14)") : bg;
   return (
     <Box className={cx(pick(cx("sx-badge", live && "live"), "h-[24px] gap-[5px] rounded-[8px] px-[10px]"), "flex-row items-center self-start", !b && !live && "bg-accent/[0.14]", className)} style={b ? { backgroundColor: b } : undefined}>
       {!web && live && <Box className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: c }} />}

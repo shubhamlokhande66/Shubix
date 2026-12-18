@@ -44,7 +44,8 @@ describe("Android does what the website does", () => {
   });
   it("Copy a Reel's colour look is measured at the reference's own moments", () => {
     expect(flat(web)).toContain("if(!edit.length || !R || !R.lookAt || R.lookAt.length < 3) return null;");
-    expect(native).toContain("pts: Pt[] | null = at.length >= 3 ? Array.from({ length: k }, (_, i) => at[Math.floor(i * at.length / k)]) : null;");
+    // the moments chosen by the brain's own copyLookPoints (one copy since 2026-12-18), not a copy of it
+    expect(native).toContain(".brain.copyLookPoints(R)");
     expect(native).toContain("[srcPos(e, local(e))]");
     // each moment against its own frame, the shared lookStep: what the moments agree on, not their average (2026-11-30)
     expect(flat(web)).toContain("Object.assign(G, lookStep(Os ? pts.map(p => p.look) : [T], Os || [O], G, k, pass === 0));");

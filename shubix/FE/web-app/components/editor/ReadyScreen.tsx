@@ -6,7 +6,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Live, press, rvOf, studioOf, type EditorState } from "./studioLink";
 import { AskSheet } from "./AskSheet";
 import { LOW_MATCH, MATCH_PARTS, lowMatchWhy, matchLine } from "@shubix/core/lib/match-style";
+import { madeBy } from "@shubix/core/lib/make-flow";
 import { talkBeforeAfter, talkDidLine, type TalkDone } from "@shubix/core/lib/talk-style";
+import { ReadyPanel, ReadyVersions } from "@shubix/ui/ready";
 
 /** a Talking Reel: what Shubix did to the talk (engine.ts __studio.talkDone), read now and then (the captions come after) */
 function useTalk(root: HTMLElement) {
@@ -14,24 +16,6 @@ function useTalk(root: HTMLElement) {
   const [d, setD] = useState(get);
   useEffect(() => { const t = setInterval(() => setD((o) => { const n = get(); return JSON.stringify(n) === JSON.stringify(o) ? o : n; }), 1000); return () => clearInterval(t); }, [root]);   // eslint-disable-line react-hooks/exhaustive-deps
   return d;
-}
-
-/** What Shubix did (board TV-Phone 7): the talk before and after, the parts kept along the whole video (the pauses cut
- * between them in red) */
-function TalkCard({ d }: { d: TalkDone }) {
-  const gaps: [number, number][] = [];
-  let at = 0;
-  for (const [a, b] of d.kept) { if (a - at > 0.05) gaps.push([at, a]); at = Math.max(at, b); }
-  if (d.total - at > 0.05) gaps.push([at, d.total]);
-  return (
-    <div className="grid gap-2 rounded-[14px] border border-accent/35 bg-accent/8 p-2.5">
-      <div className="flex items-center gap-2"><b className="flex-1 text-[14px] font-extrabold">What Shubix did</b><span className="rounded-[8px] bg-emerald-500/15 px-2 py-0.5 text-[12px] font-extrabold text-emerald-500">{talkBeforeAfter(d)}</span></div>
-      <div className="relative h-[22px] overflow-hidden rounded-[7px] bg-accent/55" aria-hidden="true">
-        {d.total > 0 && gaps.map(([a, b]) => <i key={a} className="absolute inset-y-0 bg-[repeating-linear-gradient(135deg,rgba(255,107,107,.7)_0_4px,transparent_4px_8px)]" style={{ left: `${(a / d.total) * 100}%`, width: `${Math.max(0.4, ((b - a) / d.total) * 100)}%` }} />)}
-      </div>
-      <small className="block text-[11.5px] text-muted">{talkDidLine(d) || "Every take kept in order"}</small>
-    </div>
-  );
 }
 
 type Match = { total: number; rhythm: number; transitions: number; moves: number; look: number | null };
@@ -105,7 +89,9 @@ export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) 
   const st = rvOf(root), info = st?.rv, mine = s.rv.on === "mine";
   const match = useMatch(root), talkDone = useTalk(root);
   // a Free edit is Shubix's quick cut on the beat, not Shubix AI's (it said "Made by Shubix AI": QA 2026-12-14)
-  const by = root.dataset.how === "free" ? "Shubix" : "Shubix AI";
+  // (and one made without Shubix AI though it was asked for: too few credits, Shubix AI off; engine.ts __studio.aiMade)
+  const aiMade = (root as unknown as { __studio?: { aiMade?: boolean } }).__studio?.aiMade;
+  const made = madeBy({ free: root.dataset.how === "free" || aiMade === false, mine, two: s.rv.two });   // (the shared flow, as the Android app)
   // it plays by itself once, when its first picture is there
   const auto = useRef(false);
   useEffect(() => {
@@ -125,7 +111,6 @@ export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) 
     return () => mo.disconnect();
   }, [root]);
   const show = (w: "ai" | "mine") => { if (w !== s.rv.on) st?.rvShow?.(w); };
-  const btn = "flex h-12 items-center justify-center gap-1.5 rounded-[14px] text-[15px] font-extrabold";
   return (
     <div data-neweditor="" className="fixed inset-x-0 top-0 z-[75] flex h-[100dvh] flex-col bg-background pb-[env(safe-area-inset-bottom)] text-foreground">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-70 in-data-[theme=light]:opacity-35 [background:radial-gradient(40%_50%_at_8%_0%,rgba(91,61,245,.35),transparent_70%),radial-gradient(40%_50%_at_100%_40%,rgba(194,48,122,.28),transparent_70%),radial-gradient(40%_40%_at_50%_100%,rgba(217,164,65,.14),transparent_70%)]" />
@@ -134,12 +119,12 @@ export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) 
         <b className="min-w-0 flex-1 truncate font-display text-[17px] font-extrabold lg:text-[18px]">Your Reel is ready</b>
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-3 pt-1 lg:flex-row lg:items-center lg:justify-center lg:gap-14 lg:px-[6vw] lg:py-8">
-        {s.rv.two && <Versions on={s.rv.on} show={show} by={by} className="lg:hidden" />}
+        {s.rv.two && <ReadyVersions on={s.rv.on} show={show} made={made} className="lg:hidden" />}
         <div ref={box} className="relative flex min-h-0 flex-1 items-center justify-center lg:h-full lg:max-w-[46%]">
           <div className="relative overflow-hidden rounded-[18px] shadow-[0_0_0_2px_rgba(235,198,110,.55),0_18px_50px_rgba(0,0,0,.45)]" style={fit ? { width: fit[0], height: fit[1] } : { height: "100%", aspectRatio: "9 / 16" }}>
             <Live root={root} sel="#s3 .pvbox, .pvbox" className="size-full"
               add="!relative !m-0 !grid !size-full !max-w-full !place-items-center !overflow-hidden !rounded-none !bg-black !p-0 !leading-none [&_canvas#out]:!size-full [&_canvas#out]:!rounded-none [&_canvas#out]:!shadow-none !shadow-none [&_.frameCounter]:!hidden [&_.previewPlay]:!hidden" />
-            <span className="pointer-events-none absolute left-2 top-2 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{mine ? "✎ My edit" : `✦ ${by}`}</span>
+            <span className="pointer-events-none absolute left-2 top-2 z-[4] rounded-[6px] bg-black/55 px-[7px] py-[3px] text-[10px] font-extrabold text-white">{made.badge}</span>
             <PreviewNote loading={s.loading} />
             <button type="button" aria-label={s.playing ? "Pause" : "Play"} disabled={s.loading} onClick={() => press(root, "#play")}
               className={`absolute inset-0 z-[3] grid place-items-center transition ${s.playing ? "opacity-0 hover:opacity-100" : ""}`}>
@@ -149,42 +134,12 @@ export function ReadyScreen({ root, s }: { root: HTMLElement; s: EditorState }) 
             </button>
           </div>
         </div>
-        <div className="grid flex-none gap-2.5 lg:w-[480px] lg:gap-4">
-          {s.rv.two && <Versions on={s.rv.on} show={show} by={by} className="max-lg:hidden" />}
-          <span className="hidden justify-self-start rounded-full bg-accent/15 px-2.5 py-1 text-[11.5px] font-extrabold text-accent lg:inline-block">{mine ? "✎ Edited by you" : by === "Shubix" ? "✦ Free edit by Shubix" : "✦ Made by Shubix AI"}</span>
-          <div className="grid gap-0.5 text-center lg:text-left">
-            <h2 className="m-0 font-display text-[21px] font-extrabold lg:text-[38px] lg:leading-[1.05]">{s.rv.two ? (mine ? "My edit" : by) : "Your Reel is ready"}</h2>
-            <p className="m-0 text-[12.5px] text-muted lg:text-[15px]">
-              {mmss(info?.dur ?? 0)} · {info?.shots ?? 0} shots on the beat · {mine ? `${by}'s Reel is kept too` : s.rv.two ? `as ${by} made it` : by === "Shubix" ? "a free edit by Shubix" : "made by Shubix AI"}
-            </p>
-          </div>
-          <div className="grid gap-2 lg:grid-cols-2">
-            <button type="button" onClick={() => press(root, "#topexport")} className={`${btn} bg-gold text-[#1a1405] shadow-[0_8px_22px_-8px_rgba(217,164,65,.7)]`}>{s.rv.two ? (mine ? "Export my edit" : "Export this one") : "Export"}</button>
-            <button type="button" onClick={() => edit()} className={`${btn} border border-foreground/15 hover:bg-foreground/5`}>✎ {mine ? "Edit again" : "Edit in the editor"}</button>
-          </div>
-          <p className="m-0 text-center text-[11.5px] text-muted lg:text-left lg:text-[12.5px]">
-            {!s.rv.two ? "Editing makes your own copy. Shubix's Reel stays as it is." : mine ? "Both versions are kept. Pick one above to watch or export it." : "Keeping a new edit replaces My edit. Shubix's Reel stays as it is."}
-          </p>
-          {match && !mine && <MatchCard url={match.url} m={match.m} />}
-          {talkDone && !mine && <TalkCard d={talkDone} />}
-          <div className="flex items-center gap-2.5 rounded-[14px] border border-accent/35 bg-accent/8 p-2.5">
-            <span className="grid size-8 flex-none place-items-center rounded-[10px] bg-gold text-[14px] font-extrabold text-[#1a1405]">✦</span>
-            <div className="min-w-0 flex-1"><b className="block text-[13px]">Want something changed?</b><small className="block text-[11.5px] text-muted">Tell Shubix AI in your words: &quot;slow the sunset&quot;</small></div>
-            <button type="button" onClick={chat} className="h-8 flex-none rounded-[10px] bg-gold px-3 text-[12px] font-extrabold text-[#1a1405]">✦ Chat</button>
-          </div>
-        </div>
+        {/* under the picture: ONE copy with the Android app's (Shared/ui ready); the Match card is the website's own */}
+        <ReadyPanel className="flex-none lg:w-[480px]" made={made} two={s.rv.two} on={s.rv.on} dur={info?.dur ?? 0} shots={info?.shots ?? 0} versions="max-lg:hidden"
+          talk={talkDone ? { kept: talkDone.kept, total: talkDone.total, before: talkBeforeAfter(talkDone), did: talkDidLine(talkDone) } : null}
+          extra={match ? <MatchCard url={match.url} m={match.m} /> : null} onShow={show} onExport={() => press(root, "#topexport")} onEdit={edit} onChat={chat} />
       </div>
       <AskSheet root={root} />
-    </div>
-  );
-}
-
-function Versions({ on, show, by, className = "" }: { on: "ai" | "mine"; show: (w: "ai" | "mine") => void; by: string; className?: string }) {
-  const b = "flex h-10 flex-1 items-center justify-center rounded-[11px] text-[13px] font-extrabold opacity-70 aria-pressed:bg-accent/18 aria-pressed:text-accent aria-pressed:opacity-100 aria-pressed:shadow-[inset_0_0_0_1px_rgba(235,198,110,.55)]";
-  return (
-    <div role="group" aria-label="Version" className={`flex flex-none gap-1.5 rounded-[14px] bg-foreground/6 p-1 ${className}`}>
-      <button type="button" aria-pressed={on === "ai"} onClick={() => show("ai")} className={b}>✦ {by}</button>
-      <button type="button" aria-pressed={on === "mine"} onClick={() => show("mine")} className={b}>✎ My edit</button>
     </div>
   );
 }

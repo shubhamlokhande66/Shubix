@@ -11,6 +11,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useNetworkState } from "expo-network";
 import { reallyOffline } from "../../lib/net";
 import { makeButton, makeLine, type MakeHow } from "@mobile/core/lib/beat-sync";
+import { agoWords, creditNote, lowCredits, lowCreditsNext, makingHow, makingNote, makingSteps, resumeAsk, stopAsk } from "@mobile/core/lib/make-flow";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
 import { FlowGlows } from "../../components/organisms/home/Motion";
@@ -116,6 +117,9 @@ function CreateFlowScreen() {
   const longTold = useRef("");
   const spent = useRef(false);   // Shubix AI has started on this Reel: its credits are used   // the clips a long reading was told for
   const read = useRef<{ key: string; clips: ProjectClip[]; sources: ProjectClip[]; names: string[] } | null>(null), draft = useRef(`draft-${Date.now()}`);
+  // the Stop making? question while it is open: a Reel that gets ready meanwhile waits for the answer (it opened over the
+  // question, and Stop then did nothing: QA 2026-12-18)
+  const stopOpen = useRef<Promise<unknown> | null>(null), stopped = useRef(false);
   const stop = () => { making.current = false; tasks.clear("flow"); read.current = null; heard.current = ""; fresh.current = true; engine.stop(); };
   // Cancel on the Making page: the studio stops what is running, what is done stays done, and Next goes on from there
   const cancelWork = () => {
@@ -127,11 +131,12 @@ function CreateFlowScreen() {
   // Cancel while making asks first (board Phone-4): before Shubix AI starts nothing is lost; after, the credits are
   async function askStop() {
     const lost = spent.current ? price?.cost ?? 0 : 0;
-    const v = await askAction(lost
-      ? { title: words("Stop now? Your credits will not come back"), body: words("Shubix AI has started: {n} credits are already used. If you stop now, they are not returned and the Reel is not made.", { n: lost }), ok: words("Stop and lose {n} credits", { n: lost }), cancel: words("Keep making"), danger: true }
-      : { title: words("Stop making your Reel?"), body: words(how === "free" ? "Your song and clips stay as they are." : "Your song and clips stay as they are. No credits have been used yet."), ok: words("Stop"), cancel: words("Keep making"), keep: true });
+    // the question from the shared flow (Shared/core make-flow.ts stopAsk), as the website's Making screen asks it
+    const a = stopAsk({ lost, how: makingHow(how, !!price?.on), talk: talking });
+    const q = askAction({ title: words(a.title.t, a.title.v), body: words(a.body.t, a.body.v), ok: words(a.ok.t, a.ok.v), cancel: words(a.cancel.t), ...(a.danger ? { danger: true } : { keep: true }) });
+    stopOpen.current = q; const v = await q.finally(() => { if (stopOpen.current === q) stopOpen.current = null; });
     // as the website (BeatSync stop): ok = stop; credits lost: a red Stop; none: Keep making is the gold one
-    if (v === 0) { spent.current = false; cancelWork(); setMakingOn(false); }
+    if (v === 0) { stopped.current = true; spent.current = false; cancelWork(); setMakingOn(false); }
   }
   // Discard Reel: nothing of it stays, back to Home
   async function cancelReel() {
@@ -386,7 +391,7 @@ function CreateFlowScreen() {
     // more video than song is the usual Beat Reel (the review with ChatGPT, 2026-11-20): no question, Shubix picks the best
     // moments for the song (in the clips' order when "In my order"), and the popup says so
     if (secs > full * 1.1 && longOk.current !== key) {
-      const fmt = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")} min` : `${Math.round(s)} s`);
+      const fmt = (s: number) => { const r = Math.round(s); return r >= 60 ? `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")} min` : `${r} s`; };
       tasks.note(words("Your song is {s} and your clips have {c} of good video: Shubix picks the best moments for it.", { s: fmt(full), c: fmt(secs) }));
       longOk.current = key;
     }
@@ -398,6 +403,7 @@ function CreateFlowScreen() {
   }
   makeNow.current = make;
   async function make() {
+    stopped.current = false;
     if (me?.authEnabled !== false && !signedIn) { signInFirst.current = true; router.push({ pathname: "/login", params: { back: "1" } }); return; }
     await askNotify(); // first Reel only: may we tell you when it's ready (it can finish while you're away)
     // the Making page from here on, and the screen stays on
@@ -422,14 +428,23 @@ function CreateFlowScreen() {
     // too few credits: said at once, before any waiting; without a plan the Reel can still be made by the phone's own edit, on a plan it waits for credits
     const p = engineOn && (song || talking) ? await engine.aiPrice().catch(() => null) : null;
     if (p) setPrice(p);   // the Making screen reads it: an earlier check that failed left it empty, and it said "Free edit" over a Shubix AI Reel
-    if (p?.on && p.cost && p.balance !== null && p.balance < p.cost) {
-      // the website's words (studio engine.ts aiGate): a plan keeps its plan and gets more credits; else Free edit or credits
-      const v = await askAction(p.paid
-        ? { title: words("Not enough credits"), body: words("Shubix AI needs {n} credits for this Reel and you have {b}. Your plan stays on.", { n: p.cost, b: p.balance }), ok: words("Get more credits"), cancel: words("Go back") }
-        : { title: words(p.balance ? "Not enough credits" : "Your Shubix AI credits are used up"), body: words("Shubix AI needs {n} credits for this Reel and you have {b}. Make it now with the Free edit (no credits), or get credits for Shubix AI.", { n: p.cost, b: p.balance }), ok: words("Get credits"), cancel: words("Free edit") });
-      if (v === 0) router.push("/credits");
-      if (v !== 1 || p.paid) return;
-    } else if (p?.on) tasks.note(p.cost && p.balance !== null ? words("Shubix AI: {n} credits · {b} left after. If it fails, no credits are used.", { n: p.cost, b: p.balance - p.cost }) : p.cost ? words("Shubix AI: {n} credits. If it fails, no credits are used.", { n: p.cost }) : words("Shubix AI: included in your plan"));
+    // the Free edit chosen (here or in the credits popup below): no credits are asked about or said, as the website's aiGate (data-how="free")
+    let freeWay = how === "free";
+    // too few credits: the question and what its answer does, from the shared flow (Shared/core make-flow.ts lowCredits),
+    // as the website's studio aiGate asks it
+    const low = !freeWay && p?.on ? lowCredits({ cost: p.cost ?? 0, balance: p.balance ?? null, paid: !!p.paid }) : null;
+    if (low) {
+      const v = await askAction({ title: words(low.title.t, low.title.v), body: words(low.body.t, low.body.v), ok: words(low.ok.t, low.ok.v), ...(low.no ? { cancel: words(low.no.t) } : {}) });
+      const next = lowCreditsNext(low.kind, v === 0 ? "ok" : v === 1 ? "no" : "closed");
+      if (next.credits) router.push("/credits");
+      if (!next.free) return;
+      freeWay = true; setHow("free");   // Free edit picked in the popup: the Making screen and Your Reel is ready say Free edit
+    } else {
+      // Shubix AI's price while it is made (Shared/core make-flow.ts creditNote): nothing for the Free edit; "If it fails"
+      // is said once, in the note under the steps
+      const n = creditNote({ how: freeWay ? "free" : "ai", on: !!p?.on, cost: p?.cost ?? 0, balance: p?.balance ?? null });
+      if (n) tasks.note(words(n.t, n.v));
+    }
     // too few clips can be said now: their lengths are known (photos fit any length)
     if (engineOn && song && media.every((m) => m.type !== "image" && m.duration)) {
       const have = media.reduce((t, m) => t + (m.duration ?? 0) / 1000, 0), need = length || now.current.music?.duration || song.duration || 0;
@@ -503,10 +518,15 @@ function CreateFlowScreen() {
         const sources = await withPreviews(read0);
         clips = shotsOf((await engine.ready(id)).state.edit, sources.length ? sources : clips); studio = true;
       } else clips = clips.map((c) => ({ ...c, speed: { fast: 1.25, smooth: 0.8, "": 1 }[style] }));
+      // Stop making? still open: its answer first; Stop: the Reel is not opened (cancelWork put the clips step back)
+      if (stopOpen.current) await stopOpen.current.catch(() => undefined);
+      if (stopped.current) return;
       const audioUri = talkAudio ?? (song ? await keepPickedFile(id, song.uri, `${song.name}.m4a`) : undefined);
       const when = new Date().toISOString();
       await saveProject({ id, title: words(KINDS[kind].title), kind, clips, audioUri, audioName: talkAudio ? words("Your voice") : song?.name, overlays: [], ...(heardMusic && !talkAudio ? { music: heardMusic } : {}), studio, createdAt: when, updatedAt: when, status: "draft",
-        ...(params.templateId ? { templateId: params.templateId } : {}), settings: { start: talkAudio ? 0 : at, length: long, ...settings, ...(wish ? { wish } : {}), ...(talkDone ? { talkDone } : {}), ...(caps.length ? { caps } : {}) } });
+        ...(params.templateId ? { templateId: params.templateId } : {}), settings: { start: talkAudio ? 0 : at, length: long, ...settings, ...(wish ? { wish } : {}), ...(talkDone ? { talkDone } : {}), ...(caps.length ? { caps } : {}),
+          // not made by Shubix AI (the Free edit, or Shubix AI off): Your Reel is ready says so (the website's S.free)
+          ...(studio && (freeWay || !p?.on) ? { free: true } : {}) } });
       if (old && old.id !== id) { await removeProject(old.id); forgetKeptFiles(old.id); }
       madeReel.current = { id, sig: `${keyOf(media)};${song?.uri ?? ""};${at};${long}`, media, song, start: at, length: long, kept: kept.current };
       void AsyncStorage.removeItem(DRAFT);
@@ -544,11 +564,10 @@ function CreateFlowScreen() {
         const d = JSON.parse(left) as { id: string; saved?: number; media: ImagePicker.ImagePickerAsset[]; song: Song | null; length: number; start: number; settings: ClipSettings; wish: string; ref?: { uri: string; name: string } };
         // as the website's (studio engine.ts resumeOffer): its words, what waits (clips, when it was saved), never over a Reel
         // already begun here
-        const mins = Math.max(0, Math.round((Date.now() - (d.saved ?? Date.now())) / 60000));
-        const ago = mins < 1 ? words("just now") : mins < 60 ? words("{n} min ago", { n: mins }) : mins < 1440 ? words("{n} h ago", { n: Math.round(mins / 60) }) : new Date(d.saved ?? Date.now()).toLocaleDateString([], { day: "numeric", month: "short" });
-        const n = d.media.length;
-        const v = await askAction({ title: words("Pick up where you left off?"), body: words("“{name}” is saved on this device with its song, clips and edits.", { name: words("Your Reel") }),
-          list: [n ? words(n === 1 ? "{n} clip" : "{n} clips", { n }) : "", words("Saved {when}", { when: ago })].filter(Boolean), ok: words("Continue editing"), cancel: words("Start a new Reel") });
+        // (the question and its words: Shared/core make-flow.ts resumeAsk, as the website's)
+        const say = (x: { t: string; v?: Record<string, string | number> }) => words(x.t, x.v), ago = agoWords(d.saved ?? Date.now());
+        const r = resumeAsk({ name: words("Your Reel"), clips: d.media.length, ago: say(ago) });
+        const v = await askAction({ title: say(r.title), body: say(r.body), list: r.list.map(say), ok: say(r.ok), cancel: say(r.cancel) });
         if (v === 0) {
           draft.current = d.id; if (kind === "copy" && d.ref) refUri.current = d.ref.uri;   // (Match a Reel: its Reel is read again, its style shows over the clips)
           setMedia(d.media); setSong(d.song); setLength(d.length); setSettings(d.settings); setWish(d.wish ?? ""); setStep("clips"); lengthChosen.current = true;
@@ -585,7 +604,8 @@ function CreateFlowScreen() {
   const talkMany = talking && step === "clips" && engineOn && media.length === 1 && (talkSecs > TALK_ONE_MAX || (settings.way === "many" && talkSecs >= TALK_MANY_MIN));
   const bottom = talkMany ? null : matchButton ?? button;
   const title = kind === "copy" && refView ? words(refView === "read" ? "Reading the Reel" : "Style found") : { intro: words(talking ? TALK_START.title : KINDS[kind].title), choose: kind === "copy" ? words("Music") : words("Your song"), adjust: words("Your song"), clips: words(talking ? (media.length ? "Your Reel" : "Your video") : "Add your clips"), analyse: "" }[step];
-  if (makingOn) return <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}><MakingScreen how={how === "free" || !price?.on ? "free" : "ai"} onCancel={() => void askStop()} words={words} /></View>;
+  if (makingOn) return <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}><MakingScreen how={makingHow(how, !!price?.on)} steps={makingSteps(makingHow(how, !!price?.on))}
+    noteFor={(spent) => { const n = makingNote({ how: makingHow(how, !!price?.on), spent }); return words(n.t, n.v); }} onCancel={() => void askStop()} words={words} /></View>;
   return (
     <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}>
       <FlowGlows width={winW} />

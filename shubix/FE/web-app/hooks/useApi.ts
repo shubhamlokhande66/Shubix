@@ -5,7 +5,7 @@ import { DEFAULTS, type Features } from "@shubix/core/lib/features-list";
 import { useSafeQuery as useQuery } from "@/lib/useSafeQuery";
 import { api, type AccessRules } from "@/lib/api";
 import { DEFAULT_ACCESS } from "@shubix/core/lib/access";
-import { DEFAULT_LOCKS, lockedFor, needMap, type PlanId } from "@shubix/core/lib/plan-locks";
+import { DEFAULT_LOCKS, lockedFor, needMap, planReach, type PlanId } from "@shubix/core/lib/plan-locks";
 import { fill, TEXT_DEFAULTS, type Texts } from "@shubix/core/lib/texts";
 import { TRANSLATIONS } from "@shubix/core/lib/lang";
 import { useLang } from "@/lib/useLang";
@@ -105,14 +105,13 @@ export function usePlanLocks() {
 export function usePlanNeed(): ((need: PlanId | undefined) => boolean) | null {
   const c = useCredits(), a = useAdmin();
   if (waiting(c) || a.loading) return null;
-  const d = c.data, open = (a.admin && a.required) || !d || (!d.enabled && !d.billing), plan = d?.enabled ? d.plan : "free";
-  return (need) => lockedFor(need, { plan, open });
+  const reach = planReach(c.data, !!(a.admin && a.required));   // (Shared/core plan-locks.ts, as the Android app's)
+  return (need) => lockedFor(need, reach);
 }
 
 export function useLockCheck(): ((key: string) => PlanId | "") | null {
   const L = usePlanLocks(), c = useCredits(), a = useAdmin();
   if (waiting(L) || waiting(c) || a.loading) return null;
-  const need = needMap(L.data ?? DEFAULT_LOCKS), d = c.data;
-  const open = (a.admin && a.required) || !d || (!d.enabled && !d.billing), plan = d?.enabled ? d.plan : "free";
-  return (key) => (lockedFor(need[key], { plan, open }) ? (need[key] as PlanId) : "");
+  const need = needMap(L.data ?? DEFAULT_LOCKS), reach = planReach(c.data, !!(a.admin && a.required));
+  return (key) => (lockedFor(need[key], reach) ? (need[key] as PlanId) : "");
 }

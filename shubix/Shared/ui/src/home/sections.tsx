@@ -1,3 +1,4 @@
+import { Rich as RichDoc } from "../rich";
 import type { ReactNode } from "react";
 import { Box, Go, Grid, Txt, cx, fluid, pick, web } from "../tw";
 import { useHome } from "./kit";
@@ -83,7 +84,7 @@ export function WaysSection() {
         {cards.map((c) => {
           const [cls, a, b] = WAY[c.tone || "brand"] ?? WAY.music, tag = lock?.(c.link!);
           return (
-            <Go key={c.id} href={c.link} label={c.title} className={cx(pick(`sx-way ${cls}`, ""), "min-h-[150px] justify-end gap-1 overflow-hidden rounded-[18px] px-[18px] pb-[18px] pt-[76px]")}>
+            <Go key={c.id} href={c.link} label={c.title} className={cx(pick(`sx-way ${cls}`, ""), "min-h-[150px] flex-1 justify-end gap-1 overflow-hidden rounded-[18px] px-[18px] pb-[18px] pt-[76px]")}>
               {!web && <art.Fill colors={[a, b]} angle={140} />}
               {!web && <Box className="absolute -right-[50px] -top-[50px] h-[160px] w-[160px] rounded-full bg-white/[0.18]" />}
               <Box className={cx(pick("ico", ""), "absolute left-[18px] top-[18px] h-11 w-11 items-center justify-center rounded-[14px] bg-white/20")}><art.Icon name={c.icon || "sparkle"} size={22} color="#fff" /></Box>
@@ -376,7 +377,8 @@ export function AboutSection() {
   return (
     <Band className="pb-8">
       <Box as="section" label="About Shubix" className="max-w-[768px] gap-3">
-        {about ? <Txt className="text-[14px] leading-[23px] text-muted">{about.replace(/\*\*|__/g, "")}</Txt> : null}
+        {/* its headings, lists and bold as the website's RichText (Shared/ui rich.tsx) */}
+        {about ? <RichDoc text={about} /> : null}
         <Txt className="text-[14px] leading-[23px] text-muted">{text("home.softwareNote")}</Txt>
       </Box>
     </Band>

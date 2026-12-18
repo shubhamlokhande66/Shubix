@@ -1,3 +1,4 @@
+import { MakingHead, MakingNote, MakingSteps, MakingTips, type MakingArt, type MakingStage } from "@shubix/ui/making";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Animated, Easing, Pressable, ScrollView, View } from "react-native";
 import { Text } from "../atoms/Font";
@@ -19,6 +20,7 @@ type Task = { id: string; kind: TaskKind; title: string; detail: string; p: numb
 
 let list: Task[] = [], lineNow = "", mode: "" | "talk" | "story" = "";
 // what the Making screen lists, in order (a process's id, its line)
+// (the page that makes the Reel gives its steps: Shared/core make-flow.ts makingSteps, Shubix AI's or the Free edit's)
 const STEPS: [string, string][] = [["song", "Reading your song"], ["beats", "Checking every beat"], ["clips", "Preparing and analysing your clips"], ["ai", "Shubix AI editing your Reel"]];
 // a Talking Reel's own steps (the website's talking Making screen, Shared/core talk-style.ts): its voice heard, the pauses
 // cut, then Shubix AI's captions and the AI dub when they were asked for
@@ -80,14 +82,16 @@ function reelLeft(elapsed: number, pc: number) {
 /** Making a Reel: the page the Create flow (and Story Maker) shows from the moment Make is pressed until the Reel is
  * ready, as the website's (components/beat/BeatSync.tsx MakingScreen, board BS-Phone 4): a page of the flow, never a
  * popup. ✕ and Cancel call onCancel (the page asks first, as the website's); none: the work cannot be stopped. */
-export function MakingScreen({ how = "ai", onCancel, words = (s) => s }: { how?: "ai" | "free"; onCancel?: () => void; words?: (s: string) => string }) {
+export function MakingScreen({ how = "ai", steps: given, noteFor, onCancel, words = (s) => s }: { how?: "ai" | "free";
+  /** the steps and the note under them, from the shared flow (Shared/core make-flow.ts makingSteps / makingNote), in the person's words */
+  steps?: readonly (readonly [string, string])[]; noteFor?: (spent: boolean) => string; onCancel?: () => void; words?: (s: string) => string }) {
   const all = useSyncExternalStore(subscribe, () => list), line = useSyncExternalStore(subscribe, () => lineNow), mo = useSyncExternalStore(subscribe, () => mode);
   const talk = mo === "talk", story = mo === "story";
   // the circle and the time left move every second while the Reel is made
   const [now, setNow] = useState(() => Date.now()), [began] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   // a talking Reel: its steps by their own ids, the later ones once they were started (or are done)
-  const steps: [string, string][] = story ? STORY_STEPS : talk ? [...TALK_STEPS, ...TALK_MORE.filter(([id]) => all.some((t) => t.id === id) || doneSteps.has(id))] : STEPS;
+  const steps: readonly (readonly [string, string])[] = story ? STORY_STEPS : talk ? [...TALK_STEPS, ...TALK_MORE.filter(([id]) => all.some((t) => t.id === id) || doneSteps.has(id))] : given ?? STEPS;
   const taskOf = (key: string) => all.find((t) => t.state === "run" && (t.id === key || (t.id === "flow" && t.kind === ({ song: "music", clips: "clips", ai: "ai" } as Record<string, TaskKind>)[key])));
   const pc = reelPercent(steps.map(([id]) => { const t = taskOf(id); return { run: !!t, done: !t && doneSteps.has(id), p: t?.p ?? null, at: t?.t0 ?? now }; }), now);
   const reelTime = reelLeft((now - began) / 1000, pc);
@@ -105,7 +109,7 @@ export function MakingScreen({ how = "ai", onCancel, words = (s) => s }: { how?:
   }));
   // the website's note: Shubix AI started (its credits are used) / not yet / the Free edit
   const aiAt = stages.findIndex((x) => x.id === (talk ? "talk" : "ai")), spent = how === "ai" && aiAt >= 0 && stages.slice(aiAt).some((x) => x.st !== "wt");
-  const note = story ? words("Keep Shubix open and the screen on.")
+  const note = story ? words("Keep Shubix open and the screen on.") : noteFor ? noteFor(spent)
     : how === "free" ? words("Free edit · no credits used · made on this device, no internet needed.")
     : spent ? words("If Shubix fails, the credits come back; if you stop, they do not.")
     : words("Keep Shubix open and the screen on. If it fails, no credits are used.");
@@ -129,19 +133,11 @@ const MAKING_TIPS: [string, string][] = [
 const TALK_TIPS: [string, string][] = [["Change it in your words.", "In the editor, chat with Shubix AI: \"shorter\" or \"bigger captions\"."], ["Every word stays yours.", "Only the pauses go; nothing you say is cut."]];
 const STORY_TIPS: [string, string][] = [["Change any scene.", "In the editor, tap a scene to change its picture or words."]];
 
-type Stage = { id: string; text: string; st: "ok" | "now" | "wt"; p: number | null; detail?: string; credits: boolean };
+type Stage = MakingStage;
 /** the Making screen: ✕ and its name, the four steps as bars (the third gold), the ring with the scene and how far, the
  * steps with the one running spinning, While you wait, the note and Cancel at the bottom */
 function MakingPage({ title, head, line, pc, steps, credits, tips, tipsTitle, note, cancel, onCancel }: { title: string; head: string; line: string; pc: number; steps: Stage[]; credits: string; tips: [string, string][]; tipsTitle: string; note: string; cancel: string; onCancel?: () => void }) {
-  const [tip, setTip] = useState(0), spin = useRef(new Animated.Value(0)).current, insets = useSafeAreaInsets();
-  const glow = useRef(new Animated.Value(0)).current, scan = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loops = [[spin, 900], [glow, 2400], [scan, 2000]].map(([v, ms]) => Animated.loop(Animated.timing(v as Animated.Value, { toValue: 1, duration: ms as number, easing: Easing.linear, useNativeDriver: true })));
-    loops.forEach((l) => l.start());
-    return () => loops.forEach((l) => l.stop());
-  }, [spin, glow, scan]);
-  useEffect(() => { const t = setInterval(() => setTip((n) => (n + 1) % tips.length), 4500); return () => clearInterval(t); }, [tips.length]);
-  const size = 92, r = 43, c = 2 * Math.PI * r;
+  const insets = useSafeAreaInsets();
   return (
     <View className="flex-1" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }} accessibilityLiveRegion="polite">
       <View className="h-[54px] flex-row items-center gap-3 px-3">
@@ -150,57 +146,11 @@ function MakingPage({ title, head, line, pc, steps, credits, tips, tipsTitle, no
       </View>
       <ScrollView contentContainerClassName="gap-3 px-4 pb-4 pt-1">
         <View className="flex-row gap-1.5">{[0, 1, 2, 3].map((i) => <View key={i} className={`h-1 flex-1 rounded-sm ${i <= 2 ? "bg-accent" : "bg-foreground/[0.08]"}`} />)}</View>
-        <View className="flex-row items-center gap-3.5">
-          <View className="items-center justify-center" style={{ width: size, height: size }}>
-            {/* MK_RING::before: a soft gold light turning round the ring every 2.4s */}
-            <Animated.View pointerEvents="none" style={{ position: "absolute", left: -6, top: -6, width: size + 12, height: size + 12, transform: [{ rotate: glow.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }}>
-              <Svg width={size + 12} height={size + 12}>
-                <Defs><RadialGradient id="mkglow" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#ebc66e" stopOpacity={0.75} /><Stop offset="1" stopColor="#ebc66e" stopOpacity={0} /></RadialGradient></Defs>
-                <Circle cx={(size + 12) * 0.32} cy={(size + 12) * 0.1} r={14} fill="url(#mkglow)" />
-              </Svg>
-            </Animated.View>
-            <Svg width={size} height={size} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
-              <Defs><RadialGradient id="mkscene" cx="40%" cy="40%" r="55%"><Stop offset="0" stopColor="#2fd6f0" stopOpacity={0.7} /><Stop offset="1" stopColor="#0e3a4f" stopOpacity={0.7} /></RadialGradient></Defs>
-              <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(127,127,127,0.18)" strokeWidth={6} fill="none" />
-              <Circle cx={size / 2} cy={size / 2} r={r} stroke="#ebc66e" strokeWidth={6} fill="none" strokeDasharray={`${c}`} strokeDashoffset={c * (1 - pc / 100)} />
-              <Circle cx={size / 2} cy={size / 2} r={40} fill="#0a0910" />
-              <Circle cx={size / 2} cy={size / 2} r={40} fill="url(#mkscene)" />
-            </Svg>
-            {/* MK_SCAN: a gold band of light moving down the scene every 2s */}
-            <View pointerEvents="none" style={{ position: "absolute", width: 80, height: 80, borderRadius: 40, overflow: "hidden" }}>
-              <Animated.View style={{ position: "absolute", left: 0, right: 0, height: 19, transform: [{ translateY: scan.interpolate({ inputRange: [0, 1], outputRange: [-24, 80] }) }] }}>
-                <LinearGradient colors={["transparent", "rgba(235,198,110,0.35)", "transparent"]} style={{ flex: 1 }} />
-              </Animated.View>
-            </View>
-            <Text className="font-display text-[22px] font-extrabold text-white" style={{ textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 20, textShadowOffset: { width: 0, height: 4 } }}>{pc}%</Text>
-          </View>
-          <View className="min-w-0 flex-1">
-            <Text className="text-[11px] font-extrabold uppercase tracking-[1.3px] text-accent">Shubix Studio</Text>
-            <Text className="font-display text-[22px] font-extrabold text-foreground">{head}</Text>
-            <Text className="text-[13.5px] text-muted">{line}</Text>
-          </View>
-        </View>
-        <View className="gap-[9px] rounded-2xl border border-foreground/10 bg-foreground/[0.05] px-3.5 py-3">
-          {steps.map((x) => (
-            <View key={x.id} className={`flex-row gap-2.5 ${x.st === "now" ? "items-start" : "items-center"}`}>
-              {x.st === "now"
-                ? <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }} className="h-[22px] w-[22px] rounded-full border-2 border-accent border-r-transparent" />
-                : <View className={`h-[22px] w-[22px] items-center justify-center rounded-full ${x.st === "ok" ? "bg-[#2ee6b0]" : "border-[1.5px] border-foreground/15"}`}>{x.st === "ok" && <Text className="text-[12px] font-black text-white">✓</Text>}</View>}
-              <View className="flex-1 gap-[5px]">
-                <Text className={`text-[13.5px] ${x.st === "wt" ? "text-muted" : "text-foreground"} ${x.st === "now" ? "font-bold" : ""}`}>{x.text}</Text>
-                {x.credits && <Text className={`text-[11.5px] ${x.st === "now" ? "text-accent" : "text-muted"}`}>{credits}</Text>}
-                {!!x.detail && <Text className="text-[11.5px] text-muted">{x.detail}</Text>}
-                {x.p !== null && <View className="h-1 overflow-hidden rounded-[2px] bg-foreground/[0.08]"><View className="h-full bg-accent" style={{ width: `${Math.round(x.p * 100)}%` }} /></View>}
-              </View>
-            </View>
-          ))}
-        </View>
-        <View className="gap-2 rounded-2xl border border-accent/30 bg-accent/10 px-3.5 py-3">
-          <Text className="text-[11px] font-extrabold uppercase tracking-[1.3px] text-accent">{tipsTitle}</Text>
-          <Text className="text-[13px] leading-[19px] text-foreground"><Text className="font-bold">{tips[tip % tips.length][0]}</Text> {tips[tip % tips.length][1]}</Text>
-          <View className="flex-row gap-[5px]">{tips.map((_, i) => <View key={i} className={`h-1.5 rounded-[3px] ${i === tip % tips.length ? "w-4 bg-accent" : "w-1.5 bg-foreground/15"}`} />)}</View>
-        </View>
-        <Text className="text-center text-[11.5px] text-muted">{note}</Text>
+        {/* the page's body: ONE copy with the website's (Shared/ui making); the ring and the turning mark are the app's own */}
+        <MakingHead art={MAKING_ART} pct={pc} head={head} line={line} />
+        <MakingSteps art={MAKING_ART} stages={steps} credits={credits} />
+        <MakingTips tips={tips} title={tipsTitle} />
+        <MakingNote text={note} />
       </ScrollView>
       <View className="px-4 pb-6 pt-3">
         <Pressable onPress={onCancel} disabled={!onCancel} accessibilityRole="button" className={`h-[56px] items-center justify-center rounded-[14px] border border-foreground/15 ${onCancel ? "active:opacity-80" : "opacity-50"}`}><Text className="text-[17px] font-bold text-foreground">{cancel}</Text></Pressable>
@@ -208,3 +158,45 @@ function MakingPage({ title, head, line, pc, steps, credits, tips, tipsTitle, no
     </View>
   );
 }
+
+/** a looping 0→1 value (native driver), for the ring's glow and scan and the turning mark */
+function useLoop(ms: number) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { const l = Animated.loop(Animated.timing(v, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: true })); l.start(); return () => l.stop(); }, [v, ms]);
+  return v;
+}
+/** the ring as the website's MK_RING: gold progress round a dark circle with the scene, a soft glow turning round it */
+function AppRing({ pct: pc }: { pct: number }) {
+  const glow = useLoop(2400), scan = useLoop(2000), size = 92, r = 43, c = 2 * Math.PI * r;
+  return (
+    <View className="items-center justify-center" style={{ width: size, height: size }}>
+      {/* MK_RING::before: a soft gold light turning round the ring every 2.4s */}
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: -6, top: -6, width: size + 12, height: size + 12, transform: [{ rotate: glow.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }}>
+        <Svg width={size + 12} height={size + 12}>
+          <Defs><RadialGradient id="mkglow" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#ebc66e" stopOpacity={0.75} /><Stop offset="1" stopColor="#ebc66e" stopOpacity={0} /></RadialGradient></Defs>
+          <Circle cx={(size + 12) * 0.32} cy={(size + 12) * 0.1} r={14} fill="url(#mkglow)" />
+        </Svg>
+      </Animated.View>
+      <Svg width={size} height={size} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
+        <Defs><RadialGradient id="mkscene" cx="40%" cy="40%" r="55%"><Stop offset="0" stopColor="#2fd6f0" stopOpacity={0.7} /><Stop offset="1" stopColor="#0e3a4f" stopOpacity={0.7} /></RadialGradient></Defs>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(127,127,127,0.18)" strokeWidth={6} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke="#ebc66e" strokeWidth={6} fill="none" strokeDasharray={`${c}`} strokeDashoffset={c * (1 - pc / 100)} />
+        <Circle cx={size / 2} cy={size / 2} r={40} fill="#0a0910" />
+        <Circle cx={size / 2} cy={size / 2} r={40} fill="url(#mkscene)" />
+      </Svg>
+      {/* MK_SCAN: a gold band of light moving down the scene every 2s */}
+      <View pointerEvents="none" style={{ position: "absolute", width: 80, height: 80, borderRadius: 40, overflow: "hidden" }}>
+        <Animated.View style={{ position: "absolute", left: 0, right: 0, height: 19, transform: [{ translateY: scan.interpolate({ inputRange: [0, 1], outputRange: [-24, 80] }) }] }}>
+          <LinearGradient colors={["transparent", "rgba(235,198,110,0.35)", "transparent"]} style={{ flex: 1 }} />
+        </Animated.View>
+      </View>
+      <Text className="font-display text-[22px] font-extrabold text-white" style={{ textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 20, textShadowOffset: { width: 0, height: 4 } }}>{pc}%</Text>
+    </View>
+  );
+}
+/** the step running: a gold circle turning (the website's STAGE_MK now) */
+function AppSpin() {
+  const spin = useLoop(900);
+  return <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }} className="h-[22px] w-[22px] rounded-full border-2 border-accent border-r-transparent" />;
+}
+const MAKING_ART: MakingArt = { Ring: AppRing, Spin: AppSpin };

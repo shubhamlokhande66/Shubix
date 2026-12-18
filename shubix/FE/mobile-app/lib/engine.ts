@@ -85,7 +85,8 @@ const native = files ? createNativeEngine({
   // (during an Ask Shubix change the editor stays usable: its line goes to the chat panel, not a full-screen popup)
   stat: (text, err) => { if (chatting) { chatSays.forEach((f) => f(text && !err ? text.replace(/…$/, "") : "")); return; } if (!text) return tasks.clear("ai"); if (text.endsWith("…")) { tasks.start("ai", "ai", "Shubix at work", text.slice(0, -1)); return; } if (err) tasks.fail("ai", text); else tasks.done("ai", text); },
   clipDone: (name, ok, best) => clipRead?.(name, ok, best),
-  readBytes: async (path, at, length) => { const h = new File(`file://${path}`).open(); try { h.offset = at; return h.readBytes(length); } finally { h.close(); } },
+  // await the read before close(): readBytes is async, so returning it unawaited lets finally close the handle first ("file handle is closed")
+  readBytes: async (path, at, length) => { const h = new File(`file://${path}`).open(); try { h.offset = at; return await h.readBytes(length); } finally { h.close(); } },
   tell: (text) => tell(text, "danger"),
   freeSpace: () => ShubixVideo?.freeSpace?.() ?? -1,
   task: (state, id, title, detail, kind, p) => onTask({ event: "task", id, state, p: p ?? null, title, detail, kind: kind as TaskKind | undefined }),

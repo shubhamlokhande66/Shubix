@@ -780,7 +780,7 @@ export function initFlow(root: HTMLElement): () => void {
     if (d.state === "start") { $("fdone").hidden = true; exporting(0); $("fexp").hidden = false; setText($("fexpcancel"), "Cancel export");
       // as the board: what is being made (quality · frame rate · length)
       const q = root.querySelector<HTMLElement>('#xres [aria-pressed="true"]')?.dataset.r, f = root.querySelector<HTMLElement>('#xfps [aria-pressed="true"]')?.dataset.f, dur = (root as unknown as { __studio?: { dur?: number } }).__studio?.dur ?? 0;
-      setText($("fexpinfo"), q && f ? `${q === "4k" ? "4K" : q + "p"} · ${f} fps · ${Math.floor(dur / 60)}:${String(Math.round(dur % 60)).padStart(2, "0")}` : ""); }
+      setText($("fexpinfo"), q && f ? `${q === "4k" ? "4K" : q + "p"} · ${f} fps · ${Math.floor(Math.round(dur) / 60)}:${String(Math.round(dur) % 60).padStart(2, "0")}` : ""); }
     else if (d.state === "progress") exporting(d.p ?? 0);
     else { $("fexp").hidden = true; if (d.state === "done") showDone(d.title); }
   }, sig);

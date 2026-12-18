@@ -10,7 +10,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { useStudioText } from "@mobile/hooks";
 import { Icon, useColors } from "@mobile/ui-mobile";
 import { clock } from "@mobile/core/lib/beat-sync";
-import { TALK_MANY_MIN, TALK_ONE_MAX, TALK_OPTIONS, TALK_START, TALK_WAYS, talkBeforeAfter, talkDidLine, type TalkDone } from "@mobile/core/lib/talk-style";
+import { TALK_MANY_MIN, TALK_ONE_MAX, TALK_OPTIONS, TALK_START, TALK_WAYS } from "@mobile/core/lib/talk-style";
 import type { ClipSettings } from "./CreateFlow";
 import { findMoments, momentStatus, MOMENT_LENGTHS, type Moment, type MomentLength } from "../../lib/engine";
 
@@ -228,28 +228,6 @@ export function TalkReel({ uri, name, seconds, clips, settings, onSettings, onAn
         {opt("〜", TALK_OPTIONS.dub, null, !!settings.dub)}
         {chips(DUBS, settings.dub ?? "", (dub) => onSettings({ dub }))}
       </View>
-    </View>
-  );
-}
-
-/** What Shubix did (board TV-Phone 7): the talk before and after, the parts kept along the whole video, the pauses cut
- * between them in red */
-export function TalkDoneCard({ d }: { d: TalkDone }) {
-  const words = useStudioText();
-  const gaps: [number, number][] = [];
-  let at = 0;
-  for (const [a, b] of d.kept) { if (a - at > 0.05) gaps.push([at, a]); at = Math.max(at, b); }
-  if (d.total - at > 0.05) gaps.push([at, d.total]);
-  return (
-    <View className="gap-2 rounded-[14px] border border-accent/35 bg-accent/10 p-2.5">
-      <View className="flex-row items-center gap-2">
-        <Text className="flex-1 text-[14px] font-extrabold text-foreground">{words("What Shubix did")}</Text>
-        <View className="rounded-[8px] bg-[#2ee6b0]/15 px-2 py-0.5"><Text className="text-[12px] font-extrabold text-[#2ee6b0]">{talkBeforeAfter(d)}</Text></View>
-      </View>
-      <View style={{ height: 20, borderRadius: 7, overflow: "hidden", backgroundColor: "rgba(235,198,110,.55)" }}>
-        {d.total > 0 && gaps.map(([a, b]) => <View key={a} style={{ position: "absolute", top: 0, bottom: 0, left: `${(a / d.total) * 100}%`, width: `${Math.max(0.4, ((b - a) / d.total) * 100)}%`, backgroundColor: "rgba(255,107,107,.75)" }} />)}
-      </View>
-      <Text className="text-[11.5px] text-muted">{words(talkDidLine(d) || "Every take kept in order")}</Text>
     </View>
   );
 }

@@ -78,3 +78,10 @@ export const lockTag = (need: PlanId) => (need ? "Upgrade" : ""); // shown with 
 export function lockedFor(need: string | undefined, who: { plan?: string | null; open: boolean }) {
   return !who.open && planRank(need) > planRank(who.plan);
 }
+
+/** What this person may open, from their credits (/api/credits): everything while billing is off (or not known), the
+ * administrator when admins see all; else their plan (Free when it is not on). The website's useLockCheck and
+ * usePlanNeed and the Android app's usePlanReach each worked it out alike. */
+export function planReach(credits: { enabled?: boolean; billing?: boolean; plan?: string | null } | null | undefined, admin = false) {
+  return { open: admin || !credits || (!credits.enabled && !credits.billing), plan: credits?.enabled ? credits.plan ?? "free" : "free" };
+}

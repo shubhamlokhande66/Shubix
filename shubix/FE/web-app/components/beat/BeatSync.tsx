@@ -6,12 +6,15 @@
  * their drag and remove, the song's waveform, the recent songs) are moved into this page as they are, so nothing is
  * done twice and nothing is slower. Words: Shared/core/src/lib/beat-sync.ts (the Android app draws the same).
  * They are the only Beat Sync screens: the old switch (?beat=old) is deleted. */
+import { MakingHead, MakingNote, MakingSteps, MakingTips, type MakingArt, type MakingStage } from "@shubix/ui/making";
 import { toast } from "@/lib/toast";
 import { confirmAction } from "@/components/molecules/ConfirmDialog";
 import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { BEAT_MESSAGES, BEAT_STEPS, CHAT_SUGGESTIONS, MAKING_STEPS, MAKING_TIPS, STEP_NAMES, chatLine, clock, makeButton, makeLine, makingLeft, makingPercent, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
+import { makingNote, makingSteps, stopAsk } from "@shubix/core/lib/make-flow";
+import { fill } from "@shubix/core/lib/texts";
 import { MATCH_MAKING_STEPS, MATCH_NOTE, MATCH_POPUPS, MATCH_START, MATCH_STEPS, MATCH_STEP_NAMES, MATCH_TIPS, NOTHING_UPLOADED, READ_STEPS, readStepOf, refBarLine, shotsNeeded } from "@shubix/core/lib/match-style";
 import { TALK_MAKING_MORE, TALK_MAKING_STEPS, TALK_POPUPS, TALK_STEPS, TALK_STEP_NAMES, TALK_TIPS } from "@shubix/core/lib/talk-style";
 import { createStudioStore, type CopyState, type StudioSnapshot } from "./studioSnapshot";
@@ -381,6 +384,16 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat, copy, toStyle }: { r
   );
 }
 
+/** the Making page's two moving parts, as the website draws them (bx.ts: a CSS conic ring, the turning mark) */
+const MAKING_ART: MakingArt = {
+  Ring: ({ pct }) => (
+    <div className={X.MK_RING} style={{ "--p": pct } as CSSProperties}>
+      <div className={X.MK_IN}><i className={X.MK_SCENE} /><i className={X.MK_SCAN} /><b className={X.MK_PCT}>{pct}%</b></div>
+    </div>
+  ),
+  Spin: () => <span className={X.STAGE_MK("now")} aria-hidden="true" />,
+};
+
 /** Making your Reel (step 3): the studio's own work, shown as the design draws it. Its buttons are the studio popup's own
  * (tasks.ts: Stop = Cancel, nothing is lost; Retry when Shubix AI stalls), pressed from here. */
 function MakingScreen({ root, s, how, copy, talk }: { root: HTMLElement; s: StudioSnapshot; how: MakeHow; copy?: CopyState; talk?: boolean }) {
@@ -388,7 +401,7 @@ function MakingScreen({ root, s, how, copy, talk }: { root: HTMLElement; s: Stud
   const m = s.making;
   // a Talking Reel: its own steps (the captions and the dub only once they run: board TV-Phone 6)
   const steps: readonly (readonly [string, string])[] = talk ? [...TALK_MAKING_STEPS, ...TALK_MAKING_MORE.filter(([id]) => m.tasks[id])]
-    : copy && how === "ai" ? MATCH_MAKING_STEPS(copy.shots) : MAKING_STEPS[how];
+    : copy && how === "ai" ? MATCH_MAKING_STEPS(copy.shots) : makingSteps(how);   // (the shared flow: Shared/core make-flow.ts, as the Android app
   const TIPS: readonly (readonly [string, string])[] = talk ? TALK_TIPS : copy ? MATCH_TIPS : MAKING_TIPS;
   const router = useRouter();
   // the circle and the time left move every second (a step that cannot say how far it is creeps on with its time)
@@ -399,8 +412,6 @@ function MakingScreen({ root, s, how, copy, talk }: { root: HTMLElement; s: Stud
   // between two steps nothing says it runs, the work goes on all the same: the next step spins, never a still empty circle
   // (owner, 2026-12-14: "Cutting the pauses" stood still for 12 s after Hearing every word)
   const next = running >= 0 ? -1 : steps.findIndex(([id]) => !m.tasks[id]?.done);
-  const [tip, setTip] = useState(0);
-  useEffect(() => { const t = setInterval(() => setTip((n) => (n + 1) % TIPS.length), 4500); return () => clearInterval(t); }, [TIPS.length]);
   const actBtn = (i: number) => press(root, `:scope > [data-tasks] [data-acts] button:nth-child(${i + 1})`);
   const acts = m.acts.map((a, i) => ({ ...a, i })).filter((a) => !/discard/i.test(a.label));
   const cancel = acts.find((a) => /stop/i.test(a.label));
@@ -408,45 +419,29 @@ function MakingScreen({ root, s, how, copy, talk }: { root: HTMLElement; s: Stud
   // (board Desk-7/8 on a computer: the tab; board Phone-4: the app and the screen)
   const desk = typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
   const spent = how === "ai" && steps.findIndex(([id]) => id === "ai") >= 0 && running >= steps.findIndex(([id]) => id === "ai");
-  const note = how === "ai"
-    ? (spent ? `${m.credit ? m.credit + ". " : ""}If Shubix fails, the credits come back; if you stop, they do not.` : desk ? "Keep this tab open. If it fails, no credits are used." : "Keep Shubix open and the screen on. If it fails, no credits are used.")
-    : `Free edit · no credits used · made on this ${desk ? "computer" : "device"}, no internet needed.`;
+  // the note and the Stop question come from the shared flow (Shared/core make-flow.ts), as the Android app's
+  const note = ((n) => fill(n.t, n.v))(makingNote({ how, spent, desk, credit: m.credit || undefined }));
   // Cancel, Back or ✕ asks first (boards Desk-8 / Phone-4): before Shubix AI starts nothing is lost; after, the credits are
   const stop = async () => {
     if (!cancel) { if (talk) router.replace("/create/vlog"); return; }   // (a Talking Reel still being handed over: back to its page)
     const lost = spent ? s.ai.cost : 0;
-    const ok = await confirmAction(lost
-      ? { title: "Stop now? Your credits will not come back", body: `Shubix AI has started: ${plural(lost, "credit")} ${lost === 1 ? "is" : "are"} already used. If you stop now, they are not returned and the Reel is not made.`, ok: `Stop and lose ${plural(lost, "credit")}`, cancel: "Keep making", danger: true }
-      : { title: "Stop making your Reel?", body: `${talk ? "Your video stays as it is." : "Your song and clips stay as they are."}${how === "ai" ? " No credits have been used yet." : ""}`, ok: "Stop", cancel: "Keep making", keep: true });
+    const a = stopAsk({ lost, how, talk }), say = (x: { t: string; v?: Record<string, string | number> }) => fill(x.t, x.v);
+    const ok = await confirmAction({ title: say(a.title), body: say(a.body), ok: say(a.ok), cancel: say(a.cancel), ...(a.danger ? { danger: true } : { keep: true }) });
     if (ok) actBtn(cancel.i);
   };
-  const tips = (
-    <div className={X.TIPS}><p className={X.EYEBROW}>While you wait</p>
-      <div className={X.TIP} key={tip}><b>{TIPS[tip % TIPS.length][0]}</b> {TIPS[tip % TIPS.length][1]}</div>
-      <div className={X.TIP_DOTS} aria-hidden="true">{TIPS.map((_, i) => <i key={i} className={X.TIP_DOT(i === tip)} />)}</div>
-    </div>
-  );
+  // the page's body is ONE copy with the Android app's (Shared/ui making): the ring and spinner are the website's own CSS
+  const tips = <MakingTips tips={TIPS} title="While you wait" />;
+  const stages: MakingStage[] = steps.map(([id, words], i) => {
+    const t = m.tasks[id], ok = !!t?.done || (!t?.run && i < running), now = (!!t?.run || i === next) && !ok;
+    return { id, text: words, st: ok ? "ok" : now ? "now" : "wt", p: now && t ? t.p : null, detail: now ? t?.detail || undefined : undefined, credits: id === "ai" && how === "ai" && !ok };
+  });
   return (
     <Screen title={copy ? "Matching the Reel" : "Making your Reel"} onBack={() => void stop()} back="✕" step={2} copy={!!copy} names={talk ? TALK_NAMES : undefined} side={tips} foot={buttons(false)}>
-      <div className={X.MK_HEAD}>
-        <div className={X.MK_RING} style={{ "--p": pct } as CSSProperties}>
-          <div className={X.MK_IN}><i className={X.MK_SCENE} /><i className={X.MK_SCAN} /><b className={X.MK_PCT}>{pct}%</b></div>
-        </div>
-        <div><p className={X.EYEBROW}>Shubix Studio</p><h2 className={X.MK_H}>{talk ? "Making your Talking Reel" : copy ? "Matching the Reel" : "Crafting your Reel"}</h2><p className={X.MUTED}>{talk ? "Pauses out, captions in." : copy ? `Its cuts, moves and look on your clips.` : "Every beat, every clip, every moment."}{left ? ` · ${left}` : ""}</p></div>
-      </div>
-      <ol className={X.STAGES} aria-label="Steps">
-        {steps.map(([id, words], i) => {
-          const t = m.tasks[id], ok = !!t?.done || (!t?.run && i < running), now = (!!t?.run || i === next) && !ok, st = ok ? "ok" : now ? "now" : "wt";
-          return (
-            <li key={id} className={X.STAGE(st)}>
-              <span className={X.STAGE_MK(st)} aria-hidden="true">{ok ? "✓" : ""}</span>
-              {now ? <div className={X.STNOW}><b>{words}</b>{id === "ai" && how === "ai" && <small className={X.STNOW_SMALL + " " + X.GOLD}>Credits are used from here</small>}{t?.detail && <small className={X.STNOW_SMALL}>{t.detail}</small>}{t && t.p !== null && <span className={X.STNOW_BAR}><i className={X.STNOW_FILL} style={{ width: `${Math.round((t.p ?? 0) * 100)}%` }} /></span>}</div> : <span>{words}{id === "ai" && how === "ai" && !ok && <small className={X.STNOW_SMALL + " block"}>Credits are used from here</small>}</span>}
-            </li>
-          );
-        })}
-      </ol>
+      <MakingHead art={MAKING_ART} pct={pct} head={talk ? "Making your Talking Reel" : copy ? "Matching the Reel" : "Crafting your Reel"}
+        line={(talk ? "Pauses out, captions in." : copy ? "Its cuts, moves and look on your clips." : "Every beat, every clip, every moment.") + (left ? ` · ${left}` : "")} />
+      <MakingSteps art={MAKING_ART} stages={stages} credits="Credits are used from here" />
       <div className={X.PHONE}>{tips}</div>
-      <p className={X.MK_NOTE}>{note}</p>
+      <MakingNote text={note} />
       <div className={X.DESK}>{buttons(true)}</div>
     </Screen>
   );

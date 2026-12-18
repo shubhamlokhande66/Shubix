@@ -1,3 +1,4 @@
+import { CAPTION_LANGS, DUB_LANGS } from "@mobile/video-engine";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -448,9 +449,9 @@ export type ClipSettings = { order: ClipOrder; aspect: Aspect; pace: TalkPace; u
   /** Shubix AI designs the captions line by line (off: one style), and the creator's script for spelling them */
   aiCaps?: boolean; script?: string; way?: "one" | "many" };
 /** AI dub: the talk said again in another language by an AI voice (the website's list, engine/brain/dub.ts) */
-const DUBS = [["", "Off"], ["hi", "Hindi"], ["mr", "Marathi"], ["en", "English"], ["hinglish", "Hinglish"], ["gu", "Gujarati"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"], ["pa", "Punjabi"]] as const;
+const DUBS = [["", "Off"], ...DUB_LANGS] as const;   // (video-engine dub.ts: the one list, website and app)
 /** the language spoken (the website's Captions language): "" lets the server hear it */
-const CAP_LANGS = [["", "Auto"], ["en", "English"], ["hi", "Hindi"], ["mr", "Marathi"], ["gu", "Gujarati"], ["pa", "Punjabi"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"]] as const;
+const CAP_LANGS = CAPTION_LANGS;   // (video-engine dub.ts: the one list, website and app)
 
 /** Add Your Clips: Videos / Photos, the tap-to-add area, the clips as squares (their length, remove), the clip order,
  * a Talking Reel's pauses and music, and the format. */

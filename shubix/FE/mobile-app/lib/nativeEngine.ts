@@ -1,9 +1,11 @@
 import { safeMessage } from "@mobile/utils";
+import { TPL_STYLE } from "@mobile/core/lib/studio-templates";   // (a template's kind of Reel: one list with the website)
 import { freeBytes, shortOfRoom, videoBytes } from "./space";
 import { createHost, soundOf } from "../engine/brain/host";
 import { TR_DUR } from "@mobile/core/lib/shaders";
 import initial from "../engine/brain/initial-state.json";
 import { goodSecs, limitStereo, seqFoot, srcPos, windowStats } from "../engine/brain/pure";
+import { avgLook, refDesignPlace } from "@mobile/video-engine";
 import { bestMoment, checkExportedReel, clipAdvice, instaCardStart, lookStats, lookStep, onsetCurve, reactionsOf, readReel, refStyleRows, stillEnd, type ExportExpect, type Pic } from "@mobile/video-engine";
 import { describeCut, soundMap } from "../engine/components/studio/soundmap";
 import { TTS_VOICES, voiceLanguage } from "../engine/lib/tts/voices";
@@ -30,9 +32,6 @@ const PHOTO = /\.(jpe?g|png|webp|heic|heif|avif|gif|bmp)$/i;
 /** what is read in place of the file picked: a heavy clip's smooth copy, or a photo made a moving clip (`photo`: its seconds) */
 type Copy = { name: string; path: string; w: number; h: number; photo?: number };
 
-/** A template's kind of Reel (the website's TPL_STYLE, components/studio/engine.ts): its learned style and AI trend */
-const TPL_STYLE: Record<string, string> = { wedding: "wedding", travel: "travel", tripphotos: "travel", ganpati: "festival", diwali: "festival", navratri: "festival", holi: "festival", padwa: "festival", eid: "festival",
-  christmas: "festival", newyear: "festival", product: "product", sale: "product", recipe: "food", gym: "fitness", birthday: "birthday", bdayphotos: "birthday", dayinlife: "vlog", cardelivery: "car", opening: "shop", party: "event" };
 const ascii = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return s; };
 
 /** A clip's frame gaps say whether its frame rate varies: screen recordings, WhatsApp, many Android phones in low light. */
@@ -368,8 +367,8 @@ export function createNativeEngine(io: NativeIo) {
         // at the same moments, so the same picture is compared (the website's copyLookPoints, 2026-11-28); an older
         // reading without them: six frames across the Reel, as before
         type Pt = { t: number; look: Record<string, number> };
-        const t0 = ES.edit[0].start, len = ES.edit[n - 1].end - t0, at = ((R.lookAt || []) as Pt[]).filter((q) => q && q.look && q.t > 0.05 && q.t < len - 0.05);
-        const k = Math.min(16, at.length), pts: Pt[] | null = at.length >= 3 ? Array.from({ length: k }, (_, i) => at[Math.floor(i * at.length / k)]) : null;
+        // (the brain's copyLookPoints: the website's own choice of moments, one copy)
+        const t0 = ES.edit[0].start, pts = ((h as Record<string, any>).brain.copyLookPoints(R) as Pt[] | null);   // eslint-disable-line @typescript-eslint/no-explicit-any
         const spots = pts ? pts.map((q) => { const t = t0 + q.t; return { look: q.look, e: ES.edit.find((x: { start: number; end: number }) => t >= x.start && t < x.end) || ES.edit[n - 1], local: (e: { start: number; end: number }) => Math.max(0, Math.min(e.end - e.start - 0.03, t - e.start)) }; })
           : [0.08, 0.25, 0.42, 0.58, 0.75, 0.92].map((f) => ({ look: null as Record<string, number> | null, e: ES.edit[Math.min(n - 1, Math.floor(f * n))], local: (e: { start: number; end: number }) => 0.5 * (e.end - e.start) }));
         for (const { e, local, look } of spots) {
@@ -380,9 +379,8 @@ export function createNativeEngine(io: NativeIo) {
           if (!live()) return;
         }
         if (looks.length >= 2) {
-          const avg = (L: Record<string, number>[]) => { const o: Record<string, number> = {}; for (const k of ["mean", "std", "sat", "warm", "vig", "p5", "grain", "split"]) o[k] = L.reduce((q, l) => q + (+l[k] || 0), 0) / L.length; return o; };
-          const T = pts ? avg(pts.map((q) => q.look)) : R.look as Record<string, number>, O: Record<string, number> = {};
-          for (const k of ["mean", "std", "sat", "warm", "vig", "p5", "grain", "split"]) O[k] = looks.reduce((q, l) => q + (+l[k] || 0), 0) / looks.length;
+          // the averages: the shared avgLook (refReader.ts), as the website's copyLook
+          const T = (pts ? avgLook(pts.map((q) => q.look)) : R.look) as Record<string, number>, O = avgLook(looks) as Record<string, number>;
           // each reference moment against the clip's own frame there (the shared lookStep: the median of what they agree on,
           // the website's copyLook); an older reading without moments: the averages, as one pair
           const mono = T.sat < 0.05 ? 1 : 0, paired = pts && targets.length === looks.length;
@@ -447,11 +445,7 @@ export function createNativeEngine(io: NativeIo) {
     if (!R || !R.design || R.designDone || ES.mode !== "copy" || !ES.edit?.length) return;
     const D = R.design, L = V.reelLen?.() || ES.buf?.duration || 0; if (!L) return;
     R.designDone = true;
-    const clip = (x: number, a: number, b: number) => Math.min(b, Math.max(a, Number.isFinite(x) ? x : a));
-    const k = L / Math.max(0.5, R.dur), base = Math.min(R.w, R.h * 0.5625);
-    const sizeOf = (hf: number, emoji: boolean) => clip(emoji ? hf * R.h / (base * 0.16) : hf * R.h / 0.75 / (base * 0.075), 0.4, 2.6);
-    const timing = (x: { t0: number; t1: number }) => { const whole = x.t0 <= 0.05 && x.t1 >= R.dur - 0.05, t0 = whole ? 0 : Math.max(0, Math.min(L - 0.5, x.t0 * k));
-      return { all: whole, t0, t1: whole ? L : Math.min(L, Math.max(t0 + 0.5, x.t1 * k)), ref: true }; };
+    const { sizeOf, timing } = refDesignPlace(R, L);   // (video-engine refReader.ts: the website's same numbers, one copy)
     ES.overlays = ES.overlays.filter((o: { ref?: boolean }) => !o.ref);   // an earlier reference's texts go
     // its texts as on the Reel, their words too (the server leaves out Instagram's marks and @names: never a watermark);
     // "Copy its texts" off (the creator's choice, as the website's): none of them
@@ -560,7 +554,8 @@ export function createNativeEngine(io: NativeIo) {
       const up = await apiFetch(start.uploadUrl, { method: "PUT", headers: { "Content-Type": "video/mp4" }, body: await io.readBytes(path, 0, size) });
       if (!up.ok) throw new Error(`upload ${up.status}`);
       return await send(`/api/studio/reels/${start.id}/complete`, "POST", { parts: [] });
-    } catch {
+    } catch (e) {
+      console.warn("My Reels save failed:", e instanceof Error ? e.message : String(e));   // the reason, for the logs (the person sees the plain line below)
       await apiFetch(`/api/studio/reels/${start.id}`, { method: "DELETE" }).catch(() => {});
       throw new Error("Your Reel is saved on your phone, but it could not be saved to My Reels. Please try again.");
     }

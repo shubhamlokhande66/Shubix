@@ -4,6 +4,7 @@
 // What only one app can do (drawing on its canvas, cutting a picture, files on its disk, its voices) stays in that app and
 // comes through EH (subjectPop, photoBoxes, brandFinish, keptSweep, putFile, ttsMake, drawCaptions, popReady, editMade).
 // @ts-nocheck
+import { styleWish } from './styleWish';
 import { srcPos, whatClip, velocitySpeed, rampSpeed, keyframesFor, crossesScene, srcPosF, TAIL, buildCapLines, panClamp, shotBeats, windowStats, boxShots, boxShotsAt, boxSources, boxCrop, boxLayers, BOX_ASPECT, POP_SIDE, popScore, popAlpha, popShots, popWindow, popLayer, popSteady, handleOf, endCardTime, MARK, END_LOGO, tintPulses, bwShots, clearOfFaces, textBoxEstimate, pictureOf, fitLook, budgetEffects, budgetLiftFrom, lookStep, avgLook } from './index';
 
 /** the fills a Reel can have over its shots (the end card, the cinematic bars, the colour flash) */
@@ -266,8 +267,10 @@ function chatLocal(t){
   const x = t.toLowerCase(), did = [];
   const has = (...w) => w.some(k => x.includes(k));
   if(!ES.aiOn && has('new version', 'different version', 'another version', 'dusra', 'navin', 'नवीन')){ ES.seed = (ES.seed*7919 + 13) % 2147483647 || 7; ES.mixNo++; did.push('a new version'); }
-  if(has('faster', 'fast', 'energetic', 'energy', 'jalad', 'जलद', 'speed up', 'quick')){ if(ES.mode !== 'fast'){ EH.setModeQuiet('fast'); did.push('the Fast style'); } }
-  else if(has('calm', 'smooth', 'cinematic', 'shant', 'शांत')){ if(ES.mode !== 'smooth'){ EH.setModeQuiet('smooth'); did.push('the Smooth style'); } }
+  // the style the words ask for (styleWish.ts: one list with the Android app's Ask Shubix)
+  const style = styleWish(t);
+  if(style === 'fast'){ if(ES.mode !== 'fast'){ EH.setModeQuiet('fast'); did.push('the Fast style'); } }
+  else if(style === 'smooth'){ if(ES.mode !== 'smooth'){ EH.setModeQuiet('smooth'); did.push('the Smooth style'); } }
   { const slow = slowWish(t); if(slow !== null && slow !== !!ES.slowAll){ ES.slowAll = slow; did.push(slow ? 'slow motion on every shot' : 'normal speed'); } }   // (the Reel is not made yet, or Shubix AI plans it: kept for when it is made)
   return did;
 }

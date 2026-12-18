@@ -55,7 +55,7 @@ async function asAsset(a: MediaLibrary.Asset): Promise<Asset> {
 type Access = "ok" | "ask" | "settings" | "checking";
 const accessOf = (p: MediaLibrary.PermissionResponse | null): Access => (p?.granted || p?.accessPrivileges === "limited" ? "ok" : p?.canAskAgain === false ? "settings" : "ask");
 const permission = () => MediaLibrary.getPermissionsAsync(false, ["photo", "video"]).catch(() => null);
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const clock = (s: number) => { const r = Math.round(s); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`; };  // rounded first: 179.6 s is 3:00, not 2:60
 
 /** One square. Android draws a video's picture from the phone's own thumbnail (fast, small, cached, as WhatsApp does);
  * redrawn only when its number changes, so scrolling stays smooth. */
@@ -158,7 +158,7 @@ export function GalleryHost() {
               <Text className="text-center text-[13.5px] leading-5 text-muted">{words(access === "settings"
                 ? "Shubix needs your gallery to show your clips here. Open Settings → Permissions → Photos and videos, and choose Allow."
                 : "Shubix shows your gallery here so you can tap clips in the order they should play. They stay on your phone until you make your Reel.")}</Text>
-              <Button title={words(access === "settings" ? "Open Settings" : "Allow")} onPress={() => void allow()} />
+              <Button title={words(access === "settings" ? "Open Settings" : "Allow")} onPress={() => void allow()} className="self-center" />
               <Pressable onPress={() => void files()} hitSlop={8} accessibilityRole="button"><Text className="text-[13.5px] font-semibold text-accent">{words("Choose from Files instead")}</Text></Pressable>
             </>}
           </View>

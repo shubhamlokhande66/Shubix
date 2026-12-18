@@ -49,7 +49,7 @@ export function Box({ as = "div", className, style, children, id, label, hidden,
 /** a line height in px is a number on both (as React Native's); the browser reads a bare number as a share of the size */
 const px = (style?: Style) => (style && typeof style.lineHeight === "number" && style.lineHeight > 4 ? { ...style, lineHeight: `${style.lineHeight}px` } : style);
 type TxtTag = "p" | "span" | "b" | "em" | "h1" | "h2" | "h3" | "li" | "th" | "td";
-const HAS_COLOR = /(^|\s)text-(foreground|muted|accent|white|danger|success|warning|on-accent|current|inherit|\[#|\[rgba|\[color)/;
+const HAS_COLOR = /(^|\s)text-(foreground|muted|accent|white|danger|success|warning|on-accent|current|inherit|\[#|\[rgba|\[color|\[var\()/;
 const CLAMP: Record<number, string> = { 1: "line-clamp-1", 2: "line-clamp-2", 3: "line-clamp-3" };
 const OWN_FONT = /(^|\s)font-(display|mono)\b/;
 /** words (React Native's Text). `as`: p, span, h1-h3 (a heading for search engines and screen readers on both).
@@ -68,21 +68,21 @@ export function Txt({ as = "p", className, style, children, id, label, hidden, l
 
 /** something to press: with `href` a link (on the website an <a href> through next/link), else a button. Presses in a
  * little on both (sx-btn:active / scale .97). */
-export function Go({ href, onPress, className, style, children, label, id }: Common & { href?: string; onPress?: () => void }) {
+export function Go({ href, onPress, className, style, children, label, id, pressed }: Common & { href?: string; onPress?: () => void; pressed?: boolean }) {
   if (web) {
     if (href) {
       const external = !href.startsWith("/") || href.startsWith("/create");   // a Create page is its own app (Fast Studio): a full load, as before
       if (!external && config.Link) return createElement(config.Link, { href, className: cx("rn", className), style, "aria-label": label }, children);
       return createElement("a", { href, id, className: cx("rn", className), style, "aria-label": label }, children);
     }
-    return createElement("button", { type: "button", id, onClick: onPress, className: cx("rn", "cursor-pointer text-left", className), style, "aria-label": label }, children);
+    return createElement("button", { type: "button", id, onClick: onPress, className: cx("rn", "cursor-pointer text-left", className), style, "aria-label": label, "aria-pressed": pressed }, children);
   }
-  return <Press href={href} onPress={onPress} className={className} style={style} label={label}>{children}</Press>;
+  return <Press href={href} onPress={onPress} className={className} style={style} label={label} pressed={pressed}>{children}</Press>;
 }
-function Press({ href, onPress, className, style, label, children }: Common & { href?: string; onPress?: () => void }) {
+function Press({ href, onPress, className, style, label, children, pressed }: Common & { href?: string; onPress?: () => void; pressed?: boolean }) {
   const [down, setDown] = useState(false);
   return (
-    <Pressable className={className} accessibilityRole={href ? "link" : "button"} accessibilityLabel={label}
+    <Pressable className={className} accessibilityRole={href ? "link" : "button"} accessibilityLabel={label} accessibilityState={pressed === undefined ? undefined : { selected: pressed }}
       onPress={() => (onPress ? onPress() : href && config.go?.(href))} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)}
       style={[style as object, down ? { transform: [{ scale: 0.97 }] } : null]}>
       {children}
@@ -111,9 +111,11 @@ export function Grid({ cols, gap, className, children, as = "div", label }: { co
   let n = cols.base ?? 1;
   for (const bp of ["sm", "md", "lg"] as Bp[]) if (cols[bp] && screen >= BP[bp]) n = cols[bp]!;
   // before the row is measured: the screen less the page's sides (px-4), so the first frame is already laid out
-  const full = width || Math.min(screen, 1280) - (screen >= BP.md ? 64 : 32), w = (full - gap * (n - 1)) / n;
+  // floored, a pixel short: the phone rounds each width to its own pixels, and a half pixel over sends the last card of
+  // a row down to the next row (one card a row)
+  const full = width || Math.min(screen, 1280) - (screen >= BP.md ? 64 : 32), w = Math.floor((full - gap * (n - 1)) / n) - 1;
   return (
-    <RNView className={cx("flex-row flex-wrap", className)} style={{ gap }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessibilityLabel={label}>
+    <RNView className={className} style={{ flexDirection: "row", flexWrap: "wrap", gap }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessibilityLabel={label}>
       {Children.toArray(children).map((child, i) => <RNView key={i} style={{ width: w }}>{child}</RNView>)}
     </RNView>
   );

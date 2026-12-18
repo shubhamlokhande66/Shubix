@@ -13,6 +13,8 @@ export const STEP_NAMES: Record<BeatStep, string> = { song: "Your song", clips: 
 
 /** how the Reel is made: Shubix AI (credits) or the Free edit (on the device, no credits) */
 export type MakeHow = "ai" | "free";
+/** Recent songs kept, the newest first: the website's and the Android app's one number (the app kept 8) */
+export const RECENT_SONGS_MAX = 12;
 
 export type ButtonKind = "primary" | "ghost" | "danger";
 export interface PopupWords {

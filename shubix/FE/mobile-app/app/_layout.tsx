@@ -15,6 +15,7 @@ import { api } from "../lib/session";
 import { useThemePref } from "../lib/theme";
 import { AppFrame } from "../components/templates/AppFrame";
 import { GalleryHost } from "../components/organisms/Gallery";
+import { Welcome } from "../components/organisms/Welcome";
 import { reportErrors } from "../lib/errors";
 import { loadLang } from "../lib/lang";
 import "../lib/introSeen";   // (read at start: a Create page opens on its right step at once)
@@ -34,6 +35,7 @@ export default function RootLayout() {
       <StatusBar style={look.theme === "dark" ? "light" : "dark"} />
       <PageFoot.Provider value={FOOT}><AppFrame><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: themes[look.theme].background }, animation: "none", freezeOnBlur: true }} /></AppFrame></PageFoot.Provider>
       <GalleryHost />
+      <Welcome />
     </ThemeProvider></QueryClientProvider></ApiProvider></SafeAreaProvider></GestureHandlerRootView>
   );
 }

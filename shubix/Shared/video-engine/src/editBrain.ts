@@ -5,6 +5,8 @@
 // @ts-nocheck
 import { coverMove, tiltMove, styleKindOrder, styleFxShots, REF_FX, REF_TRX, refTrOf, ONE_TAKE, frameTone, pictureOf, pictureWords, EDIT_REVIEW_LIMITS,
   storyRoles, storyBonus, teaserCut, teaserWorth, teaserFree, flowBonus, toneOf, reactionBonus, shotWords, wasteShare } from './index';
+import { stitchNarration } from './narration';
+import { noSongTipFor } from './songTip';
 import { endWell, crossesScene, fmt, TAIL, windowStats, srcPosF, srcPos, aiBonus, moveWords, rampSpeed, velocitySpeed, curveSpeed, blackEnds, useOf, seqFoot } from './reelPure';
 
 export function createEditBrain(ES, EH, deps){
@@ -1164,11 +1166,8 @@ function captionOf(){
   if(!lines.length) lines.push('✨');
   return lines.join('\n') + '\n\n' + t[1];
 }
-function noSongTip(){
-  if(ES.kind === 'talk') return 'your voice is in the video; add any song as Instagram\'s sound, quietly under it.';
-  const nm = ES.song ? ES.song.name.replace(/\.[^.]+$/, '') : 'the song';
-  return 'in Instagram tap "Add audio", choose "' + nm + '" and start it at ' + fmt(ES.secStart).replace(/\.\d+$/, '') + (ES.vo ? ' (your voiceover is in the video)' : '') + ' — the cuts land on its beats.';
-}
+// (songTip.ts: one copy with the Android app's Manual edit export)
+function noSongTip(){ return noSongTipFor({ talk: ES.kind === 'talk', song: ES.song && ES.song.name, start: ES.secStart, voiceover: !!ES.vo }); }
 function exportDims(){ const [W0,H0] = EH.SIZES[ES.aspect], k = EH.XQ[EH.xq.res].scale; return [Math.round(W0*k/2)*2, Math.round(H0*k/2)*2]; }
 function cutKind(fr, hint){
   if(fr.length < 6) return hint === 'cut' ? 'hard' : hint;
@@ -1421,17 +1420,8 @@ async function storyVoice(text, voice, onP, speakAll){
     if(!EH.tts) throw new Error('Text to speech is not available here.');
     for(let k=0;k<ss.length;k++){ const r = await EH.tts.speak(ss[k], voice, (p) => onP && onP((k + (p.stage === 'speak' ? p.p : p.p*0.5))/ss.length, p.stage)); parts.push(r.pcm); sr = r.sr; }
   }
-  // the speech of each sentence without its silent ends, then a short pause; a breath before the first and after the last
-  const trim = (x) => { let a = 0, b = x.length; while(a < b && Math.abs(x[a]) < 0.01) a++; while(b > a && Math.abs(x[b-1]) < 0.01) b--; return x.subarray(Math.max(0, a - Math.round(0.03*sr)), Math.min(x.length, b + Math.round(0.05*sr))); };
-  const lead = Math.round(0.35*sr), gap = Math.round(0.32*sr), tail = Math.round(0.8*sr), cut = parts.map(trim);
-  const N = lead + cut.reduce((q, x) => q + x.length, 0) + gap*(cut.length - 1) + tail, pcm = new Float32Array(N), scenes = [], words = [];
-  let o = lead;
-  cut.forEach((x, k) => { pcm.set(x, o); const a = o/sr, b = (o + x.length)/sr; scenes.push({ a, b, text: ss[k] });
-    // each word's time: its share of the sentence's letters (the voice speaks at an even pace)
-    const ws = ss[k].split(/\s+/).filter(Boolean), L = ws.reduce((q, w) => q + w.length + 1, 0); let c = 0;
-    for(const w of ws){ const s0 = a + (b - a)*c/L; c += w.length + 1; words.push({ text: w, start: s0, end: a + (b - a)*c/L }); }
-    o += x.length + gap; });
-  return { pcm, sr, scenes, words, dur: N/sr };
+  // joined with each scene's and word's time (narration.ts: one copy with the Android app's Story Maker)
+  return stitchNarration(parts, sr, ss);
 }
 function remakeOk(){ if(!ES.restoring) ES.keepSaved = false; }
 function editOf(){

@@ -4,6 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import { File } from "expo-file-system";
 import { createAudioPlayer } from "expo-audio";
 import { keepFile } from "./projects";
+import { RECENT_SONGS_MAX } from "@mobile/core/lib/beat-sync";
 
 /** A song for the Create flow (the website's Choose song and Recent songs): a file from the phone, kept in the app's
  * own folder so it is still there next time, with its length in seconds once read. */
@@ -14,7 +15,8 @@ export async function recentSongs(): Promise<Song[]> {
   try { return JSON.parse((await AsyncStorage.getItem(KEY)) || "[]") as Song[]; } catch { return []; }
 }
 async function remember(song: Song) {
-  const list = [song, ...(await recentSongs()).filter((s) => s.uri !== song.uri)].slice(0, 8);
+  // (a dropped song's file stays: a draft waiting on the create page may still use it)
+  const list = [song, ...(await recentSongs()).filter((s) => s.uri !== song.uri)].slice(0, RECENT_SONGS_MAX);
   await AsyncStorage.setItem(KEY, JSON.stringify(list));
 }
 export async function forgetSong(uri: string) {

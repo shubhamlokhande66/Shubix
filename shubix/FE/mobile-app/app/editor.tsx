@@ -1,4 +1,5 @@
 import { markShown } from "../lib/wholeShown";
+import { madeBy } from "@mobile/core/lib/make-flow";
 import { usePathname as usePathNow } from "expo-router";
 import { FlowGlows } from "../components/organisms/home/Motion";
 import type { ImagePickerAsset } from "expo-image-picker";
@@ -273,11 +274,19 @@ export default function EditorScreen() {
     return () => { active = false; clearTimeout(timer); };
   }, [p]);
 
-  // saves itself a moment after each change
+  // saves itself a moment after each change, and only after a change: a Reel opened and left as it was keeps its time
+  // (it said "Edited just now" for a draft only opened: QA 2026-12-18), as the website's studio save (lastSig)
+  const savedAs = useRef<{ id: string; sig: string } | null>(null);
   useEffect(() => {
     if (!p) return;
-    setSaved(false);
-    const t = setTimeout(() => void saveProject({ ...p, updatedAt: new Date().toISOString() }).then(() => setSaved(true)).catch((e) => tell(errorMessage(e), "danger")), 400);
+    const sigOf = () => { const { updatedAt: _when, ...rest } = p; return JSON.stringify(rest); };
+    if (savedAs.current?.id !== p.id) { savedAs.current = { id: p.id, sig: sigOf() }; setSaved(true); return; }   // opened: as it was saved
+    // compared once the changes settle (400 ms), not on every step of a slider: the editor stays smooth
+    const t = setTimeout(() => {
+      const sig = sigOf(); if (savedAs.current?.sig === sig) return setSaved(true);
+      setSaved(false);
+      void saveProject({ ...p, updatedAt: new Date().toISOString() }).then(() => { savedAs.current = { id: p.id, sig }; setSaved(true); }).catch((e) => tell(errorMessage(e), "danger"));
+    }, 400);
     return () => clearTimeout(t);
   }, [p]);
   const back = useCallback(() => { setPlaying(false); router.back(); }, []);
@@ -298,7 +307,9 @@ export default function EditorScreen() {
   }, [p, made]);
   const leaveAsk = () => {
     if (p?.rv?.open) {
-      if (sameVer(verOf(p), p.rv.open)) { setPlaying(false); setP((o) => o?.rv ? { ...o, rv: { ...o.rv, open: undefined } } : o); tell(words("Back to your Reel. Nothing was changed."), "info"); }
+      // nothing changed: straight back to Your Reel is ready, which shows it. No message: here it was a popup with OK, and
+      // leaving then asked again (Leave the editor?): two popups in a row, QA 2026-12-18; the website's is a passing note
+      if (sameVer(verOf(p), p.rv.open)) { setPlaying(false); setP((o) => o?.rv ? { ...o, rv: { ...o.rv, open: undefined } } : o); }
       else setKeeping(true);
       return;
     }
@@ -1412,10 +1423,10 @@ export default function EditorScreen() {
         onLook={(v) => void choose("look", v, "look", "data-l", () => ({ clips: clips.map((c) => ({ ...c, filter: LOOKS.find((l) => l[0] === v)![2] })) }))} />}
       {/* the picture, as big as the space allows; the play row; then a tool opened (✕ / ✓) or the timeline and the tools */}
       <View style={full && !ready ? { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 60, backgroundColor: "#000" } : tool || ready ? { flex: 1, minHeight: 0 } : { flex: 1, minHeight: "28%" }} className={ready ? "justify-center px-4 pt-1" : full ? "justify-center" : "justify-center bg-black/25 px-3 py-2"} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setStageBox((b) => b && b.w === w && b.h === h ? b : { w, h }); }}>
-          <Preview ready={ready ? (p.rv?.on === "mine" ? words("✎ My edit") : "✦ Shubix AI") : undefined} look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} onLoaded={() => setOpened(true)} /></Preview>
+          <Preview ready={ready ? (p.rv?.on === "mine" ? words(madeBy({ free: !!p.settings?.free, mine: true, two: true }).badge) : madeBy({ free: !!p.settings?.free, mine: false, two: false }).badge) : undefined} look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} onLoaded={() => setOpened(true)} /></Preview>
           {full && !ready && <Pressable onPress={() => setFull(false)} accessibilityRole="button" accessibilityLabel={words("Exit full screen")} hitSlop={8} style={{ position: "absolute", top: 16, right: 16 }} className="h-10 w-10 items-center justify-center rounded-full bg-black/55"><Text className="text-[16px] font-bold text-white">✕</Text></Pressable>}
       </View>
-      {ready && p.rv ? <ReadyPanel two={!!p.rv.mine} on={p.rv.on} dur={total} shots={clips.length} talk={p.kind === "talking" ? (p.settings as { talkDone?: TalkDone } | undefined)?.talkDone : undefined} onShow={showVersion} onExport={startExport} onEdit={() => editCopy()} onChat={chatOnReady} /> : <>
+      {ready && p.rv ? <ReadyPanel two={!!p.rv.mine} on={p.rv.on} free={!!p.settings?.free} dur={total} shots={clips.length} talk={p.kind === "talking" ? (p.settings as { talkDone?: TalkDone } | undefined)?.talkDone : undefined} onShow={showVersion} onExport={startExport} onEdit={() => editCopy()} onChat={chatOnReady} /> : <>
       <Transport onFull={() => setFull(true)} canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
       {tool ? (
         <View style={{ height: kb ? Math.max(260, winH - kb - 180) : "42%", marginBottom: kb }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>

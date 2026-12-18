@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Box, Go, Grid, Row, Txt, cx } from "../tw";
+import { Box, Go, Grid, Row, Txt, cx, pick } from "../tw";
 import { useHome } from "./kit";
 
 /** Home's rows of the person's own things and the admin's lists, written once for the website and the app: the drafts
@@ -82,6 +82,9 @@ export function TemplatesSection({ templates }: { templates: HomeCard[] }) {
 }
 
 /** the administrator's tips (Admin → CMS → Home → Tips for Better Reels): two a row on a phone, four from a tablet */
+// a tip fills its row (the taller tip sets it): h-full on the website's grid; in the app, whose Grid wraps each card in a
+// box, h-full read 100% of the page and each tip ran a whole screen tall (2026-12-18), flex-1 fills the box instead
+const TIP_FILL = pick("h-full", "flex-1");
 export function TipsSection() {
   const { text, list, art } = useHome(), tips = list("home.tips").filter((t) => t.title);
   return (
@@ -89,7 +92,7 @@ export function TipsSection() {
       <SectionHead id="tips-h" title={text("home.tipsTitle")} />
       <Grid cols={{ base: 2, sm: 4 }} gap={10} className="sm:gap-3!">
         {tips.map((tip, i) => (
-          <Box key={tip.id} className="h-full gap-1.5 rounded-2xl border border-border bg-surface p-3 sm:gap-2 sm:p-3.5">
+          <Box key={tip.id} className={cx(TIP_FILL, "gap-1.5 rounded-2xl border border-border bg-surface p-3 sm:gap-2 sm:p-3.5")}>
             <art.Icon name={tip.icon || "bulb"} size={26} color={tip.color || "#d8bd7b"} />
             <Txt as="b" className="text-[13px] font-extrabold leading-[17.875px] sm:text-[14px] sm:leading-[19.25px]">{i + 1}. {tip.title}</Txt>
             <Txt as="span" className="text-[12px] leading-[16.5px] text-muted">{tip.text}</Txt>
@@ -109,7 +112,7 @@ export function ReviewsSection({ reviews }: { reviews: HomeReview[] }) {
       <SectionHead id="reviews-h" title="What creators say" />
       <Row label="What creators say" bleed size={[78, 0, 320]} grid="md:grid md:grid-cols-3 md:overflow-visible" item="w-[78vw] max-w-[320px] md:w-auto md:max-w-none">
         {reviews.map((r) => (
-          <Box key={r.id} as="article" className="h-full gap-2 rounded-2xl border border-border bg-surface p-4">
+          <Box key={r.id} as="article" className={cx(TIP_FILL, "gap-2 rounded-2xl border border-border bg-surface p-4")}>
             <art.Stars value={r.rating} />
             <Txt className="text-[14px] leading-[22.75px]">“{r.comment}”</Txt>
             <Txt as="span" className="mt-auto text-[12.5px] font-bold leading-[18px] text-muted">{r.name}</Txt>

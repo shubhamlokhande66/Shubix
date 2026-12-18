@@ -539,3 +539,15 @@ export async function readReel(io: ReelIo){
     // (one the studio has and copies is known: only what it lacks is left here)
     unread: { cuts: cuts.filter(c => c.odd && !REF_TRX.includes(c.odd.ours)).map(c => ({ at: +c.t.toFixed(2), ...c.odd })), fx: fxOdd.filter((x: Any) => !REF_FX.includes(x.ours)) } };
 }
+
+/** Copy a Reel: where the copied Reel's texts and stickers go on the Reel made (its length `len`): their size in the
+ * studio's units (letters about 3/4 of the font size, emoji) and their time stretched to the new length (one on the whole
+ * Reel stays on the whole Reel). One copy for the website's refLookApply and the Android app's applyRefLook. */
+export function refDesignPlace(R: { dur: number; w: number; h: number }, len: number) {
+  const clip = (x: number, a: number, b: number) => Math.min(b, Math.max(a, Number.isFinite(x) ? x : a));
+  const k = len / Math.max(0.5, R.dur), base = Math.min(R.w, R.h * 0.5625);
+  const sizeOf = (hf: number, emoji: boolean) => clip(emoji ? hf * R.h / (base * 0.16) : hf * R.h / 0.75 / (base * 0.075), 0.4, 2.6);
+  const timing = (x: { t0: number; t1: number }) => { const whole = x.t0 <= 0.05 && x.t1 >= R.dur - 0.05, t0 = whole ? 0 : Math.max(0, Math.min(len - 0.5, x.t0 * k));
+    return { all: whole, t0, t1: whole ? len : Math.min(len, Math.max(t0 + 0.5, x.t1 * k)), ref: true }; };
+  return { sizeOf, timing };
+}

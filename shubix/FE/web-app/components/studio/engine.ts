@@ -13,7 +13,7 @@ import { createTasks } from './tasks';
 import { confirmAction } from '@/components/molecules/ConfirmDialog';
 import { safeMessage } from '@shubix/utils';
 import { reelKey } from '@/lib/reelKey';
-import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, activity } from './dub';
+import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, activity, brollWordAt, brollUntil, brollCount } from '@shubix/video-engine';
 import { createDirectorPlan, createAutonomousReelPlan, validateAutonomousReelPlan, assessAutonomousRenderQuality, inferAutonomousMood, evaluateKeyframes, reviewAutonomousEdit, describeEditReview, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, shortReelFor, SHORT_REEL, ONE_TAKE, clearOfFaces, textBoxEstimate } from '@shubix/video-engine';
 import { frameTone, toneOf, matchTones } from '@shubix/video-engine';
 import { budgetEffects, budgetLiftFrom, describeBudget, shotWords, momentsFound, bestMoment, bestMomentWords } from '@shubix/video-engine';
@@ -30,6 +30,10 @@ import { smallFrames, frameAt } from '@/lib/smallFrames';
 import { i420Of, REC709 } from '@/lib/videoColor';
 let ownYuvOff = false;   // this browser did not take our own video frames (lib/videoColor.ts): the canvas, as before
 import { chatSize } from '@shubix/core/lib/chatSize';
+import { agoWords, lowCredits, lowCreditsNext, planGateAsk, reelFileName, resumeAsk } from '@shubix/core/lib/make-flow';
+import { fill as fillWords } from '@shubix/core/lib/texts';
+import { TPL_STYLE } from '@shubix/core/lib/studio-templates';
+import { RECENT_SONGS_MAX } from '@shubix/core/lib/beat-sync';   // (a template's kind of Reel: one list with the Android app)
 import { commandsFor, choicesFor } from '@shubix/core/lib/chatCommands';
 import { TEXT_TEMPLATES, templateTexts, autoHook } from '@shubix/core/lib/text-templates';
 import { STICKERS } from '@shubix/core/lib/stickers';
@@ -40,7 +44,7 @@ import { DEFAULT_TEMPLATES, liveTemplates, edgeAt } from '@shubix/core/lib/studi
 import { songAnalysis } from '@shubix/core/engine/studio/song';
 import { soundMap, describeCut, sectionsOf, repace } from './soundmap';
 import { shapeInside, SHAPE_REACH } from './refread';
-import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS, refStyleRows } from '@shubix/video-engine';
+import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS, refStyleRows, refDesignPlace } from '@shubix/video-engine';
 import { onsetCurve, alignInSong, refineAlign } from './songAlign';
 import { Button, Chip } from "./ui";
 import { blobTarget, reserveHead } from '../../lib/blobTarget';
@@ -1967,21 +1971,28 @@ function aiGate(again = false){
   if(gateP) return gateP;
   gateP = (async () => {
     const cost = aiCostOf('reel'), bal = aiBal();
-    if(cost && bal !== null && bal < cost){
-      // too few credits, on a plan: only a top-up; the Reel waits for it (no free edit), Generate asks again
-      if(!IN_APP && planNow !== 'free'){ aiNeed(true, true); gateNo = id; aiStat('Your Reel waits for credits · Shubix AI needs ' + creditWord(cost) + ' (you have ' + creditWord(bal) + ')');
-        if(await askCredits({ title: 'Not enough credits', text: 'Shubix AI needs ' + creditWord(cost) + ' for this Reel and you have ' + creditWord(bal) + '. Your plan stays on.', bal, ok: 'Get more credits' }) === true) void toPricing('#topup');
+    // too few credits: the question and what its answer does come from the shared flow (Shared/core make-flow.ts
+    // lowCredits), as the Android app's Make asks it; the pricing page, the status line and the log are the website's own
+    const low = lowCredits({ cost, balance: bal, paid: !IN_APP && planNow !== 'free', inApp: IN_APP });
+    if(low){
+      const say = x => fillWords(x.t, x.v), answer = go => go === true ? 'ok' : go === false ? 'no' : 'closed';
+      const ask = () => askCredits({ title: say(low.title), text: say(low.body), bal, ok: say(low.ok), ...(low.no ? { no: say(low.no) } : {}) });
+      // on a plan: only a top-up; the Reel waits for it (no free edit), Generate asks again
+      if(low.kind === 'topup'){ aiNeed(true, true); gateNo = id; aiStat('Your Reel waits for credits · Shubix AI needs ' + creditWord(cost) + ' (you have ' + creditWord(bal) + ')');
+        if(lowCreditsNext(low.kind, answer(await ask())).credits) void toPricing('#topup');
         return false; }
       // without a plan: the Reel is still made, by the phone's own smart edit, never held back; the plans are offered once per Reel (not again on every Next)
       aiNeed(false); gateNo = id;
       aiStat('Free edit · Shubix AI needs ' + creditWord(cost) + ' (you have ' + creditWord(bal) + ')');
       aiLog('Edited on your phone: Shubix AI needs ' + creditWord(cost) + ' and you have ' + creditWord(bal) + '.');
       if(lowAsked !== id){ lowAsked = id;
-        if(IN_APP) await askCredits({ title: 'Not enough credits for Shubix AI', text: 'Shubix AI needs ' + creditWord(cost) + ' for this Reel and you have ' + creditWord(bal) + '. Your Reel is made now with the Free edit: no credits used.', bal, ok: 'OK' });
-        else { const go = await askCredits({ title: bal ? 'Not enough credits' : 'Your Shubix AI credits are used up', text: 'Shubix AI needs ' + creditWord(cost) + ' for this Reel and you have ' + creditWord(bal) + '. Make it now with the Free edit (no credits), or get credits for Shubix AI.', bal, ok: 'Get credits', no: 'Free edit' });
-          if(go === true) void toPricing('?feature=ai');
-          // See plans or the popup closed: nothing is made; Generate asks again
-          if(go !== false){ lowAsked = ''; gateNo = ''; } } }
+        const next = lowCreditsNext(low.kind, answer(await ask()));
+        if(next.credits) void toPricing('?feature=ai');
+        // See plans or the popup closed: nothing is made; Generate asks again
+        if(!next.free){ lowAsked = ''; gateNo = ''; } }
+      // made now with the Free edit: the Making screen and Your Reel is ready say Free edit, not Shubix AI and its credits
+      // (BeatSync's Make sets data-how again from its own choice each time)
+      if(lowAsked === id) root.dataset.how = 'free';
       return false; }
     // what Shubix AI does and what it costs, then Use (✕: nothing runs, nothing is taken; no "free" choice)
     // Generate was pressed with the price on the screen: that is the answer (flow.ts)
@@ -2783,7 +2794,7 @@ if(!IN_APP && (!tts || !aiPicture)) void toolsAgain();
  * by repeating moments.
  * Very little video (2 to 5 s: one short clip): no question and no "add more clips". The song decides
  * (video-engine short.ts): slow motion under a slow song, as filmed under a fast one. Under 2 s: more clips. ---- */
-const fmtS = s => s >= 60 ? Math.floor(s/60) + ':' + String(Math.round(s % 60)).padStart(2, '0') + ' min' : Math.round(s) + ' s';
+const fmtS = s => { const r = Math.round(s); return r >= 60 ? Math.floor(r/60) + ':' + String(r % 60).padStart(2, '0') + ' min' : r + ' s'; };
 // "Make the Reel as long as my clips" (on by default): the Reel's length follows the good footage, the rest of the song
 // is left out, quietly. Off: a line under it says so; nothing pops up while the person works (Make Reel asks: askShort).
 let footTimer = 0;
@@ -4510,17 +4521,13 @@ function finishUI(){ for(const [id, what] of [['fxbars', 'bars'], ['fxtint', 'ti
 // fade, as an editor cuts away to what is talked about. One tap; credits for the plan and each picture.
 // when a B-roll picture's word is said in its sentence (the caption words' own times); the sentence's start when the
 // word is not found. Lower case, without punctuation, a word that starts with it counts ("ghante" in "ghanton").
-function brollWordAt(word, s){
-  const key = String(word || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-  if(!key || !capWords) return s.start;
-  const w = capWords.find(x => x.start >= s.start - 0.05 && x.start <= s.end && String(x.text || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').startsWith(key.slice(0, Math.max(3, key.length - 2))));
-  return w ? Math.max(s.start, w.start - 0.1) : s.start;
-}
+// when its word is said, how long it stays, how many: video-engine dub.ts, one copy with the Android app's
+const brollWordAtNow = (word, s) => brollWordAt(word, s, capWords);
 async function brollAuto(){
   if(!aiPicture){ notify('AI pictures are not available here.', 'err'); return; }
   if(kind !== 'talk' || !talk){ notify('Pictures for what you say are for Talking Reels.'); return; }
   if(!capWords || !capWords.length){ if(!capsOn) await setCaptions(true); if(!capWords || !capWords.length){ notify('The words could not be heard yet: captions first, then the pictures.', 'err'); return; } }
-  const segs = dubSegments(capWords).filter(s => s.end - s.start >= 1), n = Math.min(4, Math.max(1, Math.round(reelLen()/15)));
+  const segs = dubSegments(capWords).filter(s => s.end - s.start >= 1), n = brollCount(reelLen());
   if(segs.length < 2){ notify('This talk is too short for pictures.'); return; }
   tasks.start('brollauto', 'ai', 'Pictures for what you say', 'Choosing the moments…');
   try{
@@ -4537,9 +4544,9 @@ async function brollAuto(){
       if(st) { used.push(st.id); free++; }
       const made = st || await aiPicture.make(p.prompt, { style: p.style || 'photo', aspect, hd: false });
       // in the moment its word is said ("ghante": a clock), else from the sentence's start
-      const at = brollWordAt(p.word, s), before = layers.length; pos = Math.max(0, at); await layerAdd([made.file]);
+      const at = brollWordAtNow(p.word, s), before = layers.length; pos = Math.max(0, at); await layerAdd([made.file]);
       if(layers.length <= before) continue;
-      const L = layers[layers.length - 1]; Object.assign(L, { x: 0.5, y: 0.5, s: 1, fin: 0.2, fout: 0.2, t0: +at.toFixed(2), t1: +Math.min(Math.max(s.end, at + 1.5), at + 2.6, reelLen()).toFixed(2), broll: true, ...(st ? { credit: st.credit } : {}) }); done++;
+      const L = layers[layers.length - 1]; Object.assign(L, { x: 0.5, y: 0.5, s: 1, fin: 0.2, fout: 0.2, t0: +at.toFixed(2), t1: +brollUntil(at, s, reelLen()).toFixed(2), broll: true, ...(st ? { credit: st.credit } : {}) }); done++;
     }
     lyUI(); await prepLayers(pos); redrawFrame(); saveNow();
     if(!done) throw new Error('The pictures could not be made. Please try again.');
@@ -6469,9 +6476,11 @@ function planGate(list){
     const d = document.createElement('div'); d.className = 'askbg';
     // as the design (frame 9): ✕, a crown, what it is, what is in it, Upgrade Now · Take them out
     d.innerHTML = `<div class="ask lockpop" role="alertdialog" aria-modal="true" aria-labelledby="lkt"><button type="button" class="${Button.close} absolute top-3 right-3" aria-label="Close">✕</button><div class="lkcrown" aria-hidden="true">👑</div><h3 class="lkt" id="lkt"></h3><p class="gt"></p><ul class="gl"></ul><div class="askrow"><button type="button" class="${Button.primary}">Take them out and export</button><a class="${Button.secondary}" href="/pricing">See plans</a></div></div>`;
-    d.querySelector('.lkt').textContent = 'Your Reel uses features your plan does not include';   // as board 38
-    d.querySelector('.gt').textContent = 'They are taken out when you export.';
-    const ul = d.querySelector('.gl'); for(const x of list.slice(0, 8)){ const li = document.createElement('li'); li.textContent = x.name + ' · ' + PLAN_NAME[x.need]; ul.appendChild(li); }
+    // its words and list: Shared/core make-flow.ts planGateAsk (the Android app's Export says the same)
+    const g = planGateAsk(list);
+    d.querySelector('.lkt').textContent = g.title;   // as board 38
+    d.querySelector('.gt').textContent = g.note;
+    const ul = d.querySelector('.gl'); for(const t of g.list){ const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }
     const [no, fix] = d.querySelectorAll('button'), done = v => { d.remove(); res(v); };
     no.onclick = () => done(false); fix.onclick = () => { list.forEach(x => x.fix()); done(true); }; d.onclick = e => { if(e.target === d) done(false); };
     // Upgrade Now: Pricing with the Reel saved, Back opens it again (a plain link lost it, 2026-11-28)
@@ -6852,10 +6861,8 @@ function refWordsOn(){ try{ return localStorage.getItem('shubix-ref-words') !== 
 function refLookApply(R){
   const D = R.design, L = reelLen(); if(!D || !L) return;
   R.designDone = true;
-  const k = L / Math.max(0.5, R.dur), base = Math.min(R.w, R.h*0.5625);
-  // its sizes: letters (about 3/4 of the font size) and emoji, measured on the reference, in the studio's own units
-  const sizeOf = (hf, emoji) => clip(emoji ? hf*R.h/(base*0.16) : hf*R.h/0.75/(base*0.075), 0.4, 2.6);
-  const timing = (ov, x) => { const whole = x.t0 <= 0.05 && x.t1 >= R.dur - 0.05; ov.all = whole; ov.t0 = whole ? 0 : Math.max(0, Math.min(L - 0.5, x.t0*k)); ov.t1 = whole ? L : Math.min(L, Math.max(ov.t0 + 0.5, x.t1*k)); ov.ref = true; };
+  // its sizes and times on the Reel made: video-engine refReader.ts, one copy with the Android app's
+  const place = refDesignPlace(R, L), sizeOf = place.sizeOf, timing = (ov, x) => Object.assign(ov, place.timing(x));
   overlays = overlays.filter(o => !o.ref);   // an earlier reference's texts go
   // its texts as on the Reel, their words too (the server leaves out Instagram's marks and @names: never a watermark);
   // "Copy its texts" off (2026-11-27, the creator's choice, kept): none of them
@@ -7035,8 +7042,6 @@ if(new URLSearchParams(location.search).get('teach') === '1') setTimeout(() => {
  * A template of a kind (Wedding, Travel, a festival, Product, Food, Gym, Birthday, Day in my life) puts on the learned
  * style of that kind (the Reels the administrator taught, with everyone's corrections), when there is one: the edit
  * follows its pace and transitions, nothing about it is shown (silentStyle). A Reel being copied comes first. */
-const TPL_STYLE = { wedding: 'wedding', travel: 'travel', tripphotos: 'travel', ganpati: 'festival', diwali: 'festival', navratri: 'festival', holi: 'festival', padwa: 'festival', eid: 'festival',
-  christmas: 'festival', newyear: 'festival', product: 'product', sale: 'product', recipe: 'food', gym: 'fitness', birthday: 'birthday', bdayphotos: 'birthday', dayinlife: 'vlog', cardelivery: 'car', opening: 'shop', party: 'event' };
 let styleGen = 0;
 async function styleForTemplate(name){
   const k = TPL_STYLE[name], g = ++styleGen, shown = mode === 'copy' ? (refProfile && refProfile.shown) || 'auto' : mode;
@@ -7383,7 +7388,8 @@ const PDB = 'brs-projects';
 // the Reel's name: "Shubix 1", "Shubix 2"… for a new one (the next number among this phone's drafts), changed by
 // tapping it in the editor's head; it names the draft, the Reel in My Reels and the exported video file
 let reelTitle = '';
-const fileTitle = () => (reelTitle || 'Reel').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Reel';
+// the file's name without its ending (Shared/core make-flow.ts reelFileName, as the Android app's)
+const fileTitle = () => reelFileName(reelTitle).replace(/\.mp4$/, '');
 function setReelTitle(t){
   const v = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 60);
   if(!v || v === reelTitle) return false;
@@ -7521,10 +7527,10 @@ async function resumeOffer(){
   // (begun = a song or clips in it: a new page always has a new id of its own, and comparing ids hid this offer always)
   if(song || sources.length) return;
   // what is waiting, in plain words: its name, its clips and length, when it was saved
-  const n = (p.state && Array.isArray(p.state.clips)) ? p.state.clips.length : 0, mins = Math.max(0, Math.round((Date.now() - (p.updated || Date.now()))/60000));
-  const ago = mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : mins < 1440 ? Math.round(mins/60) + ' h ago' : new Date(p.updated).toLocaleDateString([], { day: 'numeric', month: 'short' });
-  const v = await askCredits({ title: 'Pick up where you left off?', text: '“' + (p.name || 'Your Reel') + '” is saved on this device with its song, clips and edits.',
-    list: [n ? n + (n === 1 ? ' clip' : ' clips') + (p.dur ? ' · ' + fmt(p.dur).replace(/\.\d+$/, '') : '') : '', 'Saved ' + ago].filter(Boolean), bal: null, ok: 'Continue editing', no: 'Start a new Reel', skip: () => !!(song || sources.length) || root.classList.contains('made') });
+  // (the question and its words: Shared/core make-flow.ts resumeAsk, as the Android app's)
+  const say = x => fillWords(x.t, x.v), n = (p.state && Array.isArray(p.state.clips)) ? p.state.clips.length : 0;
+  const r = resumeAsk({ name: p.name, clips: n, seconds: p.dur || undefined, ago: say(agoWords(p.updated || Date.now())) });
+  const v = await askCredits({ title: say(r.title), text: say(r.body), list: r.list.map(say), bal: null, ok: say(r.ok), no: say(r.cancel), skip: () => !!(song || sources.length) || root.classList.contains('made') });
   if(v === undefined) return;   // a new Reel was begun meanwhile: not asked (and the old one is still in My Reels)
   // Continue: where it was left: the editor for a made Reel, its steps (the clips) for one not made yet
   const made = !!(p.state && Array.isArray(p.state.edit) && p.state.edit.length && p.state.made !== false);
@@ -7622,7 +7628,7 @@ async function openProject(id){
 /* ---- My music: the songs used lately, on this phone, picked again in one tap ----
  * Each song is kept once (with the saved Reels' files) together with its finished analysis (beats, drops, AI check), so
  * picking it again is instant. Up to 12; the oldest go (their file too, unless a saved Reel uses it). */
-const RECENT_MAX = 12;
+const RECENT_MAX = RECENT_SONGS_MAX;   // (Shared/core beat-sync.ts: one number with the Android app)
 // the analysis kept with a song is from this beat tracker (a hash of songAnalysis' own code): when song.ts changes, a song
 // picked again is read again, not shown with the old beats (QA 2026-11-19: a song kept from before the 44.1 kHz fix still
 // had a beat every 0.8 s, its beat is 0.33 s)
@@ -7704,6 +7710,9 @@ listRecent();
 
 const aiPrice = () => ({ on: !!aiOn && !aiLocked, cost: aiCostOf('reel'), chat: aiCostOf('small'), balance: aiBal(), low: !!aiOn && !aiLocked && (IN_APP || planNow !== 'free') && !!aiCostOf('reel') && aiBal() !== null && aiBal() < aiCostOf('reel') && lowAsked !== reelIdNow() });
 root.__studio = {
+  // was this Reel made by Shubix AI? (false: the Free edit, too few credits, Shubix AI off): Your Reel is ready says
+  // "made by Shubix AI" only then (it said so over a Free edit made after the too-few-credits popup)
+  get aiMade(){ return kind === 'talk' || manual ? undefined : !!reelId && aiReel === reelId; },   // (a Talking or Manual Reel: not asked)
   // a Talking Reel: what Shubix did to the talk (null for any other Reel)
   get talkDone(){ if(kind !== 'talk' || !talkStat) return null; const sel = $('caplang'), o = sel && sel.selectedOptions && sel.selectedOptions[0];
     return { ...talkStat, lines: capsOn && capLines ? capLines.length : 0, lang: o && o.value ? o.textContent.trim() : '' }; },

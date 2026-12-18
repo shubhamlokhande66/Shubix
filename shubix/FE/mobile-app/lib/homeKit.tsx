@@ -5,7 +5,7 @@ import MaskedViewClass from "@react-native-masked-view/masked-view";
 import { setupUi } from "@shubix/ui/tw";
 import { HomeKitProvider, type HomeArt, type HomeKit } from "@shubix/ui/home";
 import { useText } from "@mobile/hooks";
-import { Icon } from "@mobile/ui-mobile";
+import { Icon, useTheme } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
 import { linkOn } from "@mobile/core/lib/features-list";
 import { Logo } from "../components/atoms/Logo";
@@ -93,16 +93,16 @@ const art: HomeArt = {
 /** puts the app's kit round a shared Home part (Home itself, and the footer under every page). `scroll`: Home's
  * scroll to a part of it (How it works); `home`: Home itself, which shows the admin's lists (the footer shows none) */
 export function AppHome({ children, scroll, home }: { children: ReactNode; scroll?: (y: number) => void; home?: boolean }) {
-  const text = useText(), features = useFeatures(), cards = useList("home.cards"), tips = useList("home.tips"), locks = useLockCheck();
+  const text = useText(), features = useFeatures(), cards = useList("home.cards"), tips = useList("home.tips"), locks = useLockCheck(), light = useTheme().theme === "light";
   const at = useRef<Record<string, number>>({});
   lockOf = locks;
   if (scroll) scrollTo.fn = (id) => { const y = at.current[id]; if (y !== undefined) scroll(y); };
   const kit = useMemo<HomeKit>(() => ({
-    text, art,
+    text, art, light,
     list: (id) => (!home ? [] : id === "home.cards" ? cards : id === "home.tips" ? tips : []),
     on: (href) => linkOn(href, features),
     lock: (href) => (locks?.(href) ? text("plan.lockTagApp") : null),
     anchor: (id, y) => { at.current[id] = y; },
-  }), [text, cards, tips, home, features, locks]);
+  }), [text, cards, tips, home, features, locks, light]);
   return <HomeKitProvider kit={kit}>{children}</HomeKitProvider>;
 }

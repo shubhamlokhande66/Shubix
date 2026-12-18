@@ -1,6 +1,7 @@
+import { ReadyPanel as SharedReadyPanel, type ReadyArt } from "@shubix/ui/ready";
+import { talkBeforeAfter, talkDidLine } from "@mobile/core/lib/talk-style";
 import { memo, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import type { TalkDone } from "@mobile/core/lib/talk-style";
-import { TalkDoneCard } from "./TalkStyle";
 import { Image, Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { Text } from "@mobile/ui-mobile";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,6 +11,7 @@ import { Glyph, Gold, Icon, ThemeLayer, useColors, useTheme } from "@mobile/ui-m
 import { SvgXml } from "react-native-svg";
 import type { IconName } from "@mobile/ui-core";
 import { DOCK_CATEGORIES_DEF, PANEL_NOTE, SHOT_TOOLS_DEF } from "@mobile/core/lib/editor-tools";
+import { madeBy } from "@mobile/core/lib/make-flow";
 import { clipDuration, type ProjectClip, type ReelProject } from "@mobile/validations";
 import { buildSpeedRampSegments, type SpeedRampSegment } from "@mobile/video-engine";
 import { useThumb } from "../../lib/thumbs";
@@ -106,34 +108,17 @@ export function KeepAsk({ open, onKeep, onThrow, onStay }: { open: boolean; onKe
 
 /** Your Reel is ready (2026-12-12, as the website's ReadyScreen): under the picture, after Making, Shubix's Reel first;
  * Export, Edit in the editor (a copy), and once an edit is kept the two versions, ✦ Shubix AI and ✎ My edit */
-export function ReadyPanel({ two, on, dur, shots, onShow, onExport, onEdit, onChat, talk }: { two: boolean; on: "ai" | "mine"; dur: number; shots: number; talk?: TalkDone;
+export function ReadyPanel({ two, on, free = false, dur, shots, onShow, onExport, onEdit, onChat, talk }: { two: boolean; on: "ai" | "mine"; free?: boolean; dur: number; shots: number; talk?: TalkDone;
   onShow: (w: "ai" | "mine") => void; onExport: () => void; onEdit: () => void; onChat: () => void }) {
-  const words = useStudioText(), mine = on === "mine";
-  const seg = (w: "ai" | "mine", label: string) => (
-    <Pressable key={w} onPress={() => onShow(w)} accessibilityRole="button" accessibilityState={{ selected: on === w }}
-      className={`h-10 flex-1 items-center justify-center rounded-[11px] ${on === w ? "border border-accent/60 bg-accent/15" : ""}`}>
-      <Text className={`text-[13px] font-extrabold ${on === w ? "text-accent" : "text-muted"}`}>{words(label)}</Text>
-    </Pressable>
-  );
+  // ONE copy with the website's ReadyScreen (Shared/ui ready); who made it from the shared flow (make-flow.ts madeBy)
+  const words = useStudioText(), made = madeBy({ free, mine: on === "mine", two });
   return (
-    <View className="gap-2.5 px-4 pb-3 pt-3">
-      {two && <View className="flex-row gap-1.5 rounded-[14px] bg-foreground/[0.06] p-1">{seg("ai", "✦ Shubix AI")}{seg("mine", "✎ My edit")}</View>}
-      <View className="items-center gap-0.5">
-        <Text className="font-display text-[21px] font-extrabold text-foreground">{words(two ? (mine ? "My edit" : "Shubix AI") : "Your Reel is ready")}</Text>
-        <Text className="text-center text-[12.5px] text-muted">{mmss(dur, false)} · {words(talk ? "{n} shots" : "{n} shots on the beat", { n: String(shots) })} · {words(mine ? "Shubix AI's Reel is kept too" : two ? "as Shubix AI made it" : "made by Shubix AI")}</Text>
-      </View>
-      {talk && !mine && <TalkDoneCard d={talk} />}
-      <Pressable onPress={onExport} accessibilityRole="button" className="h-12 items-center justify-center overflow-hidden rounded-[14px]" style={{ shadowColor: "#d9a441", shadowOpacity: 0.7, shadowRadius: 11, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}><Gold /><Text className="text-[15px] font-extrabold text-on-accent">{words(two ? (mine ? "Export my edit" : "Export this one") : "Export")}</Text></Pressable>
-      <Pressable onPress={onEdit} accessibilityRole="button" className="h-12 items-center justify-center rounded-[14px] border border-foreground/15"><Text className="text-[15px] font-extrabold text-foreground">{words(mine ? "✎ Edit again" : "✎ Edit in the editor")}</Text></Pressable>
-      <Text className="text-center text-[11.5px] text-muted">{words(!two ? "Editing makes your own copy. Shubix's Reel stays as it is." : mine ? "Both versions are kept. Pick one above to watch or export it." : "Keeping a new edit replaces My edit. Shubix's Reel stays as it is.")}</Text>
-      <View className="flex-row items-center gap-2.5 rounded-[14px] border border-accent/35 bg-accent/[0.08] p-2.5">
-        <View className="h-8 w-8 items-center justify-center overflow-hidden rounded-[10px]"><Gold /><Text className="text-[14px] font-extrabold text-on-accent">✦</Text></View>
-        <View className="flex-1"><Text className="text-[13px] font-bold text-foreground">{words("Want something changed?")}</Text><Text className="text-[11.5px] text-muted">{words("Tell Shubix AI in your words: \"slow the sunset\"")}</Text></View>
-        <Pressable onPress={onChat} accessibilityRole="button" className="h-8 items-center justify-center overflow-hidden rounded-[10px] px-3"><Gold /><Text className="text-[12px] font-extrabold text-on-accent">{words("✦ Chat")}</Text></Pressable>
-      </View>
-    </View>
+    <SharedReadyPanel className="px-4 pb-3 pt-3" art={READY_ART} made={made} two={two} on={on} dur={dur} shots={shots} t={(s, v) => words(s, v as Record<string, string>)}
+      talk={talk ? { kept: talk.kept, total: talk.total, before: talkBeforeAfter(talk), did: talkDidLine(talk) } : null}
+      onShow={onShow} onExport={onExport} onEdit={onEdit} onChat={onChat} />
   );
 }
+const READY_ART: ReadyArt = { Gold };
 
 /** Map timeline time to source time using the same constant-rate slices used by native export. */
 function rampTimelineAt(segments: SpeedRampSegment[], sourceTime: number) {

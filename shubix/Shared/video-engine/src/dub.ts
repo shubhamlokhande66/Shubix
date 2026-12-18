@@ -6,6 +6,9 @@ export type DubWord = { text: string; start: number; end: number };
 export type DubSeg = { i: number; start: number; end: number; text: string };
 
 export const DUB_LANGS: [string, string][] = [["hi", "Hindi"], ["mr", "Marathi"], ["en", "English"], ["hinglish", "Hinglish"], ["gu", "Gujarati"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"], ["pa", "Punjabi"]];
+/** The language spoken, for captions ("" lets the server hear it): the server's own (BE/api captions.ts LANGS), one list
+ * for the website's Clips Finder and the Android app's Talking Reel (the website's list had no Punjabi) */
+export const CAPTION_LANGS: [string, string][] = [["", "Auto"], ["en", "English"], ["hi", "Hindi"], ["mr", "Marathi"], ["gu", "Gujarati"], ["pa", "Punjabi"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"]];
 export const DUB_MAX_SECONDS = 180;
 const MAX_CHARS = 150, MAX_SEG = 12, GAP = 0.6;
 
@@ -29,6 +32,23 @@ export function dubSegments(words: DubWord[]): DubSeg[] {
   close();
   return out;
 }
+
+const bare = (s: string) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/** Pictures for what you say (a Talking Reel's B-roll), one rule for the website's studio (brollAuto) and the Android
+ * app's (lib/brollAuto.ts). When a picture's word is said in its sentence (a word that starts with it counts: "ghante"
+ * in "ghanton"); the sentence's start when it is not found. */
+export function brollWordAt(word: string, s: DubSeg, words: DubWord[] | null | undefined): number {
+  const key = bare(word);
+  if (!key || !words) return s.start;
+  const stem = key.slice(0, Math.max(3, key.length - 2));
+  const w = words.find((x) => x.start >= s.start - 0.05 && x.start <= s.end && bare(x.text).startsWith(stem));
+  return w ? Math.max(s.start, w.start - 0.1) : s.start;
+}
+/** how long the picture stays: to the end of its sentence, at least 1.5 s, at most 2.6 s, never past the Reel */
+export const brollUntil = (at: number, s: DubSeg, len: number) => Math.min(Math.max(s.end, at + 1.5), at + 2.6, len);
+/** how many pictures a Reel gets: about one per 15 s, 1 to 4 */
+export const brollCount = (len: number) => Math.min(4, Math.max(1, Math.round(len / 15)));
 
 /** The sound made `f` times shorter with its pitch kept (WSOLA: 30 ms windows, each joined where it lines up best). */
 export function stretch(x: Float32Array, sr: number, f: number): Float32Array {

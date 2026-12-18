@@ -50,6 +50,8 @@ export interface HomeKit {
   lock?: (href: string) => string | null;
   /** the app: where a section that a "#id" link goes to sits on the page (the website scrolls there by itself) */
   anchor?: (id: string, y: number) => void;
+  /** the app: is the light look on? (the website takes its light look's colours from sx.css) */
+  light?: boolean;
   /** words with **bold** (the website's RichText); without it, the words plain */
   Rich?: ComponentType<{ text: string }>;
   art: HomeArt;
