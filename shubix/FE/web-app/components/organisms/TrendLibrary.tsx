@@ -11,6 +11,7 @@ import { api, errorMessage } from "@/lib/api";
 import { askToNotify, stayAlive, titleDone, titleProgress } from "@/lib/background";
 import { PICKER_VIDEO, isVideoFile } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { STYLE_KINDS, TRENDS, styleKindName, trendsView } from "@shubix/core/lib/style-kinds";
 import { reelKey } from "@/lib/reelKey";
 import type { LearningOdd, StyleSuggestion } from "@/types/api";
 
@@ -35,7 +36,6 @@ type ReelDone = { name: string; ok: boolean; id?: string; kind?: string; sure?: 
 const NOT_SURE = 0.75;
 // what the reader says when it cannot learn a Reel, in plain words (never its error: safe-ui-messages)
 const whyNot = (r?: string) => (r && /short/i.test(r) ? "too short to learn from" : "this video could not be read");
-const kindName = (k?: string) => KINDS.find(([v]) => v === k)?.[1] ?? "Other";
 
 /** Many Reels at once (any number), each read on this device by the studio's reader in a frame no one sees; the video
  * never leaves the device, only what was read goes to the database (all of it: styles.ts Reading). "Shubix decides":
@@ -95,7 +95,7 @@ function TeachForm({ first = AUTO, onBusy, onClose }: { first?: string; onBusy?:
     const ask = (e: BeforeUnloadEvent) => e.preventDefault(); window.addEventListener("beforeunload", ask);
     const k = kind, list = files;
     try {
-      const before = await skills(k === AUTO ? KINDS.map(([v]) => v) : [k]);
+      const before = await skills(k === AUTO ? STYLE_KINDS.map(([v]) => v) : [k]);
       const t = await teacher();
       const r = await t.run(list, k, true, (text, p) => { setStatus(text); if (p !== undefined) { setPart(p); titleProgress("learn", "Learning Reels", p); } },
         (d) => setDone((cur) => [...cur, d]));
@@ -139,11 +139,11 @@ function TeachForm({ first = AUTO, onBusy, onClose }: { first?: string; onBusy?:
           </div>
           {!auto && (<>
             <Select aria-label="Kind of Reel" value={one} onChange={(e) => setOne(e.target.value)} className="h-10 text-[13px]">
-              {KINDS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              {STYLE_KINDS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
             </Select>
-            <span className="text-[12px] text-muted" aria-live="polite">{skill.isLoading ? `Reading what Shubix knows about ${kindName(one)} Reels…`
-              : !skill.data?.n ? `Shubix has not learned any ${kindName(one)} Reel yet.`
-              : `Shubix knows ${skill.data.n} ${kindName(one)} Reel${skill.data.n === 1 ? "" : "s"}${skill.data.accuracy ? `: its style comes ${pct(skill.data.accuracy.learned)} close to a real one.` : "."}`}</span>
+            <span className="text-[12px] text-muted" aria-live="polite">{skill.isLoading ? `Reading what Shubix knows about ${styleKindName(one)} Reels…`
+              : !skill.data?.n ? `Shubix has not learned any ${styleKindName(one)} Reel yet.`
+              : `Shubix knows ${skill.data.n} ${styleKindName(one)} Reel${skill.data.n === 1 ? "" : "s"}${skill.data.accuracy ? `: its style comes ${pct(skill.data.accuracy.learned)} close to a real one.` : "."}`}</span>
           </>)}
         </div>
         <Dropzone label="Drop Reels here" hint="MP4, MOV, WEBM · any number" accept={PICKER_VIDEO} multiple validate={isVideoFile}
@@ -180,7 +180,7 @@ function TeachForm({ first = AUTO, onBusy, onClose }: { first?: string; onBusy?:
                     <b className="truncate text-[13px]">{d.name}</b>
                     <span className={cn("truncate text-[11.5px]", d.ok ? "text-muted" : "text-danger")}>{d.ok ? [d.subjects?.slice(0, 3).join(", "), d.oneTake ? "one take" : `${d.cuts} cuts`].filter(Boolean).join(" · ") : `Could not read: ${whyNot(d.reason)}`}</span>
                   </span>
-                  {d.ok ? <Badge tone="brand">{kindName(d.kind)}</Badge> : <Badge tone="neutral">Skipped</Badge>}
+                  {d.ok ? <Badge tone="brand">{styleKindName(d.kind)}</Badge> : <Badge tone="neutral">Skipped</Badge>}
                   {d.ok && kind === AUTO && <span className="w-9 text-right text-[11.5px] text-muted">{d.by === "ai" ? pct(d.sure ?? 0) : "—"}</span>}
                 </li>
               ))}
@@ -207,7 +207,7 @@ function TeachForm({ first = AUTO, onBusy, onClose }: { first?: string; onBusy?:
                 const a = result.after[k]?.accuracy, b = result.before[k]?.accuracy;
                 return (
                   <div key={k} className="grid grid-cols-[minmax(0,1fr)_56px_130px] gap-2 border-b border-border/60 px-3 py-2 text-[13px] last:border-b-0">
-                    <b>{kindName(k)}</b><span className="text-right">{n}</span>
+                    <b>{styleKindName(k)}</b><span className="text-right">{n}</span>
                     <span className="text-right">{a ? <><b className="text-accent">{pct(a.learned)}</b> <span className="text-muted">{b ? `(was ${pct(b.learned)})` : "(new)"}</span></> : <span className="text-muted">needs 3 Reels</span>}</span>
                   </div>
                 );
@@ -229,7 +229,7 @@ function TeachForm({ first = AUTO, onBusy, onClose }: { first?: string; onBusy?:
                   <span className="truncate text-[11.5px] text-muted">{[d.subjects?.slice(0, 3).join(", "), d.by === "ai" ? `${pct(d.sure ?? 0)} sure` : "decided without Shubix AI"].filter(Boolean).join(" · ")}</span>
                 </span>
                 <Select aria-label={`Kind of ${d.name}`} value={moved[d.id!] ?? d.kind} onChange={(e) => void move(d, e.target.value)} className="h-10 w-auto text-[13px] font-bold">
-                  {KINDS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                  {STYLE_KINDS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
                 </Select>
               </div>
             ))}
@@ -253,8 +253,6 @@ function TeachForm({ first = AUTO, onBusy, onClose }: { first?: string; onBusy?:
   );
 }
 
-const KINDS: [string, string][] = [["wedding", "Wedding"], ["travel", "Travel"], ["festival", "Festival"], ["dance", "Dance"], ["talking", "Talking"], ["product", "Product"],
-  ["food", "Food"], ["fitness", "Fitness"], ["vlog", "Vlog"], ["birthday", "Birthday"], ["car", "Car & bike"], ["shop", "Shop & opening"], ["event", "Event & party"], ["other", "Other"]]; // server/studio/styles.ts CATEGORIES
 
 function SuggestionRow({ s }: { s: StyleSuggestion }) {
   const qc = useQueryClient();
@@ -274,7 +272,7 @@ function SuggestionRow({ s }: { s: StyleSuggestion }) {
       <div className="flex flex-wrap items-center gap-2">
         <Select aria-label={`Kind of Reel for ${s.name}`} value={kind} onChange={(e) => setKind(e.target.value)} className="h-9 min-w-0 flex-1 text-[13px]">
           <option value="">Kind of Reel…</option>
-          {KINDS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+          {STYLE_KINDS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
         </Select>
         <Button size="sm" loading={use.isPending} disabled={busy || !kind} onClick={() => { setError(null); use.mutate(); }}>Use</Button>
         <IconButton icon="trash" size={34} iconSize={15} plain label={`Remove ${s.name}`} className="text-danger" disabled={busy} onClick={() => { setError(null); remove.mutate(); }} />
@@ -368,15 +366,13 @@ export function TrendLibrary({ embedded = false }: { embedded?: boolean } = {}) 
   const [panel, setPanel] = useState<"learn" | "users" | "log" | null>(null);
   const [startKind, setStartKind] = useState(AUTO), [teaching, setTeaching] = useState(false);
   const cats = q.data?.categories ?? {}, waitingN = waiting.data?.total ?? 0;
-  // what every creator's Reels use: the shared Reels of each kind (the app's own Reels, and the ones taught here)
-  const known = KINDS.map(([k, n]) => ({ k, n, reels: cats[k]?.shared ?? 0 }));
-  const reels = known.reduce((a, x) => a + x.reels, 0), kindsOn = known.filter((x) => x.reels >= 2).length;
+  const { kinds, reels, knows } = trendsView(cats);
   const learn = (k: string) => { setStartKind(k); setPanel("learn"); };
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-      {!embedded && <PageHeader title="My trends" subtitle="Teach Shubix from real Reels: each kind's cuts, pace, transitions and look." />}
+      {!embedded && <PageHeader title={TRENDS.title} subtitle={TRENDS.subtitle} />}
       <div className="grid gap-2 sm:grid-cols-3 sm:gap-3">
-        <StatTile icon="trend" label="Kinds Shubix knows" value={`${kindsOn} of ${KINDS.length}`} />
+        <StatTile icon="trend" label="Kinds Shubix knows" value={knows} />
         <StatTile icon="video" label="Reels learned" value={reels} />
         <StatTile icon="user" label="Waiting from users" value={waitingN} />
       </div>
@@ -385,46 +381,46 @@ export function TrendLibrary({ embedded = false }: { embedded?: boolean } = {}) 
         <button type="button" onClick={() => learn(AUTO)} aria-haspopup="dialog"
           className="flex items-center gap-3 rounded-2xl border border-accent/50 bg-[linear-gradient(120deg,color-mix(in_srgb,var(--accent)_14%,var(--surface)),var(--surface))] px-4 py-3.5 text-left shadow-[var(--shadow)] transition-colors hover:border-accent">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-on-accent [background:var(--gold-gradient)]"><Icon name="plus" size={19} /></span>
-          <span className="min-w-0 flex-1"><Heading size="section" as="h2">Learn a new trend</Heading><span className="block truncate text-[12.5px] text-muted">Any Reels: Shubix sorts them by kind</span></span>
+          <span className="min-w-0 flex-1"><Heading size="section" as="h2">{TRENDS.learn[0]}</Heading><span className="block truncate text-[12.5px] text-muted">{TRENDS.learn[1]}</span></span>
           <Icon name="chevron" size={18} className="shrink-0 text-muted" />
         </button>
         <button type="button" onClick={() => setPanel("log")} aria-haspopup="dialog"
           className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3.5 text-left shadow-[var(--shadow)] transition-colors hover:border-accent/60">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/12 text-accent"><Icon name="trend" size={19} /></span>
-          <span className="min-w-0 flex-1"><Heading size="section" as="h2">Learning log</Heading><span className="block truncate text-[12.5px] text-muted">What was learned, and what could not be</span></span>
+          <span className="min-w-0 flex-1"><Heading size="section" as="h2">{TRENDS.log[0]}</Heading><span className="block truncate text-[12.5px] text-muted">{TRENDS.log[1]}</span></span>
           <Icon name="chevron" size={18} className="shrink-0 text-muted" />
         </button>
         <button type="button" onClick={() => setPanel("users")} aria-haspopup="dialog"
           className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3.5 text-left shadow-[var(--shadow)] transition-colors hover:border-accent/60">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/12 text-accent"><Icon name="user" size={19} /></span>
-          <span className="min-w-0 flex-1"><Heading size="section" as="h2">Reels from users</Heading><span className="block truncate text-[12.5px] text-muted">Copied and made Reels waiting to teach</span></span>
+          <span className="min-w-0 flex-1"><Heading size="section" as="h2">{TRENDS.users[0]}</Heading><span className="block truncate text-[12.5px] text-muted">{TRENDS.users[1]}</span></span>
           {waitingN > 0 && <Badge tone="brand">{waitingN} waiting</Badge>}
           <Icon name="chevron" size={18} className="shrink-0 text-muted" />
         </button>
       </div>
 
       <div className="flex items-center justify-between gap-2.5">
-        <Heading>What Shubix knows</Heading>
-        <span className="text-[12.5px] text-muted">Tap a kind to teach it more</span>
+        <Heading>{TRENDS.knows}</Heading>
+        <span className="text-[12.5px] text-muted">{TRENDS.teach}</span>
       </div>
       {q.isLoading && <Spinner size="sm" label="Reading what Shubix knows…" />}
       {q.error && <ErrorBanner message={errorMessage(q.error)} />}
       {q.data && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          {known.map(({ k, n, reels: r }) => (
-            <button key={k} type="button" onClick={() => learn(k)} aria-label={`${n}: ${r} Reels learned. Teach more`}
+          {kinds.map(({ k, n, line, few, label }) => (
+            <button key={k} type="button" onClick={() => learn(k)} aria-label={label}
               className="flex flex-col items-start gap-1 rounded-2xl border border-border bg-surface px-3.5 py-3 text-left shadow-[var(--shadow)] transition-colors hover:border-accent/60">
               <span className="text-[13.5px] font-semibold">{n}</span>
-              <span className="text-[12px] text-muted">{r ? `${r} Reel${r === 1 ? "" : "s"} learned` : "Nothing learned yet"}</span>
-              {r < 2 && <Badge tone="neutral">Needs Reels</Badge>}
+              <span className="text-[12px] text-muted">{line}</span>
+              {few && <Badge tone="neutral">{TRENDS.needs}</Badge>}
             </button>
           ))}
         </div>
       )}
 
-      <SidePanel open={panel === "learn"} onClose={() => { if (!teaching) setPanel(null); }} title="Learn a new trend" where="My trends"><TeachForm onBusy={setTeaching} key={startKind} first={startKind} onClose={() => setPanel(null)} /></SidePanel>
-      <SidePanel open={panel === "log"} onClose={() => setPanel(null)} title="Learning log" where="My trends"><LearningLogView /></SidePanel>
-      <SidePanel open={panel === "users"} onClose={() => setPanel(null)} title="Reels from users" where="My trends" badge={waitingN ? <Badge tone="brand">{waitingN} waiting</Badge> : undefined}><Suggestions /></SidePanel>
+      <SidePanel open={panel === "learn"} onClose={() => { if (!teaching) setPanel(null); }} title={TRENDS.learn[0]} where="My trends"><TeachForm onBusy={setTeaching} key={startKind} first={startKind} onClose={() => setPanel(null)} /></SidePanel>
+      <SidePanel open={panel === "log"} onClose={() => setPanel(null)} title={TRENDS.log[0]} where="My trends"><LearningLogView /></SidePanel>
+      <SidePanel open={panel === "users"} onClose={() => setPanel(null)} title={TRENDS.users[0]} where="My trends" badge={waitingN ? <Badge tone="brand">{waitingN} waiting</Badge> : undefined}><Suggestions /></SidePanel>
     </div>
   );
 }

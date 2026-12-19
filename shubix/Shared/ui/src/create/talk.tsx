@@ -3,7 +3,7 @@ import { clock } from "@shubix/core/lib/beat-sync";
 import { MOMENT_COUNTS, MOMENT_LENGTHS, TALK_OPTIONS, TALK_WAYS, type Moment, type MomentLength } from "@shubix/core/lib/talk-style";
 import { Box, Go, Txt, cx, pick } from "../tw";
 import { Switch } from "./index";
-import { CARD, GOLD, HAIR, INK, LINE, MUTED, ON_GOLD, type Say } from "./look";
+import { CARD, DIM, GOLD, HAIR, INK, LINE, MUTED, ON_GOLD, type Say } from "./look";
 
 /** Vlog / Talking video's parts (Your Reel: every choice before making; several Reels from one long video), one copy for
  * the website (components/organisms/ClipsFinder.tsx) and the Android app (components/organisms/TalkStyle.tsx). The video
@@ -31,23 +31,30 @@ export function TalkWays({ way, off, onPick, say }: { way: "one" | "many"; off: 
   );
 }
 
+/** one choice of a Reel's settings: its sign, its name (Credits, optional), what it does, its switch or button. `wrap`: the
+ * line may take two rows */
+export function OptionRow({ icon, name, hint, right, credits, optional, first, wrap, say }: { icon: string; name: string; hint: string; right: ReactNode; credits?: boolean; optional?: boolean; first?: boolean; wrap?: boolean; say: Say }) {
+  return (
+    <Box className={cx("flex-row items-center gap-2.5 py-2.5", !first && "border-t", HAIR)}>
+      <Box hidden className={cx("h-8 w-8 flex-none items-center justify-center rounded-[10px]", pick("bg-[rgba(var(--bx-gold-rgb),.16)]", "bg-accent/[0.16]"))}><Txt as="span" className={cx("text-[14px] font-extrabold", GOLD)}>{icon}</Txt></Box>
+      <Box className="min-w-0 flex-1">
+        <Box className="flex-row flex-wrap items-center gap-1.5"><Txt as="b" className={cx("text-[13px] font-bold", INK)}>{name}</Txt>
+          {optional && <Txt as="span" className={cx("text-[13px] font-medium", DIM)}>{say("optional")}</Txt>}
+          {credits && <Box className="rounded-[5px] bg-[rgba(185,166,255,.2)] px-1.5 py-px"><Txt as="span" className="text-[9.5px] font-extrabold text-[#B9A6FF]">{say("Credits")}</Txt></Box>}</Box>
+        <Txt as="span" lines={wrap ? undefined : 1} className={cx("text-[11px]", MUTED)}>{hint}</Txt>
+      </Box>
+      {right}
+    </Box>
+  );
+}
+
 export interface TalkChoice { captions: boolean; aiCaps: boolean; lang: string; broll: boolean; dub: string }
 type Langs = readonly (readonly [string, string])[];
 
 /** the Reel's settings: captions, their design, the script, the language spoken, pictures, AI dub */
 export function TalkSettings({ value: v, onChange, hasScript, scriptWord, onScript, script, langs, dubs, voice, title, off, say }: { value: TalkChoice; onChange: (c: Partial<TalkChoice>) => void; hasScript: boolean;
   /** the script's button (Edit, + Add, Done), and its box when it opens inside the card (the app) */ scriptWord: string; onScript: () => void; script?: ReactNode; langs: Langs; dubs: Langs; /** the dub's voice (the website) */ voice?: ReactNode; title: string; off?: boolean; say: Say }) {
-  const row = (icon: string, [name, hint]: readonly [string, string], right: ReactNode, credits = false, first = false) => (
-    <Box className={cx("flex-row items-center gap-2.5 py-2.5", !first && "border-t", HAIR)}>
-      <Box hidden className={cx("h-8 w-8 flex-none items-center justify-center rounded-[10px]", pick("bg-[rgba(var(--bx-gold-rgb),.16)]", "bg-accent/[0.16]"))}><Txt as="span" className={cx("text-[14px] font-extrabold", GOLD)}>{icon}</Txt></Box>
-      <Box className="min-w-0 flex-1">
-        <Box className="flex-row flex-wrap items-center gap-1.5"><Txt as="b" className={cx("text-[13px] font-bold", INK)}>{say(name)}</Txt>
-          {credits && <Box className="rounded-[5px] bg-[rgba(185,166,255,.2)] px-1.5 py-px"><Txt as="span" className="text-[9.5px] font-extrabold text-[#B9A6FF]">{say("Credits")}</Txt></Box>}</Box>
-        <Txt as="span" className={cx("text-[11px]", MUTED)}>{say(hint)}</Txt>
-      </Box>
-      {right}
-    </Box>
-  );
+  const row = (icon: string, [name, hint]: readonly [string, string], right: ReactNode, credits = false, first = false) => <OptionRow icon={icon} name={say(name)} hint={say(hint)} right={right} credits={credits} first={first} wrap say={say} />;
   const sw = (on: boolean, set: () => void, label: string) => <Switch on={on} disabled={off} onPress={set} label={say(label)} />;
   const chips = (list: Langs, val: string, set: (k: string) => void, label: string) => (
     <Box label={say(label)} className="flex-row flex-wrap gap-1.5 pb-2.5 pl-[42px]">{list.map(([k, w]) => <Chip key={k} on={val === k} off={off} onPress={() => set(k)}>{say(w)}</Chip>)}</Box>

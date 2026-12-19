@@ -101,9 +101,9 @@ const BP: Record<Bp, number> = { sm: 640, md: 768, lg: 1024 };
 export interface Cols { base?: number; sm?: number; md?: number; lg?: number }
 // written out whole so the website's Tailwind finds them
 const GRID: Record<string, string> = {
-  "base1": "grid-cols-1", "base2": "grid-cols-2", "base3": "grid-cols-3",
+  "base1": "grid-cols-1", "base2": "grid-cols-2", "base3": "grid-cols-3", "base4": "grid-cols-4",
   "sm2": "sm:grid-cols-2", "sm3": "sm:grid-cols-3", "sm4": "sm:grid-cols-4", "md2": "md:grid-cols-2", "md3": "md:grid-cols-3", "md4": "md:grid-cols-4",
-  "lg3": "lg:grid-cols-3", "lg4": "lg:grid-cols-4", "lg6": "lg:grid-cols-6",
+  "lg3": "lg:grid-cols-3", "lg4": "lg:grid-cols-4", "lg6": "lg:grid-cols-6", "lg7": "lg:grid-cols-7",
 };
 /** a grid of equal columns: on the website a CSS grid (grid-cols-* by breakpoint); in the app rows of equal boxes, the
  * columns chosen by the screen's width as the same breakpoints. `gap` in px. */

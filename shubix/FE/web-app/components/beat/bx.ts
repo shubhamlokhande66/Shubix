@@ -75,8 +75,6 @@ export const BTN = (kind: "gold" | "off" | "ghost", size: "md" | "lg" | "sm" = "
   `bx-btn ${kind} inline-grid! place-items-center rounded-[14px]! font-extrabold! ${size === "lg" ? "h-[52px] w-full px-5 text-[16px]!" : size === "sm" ? "h-10 px-4 text-[14px]!" : "h-[46px] px-5 text-[15px]!"} ${kind === "gold" ? GOLD_BTN : kind === "off" ? OFF_BTN : GHOST_BTN}`;
 export const CHIP = (on: boolean, h = "h-8") =>
   `${h} px-3 rounded-[10px] border font-bold text-[12.5px] inline-grid place-items-center ${on ? "bg-[rgba(var(--bx-gold-rgb),.16)]! border-[var(--bx-gold)]! text-[var(--bx-gold)]!" : "border-[var(--bx-line2)]"}`;
-export const SWITCH = (on: boolean) =>
-  `relative w-[46px] h-7 flex-none rounded-full! after:content-[''] after:absolute after:top-[3px] after:size-[22px] after:rounded-full after:transition-[left] after:duration-200 ${on ? "bg-[var(--bx-gold)]! after:left-[21px] after:bg-[var(--bx-on-gold)]" : "bg-[var(--bx-line2)]! after:left-[3px] after:bg-white"}`;
 
 /* the moving equaliser */
 export const BEATS = "inline-flex items-end gap-[3px]";
@@ -98,9 +96,6 @@ export const SCENE = {
 export const PERSON = "absolute left-1/2 bottom-0 w-[62%] h-[58%] -translate-x-1/2 rounded-[48%_48%_0_0/38%_38%_0_0] bg-[linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65))] before:content-[''] before:absolute before:left-1/2 before:top-[-30%] before:w-[46%] before:aspect-square before:-translate-x-1/2 before:rounded-full before:bg-[rgba(0,0,0,.45)]";
 export const START_T = "grid gap-3.5 lg:flex-1 lg:gap-[18px]";
 export const START_H1 = "m-0! font-extrabold! font-[family-name:var(--font-display)]! text-[30px]! leading-[1.1]! text-center lg:text-left lg:text-[52px]! lg:leading-[1.05]!";
-export const CHECKS = "list-none m-0 p-0 grid gap-2 text-[14px] lg:gap-2.5 lg:text-[16px]";
-export const CHECK = "flex items-center gap-2.5";
-export const CHECK_MARK = "size-[18px] rounded-full grid place-items-center bg-[#2ee6b0] text-[#0a0910] text-[10px] font-black";
 
 /* Add boxes (song and videos look the same) */
 const ADD_BOX = "grid! justify-items-center content-center gap-1.5 w-full rounded-[22px]! border-2! border-dashed! border-[rgba(var(--bx-gold-rgb),.55)]! bg-[rgba(var(--bx-gold-rgb),.06)]! text-center! animate-[bxpulse_2.4s_ease-in-out_infinite]";

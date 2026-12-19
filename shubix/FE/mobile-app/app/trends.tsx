@@ -3,14 +3,13 @@ import { Linking, Pressable, View } from "react-native";
 import { Text } from "@mobile/ui-mobile";
 import { Badge, Card, EmptyState, Gold, Icon, Page, ShubixLoader, useColors } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
+import { TRENDS, trendsView } from "@mobile/core/lib/style-kinds";
 import { mobileApi } from "../lib/api";
 import { SITE_URL } from "../lib/engine";
 
 /** My trends, the website's (FE/web-app/components/organisms/TrendLibrary.tsx; administrators only, lib/nav.ts): what
  * Shubix knows of each kind of Reel, then Learn a new trend, the learning log and the Reels from users. Teaching reads
  * the Reels with the website's studio (window.shubixTeach), so those open on the website. */
-const KINDS: [string, string][] = [["wedding", "Wedding"], ["travel", "Travel"], ["festival", "Festival"], ["dance", "Dance"], ["talking", "Talking"], ["product", "Product"],
-  ["food", "Food"], ["fitness", "Fitness"], ["vlog", "Vlog"], ["birthday", "Birthday"], ["car", "Car & bike"], ["shop", "Shop & opening"], ["event", "Event & party"], ["other", "Other"]];
 const onSite = () => void Linking.openURL(`${SITE_URL}/trends`);
 
 export default function TrendsScreen() {
@@ -18,9 +17,8 @@ export default function TrendsScreen() {
   const q = useQuery({ queryKey: ["native-style-kinds"], queryFn: mobileApi.styleKinds, retry: false });
   const waiting = useQuery({ queryKey: ["native-style-suggestions"], queryFn: mobileApi.styleSuggestions, retry: false });
   // (the admin's list needs the admin's own sign-in step: not read, "–", never a 0 that is not true)
-  const cats = q.data?.categories ?? {}, waitingN = waiting.data?.total ?? 0, waitingShown = waiting.data ? waitingN : "–";
-  const known = KINDS.map(([k, n]) => ({ k, n, reels: cats[k]?.shared ?? 0 }));
-  const reels = known.reduce((a, x) => a + x.reels, 0), kindsOn = known.filter((x) => x.reels >= 2).length;
+  const waitingN = waiting.data?.total ?? 0, waitingShown = waiting.data ? waitingN : "–";
+  const { kinds, reels, knows } = trendsView(q.data?.categories ?? {});
   const tile = (icon: IconName, label: string, value: string | number) => (
     // the website's StatTile: the label, the figure under it, its icon in a tile on the right
     <Card key={label} className="flex-row items-center gap-2 p-3">
@@ -44,32 +42,32 @@ export default function TrendsScreen() {
     <Page>
       <View className="gap-4">
         <View className="gap-1.5">
-          <Text accessibilityRole="header" className="font-display text-[28px] font-extrabold leading-[30px] tracking-[-0.84px] text-foreground">My trends</Text>
-          <Text className="text-[14px] leading-[22px] text-muted">Teach Shubix from real Reels: each kind&apos;s cuts, pace, transitions and look.</Text>
+          <Text accessibilityRole="header" className="font-display text-[28px] font-extrabold leading-[30px] tracking-[-0.84px] text-foreground">{TRENDS.title}</Text>
+          <Text className="text-[14px] leading-[22px] text-muted">{TRENDS.subtitle}</Text>
         </View>
         <View className="gap-2">
-          {tile("trend", "Kinds Shubix knows", `${kindsOn} of ${KINDS.length}`)}
+          {tile("trend", "Kinds Shubix knows", knows)}
           {tile("video", "Reels learned", reels)}
           {tile("user", "Waiting from users", waitingShown)}
         </View>
         <View className="gap-2">
-          {action("plus", "Learn a new trend", "Any Reels: Shubix sorts them by kind", true)}
-          {action("trend", "Learning log", "What was learned, and what could not be")}
-          {action("user", "Reels from users", "Copied and made Reels waiting to teach", false, waitingN ? `${waitingN} waiting` : undefined)}
+          {action("plus", ...TRENDS.learn, true)}
+          {action("trend", ...TRENDS.log)}
+          {action("user", ...TRENDS.users, false, waitingN ? `${waitingN} waiting` : undefined)}
         </View>
         <Text className="text-[12px] text-muted">Learning reads the Reels on the website (it opens there).</Text>
         <View className="flex-row items-center justify-between gap-2.5">
-          <Text accessibilityRole="header" className="font-display text-[17px] font-bold tracking-[-0.17px] text-foreground">What Shubix knows</Text>
-          <Text className="text-[12.5px] text-muted">Tap a kind to teach it more</Text>
+          <Text accessibilityRole="header" className="font-display text-[17px] font-bold tracking-[-0.17px] text-foreground">{TRENDS.knows}</Text>
+          <Text className="text-[12.5px] text-muted">{TRENDS.teach}</Text>
         </View>
         {q.isLoading ? <ShubixLoader size={56} label="Reading what Shubix knows" /> : q.isError ? <EmptyState icon="trend" title="Could not read what Shubix knows" hint="Please try again." /> : (
           <View className="flex-row flex-wrap gap-2">
-            {known.map(({ k, n, reels: r }) => (
-              <Pressable key={k} onPress={onSite} accessibilityLabel={`${n}: ${r} Reels learned. Teach more`} style={{ width: "48.5%" }}
+            {kinds.map(({ k, n, line, few, label }) => (
+              <Pressable key={k} onPress={onSite} accessibilityLabel={label} style={{ width: "48.5%" }}
                 className="items-start gap-1 rounded-2xl border border-border bg-surface px-3.5 py-3 active:opacity-80">
                 <Text className="text-[13.5px] font-semibold text-foreground">{n}</Text>
-                <Text className="text-[12px] text-muted">{r ? `${r} Reel${r === 1 ? "" : "s"} learned` : "Nothing learned yet"}</Text>
-                {r < 2 && <Badge>Needs Reels</Badge>}
+                <Text className="text-[12px] text-muted">{line}</Text>
+                {few && <Badge>{TRENDS.needs}</Badge>}
               </Pressable>
             ))}
           </View>

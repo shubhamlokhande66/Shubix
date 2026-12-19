@@ -45,6 +45,19 @@ export const STORY_OPTIONS = {
   song: ["A song", "Plays softly under the narration"],
 } as const;
 
+/** the narrators: the Indian voices (Sarvam), and the others */
+export interface StoryVoice { key: string; label: string; gender?: string; provider?: string }
+export const voiceGroup = (v: StoryVoice): string => (v.provider === "sarvam" ? "Indian voices" : "Any language");
+/** the groups there are, and the one shown: the one chosen, else the narrator's own */
+export function voiceGroups(voices: readonly StoryVoice[] | null, chosen: string, voice?: StoryVoice) {
+  const groups = [...new Set((voices ?? []).map(voiceGroup))];
+  return { groups, shown: chosen && groups.includes(chosen) ? chosen : voice ? voiceGroup(voice) : groups[0] ?? "" };
+}
+/** no narrator yet: why */
+export const noVoice = (signedIn: boolean, voices: readonly StoryVoice[] | null) => !signedIn ? "Sign in to choose a voice" : voices ? "No voices right now" : "Loading the voices…";
+/** enough is written to go on */
+export const storyReady = (text: string) => text.trim().length >= 10 && sentencesOf(text).length > 0;
+
 /** Making: its steps (ids as the progress names them) */
 export const STORY_MAKING_STEPS: Record<StoryLook, readonly (readonly [string, string])[]> = {
   pictures: [["pics", "Finding a picture for each scene"], ["voice", "Recording the narration"], ["build", "Building the scenes, captions in"], ["video", "Making your video"]],

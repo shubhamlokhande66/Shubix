@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Box, Txt, cx, pick } from "../tw";
 
 /** Making your Reel: the page shown from Make until the Reel is ready, written ONCE for the website's studio flow
@@ -10,7 +10,7 @@ import { Box, Txt, cx, pick } from "../tw";
  * (the website's Screen with its steps and buttons, the app's ✕ bar and Cancel) and gives the two moving parts: the
  * ring (a CSS conic gradient on the website, an animated SVG in the app) and the turning mark of the step running. The
  * work's own data (steps, percent, time left, the note) comes from the shared flow (Shared/core make-flow.ts). */
-export type MakingStage = { id: string; text: string; st: "ok" | "now" | "wt"; p: number | null; detail?: string; credits: boolean };
+export type MakingStage = { id: string; text: string; st: "ok" | "now" | "wt"; p: number | null; detail?: string; credits: boolean; /** under the step while it runs (a story's pictures) */ extra?: ReactNode };
 export interface MakingArt {
   /** the ring: the progress round the dark circle with the scene, `pct` in it */
   Ring: ComponentType<{ pct: number }>;
@@ -68,6 +68,7 @@ export function MakingSteps({ art, stages, credits, label = "Steps" }: { art: Ma
             <Txt as="span" className={cx("text-[13.5px]", x.st === "wt" ? C.wait : C.here, x.st === "now" && "font-bold")}>{x.text}</Txt>
             {x.credits && <Txt as="span" className={cx("text-[11.5px]", x.st === "now" ? C.gold : C.wait)}>{credits}</Txt>}
             {x.st === "now" && !!x.detail && <Txt as="span" className={C.small}>{x.detail}</Txt>}
+            {x.st === "now" && x.extra}
             {x.st === "now" && x.p !== null && (
               <Box className={cx("h-1 overflow-hidden rounded-[2px]", C.bar)}><Box className={cx("h-full", C.fill)} style={{ width: `${Math.round(x.p * 100)}%` }} /></Box>
             )}

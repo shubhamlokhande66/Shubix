@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { AiStrip, MatchPop, Screen } from "@/components/beat/BeatSync";
+import { AiStrip, MAKING_ART, MatchPop, Screen } from "@/components/beat/BeatSync";
 import * as X from "@/components/beat/bx";
 import { confirmAction } from "@/components/molecules/ConfirmDialog";
 import { useCredits } from "@/hooks/useApi";
@@ -11,8 +11,12 @@ import { toast } from "@/lib/toast";
 import { needsSignIn, signInHere } from "@/lib/returnTo";
 import { loadTts, speakStory, type TtsVoice } from "@/lib/tts/client";
 import { safeMessage } from "@shubix/utils";
-import { STORY_EXAMPLES, STORY_LOOKS, STORY_MAKING_STEPS, STORY_MAX_LETTERS, STORY_MAX_SCENES, STORY_OPTIONS, STORY_POPUPS, STORY_START, STORY_STEP_NAMES, STORY_STYLES, STORY_TIPS,
-  scenesOf, sentencesOf, storyCost, storyCostLine, type StoryLook } from "@shubix/core/lib/story-style";
+import { STORY_MAKING_STEPS, STORY_MAX_LETTERS, STORY_MAX_SCENES, STORY_POPUPS, STORY_START, STORY_STEP_NAMES, STORY_STYLES, STORY_TIPS,
+  noVoice, scenesOf, sentencesOf, storyCost, storyCostLine, storyReady, voiceGroups, type StoryLook } from "@shubix/core/lib/story-style";
+import { fill } from "@shubix/core/lib/texts";
+import { StartChecks } from "@shubix/ui/create";
+import { MakingSteps, MakingTips, type MakingStage } from "@shubix/ui/making";
+import { StoryOptions, StoryWrite, VoicePick } from "@shubix/ui/create/story";
 import type { Card, Palette } from "@/components/studio/cards";
 
 /**
@@ -38,7 +42,7 @@ const TEXT_KEY = "shubix-story-text";
 const isPhoto = (f: File) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|hei[cf])$/i.test(f.name);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const SCENES = [X.SCENE.s1, X.SCENE.s2, X.SCENE.s3];
-const voiceGroup = (v: Voice): string => (v.provider === "sarvam" ? "Indian voices" : "Any language");
+
 
 async function post<T>(url: string, body: unknown, fail: string): Promise<T> {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -235,20 +239,11 @@ export function StoryMaker({ root }: { root: HTMLElement }) {
     if (view === "start") { if (history.length > 1) history.back(); else router.push("/"); return; }
     if (view === "look") setView(window.matchMedia("(min-width: 1024px)").matches ? "start" : "write");
   };
-  const tooLong = sentences.length > STORY_MAX_SCENES;
-  const sceneTag = <span className={X.BADGE}>{scenes === 1 ? "1 scene" : `${scenes} scenes`}</span>;
-  const writeBox = (
-    <div className="grid gap-2">
-      <div className="flex items-center gap-2"><b className="flex-1 text-[15px] font-extrabold">Your story</b>{sceneTag}</div>
-      <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, STORY_MAX_LETTERS))} rows={10} maxLength={STORY_MAX_LETTERS} aria-label="Your story"
-        placeholder="Write your story… Each sentence becomes a scene: a picture, the narration and the captions."
-        className="min-h-[220px] w-full resize-y rounded-2xl border border-[var(--bx-line2)] bg-[var(--bx-card)] p-3.5 text-[14px] leading-[1.55] text-[var(--bx-fg)] outline-none focus:border-[var(--bx-gold)]" />
-      <div className="flex flex-wrap items-center gap-1.5 text-[12px]"><span className="text-[var(--bx-dim)]">Try one:</span>
-        {STORY_EXAMPLES.map(([n, t]) => <button key={n} type="button" className={X.CHIP(false)} onClick={() => setText(t)}>{n}</button>)}</div>
-      {tooLong ? <p className={X.MATCH_WARN}>{STORY_POPUPS.tooLong(sentences.length, scenes)}</p> : <p className={X.MUTED_SM}>Up to {STORY_MAX_SCENES} scenes ({STORY_MAX_LETTERS} letters). Short sentences make lively Reels.</p>}
-    </div>
-  );
-  const canNext = text.trim().length >= 10 && sentences.length > 0;
+  const writeBox = <StoryWrite scenes={scenes} sentences={sentences.length} onExample={setText} say={fill}
+    box={<textarea value={text} onChange={(e) => setText(e.target.value.slice(0, STORY_MAX_LETTERS))} rows={10} maxLength={STORY_MAX_LETTERS} aria-label="Your story"
+      placeholder="Write your story… Each sentence becomes a scene: a picture, the narration and the captions."
+      className="min-h-[220px] w-full resize-y rounded-2xl border border-[var(--bx-line2)] bg-[var(--bx-card)] p-3.5 text-[14px] leading-[1.55] text-[var(--bx-fg)] outline-none focus:border-[var(--bx-gold)]" />} />;
+  const canNext = storyReady(text);
   const nextBtn = <button type="button" className={X.BTN(canNext ? "gold" : "off", "lg")} disabled={!canNext} onClick={() => setView("look")}>{canNext ? "Next: look and voice" : "Write a few sentences first"}</button>;
 
   const startScreen = (
@@ -264,7 +259,7 @@ export function StoryMaker({ root }: { root: HTMLElement }) {
         <div className={X.START_T}>
           <p className={X.EYEBROW + " max-lg:text-center"}>Story Maker</p>
           <h1 className={X.START_H1}>{STORY_START.h1}<br /><span className={X.GOLD}>{STORY_START.h1b}</span></h1>
-          <ul className={X.CHECKS}>{STORY_START.checks.map((c) => <li key={c} className={X.CHECK}><span className={X.CHECK_MARK} aria-hidden="true">✓</span>{c}</li>)}</ul>
+          <StartChecks items={STORY_START.checks} />
         </div>
       </div>
     </Screen>
@@ -277,50 +272,14 @@ export function StoryMaker({ root }: { root: HTMLElement }) {
     </Screen>
   );
 
-  const row = (icon: string, [t, s]: readonly [string, string], right: ReactNode, opts: { credits?: boolean; optional?: boolean; first?: boolean } = {}) => (
-    <div className={`flex items-center gap-2.5 py-2.5 ${opts.first ? "" : "border-t border-[var(--bx-line)]"}`}>
-      <span className="grid size-8 flex-none place-items-center rounded-[10px] bg-[rgba(var(--bx-gold-rgb),.16)] text-[14px] font-extrabold text-[var(--bx-gold)]" aria-hidden="true">{icon}</span>
-      <div className="grid min-w-0 flex-1"><b className="text-[13px]">{t}{opts.optional && <span className="font-medium text-[var(--bx-dim)]"> optional</span>}{opts.credits && <span className="ml-1.5 rounded-[5px] bg-[rgba(185,166,255,.2)] px-1.5 py-px align-[1px] text-[9.5px] font-extrabold text-[#b9a6ff]">Credits</span>}</b><small className="truncate text-[11px] text-[var(--bx-muted)]">{s}</small></div>
-      {right}
-    </div>
-  );
-  const lookCard = (k: StoryLook) => (
-    <button key={k} type="button" role="radio" aria-checked={look === k} onClick={() => { setLook(k); if (k === "text") setClips([]); }}
-      className={`grid gap-1.5 rounded-[14px]! border-[1.5px]! p-2! text-left ${look === k ? "border-[var(--bx-gold)]! bg-[rgba(var(--bx-gold-rgb),.08)]!" : "border-[var(--bx-line2)]!"}`}>
-      <span className="relative isolate h-16 overflow-hidden rounded-[10px]">{k === "pictures" ? <i className={X.SCENE.s3} /> : <CardArt small />}</span>
-      <b className="text-[12.5px]">{STORY_LOOKS[k][0]}</b><small className="text-[10.5px] leading-[1.3] text-[var(--bx-muted)]">{STORY_LOOKS[k][1]}</small>
-    </button>
-  );
-  const styleGrid = (
-    <div className="grid grid-cols-4 gap-1.5 pb-2.5 lg:grid-cols-7" role="radiogroup" aria-label="Picture style">
-      {STORY_STYLES.map((s, i) => {
-        const can = styles.some((x) => x.id === s.id), onIt = style === s.id;
-        return (
-          <button key={s.id} type="button" role="radio" aria-checked={onIt} disabled={clips.length > 0}
-            onClick={() => { if (can) { setStyle(s.id); return; } const p = STORY_POPUPS.locked(s.name); setPop(<MatchPop title={p.title} body={p.body} acts={[{ label: p.ok, gold: true, on: () => { router.push("/pricing"); } }, { label: p.cancel, on: () => setPop(null) }]} close={() => setPop(null)} />); }}
-            className={`grid gap-1 text-center text-[10.5px] font-bold ${can ? "" : "opacity-55"} disabled:opacity-40`}>
-            <span className={`relative isolate aspect-square overflow-hidden rounded-[10px] border-[1.5px] ${onIt ? "border-[var(--bx-gold)] shadow-[0_0_0_2px_rgba(var(--bx-gold-rgb),.35)]" : "border-transparent"}`}>
-              <i className={SCENES[i % 3]} />
-              {!s.free && <span className="absolute right-1 top-1 rounded-[5px] bg-[var(--bx-gold)] px-1 text-[9px] font-extrabold text-[var(--bx-on-gold)]">{can ? "AI" : "Pro"}</span>}
-            </span>{s.name}
-          </button>
-        );
-      })}
-    </div>
-  );
+  const locked = (name: string) => { const p = STORY_POPUPS.locked(name); setPop(<MatchPop title={p.title} body={p.body} acts={[{ label: p.ok, gold: true, on: () => { router.push("/pricing"); } }, { label: p.cancel, on: () => setPop(null) }]} close={() => setPop(null)} />); };
   const optionsPanel = (
-    <div className="grid rounded-2xl border border-[var(--bx-line)] bg-[var(--bx-card)] px-3.5 lg:px-[18px]">
-      <div className="flex items-baseline gap-2 pt-2.5 pb-2"><b className="flex-1 text-[15px] font-extrabold">How it looks</b><small className="text-[11px] text-[var(--bx-dim)]">Change any of it later</small></div>
-      <div className="grid grid-cols-2 gap-2 pb-2.5" role="radiogroup" aria-label="How the story looks">{lookCard("pictures")}{lookCard("text")}</div>
-      {look === "pictures" && <>{row("▦", STORY_OPTIONS.style, null, { credits: aiStyle && !clips.length })}{styleGrid}</>}
-      {row("🎙", [STORY_OPTIONS.narrator[0], voiceRow ? `${voiceRow.label} · ${voiceGroup(voiceRow)}` : signedOut ? "Sign in to choose a voice" : voices ? "No voices right now" : "Loading the voices…"] as const,
-        <button type="button" className={X.CHIP(false)} disabled={!voices?.length} onClick={() => setVoiceSheet(true)}>Change</button>, { credits: true })}
-      {look === "pictures" && row("Aa", STORY_OPTIONS.captions, <button type="button" role="switch" aria-checked={caps} aria-label="Captions" className={X.SWITCH(caps)} onClick={() => setCaps((c) => !c)} />)}
-      {look === "pictures" && row("▶", [STORY_OPTIONS.clips[0], clips.length ? `${clips.length} ${clips.length > 1 ? "files" : "file"} · ${clips.map((f) => f.name).slice(0, 2).join(", ")}${clips.length > 2 ? "…" : ""}` : STORY_OPTIONS.clips[1]] as const,
-        clips.length ? <button type="button" className={X.CHIP(false)} onClick={() => setClips([])}>Remove</button> : <button type="button" className={X.CHIP(false)} onClick={() => clipIn.current?.click()}>+ Add</button>, { optional: true })}
-      {row("♪", [STORY_OPTIONS.song[0], song ? song.name : STORY_OPTIONS.song[1]] as const,
-        song ? <button type="button" className={X.CHIP(false)} onClick={() => setSong(null)}>Remove</button> : <button type="button" className={X.CHIP(false)} onClick={() => songIn.current?.click()}>+ Add</button>, { optional: true })}
-    </div>
+    <StoryOptions look={look} onLook={(k) => { setLook(k); if (k === "text") setClips([]); }} say={fill}
+      art={{ look: (k) => k === "pictures" ? <i className={X.SCENE.s3} /> : <CardArt small />, style: (i) => <i className={SCENES[i % 3]} /> }}
+      style={style} can={(id) => styles.some((x) => x.id === id)} onStyle={(s, can) => { if (can) setStyle(s.id); else locked(s.name); }} aiStyle={aiStyle}
+      own={clips.length} ownLine={clips.length ? `${clips.length} ${clips.length > 1 ? "files" : "file"} · ${clips.map((f) => f.name).slice(0, 2).join(", ")}${clips.length > 2 ? "…" : ""}` : ""} onOwn={() => { if (clips.length) setClips([]); else clipIn.current?.click(); }}
+      voice={voiceRow} voiceLine={noVoice(!signedOut, voices)} onVoice={voices?.length ? () => setVoiceSheet(true) : undefined} captions={caps} onCaptions={() => setCaps((c) => !c)}
+      song={song?.name ?? ""} onSong={() => { if (song) setSong(null); else songIn.current?.click(); }} />
   );
   const first = sentences[0] ?? "";
   const preview = (
@@ -350,14 +309,7 @@ export function StoryMaker({ root }: { root: HTMLElement }) {
   );
 
   const steps = STORY_MAKING_STEPS[look];
-  const [tip, setTip] = useState(0);
-  useEffect(() => { if (view !== "making") return; const t = setInterval(() => setTip((n) => (n + 1) % STORY_TIPS.length), 4500); return () => clearInterval(t); }, [view]);
-  const tips = (
-    <div className={X.TIPS}><p className={X.EYEBROW}>While you wait</p>
-      <div className={X.TIP} key={tip}><b>{STORY_TIPS[tip][0]}</b> {STORY_TIPS[tip][1]}</div>
-      <div className={X.TIP_DOTS} aria-hidden="true">{STORY_TIPS.map((_, i) => <i key={i} className={X.TIP_DOT(i === tip)} />)}</div>
-    </div>
-  );
+  const tips = <MakingTips tips={STORY_TIPS} title="While you wait" />;
   const strip = pics.length > 0 && (
     <div className="flex gap-1.5">
       {pics.map((p, i) => <span key={i} className={`relative aspect-[9/16] flex-1 overflow-hidden rounded-[7px] bg-cover bg-center ${p ? "" : "border border-dashed border-[var(--bx-line2)] bg-[var(--bx-soft)]"}`} style={p ? { backgroundImage: `url("${p.url}")` } : undefined} title={p?.credit}>
@@ -378,19 +330,13 @@ export function StoryMaker({ root }: { root: HTMLElement }) {
         </div>
         <div><p className={X.EYEBROW}>Shubix Studio</p><h2 className={X.MK_H}>Making your story</h2><p className={X.MUTED}>{look === "text" ? "Words that move." : "Scene by scene."}</p></div>
       </div>
-      <ol className={X.STAGES} aria-label="Steps">
-        <li className={X.STAGE("ok")}><span className={X.STAGE_MK("ok")} aria-hidden="true">✓</span>Reading your story · {scenes} scenes</li>
-        {steps.map(([id, words], i) => {
+      <MakingSteps art={MAKING_ART} credits="" stages={[
+        { id: "read", text: `Reading your story · ${scenes} scenes`, st: "ok", p: null, credits: false },
+        ...steps.map(([id, words], i): MakingStage => {
           const skip = look === "pictures" && id === "pics" && clips.length > 0;
-          const st = skip || i < prog.step ? "ok" : i === prog.step ? "now" : "wt";
-          return (
-            <li key={id} className={X.STAGE(st)}>
-              <span className={X.STAGE_MK(st)} aria-hidden="true">{st === "ok" ? "✓" : ""}</span>
-              {st === "now" ? <div className={X.STNOW}><b>{words}</b>{prog.detail && <small className={X.STNOW_SMALL}>{prog.detail}</small>}{(id === "pics" || id === "plan" || id === "cards") && strip}</div> : skip ? "Your own clips and photos" : words}
-            </li>
-          );
-        })}
-      </ol>
+          return { id, text: skip ? "Your own clips and photos" : words, st: skip || i < prog.step ? "ok" : i === prog.step ? "now" : "wt", p: null, detail: prog.detail, credits: false, extra: (id === "pics" || id === "plan" || id === "cards") && strip };
+        }),
+      ]} />
       <div className={X.PHONE}>{tips}</div>
       <p className={X.MK_NOTE}>Keep this tab open. Narration and video are made on this device.</p>
       <div className={X.DESK}><div className={X.MK_ACTS(true)}><button type="button" className={X.BTN("ghost", "lg")} onClick={() => void cancel()}>Cancel</button></div></div>
@@ -432,25 +378,15 @@ export function StoryMaker({ root }: { root: HTMLElement }) {
     </Screen>
   );
 
-  const groups = [...new Set((voices ?? []).map(voiceGroup))];
-  const [group, setGroup] = useState("");
-  const shownGroup = group && groups.includes(group) ? group : voiceRow ? voiceGroup(voiceRow) : groups[0] ?? "";
+  const [group, setGroup] = useState(""), { groups, shown: shownGroup } = voiceGroups(voices, group, voiceRow);
   const voicePicker = voiceSheet && (
     <>
       <div className={X.POP_SCRIM} onClick={() => setVoiceSheet(false)} aria-hidden="true" />
       <section role="dialog" aria-modal="true" aria-label="Narrator" className={X.POP}>
         <span className={X.GRAB + " lg:hidden"} aria-hidden="true" />
         <b className="text-[18px] font-extrabold">Narrator</b>
-        <p className={X.MUTED}>Indian voices speak Hindi, Marathi and English well; the others speak any language.</p>
-        {groups.length > 1 && <div className="flex flex-wrap gap-1.5">{groups.map((g) => <button key={g} type="button" className={X.CHIP(g === shownGroup)} onClick={() => setGroup(g)}>{g}</button>)}</div>}
-        <div className="grid max-h-[46dvh] gap-0.5 overflow-y-auto" role="radiogroup" aria-label="Voices">
-          {(voices ?? []).filter((v) => voiceGroup(v) === shownGroup).map((v) => (
-            <button key={v.key} type="button" role="radio" aria-checked={v.key === voice} onClick={() => setVoice(v.key)}
-              className={`flex items-center gap-2.5 rounded-[11px] px-2.5 py-2 text-left text-[13px] ${v.key === voice ? "bg-[rgba(var(--bx-gold-rgb),.14)]" : ""}`}>
-              <span className={`size-[18px] flex-none rounded-full ${v.key === voice ? "border-[5px] border-[var(--bx-gold)]" : "border-[1.5px] border-[var(--bx-line2)]"}`} aria-hidden="true" />
-              <span className="grid"><b>{v.label}</b>{v.gender && <small className="text-[11px] text-[var(--bx-muted)]">{v.gender === "female" ? "Female" : v.gender === "male" ? "Male" : v.gender}</small>}</span>
-            </button>))}
-        </div>
+        <VoicePick voices={voices ?? []} groups={groups} group={shownGroup} onGroup={setGroup} voice={voice} onVoice={setVoice} say={fill}
+          list={(rows) => <div className="grid max-h-[46dvh] gap-0.5 overflow-y-auto" role="radiogroup" aria-label="Voices">{rows}</div>} />
         <div className="mt-1 grid gap-2"><button type="button" className={X.BTN("gold", "lg")} onClick={() => setVoiceSheet(false)}>Use this voice</button></div>
       </section>
     </>

@@ -5,7 +5,7 @@
 import { markShown } from "../../lib/wholeShown";
 import { usePathname as usePathNow } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { BackHandler, Modal, Platform, Pressable, ScrollView, Switch, View } from "react-native";
+import { BackHandler, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { KeyboardScroll, Text, TextInput } from "@mobile/ui-mobile";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
@@ -15,9 +15,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type * as ImagePicker from "expo-image-picker";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApi, useStudioText } from "@mobile/hooks";
-import { Button, Icon, MakingScreen, askAction, tasks, tell, useColors } from "@mobile/ui-mobile";
-import { STORY_EXAMPLES, STORY_LOOKS, STORY_MAX_LETTERS, STORY_MAX_SCENES, STORY_OPTIONS, STORY_POPUPS, STORY_START, STORY_STEP_NAMES, STORY_STYLES,
-  scenesOf, sentencesOf, storyCost, storyCostLine } from "@mobile/core/lib/story-style";
+import { Button, MakingScreen, askAction, tasks, tell, useColors } from "@mobile/ui-mobile";
+import { STORY_MAX_LETTERS, STORY_POPUPS, STORY_START, STORY_STEP_NAMES, STORY_STYLES,
+  noVoice, scenesOf, sentencesOf, storyCost, storyCostLine, storyReady, voiceGroups, type StoryVoice } from "@mobile/core/lib/story-style";
+import { StartChecks } from "@shubix/ui/create";
+import { StoryOptions, StoryWarn, StoryWrite, VoicePick } from "@shubix/ui/create/story";
 import { errorMessage } from "@mobile/api-client";
 import { PlanGate } from "../../components/templates/PlanGate";
 import { FlowHead } from "../../components/organisms/CreateFlow";
@@ -31,11 +33,11 @@ import { storyNarration, storyPictures } from "../../lib/story";
 import { mobileApi } from "../../lib/api";
 
 type View3 = "start" | "write" | "look";
-type Voice = { key: string; label: string; gender?: string; provider?: string };
+type Voice = StoryVoice;
 const TEXT_KEY = "shubix.story.text";
 const GOLD = "#EBC66E";
 const SCENES: [string, string, string][] = [["#ffb86b", "#4a2340", "#120a18"], ["#2fd6f0", "#0e3a4f", "#06121a"], ["#ff6fae", "#4b1238", "#14060f"]];
-const voiceGroup = (v: Voice): string => (v.provider === "sarvam" ? "Indian voices" : "Any language");
+
 
 export default function StoryScreen() {
   return <PlanGate href="/create/story"><StoryMaker /></PlanGate>;
@@ -88,7 +90,7 @@ function StoryMaker() {
   const styleRow = styles.find((s) => s.id === style), aiStyle = styleRow ? !styleRow.free : false;
   const cost = storyCost({ scenes, voice: prices.voice, picture: prices.picture, aiStyle, ownClips: own.length > 0, look: "pictures" });
   const voiceRow = voices?.find((v) => v.key === voice);
-  const canNext = text.trim().length >= 10 && sentences.length > 0;
+  const canNext = storyReady(text);
 
   async function make() {
     if (!engineOn) { tell(words("Making Reels needs the Shubix app.")); return; }
@@ -165,20 +167,6 @@ function StoryMaker() {
 
   // ---------------- screens
   const back = () => { if (view === "look") setView("write"); else if (view === "write") setView("start"); else router.back(); };
-  const row = (icon: string, [t, s]: readonly [string, string], right: React.ReactNode, o: { credits?: boolean; optional?: boolean; first?: boolean } = {}) => (
-    <View className={`flex-row items-center gap-2.5 py-2.5 ${o.first ? "" : "border-t border-foreground/10"}`}>
-      <View className="h-8 w-8 items-center justify-center rounded-[10px] bg-accent/15"><Text className="text-[14px] font-extrabold text-accent">{icon}</Text></View>
-      <View className="min-w-0 flex-1">
-        <Text className="text-[13px] font-bold text-foreground">{words(t)}{o.optional ? <Text className="font-medium text-muted">{" "}{words("optional")}</Text> : null}{o.credits ? <Text className="text-[10px] font-extrabold text-[#B9A6FF]">{"  "}{words("Credits")}</Text> : null}</Text>
-        <Text numberOfLines={1} className="text-[11px] text-muted">{s}</Text>
-      </View>
-      {right}
-    </View>
-  );
-  const pill = (label: string, press: () => void) => (
-    <Pressable onPress={press} accessibilityRole="button" className="rounded-full border border-foreground/15 px-3 py-1.5"><Text className="text-[12px] font-bold text-accent">{words(label)}</Text></Pressable>
-  );
-
   const start = (
     <View className="items-center gap-4 pt-2">
       <StartHero sides={[<HeroScene key="l" glow="#ffb36b" />, <HeroScene key="r" glow="#2fd6f0" />]} center={
@@ -191,96 +179,40 @@ function StoryMaker() {
       } />
       <Text className="-mb-2 text-[11px] font-extrabold uppercase tracking-[2.2px] text-accent">{words(STORY_START.title)}</Text>
       <Text className="text-center font-display text-[30px] font-extrabold leading-[33px] text-foreground">{words(STORY_START.h1)}{"\n"}<Text className="text-accent">{words(STORY_START.h1b)}</Text></Text>
-      <View className="gap-2 self-stretch px-4">
-        {STORY_START.checks.map((c) => (
-          <View key={c} className="flex-row items-center gap-2.5"><View className="h-5 w-5 items-center justify-center rounded-full bg-[#2ee6b0]"><Icon name="check" size={11} stroke={3.4} color="#0a0910" /></View><Text className="flex-1 text-[14px] text-foreground">{words(c)}</Text></View>
-        ))}
-      </View>
+      <View className="self-stretch px-4"><StartChecks items={STORY_START.checks.map((c) => words(c))} /></View>
     </View>
   );
 
   const write = (
-    <View className="gap-2.5 pt-1">
-      <View className="flex-row items-center"><Text className="flex-1 text-[15px] font-extrabold text-foreground">{words("Your story")}</Text>
-        <View className="rounded-lg bg-accent/15 px-2.5 py-1"><Text className="text-[11.5px] font-extrabold text-accent">{scenes === 1 ? words("1 scene") : words("{n} scenes", { n: scenes })}</Text></View></View>
-      <TextInput value={text} onChangeText={(v) => setText(v.slice(0, STORY_MAX_LETTERS))} multiline maxLength={STORY_MAX_LETTERS} accessibilityLabel={words("Your story")}
+    <View className="pt-1"><StoryWrite scenes={scenes} sentences={sentences.length} onExample={setText} say={words}
+      box={<TextInput value={text} onChangeText={(v) => setText(v.slice(0, STORY_MAX_LETTERS))} multiline maxLength={STORY_MAX_LETTERS} accessibilityLabel={words("Your story")}
         placeholder={words("Write your story… Each sentence becomes a scene: a picture, the narration and the captions.")} placeholderTextColor={look.muted}
-        className="min-h-[230px] rounded-2xl border border-foreground/15 bg-surface px-3.5 py-3 text-[14px] leading-[21px] text-foreground" style={{ textAlignVertical: "top" }} />
-      <View className="flex-row flex-wrap items-center gap-1.5"><Text className="text-[12px] text-muted">{words("Try one:")}</Text>
-        {STORY_EXAMPLES.map(([n, t]) => <Pressable key={n} onPress={() => setText(t)} accessibilityRole="button" className="rounded-[10px] border border-foreground/15 px-3 py-1.5"><Text className="text-[12px] font-bold text-foreground">{words(n)}</Text></Pressable>)}</View>
-      {sentences.length > STORY_MAX_SCENES
-        ? <Text className="rounded-xl bg-[#FFC48A]/15 px-3 py-2 text-[12px] font-bold text-[#FFC48A]">{words(STORY_POPUPS.tooLong(sentences.length, scenes))}</Text>
-        : <Text className="text-[11.5px] text-muted">{words("Up to {n} scenes ({m} letters). Short sentences make lively Reels.", { n: STORY_MAX_SCENES, m: STORY_MAX_LETTERS })}</Text>}
-    </View>
+        className="min-h-[230px] rounded-2xl border border-foreground/15 bg-surface px-3.5 py-3 text-[14px] leading-[21px] text-foreground" style={{ textAlignVertical: "top" }} />} /></View>
   );
 
-  const lookCard = (k: "pictures" | "text") => {
-    const on = k === "pictures";
-    return (
-      <Pressable key={k} onPress={() => { if (k === "text") tell(words("Text & shapes is on the website for now. Pictures work here.")); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
-        className={`flex-1 gap-1 rounded-[14px] border-[1.5px] p-2 ${on ? "border-accent bg-accent/10" : "border-foreground/15 opacity-60"}`}>
-        <View style={{ height: 64, borderRadius: 10, overflow: "hidden" }}>{k === "pictures" ? <Scene i={2} /> : (
-          <LinearGradient colors={["#3b2470", "#10394d"]} style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#fff", fontWeight: "900", fontSize: 18 }}>BIG</Text></LinearGradient>)}</View>
-        <Text className="text-[12.5px] font-bold text-foreground">{words(STORY_LOOKS[k][0])}</Text>
-        <Text className="text-[10.5px] leading-[14px] text-muted">{words(k === "text" ? "On the website for now" : STORY_LOOKS[k][1])}</Text>
-      </Pressable>
-    );
-  };
-  const styleGrid = (
-    <View className="flex-row flex-wrap gap-1.5 pb-2.5" accessibilityRole="radiogroup">
-      {STORY_STYLES.map((s, i) => {
-        const can = styles.some((x) => x.id === s.id), onIt = style === s.id;
-        return (
-          <Pressable key={s.id} disabled={own.length > 0} accessibilityRole="radio" accessibilityState={{ checked: onIt }} style={{ width: "23.5%" }}
-            onPress={() => { if (can) { setStyle(s.id); return; } const p = STORY_POPUPS.locked(s.name); void askAction({ title: words(p.title), body: words(p.body), list: [], ok: words(p.ok), cancel: words(p.cancel) }).then((v) => { if (v === 0) router.push("/credits"); }); }}
-            className={`items-center gap-1 ${can ? "" : "opacity-55"}`}>
-            <View style={{ width: "100%", aspectRatio: 1, borderRadius: 10, overflow: "hidden", borderWidth: 1.5, borderColor: onIt ? GOLD : "transparent" }}>
-              <Scene i={i} />
-              {!s.free && <View style={{ position: "absolute", right: 4, top: 4, backgroundColor: GOLD, borderRadius: 5, paddingHorizontal: 4 }}><Text style={{ fontSize: 9, fontWeight: "800", color: "#0a0910" }}>{can ? "AI" : "Pro"}</Text></View>}
-            </View>
-            <Text numberOfLines={1} className="text-[10.5px] font-bold text-foreground">{words(s.name)}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+  const locked = (name: string) => { const p = STORY_POPUPS.locked(name); void askAction({ title: words(p.title), body: words(p.body), list: [], ok: words(p.ok), cancel: words(p.cancel) }).then((v) => { if (v === 0) router.push("/credits"); }); };
   const costLine = storyCostLine(cost, scenes);
   const lookView = (
     <View className="gap-3 pt-1">
-      {error ? <Text className="rounded-xl bg-[#FFC48A]/15 px-3 py-2 text-[12px] font-bold text-[#FFC48A]">{words(STORY_POPUPS.failed)} {error}</Text> : null}
-      <View className="rounded-2xl border border-foreground/10 bg-surface px-3.5">
-        <View className="flex-row items-baseline gap-2 pt-2.5 pb-2"><Text className="flex-1 text-[15px] font-extrabold text-foreground">{words("How it looks")}</Text><Text className="text-[11px] text-muted">{words("Change any of it later")}</Text></View>
-        <View className="flex-row gap-2 pb-2.5">{lookCard("pictures")}{lookCard("text")}</View>
-        {row("▦", [STORY_OPTIONS.style[0], words(STORY_OPTIONS.style[1])], null, { credits: aiStyle && !own.length })}
-        {styleGrid}
-        {row("🎙", [STORY_OPTIONS.narrator[0], voiceRow ? `${voiceRow.label} · ${words(voiceGroup(voiceRow))}` : !signedIn ? words("Sign in to choose a voice") : voices ? words("No voices right now") : words("Loading the voices…")],
-          pill("Change", () => { if (voices?.length) setVoiceSheet(true); }), { credits: true })}
-        {row("Aa", [STORY_OPTIONS.captions[0], words(STORY_OPTIONS.captions[1])], <Switch value={caps} onValueChange={setCaps} trackColor={{ true: look.accent }} />)}
-        {row("▶", [STORY_OPTIONS.clips[0], own.length ? words("{n} files", { n: own.length }) : words(STORY_OPTIONS.clips[1])],
-          own.length ? pill("Remove", () => setOwn([])) : pill("+ Add", () => void pickInOrder({ kind: "both", limit: 30 }).then((g) => { if (g?.length) setOwn(g); })), { optional: true })}
-        {row("♪", [STORY_OPTIONS.song[0], song ? song.name : words(STORY_OPTIONS.song[1])],
-          song ? pill("Remove", () => setSong(null)) : pill("+ Add", () => void pickSong().then((s) => { if (s) setSong(s); })), { optional: true })}
-      </View>
+      {error ? <StoryWarn>{`${words(STORY_POPUPS.failed)} ${error}`}</StoryWarn> : null}
+      <StoryOptions look="pictures" onLook={(k) => { if (k === "text") tell(words("Text & shapes is on the website for now. Pictures work here.")); }} textSoon="On the website for now" say={words}
+        art={{ style: (i) => <Scene i={i} />, look: (k) => k === "pictures" ? <Scene i={2} /> : <LinearGradient colors={["#3b2470", "#10394d"]} style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#fff", fontWeight: "900", fontSize: 18 }}>BIG</Text></LinearGradient> }}
+        style={style} can={(id) => styles.some((x) => x.id === id)} onStyle={(s, can) => { if (can) setStyle(s.id); else locked(s.name); }} aiStyle={aiStyle}
+        own={own.length} ownLine={own.length ? words("{n} files", { n: own.length }) : ""} onOwn={() => { if (own.length) setOwn([]); else void pickInOrder({ kind: "both", limit: 30 }).then((g) => { if (g?.length) setOwn(g); }); }}
+        voice={voiceRow} voiceLine={noVoice(signedIn, voices)} onVoice={voices?.length ? () => setVoiceSheet(true) : undefined} captions={caps} onCaptions={() => setCaps((c) => !c)}
+        song={song?.name ?? ""} onSong={() => { if (song) setSong(null); else void pickSong().then((s) => { if (s) setSong(s); }); }} />
       {costLine ? <Text className="text-[11.5px] text-muted">{words(costLine)}</Text> : null}
     </View>
   );
 
-  const groups = [...new Set((voices ?? []).map(voiceGroup))], shownGroup = group && groups.includes(group) ? group : voiceRow ? voiceGroup(voiceRow) : groups[0] ?? "";
+  const { groups, shown: shownGroup } = voiceGroups(voices, group, voiceRow);
   const sheet = (
     <Modal visible={voiceSheet} transparent animationType="slide" onRequestClose={() => setVoiceSheet(false)}>
       <Pressable className="flex-1 justify-end bg-black/60" onPress={() => setVoiceSheet(false)} accessibilityLabel={words("Close")}>
         <Pressable onPress={() => undefined} className="max-h-[80%] gap-2.5 rounded-t-[26px] border-t border-accent/30 bg-surface px-4 pt-3" style={{ paddingBottom: Math.max(18, insets.bottom + 8) }}>
           <View className="mb-1 h-1 w-10 self-center rounded-full bg-foreground/20" />
           <Text className="text-[18px] font-extrabold text-foreground">{words("Narrator")}</Text>
-          <Text className="text-[13px] text-muted">{words("Indian voices speak Hindi, Marathi and English well; the others speak any language.")}</Text>
-          {groups.length > 1 && <View className="flex-row gap-1.5">{groups.map((g) => <Pressable key={g} onPress={() => setGroup(g)} className={`rounded-[10px] border px-3 py-1.5 ${g === shownGroup ? "border-accent bg-accent/15" : "border-foreground/15"}`}><Text className={`text-[12px] font-bold ${g === shownGroup ? "text-accent" : "text-foreground"}`}>{words(g)}</Text></Pressable>)}</View>}
-          <ScrollView style={{ maxHeight: 320 }}>
-            {(voices ?? []).filter((v) => voiceGroup(v) === shownGroup).map((v) => (
-              <Pressable key={v.key} onPress={() => setVoice(v.key)} accessibilityRole="radio" accessibilityState={{ checked: v.key === voice }} className={`flex-row items-center gap-2.5 rounded-[11px] px-2.5 py-2 ${v.key === voice ? "bg-accent/15" : ""}`}>
-                <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: v.key === voice ? 5 : 1.5, borderColor: v.key === voice ? GOLD : "rgba(255,255,255,.35)" }} />
-                <View><Text className="text-[13px] font-bold text-foreground">{v.label}</Text>{v.gender ? <Text className="text-[11px] text-muted">{words(v.gender === "female" ? "Female" : v.gender === "male" ? "Male" : v.gender)}</Text> : null}</View>
-              </Pressable>))}
-          </ScrollView>
+          <VoicePick voices={voices ?? []} groups={groups} group={shownGroup} onGroup={setGroup} voice={voice} onVoice={setVoice} say={words} list={(rows) => <ScrollView style={{ maxHeight: 320 }}>{rows}</ScrollView>} />
           <Button full title={words("Use this voice")} onPress={() => setVoiceSheet(false)} />
         </Pressable>
       </Pressable>
