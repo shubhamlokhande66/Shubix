@@ -34,7 +34,7 @@ export const appScreenKit: ScreenKit = {
       {subtitle ? <Text className={`mt-2 text-[14px] leading-[22px] text-muted ${center ? "text-center" : ""}`}>{subtitle}</Text> : null}
     </View>
   ),
-  Icon: ({ name, size, stroke, color }) => <Icon name={name as IconName} size={size} stroke={stroke} color={color === "onAccent" ? "#1a1405" : color} />,
+  Icon: ({ name, size, stroke, color }) => <Icon name={name as IconName} size={size} stroke={stroke} color={color} />,
   IconTile: ({ icon, tone, size }) => <IconTile icon={icon as IconName} tone={tone as Tone} size={size} />,
   ErrorBanner: ({ message }) => <ErrorBanner message={message} />,
   Otp: (p) => <OtpInput {...p} />,

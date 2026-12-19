@@ -26,7 +26,7 @@ export type EngineReel = { work: { clips: number; shots: number }; state: { edit
 /** the Reel's look as the studio's shader takes it (brain host.ts lookGrade) */
 export type ReelLook = { con: number; sat: number; bri: number; teal: number; mono: number; grain: number; warm: number; lift: number; vig: number; tsh: number[]; thi: number[] };
 export type StudioExportPlan = { look?: ReelLook; watermark: boolean; res: string; fps: number; bitrate: number; scale: number; stabs: ({ t: number[]; dx: number[]; dy: number[] } | null)[]; beats: number[][]; beatCam: unknown[]; follow: (number[][] | null)[] };
-export type ExportChoice = { res?: "720" | "1080" | "4k"; fps?: 25 | 30 | 60; noWatermark?: boolean; noSong?: boolean; myReels?: boolean; fixLocked?: boolean };
+export type ExportChoice = { res?: "720" | "1080" | "4k"; fps?: 25 | 30 | 60; noWatermark?: boolean; noSong?: boolean; myReels?: boolean; fixLocked?: boolean; /** the Reel's length, for its size: the studio may hold no Reel, or another one */ seconds?: number };
 export type ExportOptions = { res: Record<"720" | "1080" | "4k", { locked: boolean; off: boolean }>; fps60Locked: boolean; watermarkOff: boolean;
   size: string; fileName: string; myReels: boolean; myReelsNote: string; locked: { name: string; need: string }[] };
 

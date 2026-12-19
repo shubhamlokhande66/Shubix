@@ -12,3 +12,4 @@ export { AuthCard, type AuthFormState } from "./auth";
 export { AuthShell, ForgotBody, CodeBody, VerifiedBody, AuthNote, type ForgotState } from "./authSteps";
 export { LegalView } from "./legal";
 export { GuidesList, GuideView, type GuideLike } from "./guides";
+export { TrendsOverview, type TrendsProps } from "./trends";

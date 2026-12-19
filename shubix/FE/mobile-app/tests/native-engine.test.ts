@@ -292,6 +292,8 @@ describe("what the old page did, on the phone's own engine", () => {
     expect(await roomy.e.call("exportOptions", {})).toMatchObject({ myReels: true, myReelsNote: expect.stringContaining("1 of 5") });
     expect(await full.e.call("exportOptions", {})).toMatchObject({ myReels: false });
     expect(await offline.e.call("exportOptions", {})).toMatchObject({ myReels: false });
+    // a Reel opened again (the studio holds no Reel): its size comes from its own length, not "up to 0.0 MB" (2026-12-19)
+    expect((await offline.e.call("exportOptions", { res: "720", seconds: 15 }) as { size: string }).size).not.toContain("up to 0.0 MB");
   });
   it("a finished Reel goes to My Reels in parts", async () => {
     const puts: Call[] = [], complete: Call[] = [];

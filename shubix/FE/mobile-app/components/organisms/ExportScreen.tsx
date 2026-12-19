@@ -71,7 +71,8 @@ function Btn({ title, gold, onPress, h = 46 }: { title: string; gold?: boolean; 
 const RES = [["720", "720p"], ["1080", "1080p"], ["4k", "4K"]] as const;
 type Made = { uri: string; size: number; caption?: string };
 /** the Reel's length as the board writes it (0:27) */
-const clock = (p: ReelProject | null) => { const t = Math.round(p?.clips.reduce((a, c) => a + (c.end - c.start) / (c.speed || 1), 0) ?? 0); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+const secondsOf = (p: ReelProject | null) => p?.clips.reduce((a, c) => a + (c.end - c.start) / (c.speed || 1), 0) ?? 0;
+const clock = (p: ReelProject | null) => { const t = Math.round(secondsOf(p)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 
 /** Export (the website's Export Your Reel, Exporting and Reel Exported! screens): first the Reel's picture and the choices
  * (quality, frame rate, the size it will be, its file name, the watermark, without the song, Save to My Reels); what the
@@ -88,7 +89,7 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
   const [step, setStep] = useState<"choose" | "make" | "done">("choose"), [allowed, setAllowed] = useState<ExportOptions | null>(null);
   // the file's name: the Reel's own, as the website's (Shared/core make-flow.ts reelFileName), shown at once and kept by the file
   const fileName = reelFileName(reel?.title);
-  const [choice, setChoice] = useState<Required<Omit<ExportChoice, "fixLocked">>>({ res: "1080", fps: 30, noWatermark: false, noSong: false, myReels: false });   // (Save to My Reels off for every Reel: the person turns it on, owner 2026-12-12)
+  const [choice, setChoice] = useState<Required<Omit<ExportChoice, "fixLocked" | "seconds">>>({ res: "1080", fps: 30, noWatermark: false, noSong: false, myReels: false });   // (Save to My Reels off for every Reel: the person turns it on, owner 2026-12-12)
   const [checking, setChecking] = useState(false);   // the finished video read back (export check): said, not a still 99%
   const [pct, setPct] = useState(0), [done, setDone] = useState<Made | null>(null), [saved, setSaved] = useState(false), [notice, setNotice] = useState(""), [songTip, setSongTip] = useState(""), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
   const player = useVideoPlayer(done?.uri ?? null, (p) => { p.bufferOptions = SMALL_BUFFER; p.loop = true; if (done) p.play(); });
@@ -100,7 +101,7 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
   const rid = reel?.id;   // (the same Reel with another Format: its choices stay)
   useEffect(() => { if (!reel) return; setDone(null); setSaved(false); setNotice(""); setFailed(false); setPct(0); setAllowed(null); setStep(reel.studio ? "choose" : "make"); }, [rid]); // eslint-disable-line react-hooks/exhaustive-deps
   // what the plan allows, the size and the name, for these choices (the studio on this phone answers: no request to the server)
-  useEffect(() => { if (reel?.studio && step === "choose") void engine.exportOptions(choice).then(setAllowed).catch(() => setAllowed(null)); }, [reel, step, choice]);
+  useEffect(() => { if (reel?.studio && step === "choose") void engine.exportOptions({ ...choice, seconds: secondsOf(reel) }).then(setAllowed).catch(() => setAllowed(null)); }, [reel, step, choice]);
   useEffect(() => {
     if (!reel || step !== "make") return;
     let live = true;

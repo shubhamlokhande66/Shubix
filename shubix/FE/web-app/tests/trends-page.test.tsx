@@ -6,10 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ styleSuggestions: vi.fn(), learningLog: vi.fn(), useStyleSuggestion: vi.fn(), removeStyleSuggestion: vi.fn() }));
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), api }));
 
+import { ScreenKitProvider } from "@shubix/ui/screenKit";
 import TrendsPage from "@/app/trends/page";
+import { webScreenKit } from "@/lib/screenKit";
 
 function renderPage() {
-  return render(<QueryClientProvider client={new QueryClient()}><TrendsPage /></QueryClientProvider>);
+  return render(<QueryClientProvider client={new QueryClient()}><ScreenKitProvider kit={webScreenKit}><TrendsPage /></ScreenKitProvider></QueryClientProvider>);
 }
 
 beforeEach(() => {

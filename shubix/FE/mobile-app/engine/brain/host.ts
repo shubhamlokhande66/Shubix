@@ -124,7 +124,7 @@ export function createHost(initial, io = {}){
   }
   function exportOptions(a = {}){
     exportChoose(a);
-    const R = exRule(), rk = { '720': 0, '1080': 1, '4k': 2 }, dur = ES.buf ? ES.buf.duration : 0, mb = (XQ[xq.res].bitrate * (xq.fps > 30 ? 1.5 : 1) + 256e3) * dur / 8 / 1e6;
+    const R = exRule(), rk = { '720': 0, '1080': 1, '4k': 2 }, dur = a.seconds > 0 ? a.seconds : ES.buf ? ES.buf.duration : 0, mb = (XQ[xq.res].bitrate * (xq.fps > 30 ? 1.5 : 1) + 256e3) * dur / 8 / 1e6;
     const res = Object.fromEntries(['720', '1080', '4k'].map(r => [r, { locked: rk[r] > rk[R.maxRes], off: false }]));
     return { res, fps60Locked: !R.fps60, watermarkOff: !!R.noWatermark, size: xq.fps + ' fps · up to ' + (mb < 10 ? mb.toFixed(1) : Math.round(mb)) + ' MB', fileName: (ES.song ? ES.song.name.replace(/\.[^.]+$/, '') : 'reel') + '.mp4', myReels: false, myReelsNote: '', locked: lockedUsed().map(x => ({ name: x.name, need: x.need })) };
   }

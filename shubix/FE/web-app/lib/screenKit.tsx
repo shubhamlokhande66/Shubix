@@ -12,7 +12,7 @@ import { assetUrl } from "@/lib/api";
 import type { Tone } from "@/lib/ui";
 
 /** The website's atoms for the shared pages (Shared/ui screenKit.tsx): the same ones its own pages use. */
-const COLOR = { accent: "var(--accent)", muted: "var(--muted)", foreground: "var(--foreground)", success: "var(--success)", danger: "var(--danger)", onAccent: "#1a1405" } as const;
+const COLOR = { accent: "var(--accent)", muted: "var(--muted)", foreground: "var(--foreground)", success: "var(--success)", danger: "var(--danger)", onAccent: "var(--on-accent)" } as const;
 const TYPE = { text: "text", email: "email", name: "text", phone: "tel", number: "number", password: "password", username: "text" } as const;
 const AUTO = { email: "email", name: "name", phone: "tel", username: "off" } as Record<string, string>;
 

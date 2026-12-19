@@ -72,7 +72,7 @@ export function Txt({ as = "p", className, style, children, id, label, hidden, l
 
 /** something to press: with `href` a link (on the website an <a href> through next/link), else a button. Presses in a
  * little on both (sx-btn:active / scale .97). */
-export function Go({ href, onPress, onHold, disabled, className, style, children, label, id, pressed, role, checked }: Common & { href?: string; onPress?: () => void; pressed?: boolean; role?: "radio" | "switch"; checked?: boolean; onHold?: () => void; disabled?: boolean }) {
+export function Go({ href, onPress, onHold, disabled, className, style, children, label, id, pressed, role, checked }: Common & { href?: string; onPress?: () => void; pressed?: boolean; role?: "radio" | "switch" | "checkbox"; checked?: boolean; onHold?: () => void; disabled?: boolean }) {
   if (web) {
     if (href) {
       const external = !href.startsWith("/") || href.startsWith("/create");   // a Create page is its own app (Fast Studio): a full load, as before
@@ -84,7 +84,7 @@ export function Go({ href, onPress, onHold, disabled, className, style, children
   return <Press href={href} onPress={onPress} onHold={onHold} disabled={disabled} className={className} style={style} label={label} pressed={pressed} role={role} checked={checked}>{children}</Press>;
 }
 /** (`onHold`: a long press, the app's way to start choosing many; the website has none) */
-function Press({ href, onPress, onHold, disabled, className, style, label, children, pressed, role, checked }: Common & { role?: "radio" | "switch"; checked?: boolean; href?: string; onPress?: () => void; pressed?: boolean; onHold?: () => void; disabled?: boolean }) {
+function Press({ href, onPress, onHold, disabled, className, style, label, children, pressed, role, checked }: Common & { role?: "radio" | "switch" | "checkbox"; checked?: boolean; href?: string; onPress?: () => void; pressed?: boolean; onHold?: () => void; disabled?: boolean }) {
   const [down, setDown] = useState(false);
   return (
     <Pressable className={className} accessibilityRole={role ?? (href ? "link" : "button")} accessibilityLabel={label} accessibilityState={role ? { checked: !!checked } : pressed === undefined ? undefined : { selected: pressed }}
