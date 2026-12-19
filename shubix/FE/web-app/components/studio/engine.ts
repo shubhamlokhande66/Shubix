@@ -1937,6 +1937,7 @@ async function aiSell(low, cost, bal){
 }
 async function toPricing(where){
   if(IN_APP) return;
+  root.dataset.topay = '1';   // on the way to Pricing (the Reel is saved first): a Talking Reel's page waits (BeatSync TalkMaking)
   let id = ''; try{ id = await saveNow(); }catch(e){}
   // (the steps on screen, not only their address: a phone shows the editor at /create/music too, and Back from Pricing
   // went to the clips instead of the editor, 2026-11-28)

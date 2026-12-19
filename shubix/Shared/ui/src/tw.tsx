@@ -11,7 +11,7 @@ import { Dimensions, Platform, Pressable, ScrollView, Text as RNText, View as RN
  * - Android app: React Native's View / Text / Pressable; NativeWind (the app's babel jsxImportSource) turns the same
  *   classes into native styles (FE/mobile-app/tailwind.config.js reads this folder too). md: and lg: follow the screen.
  *
- * Both sides behave like React Native: a box is a flex column that does not shrink (web.css .rn), so a class list means
+ * Both sides behave like React Native: a box is a flex column that does not shrink (web.css .ux-box), so a class list means
  * the same on both. Classes only one side has (the website's sx-* looks, its hover:) are ignored by the other; for an
  * atom whose look differs by platform use `pick(web, native)`. No CSS grid (use <Grid>), no `order` (use
  * flex-row-reverse), sizes in px (leading-[24px], not leading-[1.5]). */
@@ -36,7 +36,7 @@ export interface Layout { x: number; y: number; width: number; height: number }
 
 /** a box: a flex column (React Native's View). `as`: the HTML element on the website (section, nav, ul…). */
 export function Box({ as = "div", className, style, children, id, label, hidden, testID, onLayout }: Common & { as?: BoxTag; onLayout?: (l: Layout) => void }) {
-  if (web) return createElement(as, { id, className: cx("rn", className), style, "aria-label": label, "aria-hidden": hidden || undefined, "data-testid": testID }, children);
+  if (web) return createElement(as, { id, className: cx("ux-box", className), style, "aria-label": label, "aria-hidden": hidden || undefined, "data-testid": testID }, children);
   return (
     <RNView nativeID={id} className={className} style={style} accessibilityLabel={label} testID={testID}
       accessibilityElementsHidden={hidden} importantForAccessibility={hidden ? "no-hide-descendants" : undefined}
@@ -56,7 +56,7 @@ const OWN_FONT = /(^|\s)font-(display|mono)\b/;
  * The colour is the page's words unless a text-* colour is given; the face Manrope unless font-display. */
 export function Txt({ as = "p", className, style, children, id, label, hidden, lines }: Common & { as?: TxtTag; lines?: number }) {
   const cls = HAS_COLOR.test(className ?? "") ? className : cx("text-foreground", className);
-  if (web) return createElement(as, { id, className: cx("rt", cls, lines ? CLAMP[lines] : undefined), style: px(style), "aria-label": label, "aria-hidden": hidden || undefined }, children);
+  if (web) return createElement(as, { id, className: cx("ux-txt", cls, lines ? CLAMP[lines] : undefined), style: px(style), "aria-label": label, "aria-hidden": hidden || undefined }, children);
   const heading = as[0] === "h" && as !== "th";
   return (
     <RNText nativeID={id} className={cls} style={OWN_FONT.test(cls ?? "") ? style : [{ fontFamily: "Manrope" }, style as object]} numberOfLines={lines}
@@ -72,10 +72,10 @@ export function Go({ href, onPress, onHold, disabled, className, style, children
   if (web) {
     if (href) {
       const external = !href.startsWith("/") || href.startsWith("/create");   // a Create page is its own app (Fast Studio): a full load, as before
-      if (!external && config.Link) return createElement(config.Link, { href, className: cx("rn", className), style, "aria-label": label }, children);
-      return createElement("a", { href, id, className: cx("rn", className), style, "aria-label": label }, children);
+      if (!external && config.Link) return createElement(config.Link, { href, className: cx("ux-box", className), style, "aria-label": label }, children);
+      return createElement("a", { href, id, className: cx("ux-box", className), style, "aria-label": label }, children);
     }
-    return createElement("button", { type: "button", id, onClick: onPress, disabled, className: cx("rn", "cursor-pointer text-left", className), style, "aria-label": label, "aria-pressed": pressed }, children);
+    return createElement("button", { type: "button", id, onClick: onPress, disabled, className: cx("ux-box", "cursor-pointer text-left", className), style, "aria-label": label, "aria-pressed": pressed }, children);
   }
   return <Press href={href} onPress={onPress} onHold={onHold} disabled={disabled} className={className} style={style} label={label} pressed={pressed}>{children}</Press>;
 }
@@ -131,8 +131,8 @@ export function Grid({ cols, gap, className, children, as = "div", label }: { co
 export function Row({ label, size, item, grid, bleed, children }: { label: string; size: [number, number, number]; item: string | ((i: number) => string); grid?: string; bleed?: boolean; children: ReactNode }) {
   const screen = useWindowDimensions().width, cards = Children.toArray(children);
   if (web) {
-    return createElement("section", { "aria-label": label, className: cx("rn flex-row snap-x snap-mandatory gap-3 overflow-x-auto pb-1", bleed && "-mx-4 px-4 md:mx-0 md:px-0", grid), style: { scrollbarWidth: "none" } },
-      cards.map((c, i) => createElement("div", { key: i, className: cx("rn shrink-0 snap-start", typeof item === "string" ? item : item(i)) }, c)));
+    return createElement("section", { "aria-label": label, className: cx("ux-box flex-row snap-x snap-mandatory gap-3 overflow-x-auto pb-1", bleed && "-mx-4 px-4 md:mx-0 md:px-0", grid), style: { scrollbarWidth: "none" } },
+      cards.map((c, i) => createElement("div", { key: i, className: cx("ux-box shrink-0 snap-start", typeof item === "string" ? item : item(i)) }, c)));
   }
   const [vw, least, most] = size, w = Math.min(most, Math.max(least, (screen * vw) / 100));
   return (
