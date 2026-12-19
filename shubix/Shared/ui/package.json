@@ -4,7 +4,7 @@
   "private": true,
   "main": "./src/index.ts",
   "types": "./src/index.ts",
-  "exports": { ".": "./src/index.ts", "./tw": "./src/tw.tsx", "./home": "./src/home/index.ts", "./making": "./src/making/index.tsx", "./ready": "./src/ready/index.tsx", "./credits": "./src/credits/index.tsx", "./screenKit": "./src/screenKit.tsx", "./pages": "./src/pages/index.ts" },
+  "exports": { ".": "./src/index.ts", "./tw": "./src/tw.tsx", "./home": "./src/home/index.ts", "./create": "./src/create/index.tsx", "./making": "./src/making/index.tsx", "./ready": "./src/ready/index.tsx", "./credits": "./src/credits/index.tsx", "./screenKit": "./src/screenKit.tsx", "./pages": "./src/pages/index.ts" },
   "scripts": { "typecheck": "tsc --noEmit" },
   "peerDependencies": { "react": ">=19", "react-native": "*" },
   "devDependencies": {

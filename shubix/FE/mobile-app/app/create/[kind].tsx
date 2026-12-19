@@ -25,6 +25,8 @@ import { clock } from "@mobile/utils";
 import { PlanGate } from "../../components/templates/PlanGate";
 import { ManualEdit } from "../../components/organisms/ManualEdit";
 import type { ProjectClip } from "@mobile/validations";
+import { HOW_WORDS, howTag } from "@mobile/core/lib/create-words";
+import { HowToMake, SongBar, type HowWay } from "@shubix/ui/create";
 import { cutMoment, engine, engineOn, keepAwake, onClipRead, shotsOf, watchRef, type Moment, type SongAnalysis } from "../../lib/engine";
 import { errorMessage } from "@mobile/api-client";
 import { mediaKindOf, pickTakes, shortReelFor, SHORT_REEL, type MediaPick, type ShortReel } from "@mobile/video-engine";
@@ -661,33 +663,13 @@ function CreateFlowScreen() {
         )}
         {step === "clips" && song && needSong && !(kind === "copy" && (refInfo || refUri.current)) && (
           // (board BS-Phone 2: the song as a bar on top: its name and part, Auto or the length; a tap goes back to it)
-          <Pressable onPress={() => go("adjust")} accessibilityRole="button" accessibilityLabel={words("Change")} className="mb-3 flex-row items-center gap-2.5 rounded-[14px] border border-foreground/10 bg-foreground/[0.05] px-2.5 py-2 active:opacity-80">
-            {music ? <Beats count={5} height={20} /> : <LoaderIcon size={20} />}
-            <View className="min-w-0 flex-1">
-              <Text numberOfLines={1} className="text-[13.5px] font-bold text-foreground">{song.name}{music ? ` · ${words("from")} ${clock(start)}` : ""}</Text>
-              <Text numberOfLines={1} className="text-[11px] text-foreground/45">{!music ? words("Shubix is reading your song: beats, drops and the best part…") : settings.fit !== false ? <><Text className="font-bold text-accent">✦ {words("Auto")}</Text> · {words("as long as your clips")}</> : words("{len} s", { len: String(Math.round(length)) })}</Text>
-            </View>
-            <Text className="text-[12.5px] font-bold text-muted">›</Text>
-          </Pressable>
+          <View className="mb-3"><SongBar art={music ? <Beats count={5} height={20} /> : <LoaderIcon size={20} />} name={`${song.name}${music ? ` · ${words("from")} ${clock(start)}` : ""}`} auto={music && settings.fit !== false ? words("Auto") : undefined}
+            line={!music ? words("Shubix is reading your song: beats, drops and the best part…") : settings.fit !== false ? words("as long as your clips") : words("{len} s", { len: String(Math.round(length)) })} change={words("Change")} onPress={() => go("adjust")} /></View>
         )}
         {step === "clips" && !(talking && media.length > 0) && <FlowClips kind={kind} pick={pick} onTab={(p) => { setPick(p); setMedia((m) => m.filter((x) => pickTakes(p, mediaKindOf(x)))); }} media={media} states={media.map((m) => clipState[m.uri])} bests={media.map((m) => clipBest[m.uri])} onAdd={() => void addMedia()} onRemove={(i) => setMedia((m) => m.filter((_, j) => j !== i))} onMove={(from, to) => setMedia((m) => { const list = [...m], [one] = list.splice(from, 1); list.splice(to, 0, one); return list; })} play={focused && !working && step === "clips"} settings={settings} onSettings={(s) => setSettings((o) => ({ ...o, ...s }))} onChat={() => setChat(true)} reelSecs={length || undefined} />}
         {step === "clips" && (kind === "music" || kind === "copy") && media.length > 0 && !(kind === "copy" && refView) && (
         // How to make it (board BS-Phone 2): Shubix AI or the Free edit, chosen in gold
-        <View accessibilityRole="radiogroup" className="mt-2.5 flex-row gap-2">
-          {([["ai", "✦ Shubix AI", price?.cost ? `${price.cost} ${words(price.cost === 1 ? "credit" : "credits")}` : words("In your plan"), "Best moments, beat transitions, captions, colour"], ["free", words("Free edit"), words("Free"), "A quick cut on the beat, now"]] as const).map(([k, t, tag, sub]) => (
-            // the website's HOW_BTN: the radio dot, the name with its tag (gold credits, teal Free), what it does under it
-            <Pressable key={k} onPress={() => setHow(k)} accessibilityRole="radio" accessibilityState={{ checked: how === k }} style={{ flex: k === "ai" ? 1.25 : 1, borderWidth: how === k ? 2 : 1 }} className={`flex-row items-start gap-2 rounded-[14px] px-2.5 py-[9px] ${how === k ? "border-accent bg-accent/10" : "border-foreground/[0.16] bg-foreground/[0.05]"}`}>
-              <View style={{ width: 18, height: 18, marginTop: 1, borderRadius: 9, borderWidth: how === k ? 5 : 2 }} className={how === k ? "border-accent" : "border-foreground/[0.16]"} />
-              <View className="min-w-0 flex-1">
-                <View className="flex-row flex-wrap items-center gap-[5px]">
-                  <Text className="text-[13px] font-bold text-foreground">{k === "ai" ? <><Text className="text-accent">✦</Text> Shubix AI</> : t}</Text>
-                  <View className={`rounded-md px-1.5 py-0.5 ${k === "free" ? "bg-[#2ee6b0]/[0.18]" : "bg-accent/20"}`}><Text className={`text-[10px] font-extrabold ${k === "free" ? "text-[#2ee6b0]" : "text-accent"}`}>{tag}</Text></View>
-                </View>
-                <Text className="mt-0.5 text-[11.5px] text-muted">{words(sub)}</Text>
-              </View>
-            </Pressable>
-          ))}
-        </View>
+        <View className="mt-2.5"><HowToMake how={how} onPick={setHow} label={words("How to make it")} {...Object.fromEntries((["ai", "free"] as const).map((k) => { const t = howTag(k, price?.cost ?? 0); return [k, { name: words(HOW_WORDS[k].name), line: words(HOW_WORDS[k].line), tag: words(t.t, t.v) }]; })) as Record<"ai" | "free", HowWay>} /></View>
       )}
         </>}
       </KeyboardScroll>

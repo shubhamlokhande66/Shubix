@@ -27,8 +27,12 @@ export type Style = Record<string, string | number | undefined>;
 /** How a link opens: the website gives next/link (client navigation, a real <a href> for search engines), the app its
  * own `go` (its pages, the website for the rest, locks). Set once at start (FE/web-app/lib/uiKit.tsx, FE/mobile-app/lib/homeKit.tsx). */
 type LinkComp = ComponentType<{ href: string; className?: string; style?: Style; children?: ReactNode; "aria-label"?: string; prefetch?: boolean }>;
-const config: { Link?: LinkComp; go?: (href: string) => void } = {};
-export function setupUi(c: { Link?: LinkComp; go?: (href: string) => void }) { Object.assign(config, c); }
+/** the app's gold: fills its parent (React Native has no CSS gradient). soft: a faint gold-violet; pulse: a glow round a dashed box */
+type GoldComp = ComponentType<{ soft?: boolean; pulse?: boolean }>;
+const config: { Link?: LinkComp; go?: (href: string) => void; Gold?: GoldComp } = {};
+export function setupUi(c: { Link?: LinkComp; go?: (href: string) => void; Gold?: GoldComp }) { Object.assign(config, c); }
+/** gold behind a button or a tag: nothing on the website (its classes say it), the app's own gradient there */
+export function GoldFill(p: { soft?: boolean; pulse?: boolean }) { return !web && config.Gold ? <config.Gold {...p} /> : null; }
 
 interface Common { className?: string; style?: Style; children?: ReactNode; id?: string; label?: string; hidden?: boolean; testID?: string }
 type BoxTag = "div" | "section" | "header" | "footer" | "nav" | "ul" | "li" | "article" | "aside" | "i";
@@ -68,22 +72,22 @@ export function Txt({ as = "p", className, style, children, id, label, hidden, l
 
 /** something to press: with `href` a link (on the website an <a href> through next/link), else a button. Presses in a
  * little on both (sx-btn:active / scale .97). */
-export function Go({ href, onPress, onHold, disabled, className, style, children, label, id, pressed }: Common & { href?: string; onPress?: () => void; pressed?: boolean; onHold?: () => void; disabled?: boolean }) {
+export function Go({ href, onPress, onHold, disabled, className, style, children, label, id, pressed, role, checked }: Common & { href?: string; onPress?: () => void; pressed?: boolean; role?: "radio" | "switch"; checked?: boolean; onHold?: () => void; disabled?: boolean }) {
   if (web) {
     if (href) {
       const external = !href.startsWith("/") || href.startsWith("/create");   // a Create page is its own app (Fast Studio): a full load, as before
       if (!external && config.Link) return createElement(config.Link, { href, className: cx("ux-box", className), style, "aria-label": label }, children);
       return createElement("a", { href, id, className: cx("ux-box", className), style, "aria-label": label }, children);
     }
-    return createElement("button", { type: "button", id, onClick: onPress, disabled, className: cx("ux-box", "cursor-pointer text-left", className), style, "aria-label": label, "aria-pressed": pressed }, children);
+    return createElement("button", { type: "button", id, onClick: onPress, disabled, className: cx("ux-box", "cursor-pointer text-left", className), style, "aria-label": label, "aria-pressed": pressed, role, "aria-checked": role ? !!checked : undefined }, children);
   }
-  return <Press href={href} onPress={onPress} onHold={onHold} disabled={disabled} className={className} style={style} label={label} pressed={pressed}>{children}</Press>;
+  return <Press href={href} onPress={onPress} onHold={onHold} disabled={disabled} className={className} style={style} label={label} pressed={pressed} role={role} checked={checked}>{children}</Press>;
 }
 /** (`onHold`: a long press, the app's way to start choosing many; the website has none) */
-function Press({ href, onPress, onHold, disabled, className, style, label, children, pressed }: Common & { href?: string; onPress?: () => void; pressed?: boolean; onHold?: () => void; disabled?: boolean }) {
+function Press({ href, onPress, onHold, disabled, className, style, label, children, pressed, role, checked }: Common & { role?: "radio" | "switch"; checked?: boolean; href?: string; onPress?: () => void; pressed?: boolean; onHold?: () => void; disabled?: boolean }) {
   const [down, setDown] = useState(false);
   return (
-    <Pressable className={className} accessibilityRole={href ? "link" : "button"} accessibilityLabel={label} accessibilityState={pressed === undefined ? undefined : { selected: pressed }}
+    <Pressable className={className} accessibilityRole={role ?? (href ? "link" : "button")} accessibilityLabel={label} accessibilityState={role ? { checked: !!checked } : pressed === undefined ? undefined : { selected: pressed }}
       onPress={() => (onPress ? onPress() : href && config.go?.(href))} onLongPress={onHold} delayLongPress={450} disabled={disabled} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)}
       style={[style as object, down ? { transform: [{ scale: 0.97 }] } : null]}>
       {children}

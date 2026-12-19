@@ -22,6 +22,8 @@ import { useQuery } from "@tanstack/react-query";
 import { mobileApi } from "../../lib/api";
 import { fetchWithToken } from "../../lib/device";
 import { songLength } from "../../lib/songs";
+import { FROM_VIDEO, LENGTH_PICKS, MEDIA_TABS, addWords, clipsSay, lengthHint, songAddWords, songSays } from "@mobile/core/lib/create-words";
+import { AddBox, AiStrip, AutoRow, LengthPicks, MediaTabs, PartTimes, PlayPart, ReelOptions, VideoSongRow } from "@shubix/ui/create";
 import { Beats, SxReel } from "./home/HomeStory";
 import { Floaty, GoldPulse, RiseIn, Scan, Spin } from "./home/Motion";
 
@@ -77,30 +79,15 @@ function BeatClips({ kind, pick, onTab, media, states, onAdd, onRemove, onMove, 
   const words = useStudioText(), { width } = useWindowDimensions(), tile = (Math.min(width, 560) - 32 - 24) / 4, has = media.length > 0;
   const reading = states?.filter((x) => x === "wait").length ?? 0, ready = states?.filter((x) => x === "ok").length ?? 0, hook = (settings.text ?? "none") !== "none";
   const plural = (n: number, one: string) => `${n} ${words(n === 1 ? one : `${one}s`)}`;
-  const ai = !has ? ["Shubix AI reads every clip", "It finds the best moments as soon as you add them. 5 or more clips works well."]
-    : reading ? ["Shubix AI is reading your clips", words("Best moments found in {r} of {n}", { r: String(ready), n: String(media.length) })]
-    : ["Shubix AI read your clips", `${words("Best moments found in")} ${ready === media.length ? `${words("all")} ` : `${ready} ${words("of")} `}${plural(media.length, "clip")}`];
+  const say = clipsSay({ total: media.length, ready, reading: reading > 0 }), add = addWords(pick);
   return (
     <View className="gap-3">
       <SmoothSlow hidden />
       {kind !== "copy" && (
-        <View accessibilityRole="radiogroup" className="max-w-[360px] flex-row rounded-[14px] bg-foreground/[0.08] p-1">
-          {(["videos", "photos", "mix"] as const).map((p) => (
-            <Pressable key={p} onPress={() => onTab(p)} accessibilityRole="radio" accessibilityState={{ checked: pick === p }} className="h-[30px] flex-1 items-center justify-center overflow-hidden rounded-[11px]">
-              {pick === p && <Gold />}
-              <Text className={`text-[13px] font-bold ${pick === p ? "text-on-accent" : "text-foreground"}`}>{words(p === "photos" ? "Photos" : p === "mix" ? "Mix" : "Videos")}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <MediaTabs label={words("Videos, photos or both")} tabs={MEDIA_TABS.map(([t, w]) => [t, words(w)] as const)} on={pick} onPick={onTab} />
       )}
       {!has ? (
-        <Pressable onPress={onAdd} accessibilityRole="button" className="h-[300px] items-center justify-center gap-1.5 rounded-[22px] border-2 border-dashed border-accent/55 bg-accent/[0.06] px-4 active:opacity-80">
-            <GoldPulse radius={22} />
-          <View className="h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full"><Gold /><Text className="text-[30px] font-extrabold text-on-accent">+</Text></View>
-          <Text className="text-[19px] font-extrabold text-foreground">{words(pick === "photos" ? "Add your photos" : pick === "mix" ? "Add your videos and photos" : "Add your videos")}</Text>
-          <Text className="max-w-[260px] text-center text-[12.5px] text-muted">{words("Pick them in the order they should play.")}</Text>
-          <View className="mt-1 overflow-hidden rounded-[9px] px-2.5 py-[5px]"><Gold /><Text className="text-[11.5px] font-extrabold text-on-accent">{words(pick === "photos" ? "✦ Shubix AI moves each photo on the beat" : "✦ Shubix AI finds the best moment in each")}</Text></View>
-        </Pressable>
+        <AddBox tall title={words(add.title)} line={words(add.line)} tag={words(add.tag)} mark="+" onPress={onAdd} />
       ) : (
         <View className="flex-row flex-wrap gap-2">
           {media.map((m, i) => <ClipTile key={`${m.uri}-${i}`} asset={m} n={i} of={media.length} size={tile} tall={118} perRow={4} playing={play && i < CARD_PLAYERS} state={states?.[i]} onMove={onMove} onRemove={onRemove} />)}
@@ -110,29 +97,10 @@ function BeatClips({ kind, pick, onTab, media, states, onAdd, onRemove, onMove, 
       {has && media.length > 1 && <Text className="text-[12px] text-foreground/45">{words("{r} of {n} read", { r: String(ready), n: String(media.length) })}{reelSecs ? ` · ${words("Reel of about {n} s", { n: String(Math.round(reelSecs)) })}` : ""}</Text>}
       {/* what Shubix AI does with them (bx.ts AI): gold-violet, the ✦ tile, ✦ Chat in it once there are clips */}
       {/* (Match a Reel: its own strip, "Shubix AI matches its shots", is the one, as the website's; not two, 2026-12-19) */}
-      {kind !== "copy" && <View className="flex-row items-center gap-2.5 overflow-hidden rounded-[14px] border border-accent/35 px-3 py-[11px]">
-        <LinearGradient colors={["rgba(235,198,110,0.16)", "rgba(185,166,255,0.12)"]} start={{ x: 0, y: 0.3 }} end={{ x: 1, y: 0.7 }} style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }} />
-        <View className="h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-[10px]"><Gold /><Text className="text-[14px] font-extrabold text-on-accent">✦</Text></View>
-        <View className="min-w-0 flex-1"><Text className="text-[14px] font-bold text-foreground">{words(ai[0])}</Text><Text className="text-[11.5px] leading-[15.5px] text-muted">{words(ai[1])}</Text></View>
-        {has && onChat && <Pressable onPress={onChat} accessibilityRole="button" className="h-8 items-center justify-center overflow-hidden rounded-[10px] px-3"><Gold /><Text className="text-[12.5px] font-extrabold text-on-accent">✦ {words("Chat")}</Text></Pressable>}
-      </View>}
+      {kind !== "copy" && <AiStrip title={words(say.title)} line={words(say.line.t, say.line.v)} chat={has ? onChat : undefined} chatLabel={words("Chat")} />}
       {/* Your Reel on a phone: one plain row, Order (In my order · Mix) and Opening text */}
-      {has && (
-        <View className="flex-row items-center gap-1.5">
-          <Text className="text-[12.5px] font-bold text-foreground">{words("Order")}</Text>
-          {(["order", "mix"] as const).map((q) => { const on = settings.order === q; return (
-            <Pressable key={q} onPress={() => onSettings({ order: q })} accessibilityRole="button" accessibilityState={{ selected: on }} className={`h-[30px] justify-center rounded-[10px] border px-3 ${on ? "border-accent bg-accent/[0.16]" : "border-foreground/[0.16]"}`}>
-              <Text className={`text-[12.5px] font-bold ${on ? "text-accent" : "text-foreground"}`}>{words(q === "order" ? "In my order" : "Mix")}</Text>
-            </Pressable>); })}
-          <View className="flex-1 flex-row items-center justify-end gap-1.5">
-            <Text className="text-[12.5px] font-bold text-foreground">{words("Opening text")}</Text>
-            <Pressable onPress={() => onSettings({ text: hook ? "none" : "auto" })} accessibilityRole="switch" accessibilityState={{ checked: hook }} accessibilityLabel={words("Opening text")}
-              className={`h-7 w-[46px] justify-center rounded-full px-[3px] ${hook ? "bg-accent" : "bg-foreground/[0.16]"}`}>
-              <View className={`h-[22px] w-[22px] rounded-full ${hook ? "self-end bg-[#1a1405]" : "self-start bg-white"}`} />
-            </Pressable>
-          </View>
-        </View>
-      )}
+      {has && <ReelOptions order={settings.order} hook={hook} onOrder={(order) => onSettings({ order })} onHook={(on) => onSettings({ text: on ? "auto" : "none" })}
+        words={{ order: words("Order"), mine: words("In my order"), mix: words("Mix"), hook: words("Opening text") }} />}
     </View>
   );
 }
@@ -250,19 +218,9 @@ export function FlowChoose({ kind, song, recent, busy, onPick, onPickReel, onRec
       ) : (
         <>
           {/* the add box: gold dashed, the song's sign, what to add, what Shubix AI does with it */}
-          <Pressable onPress={onPick} disabled={busy} accessibilityRole="button" accessibilityLabel={words("Add your song")}
-            className={`h-[186px] items-center justify-center gap-1.5 rounded-[22px] border-2 border-dashed border-accent/55 bg-accent/[0.06] px-4 active:opacity-80 ${busy ? "opacity-70" : ""}`}>
-            <View className="h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full"><Gold />{busy ? <LoaderIcon size={20} dark /> : <Icon name="music" size={26} color="#1a1405" />}</View>
-            <Text className="text-[19px] font-extrabold text-foreground">{busy && fromVideo ? "✦ " + words("Taking the song from your video…") : busy ? words("Reading the song…") : words("Add your song")}</Text>
-            <Text className="max-w-[280px] text-center text-[12.5px] text-muted">{busy && fromVideo ? words("Only the sound is used. The video is not added to your clips.") + " " + words("When it is done, Shubix finds its beats and the best part, like any song.") : words("An MP3, M4A or WAV song file")}</Text>
-            <View className="mt-1 overflow-hidden rounded-[9px] px-2.5 py-[5px]"><Gold /><Text className="text-[11.5px] font-extrabold text-[#1a1405]">✦ {words("Shubix AI finds its beats and the best part")}</Text></View>
-          </Pressable>
+          {(() => { const add = songAddWords(busy, fromVideo); return <AddBox title={words(add.title)} line={words(add.line)} tag={words(add.tag)} mark={busy ? <LoaderIcon size={20} dark /> : <Icon name="music" size={26} color="#1a1405" />} busy={busy} onPress={onPick} />; })()}
           {/* most people have the song only in a video (a Reel they saved, a WhatsApp video): its sound is the song */}
-          <Pressable onPress={onPickReel} disabled={busy} accessibilityRole="button" className="flex-row items-center gap-3 rounded-2xl border border-foreground/10 bg-foreground/[0.05] px-3.5 py-3 active:opacity-80">
-            <View className="h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-[#25d366]"><Icon name="play" size={16} color="#0a0910" /></View>
-            <View className="min-w-0 flex-1"><Text className="text-[14px] font-bold text-foreground">{words("Use the song from a video")}</Text><Text className="text-[11.5px] text-muted">{words("A Reel you saved, a WhatsApp video: only its sound is used")}</Text></View>
-            <Text className="text-[18px] text-muted">›</Text>
-          </Pressable>
+          <VideoSongRow title={words(FROM_VIDEO.title)} line={words(FROM_VIDEO.line)} icon={<Icon name="play" size={16} color="#0a0910" />} disabled={busy} onPress={onPickReel} />
           {recent.length > 0 && (
             <View className="gap-2">
               <Text className="text-[12.5px] font-bold text-muted">{words("Recent songs")}</Text>
@@ -380,12 +338,7 @@ export function FlowAdjust({ song, music, length, start, onLength, onStart, lock
         <View className="min-w-0 flex-1"><Text numberOfLines={1} className="text-[15px] font-bold text-foreground">{song.name}</Text><Text className="text-[12px] text-foreground/45">{[music?.bpm ? `${Math.round(music.bpm)} BPM` : "", duration ? clock(duration) : ""].filter(Boolean).join(" · ") || "—"}</Text></View>
         {onChange && <Pressable onPress={onChange} hitSlop={8} accessibilityRole="button"><Text className="text-[14px] font-extrabold text-accent">{words("Change")}</Text></Pressable>}
       </View>
-      {music && (
-        <View className="flex-row items-center gap-2.5 rounded-2xl border border-accent/30 bg-accent/[0.08] px-3 py-2.5">
-          <View className="h-7 w-7 items-center justify-center overflow-hidden rounded-lg"><Gold /><Text className="text-[13px] font-black text-[#1a1405]">✦</Text></View>
-          <View className="min-w-0 flex-1"><Text className="text-[13px] font-bold text-foreground">{words(fitted ? "Shubix AI fitted the song to your clips" : "Shubix AI picked the best part")}</Text><Text numberOfLines={2} className="text-[11.5px] text-muted">{fitted ? words("Your clips are {n} s, so the song plays {n} s", { n: String(Math.round(len)) }) : `${Math.round(music.bpm)} BPM · ${music.beatTimes.length} ${words("beats")} · ${words("from")} ${clock(start)}`}</Text></View>
-        </View>
-      )}
+      {music && (() => { const say = songSays({ fitted, seconds: len, bpm: music.bpm, beats: music.beatTimes.length, from: start, drop: null }); return <AiStrip title={words(say.title)} line={words(say.line.t, say.line.v)} />; })()}
       {/* the website's waveform (bx.ts WV/WIN/HANDLE): thin gold bars every 5 px, the part bright, the rest 45%; the part
           in a glowing gold window (dashed while Auto) with its handle; a tap plays or pauses, a drag moves the part */}
       <View {...pan.panHandlers} onLayout={(e) => { box.current.width = e.nativeEvent.layout.width; setWaveW(e.nativeEvent.layout.width); }} accessibilityLabel={words("Drag on the waveform to choose the part yourself.")} className="h-[70px]">
@@ -398,44 +351,15 @@ export function FlowAdjust({ song, music, length, start, onLength, onStart, lock
         {(status.playing || (heard > left && heard <= left + used)) && <View pointerEvents="none" style={{ position: "absolute", top: -4, bottom: -4, width: 2, marginLeft: -1, borderRadius: 1, left: `${Math.min(1, heard) * 100}%` }} className="bg-foreground" />}
       </View>
       {/* (board BS-Phone 1 "part chosen": where it starts and ends, play it, Auto or a length) */}
-      <View className="flex-row gap-2.5">
-        {/* the website's TBOX: 14px corners, the 16% line; START with − and + (a second earlier or later), END Auto in gold */}
-        <View className="flex-1 gap-[3px] rounded-[14px] border border-foreground/[0.16] px-2.5 py-[7px]"><Text className="text-[10.5px] font-extrabold uppercase tracking-[0.6px] text-foreground/60">{words("Start")}</Text>
-          <View className="min-h-[30px] flex-row items-center justify-between">
-            {(["−", "+"] as const).map((sign, k) => { const t = Math.max(0, Math.min(Math.max(0, duration - len), from + (k ? 1 : -1))), off = t === from;
-              const btn = <Pressable key={sign} onPress={() => onStart(t)} disabled={off} accessibilityRole="button" accessibilityLabel={words(k ? "Start 1 second later" : "Start 1 second earlier")} className={`h-[30px] w-[30px] items-center justify-center rounded-full border border-foreground/[0.16] ${off ? "opacity-35" : ""}`}><Text className="text-[15px] font-extrabold text-foreground">{sign}</Text></Pressable>;
-              return k ? [<Text key="t" className="font-display text-[19px] font-extrabold text-foreground">{clock(from)}</Text>, btn] : btn; })}
-          </View>
-        </View>
-        <View className="flex-1 gap-[3px] rounded-[14px] border border-foreground/[0.16] px-2.5 py-[7px]"><Text className="text-[10.5px] font-extrabold uppercase tracking-[0.6px] text-foreground/60">{words("End")}</Text>
-          <View className="min-h-[30px] flex-row items-center"><Text className={`font-display text-[19px] font-extrabold ${locked ? "text-accent" : "text-foreground"}`}>{locked ? words("Auto") : clock(from + len)}</Text></View>
-        </View>
-      </View>
-      <View className="flex-row items-center justify-between gap-2.5">
-        <Pressable onPress={() => { if (status.playing) player.pause(); else playFrom(from); }} accessibilityRole="button" accessibilityState={{ selected: status.playing }} className="h-10 items-center justify-center overflow-hidden rounded-[14px] px-4 active:opacity-80"><Gold /><Text className="text-[14px] font-extrabold text-[#1a1405]">{status.playing ? "❚❚ " + words("Pause") : "▶ " + words("Play this part")}</Text></Pressable>
-        <Text className={`text-[14px] font-bold ${locked ? "text-accent" : "text-foreground"}`}>{locked ? words("Auto") : clock(len)}</Text>
-      </View>
-      {onAuto && (
-        <Pressable onPress={() => onAuto(!locked)} accessibilityRole="switch" accessibilityState={{ checked: locked }} className="flex-row items-center gap-2.5 rounded-[14px] bg-accent/10 px-2.5 py-2">
-          <View className="min-w-0 flex-1"><Text className="text-[14px] font-bold text-foreground">✦ {words("Auto")}</Text><Text className="text-[11.5px] font-medium text-foreground/45">{words(locked ? "The song is as long as your clips" : "Pick a length below")}</Text></View>
-          <View className={`h-7 w-[46px] justify-center rounded-full px-[3px] ${locked ? "items-end bg-accent" : "items-start bg-foreground/[0.16]"}`}><View className={`h-[22px] w-[22px] rounded-full ${locked ? "bg-[#1a1405]" : "bg-white"}`} /></View>
-        </Pressable>
-      )}
+      <PartTimes start={clock(from)} end={locked ? words("Auto") : clock(from + len)} auto={locked} onNudge={(d) => onStart(Math.max(0, Math.min(Math.max(0, duration - len), from + d)))} off={{ less: from <= 0, more: from >= duration - len }}
+        words={{ start: words("Start"), end: words("End"), earlier: words("Start 1 second earlier"), later: words("Start 1 second later") }} />
+      <PlayPart playing={status.playing} words={{ play: words("Play this part"), pause: words("Pause") }} length={locked ? words("Auto") : clock(len)} auto={locked} onPress={() => { if (status.playing) player.pause(); else playFrom(from); }} />
+      {onAuto && <AutoRow on={locked} title={words("Auto")} line={words(locked ? "The song is as long as your clips" : "Pick a length below")} onPress={() => onAuto(!locked)} />}
       <View className="gap-2">
-        <View className={`flex-row gap-1.5 ${locked ? "opacity-40" : ""}`} pointerEvents={locked ? "none" : "auto"}>
-          {[15, 30, 60, -1].map((n) => {
-            const on = n === -1 ? custom : !custom && length === n; // -1: Custom
-            return (
-              <Pressable key={n} onPress={() => { setCustom(n === -1); onLength(n === -1 ? typed : n); }} accessibilityRole="radio" accessibilityState={{ checked: on }} className={`h-[38px] flex-1 items-center justify-center overflow-hidden rounded-xl border ${on ? "border-transparent" : "border-foreground/[0.16]"}`}>
-                {on && <Gold />}
-                <Text className={`text-[12.5px] font-bold ${on ? "text-[#1a1405]" : "text-foreground"}`}>{words(n === -1 ? "Custom" : n === 0 ? "Full" : n === 60 ? "1 min" : `${n} s`)}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <LengthPicks label={words("Reel length")} picks={LENGTH_PICKS.map(([n, w]) => [n, words(w)] as const)} off={locked} on={custom ? 0 : length || null} onPick={(n) => { setCustom(!n); onLength(n || typed); }} />
         {custom && !locked && <View className="w-[140px]"><Input keyboardType="number-pad" maxLength={3} autoFocus selectTextOnFocus returnKeyType="done" value={typed ? String(typed) : ""} accessibilityLabel={words("Reel length in seconds")}
           onChangeText={(v) => { const n = Number(v.replace(/\D/g, "")); setTyped(n); if (n >= 5) onLength(Math.min(180, n)); }} onEndEditing={applyTyped} onBlur={applyTyped} onSubmitEditing={applyTyped} /></View>}
-        <Text className="text-[12px] text-foreground/45">{words(locked ? (fitted ? "Add or remove clips and the song follows. Drag End to set it yourself (Auto turns off)." : "Switch Auto off to pick 15 s, 30 s, 1 min or your own length.") : "Drag on the waveform to choose the part yourself.")}</Text>
+        <Text className="text-[12px] text-foreground/45">{words(lengthHint(locked, fitted))}</Text>
       </View>
     </View></RiseIn>
   );

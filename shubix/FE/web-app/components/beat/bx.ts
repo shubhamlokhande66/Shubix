@@ -104,15 +104,10 @@ export const CHECK_MARK = "size-[18px] rounded-full grid place-items-center bg-[
 
 /* Add boxes (song and videos look the same) */
 const ADD_BOX = "grid! justify-items-center content-center gap-1.5 w-full rounded-[22px]! border-2! border-dashed! border-[rgba(var(--bx-gold-rgb),.55)]! bg-[rgba(var(--bx-gold-rgb),.06)]! text-center! animate-[bxpulse_2.4s_ease-in-out_infinite]";
-export const ADD = (busy: boolean) => `bx-add ${ADD_BOX} h-[186px] lg:max-w-[760px] ${busy ? "opacity-70 pointer-events-none" : ""}`;
 export const ADD_B = "font-extrabold text-[19px] font-[family-name:var(--font-display)]";
 export const ADD_SMALL = "text-[12.5px] text-[var(--bx-dim)] max-w-[260px]";
 export const ADDIC = "size-[58px] rounded-full grid place-items-center bg-[var(--bx-gold)] text-[var(--bx-on-gold)] font-extrabold text-[30px]";
 export const TAG = "mt-1 font-extrabold text-[11.5px] py-[5px] px-2.5 rounded-[9px] bg-[image:var(--bx-gold-grad)] text-[var(--bx-on-gold)]";
-export const ROW = "flex! items-center gap-3 py-3! px-3.5! rounded-2xl! bg-[var(--bx-card)]! border! border-[var(--bx-line)]! text-left lg:max-w-[760px]";
-export const ROW_TEXT = "flex-1 grid";
-export const ROW_SMALL = "text-[11.5px] text-[var(--bx-dim)]";
-export const VID = "size-[34px] rounded-[10px] grid place-items-center bg-[#25d366] text-[#0a0910]";
 
 /** the recent songs (the studio's own list, moved in): one row a song (play, name and length, Use, ✕) */
 export const RECENT =
@@ -129,11 +124,6 @@ export const RECENT =
 
 /* Shubix AI strip: gold, on every step */
 export const AI = "flex items-center gap-2.5 py-[11px] px-3 rounded-[14px] bg-[linear-gradient(120deg,rgba(var(--bx-gold-rgb),.16),rgba(185,166,255,.12))] border border-[rgba(var(--bx-gold-rgb),.35)]";
-export const AI_TEXT = "flex-1 min-w-0 grid";
-export const AI_B = "text-[14px]";
-export const AI_SMALL = "text-[11.5px] text-[var(--bx-muted)] leading-[1.35]";
-export const AI_ICON = "size-[30px] flex-none rounded-[10px] grid place-items-center bg-[image:var(--bx-gold-grad)] text-[var(--bx-on-gold)] font-extrabold";
-export const AI_CHAT = "flex-none h-8 px-3! rounded-[10px]! font-extrabold! text-[12.5px]! bg-[image:var(--bx-gold-grad)]! text-[var(--bx-on-gold)]!";
 
 /* the song card */
 export const SONG = "bx-song flex flex-col gap-[11px] p-3.5 rounded-[22px] border border-[rgba(var(--bx-gold-rgb),.45)] bg-[rgba(255,255,255,.04)] in-data-[theme=light]:bg-white animate-[bxrise_.6s_both] lg:max-w-[760px]";
@@ -150,19 +140,9 @@ export const WIN = (auto: boolean) => `absolute top-0 bottom-0 z-2 rounded-xl bo
 export const HANDLE = "absolute top-1/2 -left-2 w-3.5 h-[38px] -mt-[19px] rounded-[7px] bg-[var(--bx-gold)] grid place-items-center after:content-[''] after:w-0.5 after:h-4 after:rounded-[1px] after:bg-[#0a0910] after:opacity-60";
 export const PLAYHEAD = "absolute -top-1 -bottom-1 z-3 w-0.5 -ml-px rounded-[1px] bg-[var(--bx-fg)] pointer-events-none";
 export const DROP = "absolute -top-2 z-3 -translate-x-1/2 font-extrabold text-[9px] py-0.5 px-1.5 rounded-[5px] bg-[#b9a6ff] text-[#0a0910] pointer-events-none";
-export const TM = "grid grid-cols-2 gap-2.5";
-export const TBOX = "rounded-[14px] border border-[var(--bx-line2)] py-[7px] px-2.5 grid gap-[3px]";
-export const TBOX_SMALL = "text-[10.5px] font-extrabold tracking-[.06em] uppercase opacity-60";
-export const TBOX_ROW = "flex items-center justify-between min-h-[30px]";
-export const TBOX_B = "font-extrabold text-[19px] font-[family-name:var(--font-display)]";
-export const TBOX_BTN = "size-[30px] rounded-full! border! border-[var(--bx-line2)]! grid! place-items-center font-extrabold! disabled:opacity-35";
-export const PLAYROW = "flex items-center justify-between gap-2.5";
-export const PLAYROW_B = "text-[14px]";
 export const AUTOROW = "flex items-center gap-2.5 py-2 px-2.5 rounded-[14px] bg-[rgba(var(--bx-gold-rgb),.1)]";
 export const AUTOROW_TEXT = "flex-1 grid";
 export const AUTOROW_SMALL = "text-[11.5px] font-medium text-[var(--bx-dim)]";
-export const LENS = (dim: boolean) => `flex gap-1.5 ${dim ? "opacity-40" : ""}`;
-export const LEN = (on: boolean) => `flex-1 h-[38px] rounded-xl! border! grid! place-items-center font-bold! text-[12.5px]! ${on ? "bg-[image:var(--bx-gold-grad)]! text-[var(--bx-on-gold)]! border-transparent!" : "border-[var(--bx-line2)]!"}`;
 export const CUSTOM = "flex items-center gap-2 text-[13px] text-[var(--bx-muted)]";
 export const CUSTOM_IN = "w-20 h-9 rounded-xl border border-[var(--bx-line2)] bg-[var(--bx-soft)] text-[var(--bx-fg)] px-2.5 font-bold text-[14px]";
 
@@ -171,8 +151,6 @@ export const SONGBAR = "flex! items-center gap-2.5 py-2! px-2.5! rounded-[14px]!
 export const SONGBAR_TEXT = "flex-1 min-w-0 grid";
 export const SONGBAR_SMALL = "text-[11px] text-[var(--bx-dim)]";
 export const CHANGE = "text-[12.5px] font-bold whitespace-nowrap text-[var(--bx-muted)]";
-export const TABS = "grid grid-cols-3 p-1 rounded-[14px] bg-[var(--bx-soft)] max-w-[360px]";
-export const TAB = (on: boolean) => `h-[30px] rounded-[11px]! grid! place-items-center font-bold! text-[13px]! ${on ? "bg-[image:var(--bx-gold-grad)]! text-[var(--bx-on-gold)]!" : ""}`;
 /** the clip cards (the studio's own, moved in): 4 a row on phones, 6 on computers, a box 2 rows tall that scrolls */
 export const CLIPS = (has: boolean) =>
   `relative [counter-reset:bxclip] ${has ? "grid grid-cols-4 gap-2 max-h-[244px] overflow-y-auto overscroll-contain [scrollbar-width:thin] [scrollbar-color:var(--bx-gold)_transparent] pr-1 rounded-[14px] lg:grid-cols-6 lg:max-h-[400px]" : ""}`;
@@ -194,16 +172,9 @@ export const ADDCLIP = (has: boolean) => has
   : `${ADD_BOX} h-[300px] lg:h-auto lg:min-h-[340px]`;
 export const OPTS = "grid gap-2.5";
 /** Your Reel's options (clip order, opening text): a box in the computer's side panel, one plain row on a phone (BS-Phone 2) */
-export const REELBOX = (row: boolean) => row ? "flex items-center gap-1.5" : "grid gap-2.5 p-3 rounded-[14px] bg-[var(--bx-card)] border border-[var(--bx-line)]";
 export const OPTROW = (row: boolean, last: boolean) => `flex items-center gap-1.5 text-[12.5px] ${row && last ? "flex-1 justify-end" : ""}`;
 export const OPTROW_B = (row: boolean) => (row ? "text-[12.5px]" : "text-[13.5px]");
-export const HOW = (side: boolean) => `grid gap-2 ${side ? "grid-cols-1" : "grid-cols-[1.25fr_1fr]"}`;
 /** a way to make it, with its radio dot */
-export const HOW_BTN = (on: boolean) =>
-  `flex! gap-2 items-start py-[9px]! px-2.5! rounded-[14px]! border! text-left before:content-[''] before:size-[18px] before:flex-none before:mt-px before:rounded-full ${on ? "border-[var(--bx-gold)]! bg-[rgba(var(--bx-gold-rgb),.1)]! shadow-[inset_0_0_0_1px_var(--bx-gold)] before:border-[5px] before:border-[var(--bx-gold)]" : "border-[var(--bx-line2)]! bg-[var(--bx-card)]! before:border-2 before:border-[var(--bx-line2)]"}`;
-export const HOW_B = "flex flex-wrap items-center gap-[5px] text-[13px]";
-export const HOW_SMALL = "block mt-0.5 text-[11.5px] text-[var(--bx-muted)]";
-export const HOW_EM = (free: boolean) => `not-italic font-extrabold text-[10px] py-0.5 px-1.5 rounded-md ${free ? "bg-[rgba(46,230,176,.18)] text-[var(--bx-teal)]" : "bg-[rgba(var(--bx-gold-rgb),.2)] text-[var(--bx-gold)]"}`;
 
 /* Making your Reel */
 export const MK_ACTS = (desk: boolean) => `grid gap-2 ${desk ? "grid-cols-[200px]" : ""}`;

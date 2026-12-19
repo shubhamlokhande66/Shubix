@@ -5,13 +5,13 @@ import MaskedViewClass from "@react-native-masked-view/masked-view";
 import { setupUi } from "@shubix/ui/tw";
 import { HomeKitProvider, type HomeArt, type HomeKit } from "@shubix/ui/home";
 import { useText } from "@mobile/hooks";
-import { Icon, useTheme } from "@mobile/ui-mobile";
+import { Gold, Icon, useTheme } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
 import { linkOn } from "@mobile/core/lib/features-list";
 import { Logo } from "../components/atoms/Logo";
 import { FlowGrad } from "../components/organisms/HomeHero";
 import { Beats, SceneFill, SxButton } from "../components/organisms/home/HomeStory";
-import { Aurora, Floaty, Rise, TurningRing, useMotionOn } from "../components/organisms/home/Motion";
+import { Aurora, Floaty, GoldPulse, Rise, TurningRing, useMotionOn } from "../components/organisms/home/Motion";
 import { open as openPage } from "./navigate";
 import { SITE_URL } from "./engine";
 import { mobileApi } from "./api";
@@ -30,7 +30,8 @@ function go(href: string) {
   if (to.startsWith("/") && !APP_PAGES.test(to)) return openPage(`${SITE_URL}${to}`);
   openPage(to, !!lockOf?.(to));
 }
-setupUi({ go });
+// the gold behind a shared button, the faint one of Shubix AI's strip, and the glow round an add box
+setupUi({ go, Gold: ({ soft, pulse }) => pulse ? <GoldPulse radius={22} /> : soft ? <LinearGradient colors={["rgba(235,198,110,0.16)", "rgba(185,166,255,0.12)"]} start={{ x: 0, y: 0.3 }} end={{ x: 1, y: 0.7 }} style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }} /> : <Gold /> });
 
 const MaskedView = MaskedViewClass as unknown as ComponentType<{ style?: object; maskElement: ReactElement; children: ReactElement }>;
 /** the CSS angle (0deg: up, 90deg: right) as the gradient's start and end */
