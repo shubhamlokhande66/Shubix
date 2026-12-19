@@ -1,4 +1,5 @@
 import { safeMessage } from "@mobile/utils";
+import { captionsFit } from "@mobile/core/lib/make-flow";
 import { TPL_STYLE } from "@mobile/core/lib/studio-templates";   // (a template's kind of Reel: one list with the website)
 import { freeBytes, shortOfRoom, videoBytes } from "./space";
 import { createHost, soundOf } from "../engine/brain/host";
@@ -884,9 +885,12 @@ export function createNativeEngine(io: NativeIo) {
       ES.capAi = a.aiCaps !== false;
       if (ES.capAi && ES.capsOn && Array.isArray(ES.capLines) && (ES.capLines as unknown[]).length) {
         io.task?.("start", "caps", "Shubix AI writing your captions", "Each line its place, colour and key words", "ai");
-        const why = await host.brain.planCaptions(typeof a.script === "string" ? a.script : "").catch(() => "failed");
+        // never the credits of a Reel not paid yet (make-flow.ts captionsFit, as the website's planCaptionsSoon)
+        signedIn = true; await host.account().catch(() => false);
+        const id = host.brain.reelIdNow() as string, fits = captionsFit({ reel: host.brain.aiCostOf("reel") as number, captions: host.brain.aiCostOf("small") as number, balance: host.brain.aiBal() as number | null, settled: ES.aiReel === id });
+        const why = fits ? await host.brain.planCaptions(typeof a.script === "string" ? a.script : "").catch(() => "failed") : "credits";
         if (!why) io.task?.("done", "caps", "Captions designed by Shubix AI");
-        else io.task?.("fail", "caps", why === "plan" ? "Shubix AI captions are part of the Editor and Pro plans, or use credits" : "Not this time: the captions keep one style");
+        else io.task?.("fail", "caps", why === "credits" ? "Not enough credits: the captions keep one style" : why === "plan" ? "Shubix AI captions are part of the Editor and Pro plans, or use credits" : "Not this time: the captions keep one style");
       }
       // an AI dub chosen before the Reel was made: a failed dub keeps the person's own voice, the Reel is still made
       if (a.dub) await dubTalk(String(a.dub)).catch((e) => io.task?.("fail", "dub", safeMessage(e instanceof Error ? e.message : "", "The dub could not be made")));
