@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@mobile/core": "link:../../../../Shared/core",
     "@mobile/ui-core": "workspace:*",
     "@shubix/ui": "workspace:*"
   },

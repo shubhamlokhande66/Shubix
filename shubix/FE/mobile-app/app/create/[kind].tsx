@@ -11,7 +11,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useNetworkState } from "expo-network";
 import { reallyOffline } from "../../lib/net";
 import { makeButton, makeLine, type MakeHow } from "@mobile/core/lib/beat-sync";
-import { agoWords, creditNote, lowCredits, lowCreditsNext, makingHow, makingNote, makingSteps, resumeAsk, stopAsk } from "@mobile/core/lib/make-flow";
+import { agoWords, creditNote, lowCredits, lowCreditsNext, makingHow, makingNote, resumeAsk, stopAsk } from "@mobile/core/lib/make-flow";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useApi, useStudioText } from "@mobile/hooks";
 import { FlowGlows } from "../../components/organisms/home/Motion";
@@ -510,7 +510,7 @@ function CreateFlowScreen() {
         const said = await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0, captions: settings.captions !== false, lang: settings.capLang ?? "", words: !!settings.broll, dub: settings.dub ?? "",
           aiCaps: settings.aiCaps !== false, script: settings.script ?? "" });
         caps = said.caps ?? [];   // the captions as the phone draws them (Shubix AI's design in them)
-        tasks.start("finish", "ai", words("Making your Talking Reel"));   // (Making's last step: see Tasks.tsx TALK_FINISH)
+        tasks.start("finish", "ai", words("Making your Talking Reel"));   // (Making's last step: Shared/core making.ts FINISH)
         // how long each part after the talk takes, in the phone's log as the AI calls are (owner's phone 2026-12-19: the
         // Making screen stayed at 92% after the pauses were cut, with no call waiting on the server)
         let t0 = Date.now(); const took = (what: string) => { console.warn("Making", what, `${((Date.now() - t0) / 1000).toFixed(1)} s`); t0 = Date.now(); };
@@ -629,7 +629,7 @@ function CreateFlowScreen() {
   const talkMany = talking && step === "clips" && engineOn && media.length === 1 && (talkSecs > TALK_ONE_MAX || (settings.way === "many" && talkSecs >= TALK_MANY_MIN));
   const bottom = talkMany ? null : matchButton ?? button;
   const title = kind === "copy" && refView ? words(refView === "read" ? "Reading the Reel" : "Style found") : { intro: words(talking ? TALK_START.title : KINDS[kind].title), choose: kind === "copy" ? words("Music") : words("Your song"), adjust: words("Your song"), clips: words(talking ? (media.length ? "Your Reel" : "Your video") : "Add your clips"), analyse: "" }[step];
-  if (makingOn) return <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}><MakingScreen how={makingHow(how, !!price?.on)} steps={makingSteps(makingHow(how, !!price?.on))}
+  if (makingOn) return <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}><MakingScreen how={makingHow(how, !!price?.on)} shots={kind === "copy" ? refInfo?.shots ?? 0 : undefined}
     noteFor={(spent) => { const n = makingNote({ how: makingHow(how, !!price?.on), spent }); return words(n.t, n.v); }} onCancel={() => void askStop()} words={words} /></View>;
   return (
     <View className="flex-1 bg-background" onLayout={() => markShown(pathNow)}>

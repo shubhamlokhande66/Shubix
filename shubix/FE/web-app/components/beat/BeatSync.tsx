@@ -6,17 +6,18 @@
  * their drag and remove, the song's waveform, the recent songs) are moved into this page as they are, so nothing is
  * done twice and nothing is slower. Words: Shared/core/src/lib/beat-sync.ts (the Android app draws the same).
  * They are the only Beat Sync screens: the old switch (?beat=old) is deleted. */
-import { MakingHead, MakingNote, MakingSteps, MakingTips, type MakingArt, type MakingStage } from "@shubix/ui/making";
+import { MakingHead, MakingNote, MakingSteps, MakingTips, type MakingArt } from "@shubix/ui/making";
 import { toast } from "@/lib/toast";
 import { confirmAction } from "@/components/molecules/ConfirmDialog";
 import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { BEAT_MESSAGES, BEAT_STEPS, CHAT_SUGGESTIONS, MAKING_STEPS, MAKING_TIPS, STEP_NAMES, chatLine, clock, makeButton, makeLine, makingLeft, makingPercent, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
-import { makingNote, makingSteps, stopAsk } from "@shubix/core/lib/make-flow";
+import { BEAT_MESSAGES, BEAT_STEPS, CHAT_SUGGESTIONS, STEP_NAMES, chatLine, clock, makeButton, makeLine, plural, type MakeHow } from "@shubix/core/lib/beat-sync";
+import { makingNote, stopAsk } from "@shubix/core/lib/make-flow";
+import { FINISH, MAKING_READ, MAKING_WORDS, aiStepOf, makingView, stepsOf, type MakingKind } from "@shubix/core/lib/making";
 import { fill } from "@shubix/core/lib/texts";
-import { MATCH_MAKING_STEPS, MATCH_NOTE, MATCH_POPUPS, MATCH_START, MATCH_STEPS, MATCH_STEP_NAMES, MATCH_TIPS, NOTHING_UPLOADED, READ_STEPS, readStepOf, refBarLine, shotsNeeded } from "@shubix/core/lib/match-style";
-import { TALK_MAKING_MORE, TALK_MAKING_STEPS, TALK_POPUPS, TALK_STEPS, TALK_STEP_NAMES, TALK_TIPS } from "@shubix/core/lib/talk-style";
+import { MATCH_NOTE, MATCH_POPUPS, MATCH_START, MATCH_STEPS, MATCH_STEP_NAMES, NOTHING_UPLOADED, READ_STEPS, readStepOf, refBarLine, shotsNeeded } from "@shubix/core/lib/match-style";
+import { TALK_POPUPS, TALK_STEPS, TALK_STEP_NAMES } from "@shubix/core/lib/talk-style";
 import { createStudioStore, type CopyState, type StudioSnapshot } from "./studioSnapshot";
 import * as X from "./bx";
 
@@ -394,41 +395,31 @@ const MAKING_ART: MakingArt = {
   Spin: () => <span className={X.STAGE_MK("now")} aria-hidden="true" />,
 };
 
-/** a Talking Reel's last step on Making (the Android app's Tasks.tsx TALK_FINISH, same words) */
-const TALK_FINISH = ["finish", "Shubix AI putting your Reel together"] as const;
 /** Making your Reel (step 3): the studio's own work, shown as the design draws it. Its buttons are the studio popup's own
  * (tasks.ts: Stop = Cancel, nothing is lost; Retry when Shubix AI stalls), pressed from here. */
 function MakingScreen({ root, s, how, copy, talk }: { root: HTMLElement; s: StudioSnapshot; how: MakeHow; copy?: CopyState; talk?: boolean }) {
   "use memo";
   const m = s.making;
-  // a Talking Reel: its own steps (the captions and the dub only once they run: board TV-Phone 6)
-  // and its last step (as the Android app's Tasks.tsx TALK_FINISH): once every step is green the Reel is still being put
-  // together for some seconds; that step spins then, never 100% with nothing running (owner, 2026-12-19)
-  const steps: readonly (readonly [string, string])[] = talk ? [...TALK_MAKING_STEPS, ...TALK_MAKING_MORE.filter(([id]) => m.tasks[id]), how === "ai" ? TALK_FINISH : [TALK_FINISH[0], "Putting your Reel together"]]
-    : copy && how === "ai" ? MATCH_MAKING_STEPS(copy.shots) : makingSteps(how);   // (the shared flow: Shared/core make-flow.ts, as the Android app
-  const TIPS: readonly (readonly [string, string])[] = talk ? TALK_TIPS : copy ? MATCH_TIPS : MAKING_TIPS;
+  // the steps, how far, the time left and which step runs: ONE copy with the Android app's (Shared/core making.ts)
+  const kind: MakingKind = talk ? "talk" : copy ? "copy" : "beat", W = MAKING_WORDS[kind];
+  const steps = stepsOf({ kind, how, has: (id) => !!m.tasks[id], shots: copy?.shots });
   const router = useRouter();
   // the circle and the time left move every second (a step that cannot say how far it is creeps on with its time)
   const [now, setNow] = useState(() => Date.now()), [began] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  // never back (2026-12-19: 50% then 38% when a step that starts later, the captions, joined the list): the most reached
-  const allDone = talk && steps.every(([id]) => id === TALK_FINISH[0] || m.tasks[id]?.done), [doneAt, setDoneAt] = useState(0);
-  if (allDone && !doneAt) setDoneAt(Date.now());
-  const tasks: typeof m.tasks = talk ? { ...m.tasks, [TALK_FINISH[0]]: { done: false, run: !!allDone, p: null, detail: "", at: doneAt || undefined } } : m.tasks;
-  const raw = makingPercent(steps.map(([id]) => id), tasks, now), [peak, setPeak] = useState(0);
-  if (raw > peak) setPeak(raw);
-  const pct = Math.max(raw, peak), left = m.left || makingLeft((now - began) / 1000, pct, steps.some(([id]) => tasks[id]?.run && !tasks[id]?.done && tasks[id]?.p == null));
-  const running = steps.reduce((at, [id], i) => (tasks[id]?.run ? i : at), -1);
-  // between two steps nothing says it runs, the work goes on all the same: the next step spins, never a still empty circle
-  // (owner, 2026-12-14: "Cutting the pauses" stood still for 12 s after Hearing every word)
-  const next = running >= 0 ? -1 : steps.findIndex(([id]) => !tasks[id]?.done);
+  // (the last step of a Talking Reel has no work of its own here: it begins when the others are over)
+  const others = talk && steps.every(([id]) => id === FINISH || m.tasks[id]?.done), [doneAt, setDoneAt] = useState(0);
+  if (others && !doneAt) setDoneAt(Date.now());
+  const [peak, setPeak] = useState(0);
+  const { pct, left: guess, stages, spent } = makingView({ steps, work: talk && doneAt ? { ...m.tasks, [FINISH]: { done: false, run: true, p: null, at: doneAt } } : m.tasks, how, aiStep: aiStepOf(kind), now, began, peak });
+  if (pct > peak) setPeak(pct);
+  const left = m.left || guess;
   const actBtn = (i: number) => press(root, `:scope > [data-tasks] [data-acts] button:nth-child(${i + 1})`);
   const acts = m.acts.map((a, i) => ({ ...a, i })).filter((a) => !/discard/i.test(a.label));
   const cancel = acts.find((a) => /stop/i.test(a.label));
   const buttons = (desk: boolean) => <div className={X.MK_ACTS(desk)}>{acts.map((a) => <button key={a.i} type="button" className={X.BTN(/stop/i.test(a.label) ? "ghost" : "gold", "lg")} disabled={a.off} onClick={() => (/stop/i.test(a.label) ? void stop() : actBtn(a.i))}>{/stop/i.test(a.label) ? "Cancel" : a.label}</button>)}</div>;
   // (board Desk-7/8 on a computer: the tab; board Phone-4: the app and the screen)
   const desk = typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
-  const spent = how === "ai" && steps.findIndex(([id]) => id === "ai") >= 0 && running >= steps.findIndex(([id]) => id === "ai");
   // the note and the Stop question come from the shared flow (Shared/core make-flow.ts), as the Android app's
   const note = ((n) => fill(n.t, n.v))(makingNote({ how, spent, desk, credit: m.credit || undefined }));
   // Cancel, Back or ✕ asks first (boards Desk-8 / Phone-4): before Shubix AI starts nothing is lost; after, the credits are
@@ -440,15 +431,10 @@ function MakingScreen({ root, s, how, copy, talk }: { root: HTMLElement; s: Stud
     if (ok) actBtn(cancel.i);
   };
   // the page's body is ONE copy with the Android app's (Shared/ui making): the ring and spinner are the website's own CSS
-  const tips = <MakingTips tips={TIPS} title="While you wait" />;
-  const stages: MakingStage[] = steps.map(([id, words], i) => {
-    const t = tasks[id], ok = !!t?.done || (!t?.run && i < running), now = (!!t?.run || i === next) && !ok;
-    return { id, text: words, st: ok ? "ok" : now ? "now" : "wt", p: now && t ? t.p : null, detail: now ? t?.detail || undefined : undefined, credits: id === "ai" && how === "ai" && !ok };
-  });
+  const tips = <MakingTips tips={MAKING_READ[kind]} title="While you wait" />;
   return (
-    <Screen title={copy ? "Matching the Reel" : "Making your Reel"} onBack={() => void stop()} back="✕" step={2} copy={!!copy} names={talk ? TALK_NAMES : undefined} side={tips} foot={buttons(false)}>
-      <MakingHead art={MAKING_ART} pct={pct} head={talk ? "Making your Talking Reel" : copy ? "Matching the Reel" : "Crafting your Reel"}
-        line={(talk ? "Pauses out, captions in." : copy ? "Its cuts, moves and look on your clips." : "Every beat, every clip, every moment.") + (left ? ` · ${left}` : "")} />
+    <Screen title={W.title} onBack={() => void stop()} back="✕" step={2} copy={!!copy} names={talk ? TALK_NAMES : undefined} side={tips} foot={buttons(false)}>
+      <MakingHead art={MAKING_ART} pct={pct} head={W.head} line={W.line + (left ? ` · ${left}` : "")} />
       <MakingSteps art={MAKING_ART} stages={stages} credits="Credits are used from here" />
       <div className={X.PHONE}>{tips}</div>
       <MakingNote text={note} />

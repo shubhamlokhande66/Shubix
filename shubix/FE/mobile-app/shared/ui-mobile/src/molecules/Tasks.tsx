@@ -1,4 +1,5 @@
 import { MakingHead, MakingNote, MakingSteps, MakingTips, type MakingArt, type MakingStage } from "@shubix/ui/making";
+import { MAKING_READ, MAKING_WORDS, aiStepOf, makingView, stepsOf, type MakingKind } from "@mobile/core/lib/making";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Animated, Easing, Pressable, ScrollView, View } from "react-native";
 import { Text } from "../atoms/Font";
@@ -19,21 +20,6 @@ export type TaskKind = "music" | "clips" | "ai" | "export" | "cloud" | "voice";
 type Task = { id: string; kind: TaskKind; title: string; detail: string; p: number | null; t0: number; state: "run" | "done" | "fail" };
 
 let list: Task[] = [], lineNow = "", mode: "" | "talk" | "story" = "";
-// what the Making screen lists, in order (a process's id, its line)
-// (the page that makes the Reel gives its steps: Shared/core make-flow.ts makingSteps, Shubix AI's or the Free edit's)
-const STEPS: [string, string][] = [["song", "Reading your song"], ["beats", "Checking every beat"], ["clips", "Preparing and analysing your clips"], ["ai", "Shubix AI editing your Reel"]];
-// a Talking Reel's own steps (the website's talking Making screen, Shared/core talk-style.ts): its voice heard, the pauses
-// cut, then Shubix AI's captions and the AI dub when they were asked for
-// each ticked only when its own work is done, in the order the work runs (owner 2026-12-19: "Hearing every word" was
-// ticked before the words were heard, as soon as the pauses were being cut): the pauses, the words (only with captions
-// or pictures for the words), Shubix AI's captions, the dub, then Shubix AI putting the Reel together
-const TALK_STEPS: [string, string][] = [["talk", "Cutting the pauses, music under your voice"]];
-const TALK_MORE: [string, string][] = [["hear", "Hearing every word"], ["caps", "Shubix AI writing your captions"], ["dub", "AI dub: your talk in another voice"]];
-// the last one: Shubix AI's edit, the preview's copies and the voice mixed with the song, after the pauses are cut (owner
-// 2026-12-19: both steps ticked and the circle still going, "which step is on?"); it spins only when no other step does
-const TALK_FINISH: [string, string] = ["finish", "Shubix AI putting your Reel together"];
-// Story Maker's own steps (Shared/core story-style.ts STORY_MAKING_STEPS.pictures)
-const STORY_STEPS: [string, string][] = [["pics", "Finding a picture for each scene"], ["voice", "Recording the narration"], ["build", "Building the scenes, captions in"]];
 const doneSteps = new Set<string>();
 const listeners = new Set<() => void>(), timers = new Map<string, ReturnType<typeof setTimeout>>();
 const emit = () => listeners.forEach((fn) => fn());
@@ -72,78 +58,35 @@ export const tasks = {
   note: (text: string) => { lineNow = text; emit(); },
 };
 
-/** The Reel's circle (board BS-Phone 4): how far the whole Reel is, as the website (Shared/core beat-sync.ts makingPercent,
- * makingLeft): a step behind the one running counts done, a running step that cannot say how far it is creeps on with its
- * time; the time left for the whole Reel from the time so far */
-function reelPercent(steps: { done: boolean; run: boolean; p: number | null; at: number }[], now: number) {
-  const running = steps.reduce((at, t, i) => (t.run ? i : at), -1);
-  const sum = steps.reduce((n, t, i) => n + (t.done || i < running ? 1 : t.run ? (t.p === null ? 0.9 * (1 - Math.exp(-Math.max(0, now - t.at) / 45_000)) : Math.min(1, Math.max(0, t.p))) : 0), 0);
-  return Math.round((sum / steps.length) * 100);
-}
-function reelLeft(elapsed: number, pc: number, guessing: boolean) {
-  // a running step that cannot say how far it is: no time, it would only be a guess (as makingLeft)
-  if (guessing || pc < 5 || pc >= 100 || elapsed < 3) return "";
-  const s = (elapsed * (100 - pc)) / pc;
-  return s < 1.5 ? "almost done" : s < 60 ? `about ${Math.max(5, Math.round(s / 5) * 5)} s left` : `about ${Math.ceil(s / 60)} min left`;
-}
 /** Making a Reel: the page the Create flow (and Story Maker) shows from the moment Make is pressed until the Reel is
  * ready, as the website's (components/beat/BeatSync.tsx MakingScreen, board BS-Phone 4): a page of the flow, never a
  * popup. ✕ and Cancel call onCancel (the page asks first, as the website's); none: the work cannot be stopped. */
-export function MakingScreen({ how = "ai", steps: given, noteFor, onCancel, words = (s) => s }: { how?: "ai" | "free";
-  /** the steps and the note under them, from the shared flow (Shared/core make-flow.ts makingSteps / makingNote), in the person's words */
-  steps?: readonly (readonly [string, string])[]; noteFor?: (spent: boolean) => string; onCancel?: () => void; words?: (s: string) => string }) {
+export function MakingScreen({ how = "ai", shots, noteFor, onCancel, words = (s) => s }: { how?: "ai" | "free";
+  /** Match a Reel: how many cuts its Reel has (its own steps and words) */
+  shots?: number;
+  /** the note under the steps, from the shared flow (Shared/core make-flow.ts makingNote), in the person's words */
+  noteFor?: (spent: boolean) => string; onCancel?: () => void; words?: (s: string) => string }) {
   const all = useSyncExternalStore(subscribe, () => list), line = useSyncExternalStore(subscribe, () => lineNow), mo = useSyncExternalStore(subscribe, () => mode);
-  const talk = mo === "talk", story = mo === "story";
+  const kind: MakingKind = mo || (shots === undefined ? "beat" : "copy"), W = MAKING_WORDS[kind];
   // the circle and the time left move every second while the Reel is made
   const [now, setNow] = useState(() => Date.now()), [began] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  // a talking Reel: its steps by their own ids, the later ones once they were started (or are done)
-  const steps: readonly (readonly [string, string])[] = story ? STORY_STEPS : talk ? [...TALK_STEPS, ...TALK_MORE.filter(([id]) => all.some((t) => t.id === id) || doneSteps.has(id)), TALK_FINISH] : given ?? STEPS;
+  // the steps, how far, the time left and which step runs: ONE copy with the website's (Shared/core making.ts)
   const taskOf = (key: string) => all.find((t) => t.state === "run" && (t.id === key || (t.id === "flow" && t.kind === ({ song: "music", clips: "clips", ai: "ai" } as Record<string, TaskKind>)[key])));
-  const parts = steps.map(([id]) => { const t = taskOf(id); return { run: !!t, done: !t && doneSteps.has(id), p: t?.p ?? null, at: t?.t0 ?? now }; });
-  // never back (owner's phone 2026-12-19: 50% then 38% then 70%, when a step that starts later, the captions, joined the
-  // list): the circle shows the most it has reached
-  const top = useRef(0); top.current = Math.max(top.current, reelPercent(parts, now));
-  const pc = top.current;
-  const reelTime = reelLeft((now - began) / 1000, pc, parts.some((t) => t.run && t.p === null));
-  const stages = ((list: Stage[]) => {
-    // between two steps nothing says it runs, the work goes on all the same: the next step spins, never a still circle
-    // (as the website's BeatSync `next`; owner 2026-12-15: "the loader circle is stuck while crafting")
-    if (list.some((x) => x.st === "now")) return list;
-    const k = list.findIndex((x) => x.st !== "ok");
-    return k < 0 ? list : list.map((x, i) => (i === k ? { ...x, st: "now" as const } : x));
-  })(steps.map(([id, text], i) => {
-    const runs = (key: string) => !!taskOf(key);
-    // (the Talking Reel's last step does not tick the ones before it: the captions and the dub run while it does)
-    const later = steps.slice(i + 1).some(([key]) => key !== TALK_FINISH[0] && (runs(key) || doneSteps.has(key)));
-    const on = runs(id) && !((talk || story) && later), ok = !on && (doneSteps.has(id) || later), t = taskOf(id);
-    return { id, text: words(text), st: ok ? "ok" : on ? "now" : "wt", p: on ? t?.p ?? null : null, detail: on ? t?.detail : undefined, credits: how === "ai" && id === (talk ? "talk" : "ai") && !ok };
-  })).map((x, _i, all) => (x.id === TALK_FINISH[0] && x.st === "now" && all.some((y) => y.id !== x.id && y.st === "now") ? { ...x, st: "wt" as const } : x));
-  // the website's note: Shubix AI started (its credits are used) / not yet / the Free edit
-  const aiAt = stages.findIndex((x) => x.id === (talk ? "talk" : "ai")), spent = how === "ai" && aiAt >= 0 && stages.slice(aiAt).some((x) => x.st !== "wt");
-  const note = story ? words("Keep Shubix open and the screen on.") : noteFor ? noteFor(spent)
-    : how === "free" ? words("Free edit · no credits used · made on this device, no internet needed.")
-    : spent ? words("If Shubix fails, the credits come back; if you stop, they do not.")
-    : words("Keep Shubix open and the screen on. If it fails, no credits are used.");
-  const tipsOf = story ? STORY_TIPS : talk ? TALK_TIPS : MAKING_TIPS;
+  const steps = stepsOf({ kind, how, shots, engine: true, has: (id) => all.some((t) => t.id === id) || doneSteps.has(id) });
+  const work = Object.fromEntries(steps.map(([id]) => { const t = taskOf(id); return [id, { run: !!t, done: !t && doneSteps.has(id), p: t?.p ?? null, detail: t?.detail, at: t?.t0 }]; }));
+  const top = useRef(0);
+  const { pct, left, stages, spent } = makingView({ steps, work, how, aiStep: aiStepOf(kind, true), now, began, peak: top.current, inOrder: kind === "talk" || kind === "story" });
+  top.current = pct;
+  const note = kind === "story" ? words("Keep Shubix open and the screen on.") : noteFor?.(spent) ?? "";
   return (
     <ThemeLayer className="flex-1 bg-background">
-      <MakingPage title={words(story ? "Making your story" : talk ? "Making your Talking Reel" : "Making your Reel")} head={words(story ? "Making your story" : talk ? "Making your Talking Reel" : "Crafting your Reel")}
-        line={`${line || words(story ? "Scene by scene." : talk ? "Pauses out, captions in." : "Every beat, every clip, every moment.")}${reelTime ? ` · ${words(reelTime)}` : ""}`}
-        pc={pc} steps={stages} credits={words("Credits are used from here")} tips={tipsOf.map(([a, b]) => [words(a), words(b)] as [string, string])} tipsTitle={words("While you wait")}
+      <MakingPage title={words(W.title)} head={words(W.head)} line={`${line || words(W.line)}${left ? ` · ${words(left)}` : ""}`}
+        pc={pct} steps={stages.map((x) => ({ ...x, text: words(x.text) }))} credits={words("Credits are used from here")} tips={MAKING_READ[kind].map(([a, b]) => [words(a), words(b)] as [string, string])} tipsTitle={words("While you wait")}
         note={note} cancel={words("Cancel")} onCancel={onCancel} />
     </ThemeLayer>
   );
 }
-
-// what to read while the Reel is made (Shared/core beat-sync.ts MAKING_TIPS; the Talking Reel's and the story's own)
-const MAKING_TIPS: [string, string][] = [
-  ["Change it in your words.", "In the editor, chat with Shubix AI: \"make it faster\" or \"calmer start\"."],
-  ["Post with the song as its own sound.", "Export \"Without the song\", then add the song in Instagram."],
-  ["Want a shorter Reel?", "On Your song, switch Auto off and pick 15 s or 30 s."],
-];
-const TALK_TIPS: [string, string][] = [["Change it in your words.", "In the editor, chat with Shubix AI: \"shorter\" or \"bigger captions\"."], ["Every word stays yours.", "Only the pauses go; nothing you say is cut."]];
-const STORY_TIPS: [string, string][] = [["Change any scene.", "In the editor, tap a scene to change its picture or words."]];
 
 type Stage = MakingStage;
 /** the Making screen: ✕ and its name, the four steps as bars (the third gold), the ring with the scene and how far, the

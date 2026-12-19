@@ -322,6 +322,9 @@ importers:
 
   FE/mobile-app/shared/ui-mobile:
     dependencies:
+      '@mobile/core':
+        specifier: link:../../../../Shared/core
+        version: link:../../../../Shared/core
       '@mobile/ui-core':
         specifier: workspace:*
         version: link:../ui-core
