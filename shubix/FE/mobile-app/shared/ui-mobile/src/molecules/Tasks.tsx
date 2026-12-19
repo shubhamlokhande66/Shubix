@@ -24,8 +24,14 @@ let list: Task[] = [], lineNow = "", mode: "" | "talk" | "story" = "";
 const STEPS: [string, string][] = [["song", "Reading your song"], ["beats", "Checking every beat"], ["clips", "Preparing and analysing your clips"], ["ai", "Shubix AI editing your Reel"]];
 // a Talking Reel's own steps (the website's talking Making screen, Shared/core talk-style.ts): its voice heard, the pauses
 // cut, then Shubix AI's captions and the AI dub when they were asked for
-const TALK_STEPS: [string, string][] = [["flow", "Hearing every word"], ["talk", "Cutting the pauses, music under your voice"]];
-const TALK_MORE: [string, string][] = [["caps", "Shubix AI writing your captions"], ["dub", "AI dub: your talk in another voice"]];
+// each ticked only when its own work is done, in the order the work runs (owner 2026-12-19: "Hearing every word" was
+// ticked before the words were heard, as soon as the pauses were being cut): the pauses, the words (only with captions
+// or pictures for the words), Shubix AI's captions, the dub, then Shubix AI putting the Reel together
+const TALK_STEPS: [string, string][] = [["talk", "Cutting the pauses, music under your voice"]];
+const TALK_MORE: [string, string][] = [["hear", "Hearing every word"], ["caps", "Shubix AI writing your captions"], ["dub", "AI dub: your talk in another voice"]];
+// the last one: Shubix AI's edit, the preview's copies and the voice mixed with the song, after the pauses are cut (owner
+// 2026-12-19: both steps ticked and the circle still going, "which step is on?"); it spins only when no other step does
+const TALK_FINISH: [string, string] = ["finish", "Shubix AI putting your Reel together"];
 // Story Maker's own steps (Shared/core story-style.ts STORY_MAKING_STEPS.pictures)
 const STORY_STEPS: [string, string][] = [["pics", "Finding a picture for each scene"], ["voice", "Recording the narration"], ["build", "Building the scenes, captions in"]];
 const doneSteps = new Set<string>();
@@ -74,8 +80,9 @@ function reelPercent(steps: { done: boolean; run: boolean; p: number | null; at:
   const sum = steps.reduce((n, t, i) => n + (t.done || i < running ? 1 : t.run ? (t.p === null ? 0.9 * (1 - Math.exp(-Math.max(0, now - t.at) / 45_000)) : Math.min(1, Math.max(0, t.p))) : 0), 0);
   return Math.round((sum / steps.length) * 100);
 }
-function reelLeft(elapsed: number, pc: number) {
-  if (pc < 5 || pc >= 100 || elapsed < 3) return "";
+function reelLeft(elapsed: number, pc: number, guessing: boolean) {
+  // a running step that cannot say how far it is: no time, it would only be a guess (as makingLeft)
+  if (guessing || pc < 5 || pc >= 100 || elapsed < 3) return "";
   const s = (elapsed * (100 - pc)) / pc;
   return s < 1.5 ? "almost done" : s < 60 ? `about ${Math.max(5, Math.round(s / 5) * 5)} s left` : `about ${Math.ceil(s / 60)} min left`;
 }
@@ -91,10 +98,14 @@ export function MakingScreen({ how = "ai", steps: given, noteFor, onCancel, word
   const [now, setNow] = useState(() => Date.now()), [began] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   // a talking Reel: its steps by their own ids, the later ones once they were started (or are done)
-  const steps: readonly (readonly [string, string])[] = story ? STORY_STEPS : talk ? [...TALK_STEPS, ...TALK_MORE.filter(([id]) => all.some((t) => t.id === id) || doneSteps.has(id))] : given ?? STEPS;
+  const steps: readonly (readonly [string, string])[] = story ? STORY_STEPS : talk ? [...TALK_STEPS, ...TALK_MORE.filter(([id]) => all.some((t) => t.id === id) || doneSteps.has(id)), TALK_FINISH] : given ?? STEPS;
   const taskOf = (key: string) => all.find((t) => t.state === "run" && (t.id === key || (t.id === "flow" && t.kind === ({ song: "music", clips: "clips", ai: "ai" } as Record<string, TaskKind>)[key])));
-  const pc = reelPercent(steps.map(([id]) => { const t = taskOf(id); return { run: !!t, done: !t && doneSteps.has(id), p: t?.p ?? null, at: t?.t0 ?? now }; }), now);
-  const reelTime = reelLeft((now - began) / 1000, pc);
+  const parts = steps.map(([id]) => { const t = taskOf(id); return { run: !!t, done: !t && doneSteps.has(id), p: t?.p ?? null, at: t?.t0 ?? now }; });
+  // never back (owner's phone 2026-12-19: 50% then 38% then 70%, when a step that starts later, the captions, joined the
+  // list): the circle shows the most it has reached
+  const top = useRef(0); top.current = Math.max(top.current, reelPercent(parts, now));
+  const pc = top.current;
+  const reelTime = reelLeft((now - began) / 1000, pc, parts.some((t) => t.run && t.p === null));
   const stages = ((list: Stage[]) => {
     // between two steps nothing says it runs, the work goes on all the same: the next step spins, never a still circle
     // (as the website's BeatSync `next`; owner 2026-12-15: "the loader circle is stuck while crafting")
@@ -103,10 +114,11 @@ export function MakingScreen({ how = "ai", steps: given, noteFor, onCancel, word
     return k < 0 ? list : list.map((x, i) => (i === k ? { ...x, st: "now" as const } : x));
   })(steps.map(([id, text], i) => {
     const runs = (key: string) => !!taskOf(key);
-    const later = steps.slice(i + 1).some(([key]) => runs(key) || doneSteps.has(key));
+    // (the Talking Reel's last step does not tick the ones before it: the captions and the dub run while it does)
+    const later = steps.slice(i + 1).some(([key]) => key !== TALK_FINISH[0] && (runs(key) || doneSteps.has(key)));
     const on = runs(id) && !((talk || story) && later), ok = !on && (doneSteps.has(id) || later), t = taskOf(id);
     return { id, text: words(text), st: ok ? "ok" : on ? "now" : "wt", p: on ? t?.p ?? null : null, detail: on ? t?.detail : undefined, credits: how === "ai" && id === (talk ? "talk" : "ai") && !ok };
-  }));
+  })).map((x, _i, all) => (x.id === TALK_FINISH[0] && x.st === "now" && all.some((y) => y.id !== x.id && y.st === "now") ? { ...x, st: "wt" as const } : x));
   // the website's note: Shubix AI started (its credits are used) / not yet / the Free edit
   const aiAt = stages.findIndex((x) => x.id === (talk ? "talk" : "ai")), spent = how === "ai" && aiAt >= 0 && stages.slice(aiAt).some((x) => x.st !== "wt");
   const note = story ? words("Keep Shubix open and the screen on.") : noteFor ? noteFor(spent)

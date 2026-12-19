@@ -33,7 +33,8 @@ export function refStyleRows(R: any): [string, string][] {
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   return [
     ['Cuts', cuts + (R.onBeat ? ' · ' + Math.round(R.onBeat*100) + '% on the beat' : '')],
-    ['Pace', R.medianBeats ? 'A cut every ' + R.medianBeats + ' beat' + (R.medianBeats === 1 ? '' : 's') : 'A cut every ' + (R.medianSec || 0).toFixed(1) + ' s'],
+    // no cuts: one long shot (2026-12-19: it said "A cut every 53.5 beats" beside Cuts 0)
+    ['Pace', !cuts ? 'One long shot' : R.medianBeats ? 'A cut every ' + R.medianBeats + ' beat' + (R.medianBeats === 1 ? '' : 's') : 'A cut every ' + (R.medianSec || 0).toFixed(1) + ' s'],
     ['Moves', R.zoomShare > 0.15 ? 'Zooms in ' + Math.round(R.zoomShare*100) + '% of shots' : 'Few camera moves'],
     ['Transitions', tr.length ? cap(tr.join(', ')) : 'Hard cuts'],
     ['Speed', ramps || frz ? [ramps ? 'Speed ramps in ' + ramps + ' shot' + (ramps > 1 ? 's' : '') : '', frz ? frz + ' freeze' + (frz > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : 'Normal speed'],

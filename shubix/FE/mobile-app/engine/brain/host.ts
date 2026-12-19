@@ -138,7 +138,9 @@ export function createHost(initial, io = {}){
     ES.aiInfo = await r.json(); ES.aiOn = !!(ES.aiInfo && ES.aiInfo.available && ES.aiInfo.planAi !== false);
     return ES.aiOn;
   }
-  const aiBusy = () => !!(ES.aiBusy || ES.dirBusy || ES.paceBusy || (ES.aiOn && brain.aiReelOk() && ES.aiGaveUp !== brain.reelIdNow() && ES.edit.length && !(ES.director && ES.director.key === brain.dirKey() && !ES.director.interim) && ES.dirFailedKey !== brain.dirKey()));
+  // (a Talking Reel has no director's plan: its edit is the talk, buildTalk. Waiting for one held the Making screen at 92%
+  // for 4 min after every step was done, owner's phone 2026-12-19)
+  const aiBusy = () => !!(ES.aiBusy || ES.dirBusy || ES.paceBusy || ES.talkBusy || (ES.kind !== 'talk' && ES.aiOn && brain.aiReelOk() && ES.aiGaveUp !== brain.reelIdNow() && ES.edit.length && !(ES.director && ES.director.key === brain.dirKey() && !ES.director.interim) && ES.dirFailedKey !== brain.dirKey()));
   /** Next after the clips: Shubix AI's question, then its work. false: the person closed the question */
   async function runAi(wait = (ms) => new Promise(r => setTimeout(r, ms))){
     if(!ES.aiOn) return true;

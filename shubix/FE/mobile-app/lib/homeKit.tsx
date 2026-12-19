@@ -20,8 +20,8 @@ import { useFeatures, useList, useLockCheck } from "./data";
 /** The app's side of the shared Home (Shared/ui/src/home): its CMS texts and lists, the pages that are on, its plan
  * locks, and the moving and painted parts drawn natively (Motion.tsx: native-driver animations, gradients, SVG). */
 
-// the app's own pages; the others (About, Guides, Blog, Refunds) open on the website. Pricing is the app's Credits.
-const APP_PAGES = /^\/(create\/|templates|reels|rewards|brands|voices|trends|explore|contact|privacy|terms|credits|account)/;
+// the app's own pages (all the website's pages people use; the administrator's stay on the website). Pricing is the app's Credits.
+const APP_PAGES = /^\/(create\/|templates|reels|rewards|brands|voices|trends|explore|contact|about|privacy|terms|refunds|delete-account|guides|blog|credits|account)/;
 const scrollTo: { fn?: (id: string) => void } = {};
 let lockOf: ((href: string) => string) | null = null;
 function go(href: string) {

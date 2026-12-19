@@ -75,6 +75,8 @@ export function lowMatchWhy(m: { rhythm: number; transitions: number; moves: num
 export const MATCH_POPUPS = {
   unreadable: { title: "Couldn't read this Reel", body: "Try another video: a saved Reel or a screen recording works best.", ok: "Pick another Reel", cancel: "Cancel" },
   oneShot: { title: "This Reel is one long shot", body: "It has no cuts to copy. Shubix can copy its colour and texts, or make a Beat Reel of your clips.", ok: "Copy its colour and texts", other: "Make a Beat Reel", cancel: "Pick another Reel" },
+  // a Reel under 10 s: too short to cut a Reel on (its song is read as a Beat Reel's, which needs 10 s)
+  short: { title: "This Reel is too short", body: "It is {n} s long. Pick a Reel of at least 10 s to match.", ok: "Pick another Reel", cancel: "Cancel" },
   noSong: "Its Reel has no song we can read. Add your song: its cuts move to your song's beats.",
   shortClips: (have: number, need: number) => ({ title: "Not enough video", body: `Your clips are ${clock(have)}; its Reel is ${clock(need)}. Add more clips, or make a shorter Reel.`, ok: "Add more clips", other: `Make a shorter Reel · ${clock(have)}` }),
   differentSong: "Different song: its cuts move to your song's beats.",

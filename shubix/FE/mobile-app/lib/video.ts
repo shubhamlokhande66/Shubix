@@ -88,11 +88,14 @@ export async function exportReel(p: ReelProject, onProgress: (done: number) => v
   // A sped-up shot too, with or without the mix: Media3's own speed change on a fast shot broke the whole export ("Muxer
   // error": the sound it fills in ran at the shot's old length, 2026-12-16); its copy at its speed plays at 1×. An older
   // app makes no copy of a fast shot ("") and exports as before
-  const fastRamp = (c: (typeof clips)[number]) => (c.speedRamp ?? []).some((k) => Number((k as { speed?: number }).speed) > 1.015);
+  // A slowed shot too (2026-12-19, the owner's phone: a Beat Reel's two 0.74x shots stopped the export at 67% every time,
+  // "no output sample written in the last 10000 milliseconds"): Media3's speed change fails slowed as it did sped up, so
+  // every shot not at 1x plays its copy (a slowed one's frames blended, as Smooth slow-mo)
+  const fastRamp = (c: (typeof clips)[number]) => (c.speedRamp ?? []).some((k) => Math.abs(Number((k as { speed?: number }).speed) - 1) > 0.015);
   // (these copies are made before the export itself: their part of the export's progress, so it never sits at 0% while
   // they are made; the owner's phone 2026-12-16 showed 0% for minutes)
   const copyOf = (c: (typeof clips)[number]) => { const sm = Number((c.cs as { smooth?: number } | undefined)?.smooth) || 0;
-    if (c.kind === "image" || c.reverse) return false; return c.speed > 1.015 || fastRamp(c) || (mix && sm > 0 && (c.speed < 0.985 || !!c.speedRamp?.length)); };
+    if (c.kind === "image" || c.reverse) return false; return c.speed > 1.015 || c.speed < 0.985 || fastRamp(c) || (mix && sm > 0 && !!c.speedRamp?.length); };
   const copies = studio && ShubixVideo.smoothCopy ? clips.filter(copyOf).length : 0, pre = copies ? Math.min(0.3, 0.06 * copies) : 0;
   let copied = 0;
   if (studio && ShubixVideo.smoothCopy) for (const [i, c] of clips.entries()) {

@@ -123,7 +123,7 @@ function CreateFlowScreen() {
   const stop = () => { making.current = false; tasks.clear("flow"); read.current = null; heard.current = ""; fresh.current = true; engine.stop(); };
   // Cancel on the Making page: the studio stops what is running, what is done stays done, and Next goes on from there
   const cancelWork = () => {
-    making.current = false; tasks.clear("flow"); void engine.cancel().catch(() => undefined); setReading(false);
+    making.current = false; tasks.clear("flow"); tasks.clear("finish"); void engine.cancel().catch(() => undefined); setReading(false);
     if (stage.current === "song") songStopped.current = true;
     if (stage.current === "clips") askAgain.current = true;
     if (stage.current === "ai") setStep("clips");
@@ -193,7 +193,7 @@ function CreateFlowScreen() {
   // it could not be read (board MR-Phone-2)
   useEffect(() => {
     if (!refBad) return;
-    void chooseAction({ title: words(MATCH_POPUPS.unreadable.title), body: words(MATCH_POPUPS.unreadable.body), cancel: words(MATCH_POPUPS.unreadable.cancel), actions: [{ label: words(MATCH_POPUPS.unreadable.ok) }] })
+    void askAction({ title: words(MATCH_POPUPS.unreadable.title), body: words(MATCH_POPUPS.unreadable.body), ok: words(MATCH_POPUPS.unreadable.ok), cancel: words(MATCH_POPUPS.unreadable.cancel) })
       .then((v) => { setRefBad(false); if (v === 0) void pickRef(); else { setRefView(null); go("intro"); } });
   }, [refBad]); // eslint-disable-line react-hooks/exhaustive-deps
   // Next: your clips; a Reel of one long shot asks first
@@ -241,7 +241,12 @@ function CreateFlowScreen() {
     try {
       const m = await engine.song(s.uri, s.name);
       // a song under 10 s (board Phone-1): too short to cut a Beat Reel on
-      if (!talking && m.duration > 0 && m.duration < 10) { making.current = false; tasks.clear("flow"); void songAgain("short", m.duration); return false; }
+      if (!talking && m.duration > 0 && m.duration < 10) {
+        making.current = false; tasks.clear("flow");
+        // the Reel to match is the short one, not a song (2026-12-19: it said "This song is too short ... A Beat Reel needs a song")
+        if (kind === "copy" && refUri.current === s.uri) { void refShort(m.duration); return false; }
+        void songAgain("short", m.duration); return false;
+      }
       setMusic(m); heard.current = s.uri;
       await readRef(s);
       // the Reel's length until the person chooses one: 30 s on the song's best part, a short song whole
@@ -253,6 +258,13 @@ function CreateFlowScreen() {
       if (kind === "copy" && refUri.current === s.uri) { making.current = false; tasks.clear("flow"); setSong(null); await readRef(s); return false; }
       if (making.current) { making.current = false; tasks.clear("flow"); void songAgain(/\.(mov|mp4|m4v|webm|3gp)$/i.test(s.uri) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(s.name) ? "video" : "unread"); } return false; }
     finally { making.current = false; tasks.clear("flow"); }
+  }
+  // the Reel to match is under 10 s: say so, and pick another Reel (or back to the start)
+  async function refShort(secs: number) {
+    const o = MATCH_POPUPS.short;
+    setSong(null); setMusic(null); heard.current = "";
+    const v = await askAction({ title: words(o.title), body: words(o.body, { n: String(Math.max(1, Math.round(secs))) }), ok: words(o.ok), cancel: words(o.cancel) });
+    if (v === 0) void pickRef(); else { setRefView(null); go("intro"); }
   }
   // the song could not be used (board Phone-1): a popup, and the way to pick another
   async function songAgain(why: "short" | "video" | "unread", secs = 0) {
@@ -498,14 +510,22 @@ function CreateFlowScreen() {
         const said = await engine.talk({ pace: settings.pace, music: song ? Number(settings.under) || 0 : 0, captions: settings.captions !== false, lang: settings.capLang ?? "", words: !!settings.broll, dub: settings.dub ?? "",
           aiCaps: settings.aiCaps !== false, script: settings.script ?? "" });
         caps = said.caps ?? [];   // the captions as the phone draws them (Shubix AI's design in them)
+        tasks.start("finish", "ai", words("Making your Talking Reel"));   // (Making's last step: see Tasks.tsx TALK_FINISH)
+        // how long each part after the talk takes, in the phone's log as the AI calls are (owner's phone 2026-12-19: the
+        // Making screen stayed at 92% after the pauses were cut, with no call waiting on the server)
+        let t0 = Date.now(); const took = (what: string) => { console.warn("Making", what, `${((Date.now() - t0) / 1000).toFixed(1)} s`); t0 = Date.now(); };
         // what Shubix did to the talk, for Your Reel is ready (board TV-Phone 7)
         if (said.done) talkDone = { ...said.done, lang: CAP_LANG_NAMES[settings.capLang ?? ""] ?? "" };
-        spent.current = !!price?.on; const went = await engine.ai(); spent.current = false;
-        if (!went && again && making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return void keepOldReel(old); }
-        if (!went || !making.current) { making.current = false; tasks.clear("flow"); setStep("clips"); return; }
-        const sources = await withPreviews(read0);
-        clips = shotsOf((await engine.ready(id)).state.edit, sources.length ? sources : clips); studio = true;
-        const mix = await engine.talkMix(`${id}-talk.wav`);
+        spent.current = !!price?.on; const went = await engine.ai(); spent.current = false; took("Shubix AI");
+        if (!went && again && making.current) { making.current = false; tasks.clear("flow"); tasks.clear("finish"); setStep("clips"); return void keepOldReel(old); }
+        if (!went || !making.current) { making.current = false; tasks.clear("flow"); tasks.clear("finish"); setStep("clips"); return; }
+        const sources = await withPreviews(read0); took("previews");
+        const done = await engine.ready(id);
+        // a Talking Reel's edit is its talk (the engine gives no shots for it: editBrain editOf): the Reel keeps its video
+        // clips, as they were picked (the empty list stopped every Talking Reel at "could not be made", 2026-12-19)
+        const shots = shotsOf(done.state.edit, sources.length ? sources : clips);
+        clips = shots.length ? shots : sources.length ? sources : clips; studio = true; took(`ready (${clips.length} clips)`);
+        const mix = await engine.talkMix(`${id}-talk.wav`); took("voice mixed");
         if (mix) talkAudio = await keepPickedFile(id, mix.startsWith("file://") ? mix : `file://${mix}`, `${id}-talk.wav`);
       } else if (engineOn && now.current.music) {
         stage.current = "ai"; making.current = true; setStep("analyse");   // (the cards stop playing: another step)
@@ -530,11 +550,16 @@ function CreateFlowScreen() {
       if (old && old.id !== id) { await removeProject(old.id); forgetKeptFiles(old.id); }
       madeReel.current = { id, sig: `${keyOf(media)};${song?.uri ?? ""};${at};${long}`, media, song, start: at, length: long, kept: kept.current };
       void AsyncStorage.removeItem(DRAFT);
-      await queryClient.invalidateQueries({ queryKey: ["drafts"] }); making.current = false; tasks.clear("flow");
+      await queryClient.invalidateQueries({ queryKey: ["drafts"] });
+      // the last step ticked when all of it is done, seen for a moment, then Your Reel is ready
+      if (talking) { tasks.done("finish", words("Your Reel is ready")); await new Promise((ok) => setTimeout(ok, 700)); }
+      making.current = false; tasks.clear("flow"); tasks.clear("finish");
       notifyAway(words("Your Reel is ready"), words("Open Shubix to see it"), "/");
       setStep("clips"); router.push({ pathname: "/editor", params: { id, made: "1", ...(talkAudio && settings.broll ? { broll: "1" } : {}) } }); // back from the editor: the clips again (made: Shubix just made it)
     } catch (e) {
-      const gone = !making.current; making.current = false; tasks.clear("flow"); setStep("clips");
+      // the real reason in the phone's log (the popup says only our own words)
+      console.warn("Making failed", (e as Error)?.message ?? String(e), ((e as Error)?.stack ?? "").split("\n").slice(0, 4).join(" | "));
+      const gone = !making.current; making.current = false; tasks.clear("flow"); tasks.clear("finish"); setStep("clips");
       // a popup with Retry (Make Reel again, from where it is) and Close (the clips, nothing lost)
       if (!gone && (await askAction({ title: words("Your Reel could not be made"), body: errorMessage(e), ok: words("Retry"), cancel: words("Close") })) === 0) void make();
     }
@@ -625,8 +650,16 @@ function CreateFlowScreen() {
         {step === "choose" && <FlowChoose kind={kind} song={song} recent={recent} busy={reading} fromVideo={fromVideo} onPick={() => { setFromVideo(false); void choose(() => pickSong()); }} onPickReel={() => { setFromVideo(true); void choose(async () => { const s = await pickSong("video"); if (s) refUri.current = s.uri; return s; }); }} onRecent={(s) => void pickRecent(s)} onForget={(uri) => { setRecent((r) => r.filter((s) => s.uri !== uri)); if (song?.uri === uri) setSong(null); }} />}
         {step === "adjust" && song && <FlowAdjust song={song} music={music} onChange={() => { setFromVideo(false); void choose(() => pickSong()); }} length={length} start={start} onLength={(n) => void lengthTo(n)} onStart={(t) => void partFrom(t)} locked={settings.fit !== false && kind !== "talking"} onAuto={kind === "talking" ? undefined : (fit) => setSettings((x) => ({ ...x, fit }))} hasClips={media.length > 0} />}
         {step === "clips" && kind === "copy" && refInfo && <RefBar info={refInfo} song={ownSong} onPress={() => setRefView("style")} />}
-        {step === "clips" && kind === "copy" && refInfo && <ShotsStrip shots={refInfo.shots} clips={media.length} />}
-        {step === "clips" && song && needSong && !(kind === "copy" && refInfo) && (
+        {step === "clips" && kind === "copy" && refInfo && <ShotsStrip shots={refInfo.shots} clips={media.length} onChat={() => setChat(true)} />}
+        {/* Match a Reel, its Reel still being read (a draft picked up again): that, not a song bar (2026-12-19: "match1 · from 0:00"
+            showed as a Beat Reel's song until its style came) */}
+        {step === "clips" && kind === "copy" && !refInfo && !!refUri.current && (
+          <View className="mb-3 flex-row items-center gap-2.5 rounded-2xl border border-foreground/10 bg-surface px-3 py-2.5">
+            <LoaderIcon size={20} />
+            <Text numberOfLines={1} className="min-w-0 flex-1 text-[13px] font-bold text-foreground">{words("Reading the Reel")}</Text>
+          </View>
+        )}
+        {step === "clips" && song && needSong && !(kind === "copy" && (refInfo || refUri.current)) && (
           // (board BS-Phone 2: the song as a bar on top: its name and part, Auto or the length; a tap goes back to it)
           <Pressable onPress={() => go("adjust")} accessibilityRole="button" accessibilityLabel={words("Change")} className="mb-3 flex-row items-center gap-2.5 rounded-[14px] border border-foreground/10 bg-foreground/[0.05] px-2.5 py-2 active:opacity-80">
             {music ? <Beats count={5} height={20} /> : <LoaderIcon size={20} />}

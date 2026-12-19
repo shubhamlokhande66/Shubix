@@ -43,6 +43,8 @@ describe("Beat Sync shared rules", () => {
     expect(makingLeft(60, 50)).toBe("about 1 min left");
     expect(makingLeft(10, 50)).toBe("about 10 s left");
     expect(makingLeft(1, 50)).toBe("");
+    // a step that cannot say how far it is (Shubix AI): no guessed time
+    expect(makingLeft(30, 80, true)).toBe("");
     // a song read before has no "done" mark, and Checking every beat cannot say how far it is: the circle still moves
     expect(makingPercent(ids, { beats: { done: false, run: true, p: null } })).toBe(38);
     expect(makingPercent(ids, { ai: { done: false, run: true, p: null } })).toBe(88);

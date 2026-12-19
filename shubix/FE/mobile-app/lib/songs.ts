@@ -12,11 +12,17 @@ export type Song = { uri: string; name: string; duration: number };
 const KEY = "shubix.recentSongs";
 
 export async function recentSongs(): Promise<Song[]> {
-  try { return JSON.parse((await AsyncStorage.getItem(KEY)) || "[]") as Song[]; } catch { return []; }
+  let all: Song[] = [];
+  try { all = JSON.parse((await AsyncStorage.getItem(KEY)) || "[]") as Song[]; } catch { return []; }
+  // (a list saved before the rule in remember: its repeats shown once, the newest)
+  return all.filter((s, i) => !all.slice(0, i).some((o) => o.name === s.name && Math.abs((o.duration || 0) - (s.duration || 0)) < 0.5));
 }
 async function remember(song: Song) {
   // (a dropped song's file stays: a draft waiting on the create page may still use it)
-  const list = [song, ...(await recentSongs()).filter((s) => s.uri !== song.uri)].slice(0, RECENT_SONGS_MAX);
+  // the same song picked again is a new copy (a new path each time): the same name and length is the same song, kept once
+  // (2026-12-19: beat_120 twice in Recent songs)
+  const same = (s: Song) => s.uri === song.uri || (s.name === song.name && Math.abs((s.duration || 0) - (song.duration || 0)) < 0.5);
+  const list = [song, ...(await recentSongs()).filter((s) => !same(s))].slice(0, RECENT_SONGS_MAX);
   await AsyncStorage.setItem(KEY, JSON.stringify(list));
 }
 export async function forgetSong(uri: string) {

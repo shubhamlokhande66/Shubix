@@ -68,8 +68,8 @@ export function ReadyTalk({ d, t = same }: { d: ReadyTalkDone; t?: Say }) {
 /** under the picture: (the versions), who made it, its length and shots, Export, Edit, the note, (the extra cards),
  * and Want something changed? ✦ Chat. `versions`: draw the versions here (the website draws them over the picture on
  * a phone); `extra`: the website's Match card. */
-export function ReadyPanel({ art = {}, made: m, two, on, dur, shots, talk, versions = true, extra, onShow, onExport, onEdit, onChat, t = same, className }: {
-  art?: ReadyArt; made: ReadyMade; two: boolean; on: "ai" | "mine"; dur: number; shots: number; talk?: ReadyTalkDone | null; versions?: boolean | string; extra?: ReactNode;
+export function ReadyPanel({ art = {}, made: m, two, on, dur, shots, talk, beat = true, versions = true, extra, onShow, onExport, onEdit, onChat, t = same, className }: {
+  art?: ReadyArt; made: ReadyMade; two: boolean; on: "ai" | "mine"; dur: number; shots: number; talk?: ReadyTalkDone | null; /** cut on a song's beats (not a story or a talk) */ beat?: boolean; versions?: boolean | string; extra?: ReactNode;
   onShow: (w: "ai" | "mine") => void; onExport: () => void; onEdit: () => void; onChat: () => void; t?: Say; className?: string }) {
   const mine = on === "mine", G = art.Gold;
   const btn = "h-12 flex-row items-center justify-center gap-1.5 rounded-[14px]";
@@ -80,7 +80,7 @@ export function ReadyPanel({ art = {}, made: m, two, on, dur, shots, talk, versi
       <Box className="items-center gap-0.5 lg:items-start">
         <Txt as="h2" className="text-center font-display text-[21px] font-extrabold lg:text-left lg:text-[38px] lg:leading-[40px]">{t(m.title)}</Txt>
         <Txt className="text-center text-[12.5px] text-muted lg:text-left lg:text-[15px]">
-          {mmss(dur)} · {t(talk ? "{n} shots" : "{n} shots on the beat", { n: String(shots) })} · {t(m.line)}
+          {mmss(dur)} · {t(talk || !beat ? (shots === 1 ? "{n} shot" : "{n} shots") : shots === 1 ? "{n} shot on the beat" : "{n} shots on the beat", { n: String(shots) })} · {t(m.line)}
         </Txt>
       </Box>
       <Box className="gap-2 lg:flex-row">

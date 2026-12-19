@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
-import { Box, Txt, cx } from "./tw";
+import { createElement, type ReactNode } from "react";
+import { Box, Txt, cx, web } from "./tw";
 
 /** A long text the administrator writes (Admin → CMS), as the website's RichText (components/molecules/RichText.tsx)
  * reads it: a line starting "## " is a heading, lines starting "- " make a list, a blank line starts a new paragraph;
- * inside a line **bold**, and [a link](/refunds) shown as its words. Drawn with the shared Box / Txt, so the app shows
+ * inside a line **bold**, and [a link](/refunds): a link on the website, its words in the app. Drawn with the shared Box / Txt, so the app shows
  * it as the website does (it showed the "##" and "-" as they were written, 2026-12-18). */
 export type RichBlock = { kind: "h"; text: string } | { kind: "p"; text: string } | { kind: "ul"; items: string[] };
 
@@ -25,12 +25,14 @@ export function richBlocks(text: string): RichBlock[] {
 }
 
 /** a line's **bold** words bold, a link's words plain */
-function inline(s: string): ReactNode[] {
+export function inline(s: string): ReactNode[] {
   const out: ReactNode[] = [], re = /\*\*(.+?)\*\*|\[(.+?)\]\((.+?)\)/g;
   let at = 0, m: RegExpExecArray | null, i = 0;
   while ((m = re.exec(s))) {
     if (m.index > at) out.push(s.slice(at, m.index));
-    out.push(m[1] ? <Txt key={i++} as="b" className="font-bold text-foreground">{m[1]}</Txt> : m[2]);
+    out.push(m[1] ? <Txt key={i++} as="b" className="font-bold text-foreground">{m[1]}</Txt>
+      // a link: on the website a real one (as its RichText); in the app its words
+      : web ? createElement("a", { key: i++, href: m[3], className: "text-accent hover:underline", ...(m[3].startsWith("/") ? {} : { target: "_blank", rel: "noreferrer" }) }, m[2]) : m[2]);
     at = m.index + m[0].length;
   }
   if (at < s.length) out.push(s.slice(at));

@@ -11,6 +11,8 @@ import { PageFoot, ThemeProvider, themes } from "@mobile/ui-mobile";
 import { View } from "react-native";
 import { HomeFooter } from "@shubix/ui/home";
 import { AppHome } from "../lib/homeKit";
+import { ScreenKitProvider } from "@shubix/ui/screenKit";
+import { appScreenKit } from "../lib/screenKit";
 import { api } from "../lib/session";
 import { useThemePref } from "../lib/theme";
 import { AppFrame } from "../components/templates/AppFrame";
@@ -31,11 +33,11 @@ export default function RootLayout() {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 45_000, retry: 1 } } }));
   const look = useThemePref();
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><ApiProvider api={api}><QueryClientProvider client={client}><ThemeProvider {...look}>
+    <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><ApiProvider api={api}><QueryClientProvider client={client}><ThemeProvider {...look}><ScreenKitProvider kit={appScreenKit}>
       <StatusBar style={look.theme === "dark" ? "light" : "dark"} />
       <PageFoot.Provider value={FOOT}><AppFrame><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: themes[look.theme].background }, animation: "none", freezeOnBlur: true }} /></AppFrame></PageFoot.Provider>
       <GalleryHost />
       <Welcome />
-    </ThemeProvider></QueryClientProvider></ApiProvider></SafeAreaProvider></GestureHandlerRootView>
+    </ScreenKitProvider></ThemeProvider></QueryClientProvider></ApiProvider></SafeAreaProvider></GestureHandlerRootView>
   );
 }

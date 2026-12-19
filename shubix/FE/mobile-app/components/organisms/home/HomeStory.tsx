@@ -79,17 +79,6 @@ export function Beats({ count, height = 28 }: { count: number; height?: number }
   );
 }
 
-/** sx.css .sx-badge (.live: the teal one with a blinking dot) */
-export function SxBadge({ children, live = false, color, bg }: { children: ReactNode; live?: boolean; color?: string; bg?: string }) {
-  const look = useColors(), c = live ? TEAL : color ?? look.accent;
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, height: 24, paddingHorizontal: 10, borderRadius: 8, alignSelf: "flex-start", backgroundColor: live ? "rgba(46,230,176,0.14)" : bg ?? "rgba(235,198,110,0.14)" }}>
-      {live && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c }} />}
-      <Text style={{ fontSize: 11.5, fontWeight: "800", color: c, letterSpacing: 0.2 }}>{children}</Text>
-    </View>
-  );
-}
-
 /** sx.css .sx-btn (-gold: the gold gradient with dark words; -ghost: a line round it) */
 /** A Pressable with a plain style (NativeWind's Pressable drops a `style` function: the button lost its size and corners),
  * shrunk a little while pressed as on the website (sx-btn:active). */
@@ -122,22 +111,3 @@ export const Panel = ({ children, className = "", style }: { children: ReactNode
   return <View className={`rounded-[18px] bg-surface ${className}`} style={[{ borderWidth: 1, borderColor: look.foreground + "17" }, style]}>{children}</View>;
 };
 
-/** a list of questions (texts `${prefix}${i}Q` / `A`), the first open: the website's sx-faq details */
-export function FaqList({ prefix, count }: { prefix: string; count: number }) {
-  const text = useText(), [openOne, setOpen] = useState<number | null>(1);
-  return (
-    <>
-      {n(count).map((i) => (
-        <Pressable key={i} onPress={() => setOpen(openOne === i ? null : i)} accessibilityRole="button" accessibilityState={{ expanded: openOne === i }}>
-          <Panel className="px-5 py-4">
-            <View className="flex-row items-center justify-between gap-3">
-              <Text className="flex-1 font-bold text-foreground">{text(`${prefix}${i}Q`)}</Text>
-              <Text className="text-[22px] text-accent" style={{ transform: [{ rotate: openOne === i ? "45deg" : "0deg" }] }}>+</Text>
-            </View>
-            {openOne === i && <Text className="mt-2 text-[14px] leading-[24px] text-muted">{text(`${prefix}${i}A`)}</Text>}
-          </Panel>
-        </Pressable>
-      ))}
-    </>
-  );
-}

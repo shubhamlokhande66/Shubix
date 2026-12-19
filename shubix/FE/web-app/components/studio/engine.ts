@@ -411,6 +411,13 @@ function songAgain(file, why, secs = 0){
   const vid = /^video\//.test(file.type || '') || /\.(mov|mp4|m4v|webm)$/i.test(file.name || '');
   // the Reel being matched had no song: Match a Reel's own screens say so and ask for a song (no popup over them)
   if(vid && why !== 'short' && refProfile && !refProfile.learned && refProfile.name === file.name && root.classList.contains('bnew')) return;
+  // the Reel to match is the short one, not a song (2026-12-19): say so, and its own picker picks another
+  const ref = vid && ((refFileKept && refFileKept === file) || (refProfile && refProfile.name === file.name));
+  if(why === 'short' && ref){
+    const n = String(Math.max(1, Math.round(secs)));
+    void askCredits({ title: 'This Reel is too short', text: 'It is ' + n + ' s long. Pick a Reel of at least 10 s to match.', ok: 'Pick another Reel', bal: null, no: 'Cancel' }).then(v => { if(v) $('reffile').click(); });
+    return;
+  }
   const o = why === 'short'
     ? { title: 'This song is too short', text: 'It is ' + Math.max(1, Math.round(secs)) + ' s long. A Beat Reel needs a song of at least 10 s.', ok: 'Choose another song' }
     : vid ? { title: 'This video has no sound', text: 'Pick a video with music in it, or add a song file.', ok: 'Choose another video' }
@@ -2644,11 +2651,23 @@ async function serverUp(){
   }
   return false;
 }
+// a call the server never answers is given up (2026-12-19, the Android app's Talking Reel sat at 92% for minutes on one
+// call with no answer): each try waits 45 s (hearing a long talk and the AI voices 2 min), then counts as no answer;
+// after its 3 tries TEAM_MSG ("Our team is working on it"), never a loader for ever. The Android engine does the same
+// (FE/mobile-app/lib/nativeEngine.ts apiFetch).
+const API_WAIT_MS = 45000, API_WAIT_LONG_MS = 120000, LONG_CALL = /\/api\/studio\/(transcribe|speak|dub|broll)/;
 async function apiFetch(url, opts = {}){
+  const outer = opts.signal, limit = LONG_CALL.test(String(url)) ? API_WAIT_LONG_MS : API_WAIT_MS;
   for(let n = 1; ; n++){
-    let r = null;
-    try{ r = await fetch(url, opts); if(r.ok || !(r.status === 408 || r.status === 429 || r.status >= 500)) return r; }
-    catch(e){ if(e && e.name === 'AbortError') throw e; }
+    let r = null, late = false;
+    const ctl = new AbortController(), stop = () => ctl.abort(), timer = setTimeout(() => { late = true; ctl.abort(); }, limit);
+    if(outer) outer.addEventListener('abort', stop);
+    try{
+      if(outer && outer.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
+      r = await fetch(url, { ...opts, signal: ctl.signal }); if(r.ok || !(r.status === 408 || r.status === 429 || r.status >= 500)) return r;
+    }
+    catch(e){ if(e && e.name === 'AbortError' && !late) throw e; if(late) aiLog('Shubix AI did not answer in ' + Math.round(limit / 1000) + ' s (try ' + n + ').'); }
+    finally{ clearTimeout(timer); if(outer) outer.removeEventListener('abort', stop); }
     if(n >= 3){ if(r) return r; throw new Error(TEAM_MSG); }
     await new Promise(ok => setTimeout(ok, 1000*n));
     if(opts.signal && opts.signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });

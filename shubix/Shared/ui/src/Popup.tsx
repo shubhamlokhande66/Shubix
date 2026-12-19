@@ -50,9 +50,13 @@ export function PopupHost({ ok, cancel }: { ok: string; cancel: string }) {
                 : a.actions ? (
                   <>
                     <View style={{ marginHorizontal: -8 }}>{a.actions.map((x, i) => (
-                      <Pressable key={x.label} onPress={() => answer(i)} accessibilityRole="button" style={({ pressed }) => ({ height: 48, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 12, paddingHorizontal: 8, backgroundColor: pressed ? c("border", 0.5) : "transparent" })}>
-                        {x.icon && <Icon name={x.icon} size={19} color={x.danger ? "danger" : "foreground"} />}
-                        <Text style={{ fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: c(x.danger ? "danger" : "foreground") }}>{x.label}</Text>
+                      <Pressable key={x.label} onPress={() => answer(i)} accessibilityRole="button" style={({ pressed }) => ({ borderRadius: 12, backgroundColor: pressed ? c("border", 0.5) : "transparent" })}>
+                        {/* the row's own layout on a plain View: the app's NativeWind drops a style function's layout (2026-12-19: the
+                            icon above its words, the row with no height, on Match a Reel's "Pick the Reel to match") */}
+                        <View style={{ height: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 8 }}>
+                          {x.icon && <Icon name={x.icon} size={19} color={x.danger ? "danger" : "foreground"} />}
+                          <Text style={{ fontFamily: fonts.body, fontSize: 14, fontWeight: "600", color: c(x.danger ? "danger" : "foreground") }}>{x.label}</Text>
+                        </View>
                       </Pressable>
                     ))}</View>
                     <Button full variant="secondary" title={a.cancel ?? cancel} onPress={() => answer(-1)} />

@@ -180,9 +180,11 @@ export function makingPercent(steps: readonly string[], state: Record<string, { 
   });
   return Math.round((sum / Math.max(1, steps.length)) * 100);
 }
-/** the time left for the whole Reel, from how long it has taken so far and how far it is ("" until it can say) */
-export function makingLeft(elapsedSeconds: number, percent: number): string {
-  if (percent < 5 || percent >= 100 || elapsedSeconds < 3) return "";
+/** the time left for the whole Reel, from how long it has taken so far and how far it is ("" until it can say).
+ * `guessing`: the step running cannot say how far it is (Shubix AI editing): its share of the circle only creeps on, so
+ * the time would be a guess that stays at "about 5 s left" for half a minute (owner's phone, 2026-12-19): none is said */
+export function makingLeft(elapsedSeconds: number, percent: number, guessing = false): string {
+  if (guessing || percent < 5 || percent >= 100 || elapsedSeconds < 3) return "";
   const s = (elapsedSeconds * (100 - percent)) / percent;
   return s < 1.5 ? "almost done" : s < 60 ? `about ${Math.max(5, Math.round(s / 5) * 5)} s left` : `about ${Math.ceil(s / 60)} min left`;
 }

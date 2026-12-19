@@ -1,11 +1,12 @@
 import { useEffect } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { Text } from "@mobile/ui-mobile";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuthForm } from "@mobile/hooks";
-import { Button, Card, ErrorBanner, Eyebrow, Field, Gold, Icon, Input, PasswordInput } from "@mobile/ui-mobile";
+import { Eyebrow, Icon } from "@mobile/ui-mobile";
+import { AuthCard } from "@shubix/ui/pages";
 import { Logo } from "../atoms/Logo";
 import { KeyboardScroll } from "../molecules/KeyboardScroll";
 import { GradText, SoundBars } from "./HomeHero";
@@ -19,14 +20,8 @@ const LEGAL = [["/terms", "legal.terms"], ["/privacy", "legal.privacy"], ["/cont
 export function SignInForm({ initial = "signin", back = false, next }: { initial?: "signin" | "signup"; back?: boolean; next?: string }) {
   // back: sent here by a screen (Make Reel signed out): signed in, back to it; a new account first enters its code
   const f = useAuthForm((signedUp) => signedUp ? router.replace(back ? { pathname: "/verify", params: { back: "1" } } : "/verify") : back && router.canGoBack() ? router.back() : router.replace((next ?? "/") as never));   // next: the page that needed an account (signed out on it)
-  const { t: text, signin } = f, insets = useSafeAreaInsets();
+  const { t: text } = f, insets = useSafeAreaInsets();
   useEffect(() => { if (initial !== "signin") f.setMode(initial); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const tab = (mode: "signin" | "signup", label: string) => (
-    <Pressable onPress={() => f.setMode(mode)} disabled={f.busy} accessibilityRole="button" accessibilityState={{ selected: f.mode === mode }} className="min-h-10 flex-1 items-center justify-center overflow-hidden rounded-[9px]">
-      {f.mode === mode && <Gold />}
-      <Text className={`text-[12px] font-bold ${f.mode === mode ? "text-on-accent" : "text-muted"}`}>{label}</Text>
-    </Pressable>
-  );
   return (
     <KeyboardScroll className="flex-1 bg-background" showsVerticalScrollIndicator={false}>
       <View className="min-h-[260px] overflow-hidden px-5 pb-10" style={{ paddingTop: Math.max(20, insets.top) }}>
@@ -54,37 +49,8 @@ export function SignInForm({ initial = "signin", back = false, next }: { initial
           <View className="min-w-0 flex-1"><Eyebrow className="text-[10px] text-accent">SHUBIX ACCOUNT</Eyebrow><Text className="mt-1 text-[12px] text-muted">{text("auth.signIn")} · {text("auth.signUp")}</Text></View>
           <View className="flex-row items-center gap-[7px] rounded-full border border-border bg-surface px-[9px] py-1.5"><Icon name="shield" size={13} color="muted" /><Text className="text-[9px] font-bold tracking-[0.7px] text-muted">PRIVATE & SECURE</Text></View>
         </View>
-        <View accessibilityRole="tablist" className="mb-3 flex-row gap-1 rounded-xl border border-border bg-surface-2 p-1">{tab("signin", text("auth.signIn"))}{tab("signup", text("auth.createLink"))}</View>
-
-        <Card className="gap-4 overflow-hidden rounded-[22px] p-5">
-          <View>
-            <Text className="text-[25px] font-semibold tracking-[-0.9px] text-foreground">{text(signin ? "auth.signIn" : "auth.signUp")}</Text>
-            <Text className="mt-1.5 text-[12.5px] leading-[19px] text-muted">{text(signin ? "auth.signInSub" : "auth.signUpSub")}</Text>
-          </View>
-          <View className="gap-3">
-            <Field label={text("auth.email")} error={f.errors.email}>
-              <Input editable={!f.busy} icon={<Icon name="mail" size={17} color="muted" />} value={f.email} onChangeText={f.setEmail} onBlur={() => f.touch("email")} invalid={!!f.errors.email}
-                autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder={text("auth.emailPlaceholder")} />
-            </Field>
-            <Field label={text("auth.password")} error={f.errors.password} ok={f.ok.password} hint={signin ? undefined : text("auth.lengthHint")}>
-              <PasswordInput editable={!f.busy} value={f.password} onChangeText={f.setPassword} onBlur={() => f.touch("password")} invalid={!!f.errors.password}
-                autoComplete={signin ? "password" : "new-password"} placeholder={text(signin ? "auth.passwordPlaceholder" : "auth.newPasswordPlaceholder")} showLabel={text("auth.showPassword")} hideLabel={text("auth.hidePassword")} />
-            </Field>
-            {!signin && (
-              <Field label={text("auth.confirmPassword")} error={f.errors.again} ok={f.ok.again}>
-                <PasswordInput editable={!f.busy} value={f.again} onChangeText={f.setAgain} onBlur={() => f.touch("again")} invalid={!!f.errors.again} autoComplete="new-password" placeholder={text("auth.confirmPlaceholder")} />
-              </Field>
-            )}
-            {f.error ? <ErrorBanner message={f.error} /> : null}
-            <Button full size="lg" icon="sparkle" className="mt-1" loading={f.busy} disabled={!f.valid} title={f.busy ? text("auth.wait") : text(signin ? "auth.signIn" : "auth.signUpButton")} onPress={() => void f.submit()} />
-          </View>
-          <View className="items-center gap-2">
-            <Text className="text-center text-[12px] text-muted">{text(signin ? "auth.newHere" : "auth.haveAccount")}{" "}
-              <Text onPress={() => f.setMode(signin ? "signup" : "signin")} accessibilityRole="link" className="font-bold text-accent">{text(signin ? "auth.createLink" : "auth.signIn")}</Text>
-            </Text>
-            {signin && <Text onPress={() => router.push("/forgot")} accessibilityRole="link" className="text-[12px] font-bold text-accent">{text("auth.forgotLink")}</Text>}
-          </View>
-        </Card>
+        <AuthCard say={text} f={{ ...f, sending: f.busy, submit: () => void f.submit() }}
+          forgot={<Text onPress={() => router.push("/forgot")} accessibilityRole="link" className="text-[12px] font-bold text-accent">{text("auth.forgotLink")}</Text>} />
 
         <View className="mt-6 flex-row flex-wrap justify-center gap-x-4 gap-y-1 border-t border-border/70 pt-3">
           {LEGAL.map(([href, key]) => <Text key={href} onPress={() => router.push(href)} accessibilityRole="link" className="py-1.5 text-xs text-muted">{text(key)}</Text>)}

@@ -407,7 +407,10 @@ function MakingScreen({ root, s, how, copy, talk }: { root: HTMLElement; s: Stud
   // the circle and the time left move every second (a step that cannot say how far it is creeps on with its time)
   const [now, setNow] = useState(() => Date.now()), [began] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  const pct = makingPercent(steps.map(([id]) => id), m.tasks, now), left = m.left || makingLeft((now - began) / 1000, pct);
+  // never back (2026-12-19: 50% then 38% when a step that starts later, the captions, joined the list): the most reached
+  const raw = makingPercent(steps.map(([id]) => id), m.tasks, now), [peak, setPeak] = useState(0);
+  if (raw > peak) setPeak(raw);
+  const pct = Math.max(raw, peak), left = m.left || makingLeft((now - began) / 1000, pct, steps.some(([id]) => m.tasks[id]?.run && !m.tasks[id]?.done && m.tasks[id]?.p == null));
   const running = steps.reduce((at, [id], i) => (m.tasks[id]?.run ? i : at), -1);
   // between two steps nothing says it runs, the work goes on all the same: the next step spins, never a still empty circle
   // (owner, 2026-12-14: "Cutting the pauses" stood still for 12 s after Hearing every word)

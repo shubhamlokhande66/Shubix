@@ -109,12 +109,13 @@ function BeatClips({ kind, pick, onTab, media, states, onAdd, onRemove, onMove, 
       )}
       {has && media.length > 1 && <Text className="text-[12px] text-foreground/45">{words("{r} of {n} read", { r: String(ready), n: String(media.length) })}{reelSecs ? ` · ${words("Reel of about {n} s", { n: String(Math.round(reelSecs)) })}` : ""}</Text>}
       {/* what Shubix AI does with them (bx.ts AI): gold-violet, the ✦ tile, ✦ Chat in it once there are clips */}
-      <View className="flex-row items-center gap-2.5 overflow-hidden rounded-[14px] border border-accent/35 px-3 py-[11px]">
+      {/* (Match a Reel: its own strip, "Shubix AI matches its shots", is the one, as the website's; not two, 2026-12-19) */}
+      {kind !== "copy" && <View className="flex-row items-center gap-2.5 overflow-hidden rounded-[14px] border border-accent/35 px-3 py-[11px]">
         <LinearGradient colors={["rgba(235,198,110,0.16)", "rgba(185,166,255,0.12)"]} start={{ x: 0, y: 0.3 }} end={{ x: 1, y: 0.7 }} style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }} />
         <View className="h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-[10px]"><Gold /><Text className="text-[14px] font-extrabold text-on-accent">✦</Text></View>
         <View className="min-w-0 flex-1"><Text className="text-[14px] font-bold text-foreground">{words(ai[0])}</Text><Text className="text-[11.5px] leading-[15.5px] text-muted">{words(ai[1])}</Text></View>
         {has && onChat && <Pressable onPress={onChat} accessibilityRole="button" className="h-8 items-center justify-center overflow-hidden rounded-[10px] px-3"><Gold /><Text className="text-[12.5px] font-extrabold text-on-accent">✦ {words("Chat")}</Text></Pressable>}
-      </View>
+      </View>}
       {/* Your Reel on a phone: one plain row, Order (In my order · Mix) and Opening text */}
       {has && (
         <View className="flex-row items-center gap-1.5">

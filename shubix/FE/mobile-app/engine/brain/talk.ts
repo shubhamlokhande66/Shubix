@@ -57,7 +57,13 @@ async function dropRetakes(){
   await buildTalk(); EH.shiftCaptions(); return true;
 }
 
+// while a talk is built (makeEdit starts it without waiting), Make Reel waits for it (host.ts aiBusy): the Reel was
+// saved with no shots once the wait for a director's plan was taken out (owner's phone 2026-12-19)
 async function buildTalk(){
+  ES.talkBusy = (ES.talkBusy || 0) + 1;
+  try { await buildTalkNow(); } finally { ES.talkBusy--; }
+}
+async function buildTalkNow(){
   ES.nomake = '';   // set again below when these clips have no voice
   const token = ++ES.talkToken;
   if(!ES.sources.length) return;

@@ -1311,7 +1311,7 @@ export default function EditorScreen() {
     return null;
   }
 
-  if (!p) return <OpeningScreen at="find" failed={gone} />;
+  if (!p) return <OpeningScreen at="find" failed={gone} fresh={!!made} />;
   const aspect = ASPECT[p.settings?.aspect ?? "9:16"];
   // Undo (the button, and Undo under an Ask Shubix change): the studio's own history for a Reel it holds, else the phone's
   const redoNow = async () => {
@@ -1426,7 +1426,7 @@ export default function EditorScreen() {
           <Preview ready={ready ? (p.rv?.on === "mine" ? words(madeBy({ free: !!p.settings?.free, mine: true, two: true }).badge) : madeBy({ free: !!p.settings?.free, mine: false, two: false }).badge) : undefined} look={LOOKS.find((l) => l[0] === p.settings?.look)?.[1]} onChat={() => setTool({ key: "ask", name: "Ask Shubix" })} playing={playing} aspect={aspect} error={playError} box={stageBox ?? undefined} onToggle={() => setPlaying(!playing)}><ReelPlayer p={p} look={reelLook} layers={studioLayers} now={now} playing={playing} sound={sound} onTime={seek} onEnd={() => { setPlaying(false); seek(0); }} onError={setPlayError} onLoaded={() => setOpened(true)} /></Preview>
           {full && !ready && <Pressable onPress={() => setFull(false)} accessibilityRole="button" accessibilityLabel={words("Exit full screen")} hitSlop={8} style={{ position: "absolute", top: 16, right: 16 }} className="h-10 w-10 items-center justify-center rounded-full bg-black/55"><Text className="text-[16px] font-bold text-white">✕</Text></Pressable>}
       </View>
-      {ready && p.rv ? <ReadyPanel two={!!p.rv.mine} on={p.rv.on} free={!!p.settings?.free} dur={total} shots={clips.length} talk={p.kind === "talking" ? (p.settings as { talkDone?: TalkDone } | undefined)?.talkDone : undefined} onShow={showVersion} onExport={startExport} onEdit={() => editCopy()} onChat={chatOnReady} /> : <>
+      {ready && p.rv ? <ReadyPanel two={!!p.rv.mine} on={p.rv.on} free={!!p.settings?.free} dur={total} shots={clips.length} beat={p.kind !== "story"} talk={p.kind === "talking" ? (p.settings as { talkDone?: TalkDone } | undefined)?.talkDone : undefined} onShow={showVersion} onExport={startExport} onEdit={() => editCopy()} onChat={chatOnReady} /> : <>
       <Transport onFull={() => setFull(true)} canUndo={!!undo.current.length || (!!p.studio && engine.holds(p.id))} canRedo={!!redo.current.length || (!!p.studio && engine.holds(p.id))} onUndo={() => void undoNow()} onRedo={() => void redoNow()} now={now} total={total} playing={playing} sound={sound} onPrev={() => go(selected - 1)} onToggle={() => setPlaying(!playing)} onNext={() => go(selected + 1)} onSound={() => setSound(!sound)} />
       {tool ? (
         <View style={{ height: kb ? Math.max(260, winH - kb - 180) : "42%", marginBottom: kb }}><ToolSheet tool={tool} onCancel={() => (tool.key === "ask" ? toolKeep() : void toolCancel())} onKeep={toolKeep}>{tool.key === "ask" ? askEl : sheet()}</ToolSheet></View>
@@ -1463,7 +1463,7 @@ export default function EditorScreen() {
       )}
       <KeepAsk open={keeping} onStay={() => setKeeping(false)} onKeep={keepEdit} onThrow={throwEdit} />
       <LeaveAsk open={leaving} onStay={() => setLeaving(false)} onLeave={() => { setLeaving(false); back(); }} />
-      {!opened && <OpeningScreen at="clips" name={p.title} clips={p.clips.length} seconds={projectDuration(p.clips)} failed={!!playError} onRetry={() => { setPlayError(null); setOpenTry((n) => n + 1); setP((o) => (o ? { ...o } : o)); }} />}
+      {!opened && <OpeningScreen at="clips" fresh={!!made} name={p.title} clips={p.clips.length} seconds={projectDuration(p.clips)} failed={!!playError} onRetry={() => { setPlayError(null); setOpenTry((n) => n + 1); setP((o) => (o ? { ...o } : o)); }} />}
     </View>
   );
 }

@@ -1,4 +1,4 @@
-/** The guides (app/guides): practical articles on making short vertical videos, written by the Shubix team. The body is
+/** The guides (the website's app/guides, the app's app/guides; Shared/ui pages/guides.tsx draws them): practical articles on making short vertical videos, written by the Shubix team. The body is
  * RichText: "## " a heading, "- " a list, a blank line a new paragraph, **bold** and [links](/pricing). */
 import { MORE_GUIDES } from "./guides-more";
 import { ASK_SHUBIX_GUIDE } from "./guide-ask-shubix";

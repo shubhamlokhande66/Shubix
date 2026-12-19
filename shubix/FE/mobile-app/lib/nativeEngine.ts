@@ -207,18 +207,32 @@ export function createNativeEngine(io: NativeIo) {
 
   /** a call to Shubix's server, tried 3 times by itself when it could not answer (no answer, 408, 429, 5xx), 1 s then 2 s
    * apart; then it fails and the person gets the popup. A real "no" is answered at once. */
+  // a call the server never answers is given up (owner's phone 2026-12-19: a Talking Reel sat at 92% for minutes, both
+  // steps ticked, one call with no answer and no end): each try waits API_WAIT_MS (hearing a long talk and the AI voices
+  // longer), then counts as no answer, so after its tries the person gets the popup and the Making screen closes
+  const API_WAIT_MS = 45_000, API_WAIT_LONG_MS = 120_000, LONG_CALL = /\/api\/studio\/(transcribe|speak|dub|broll)/;
   async function apiFetch(path: string, o: { method?: string; headers?: Record<string, string>; body?: unknown; signal?: unknown } = {}) {
-    const stopped = () => !!(o.signal as { aborted?: boolean } | undefined)?.aborted;
+    const outer = o.signal as { aborted?: boolean; addEventListener?: (t: string, f: () => void) => void; removeEventListener?: (t: string, f: () => void) => void } | undefined;
+    const stopped = () => !!outer?.aborted;
+    const limit = LONG_CALL.test(path) ? API_WAIT_LONG_MS : API_WAIT_MS;
     for (let n = 1; ; n++) {
       let r: Response | null = null;
+      const ctl = new AbortController(), stop = () => ctl.abort();
+      let late = false;
+      const timer = setTimeout(() => { late = true; ctl.abort(); }, limit);
+      outer?.addEventListener?.("abort", stop);
+      const t0 = Date.now();
       try {
+        if (stopped()) throw Object.assign(new Error("Stopped"), { name: "AbortError" });
         const token = await io.token?.();
-        const t0 = Date.now();
-        r = await io.fetch(io.base + path, { ...o, headers: { ...o.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } } as never) as Response;
+        r = await io.fetch(io.base + path, { ...o, signal: ctl.signal, headers: { ...o.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } } as never) as Response;
         // how long each step of Shubix AI waits on the server (owner's phone, 2026-12-16: the AI step took 3 min on Android)
         if (path.startsWith("/api/studio/")) console.warn("AI call", path.split("?")[0], r.status, `${((Date.now() - t0) / 1000).toFixed(1)} s`, n > 1 ? `try ${n}` : "");
         if (r.ok || !(r.status === 408 || r.status === 429 || r.status >= 500)) return r;
-      } catch (e) { if ((e as { name?: string })?.name === "AbortError") throw e; }
+      } catch (e) {
+        if ((e as { name?: string })?.name === "AbortError" && !late) throw e;
+        if (late) console.warn("AI call", path.split("?")[0], "no answer", `${((Date.now() - t0) / 1000).toFixed(1)} s`, n > 1 ? `try ${n}` : "");
+      } finally { clearTimeout(timer); outer?.removeEventListener?.("abort", stop); }
       if (n >= 3) { if (r) return r; throw new Error("Our team is working on it. Please try again in a little while. No credits were used."); }
       await new Promise((ok) => setTimeout(ok, (io.apiWait ?? 1000) * n));
       if (stopped()) throw Object.assign(new Error("Stopped"), { name: "AbortError" });
@@ -858,7 +872,12 @@ export function createNativeEngine(io: NativeIo) {
       // its captions by themselves (the website's autoCaptions): most people watch with the sound off; in the language
       // chosen before (lang). Captions off but its words wanted (words: pictures for what is said): read, then not shown
       const lang = a.lang === undefined ? undefined : String(a.lang);
-      if ((a.captions !== false || a.words) && !ES.capsOn) await host.setCaptions(true, lang, undefined).catch(() => { ES.capsOn = false; });
+      // its own step on the Making screen (Tasks.tsx "hear"): ticked once the words are heard, not before
+      if ((a.captions !== false || a.words) && !ES.capsOn) {
+        io.task?.("start", "hear", "Hearing every word", "", "voice");
+        await host.setCaptions(true, lang, undefined).catch(() => { ES.capsOn = false; });
+        io.task?.("done", "hear", "Words heard");
+      }
       if (a.captions === false && ES.capsOn) await host.setCaptions(false, undefined, undefined);
       // Shubix AI designs the captions line by line (the website's planCaptionsSoon), with the creator's script; on a plan
       // without it, or when it fails, the captions keep one style and the Reel is still made

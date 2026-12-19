@@ -144,8 +144,8 @@ function StoryMaker() {
       goOn(0);
       const audioUri = await keepPickedFile(id, nar.uri, "story.wav");
       const when = new Date().toISOString();
-      await saveProject({ id, title: words("Story Maker"), kind: "photo", clips: shots, audioUri, audioName: words("Your story"), overlays: [], studio: true, createdAt: when, updatedAt: when,
-        settings: { start: 0, length: Math.ceil(nar.dur), ...(capLines.length ? { caps: capLines } : {}) } } as never);
+      await saveProject({ id, title: words("Story Maker"), kind: "story", clips: shots, audioUri, audioName: words("Your story"), overlays: [], studio: true, status: "draft", createdAt: when, updatedAt: when,
+        settings: { start: 0, length: Math.ceil(nar.dur), ...(capLines.length ? { caps: capLines } : {}) } });
       await queryClient.invalidateQueries({ queryKey: ["drafts"] });
       void AsyncStorage.removeItem(TEXT_KEY);
       notifyAway(words("Your Reel is ready"), words("Open Shubix to see it"), "/");

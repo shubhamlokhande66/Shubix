@@ -108,12 +108,12 @@ export function KeepAsk({ open, onKeep, onThrow, onStay }: { open: boolean; onKe
 
 /** Your Reel is ready (2026-12-12, as the website's ReadyScreen): under the picture, after Making, Shubix's Reel first;
  * Export, Edit in the editor (a copy), and once an edit is kept the two versions, ✦ Shubix AI and ✎ My edit */
-export function ReadyPanel({ two, on, free = false, dur, shots, onShow, onExport, onEdit, onChat, talk }: { two: boolean; on: "ai" | "mine"; free?: boolean; dur: number; shots: number; talk?: TalkDone;
+export function ReadyPanel({ two, on, free = false, dur, shots, onShow, onExport, onEdit, onChat, talk, beat = true }: { two: boolean; on: "ai" | "mine"; free?: boolean; dur: number; shots: number; talk?: TalkDone; beat?: boolean;
   onShow: (w: "ai" | "mine") => void; onExport: () => void; onEdit: () => void; onChat: () => void }) {
   // ONE copy with the website's ReadyScreen (Shared/ui ready); who made it from the shared flow (make-flow.ts madeBy)
   const words = useStudioText(), made = madeBy({ free, mine: on === "mine", two });
   return (
-    <SharedReadyPanel className="px-4 pb-3 pt-3" art={READY_ART} made={made} two={two} on={on} dur={dur} shots={shots} t={(s, v) => words(s, v as Record<string, string>)}
+    <SharedReadyPanel className="px-4 pb-3 pt-3" art={READY_ART} made={made} two={two} on={on} dur={dur} shots={shots} beat={beat} t={(s, v) => words(s, v as Record<string, string>)}
       talk={talk ? { kept: talk.kept, total: talk.total, before: talkBeforeAfter(talk), did: talkDidLine(talk) } : null}
       onShow={onShow} onExport={onExport} onEdit={onEdit} onChat={onChat} />
   );

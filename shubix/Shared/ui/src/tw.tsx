@@ -68,22 +68,23 @@ export function Txt({ as = "p", className, style, children, id, label, hidden, l
 
 /** something to press: with `href` a link (on the website an <a href> through next/link), else a button. Presses in a
  * little on both (sx-btn:active / scale .97). */
-export function Go({ href, onPress, className, style, children, label, id, pressed }: Common & { href?: string; onPress?: () => void; pressed?: boolean }) {
+export function Go({ href, onPress, onHold, disabled, className, style, children, label, id, pressed }: Common & { href?: string; onPress?: () => void; pressed?: boolean; onHold?: () => void; disabled?: boolean }) {
   if (web) {
     if (href) {
       const external = !href.startsWith("/") || href.startsWith("/create");   // a Create page is its own app (Fast Studio): a full load, as before
       if (!external && config.Link) return createElement(config.Link, { href, className: cx("rn", className), style, "aria-label": label }, children);
       return createElement("a", { href, id, className: cx("rn", className), style, "aria-label": label }, children);
     }
-    return createElement("button", { type: "button", id, onClick: onPress, className: cx("rn", "cursor-pointer text-left", className), style, "aria-label": label, "aria-pressed": pressed }, children);
+    return createElement("button", { type: "button", id, onClick: onPress, disabled, className: cx("rn", "cursor-pointer text-left", className), style, "aria-label": label, "aria-pressed": pressed }, children);
   }
-  return <Press href={href} onPress={onPress} className={className} style={style} label={label} pressed={pressed}>{children}</Press>;
+  return <Press href={href} onPress={onPress} onHold={onHold} disabled={disabled} className={className} style={style} label={label} pressed={pressed}>{children}</Press>;
 }
-function Press({ href, onPress, className, style, label, children, pressed }: Common & { href?: string; onPress?: () => void; pressed?: boolean }) {
+/** (`onHold`: a long press, the app's way to start choosing many; the website has none) */
+function Press({ href, onPress, onHold, disabled, className, style, label, children, pressed }: Common & { href?: string; onPress?: () => void; pressed?: boolean; onHold?: () => void; disabled?: boolean }) {
   const [down, setDown] = useState(false);
   return (
     <Pressable className={className} accessibilityRole={href ? "link" : "button"} accessibilityLabel={label} accessibilityState={pressed === undefined ? undefined : { selected: pressed }}
-      onPress={() => (onPress ? onPress() : href && config.go?.(href))} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)}
+      onPress={() => (onPress ? onPress() : href && config.go?.(href))} onLongPress={onHold} delayLongPress={450} disabled={disabled} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)}
       style={[style as object, down ? { transform: [{ scale: 0.97 }] } : null]}>
       {children}
     </Pressable>

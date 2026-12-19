@@ -1,136 +1,16 @@
 "use client";
 
-import { toast } from "@/lib/toast";
-import { useState } from "react";
+import { AccountPage as SharedAccount } from "@shubix/ui/pages";
 import { ThemeChoice } from "@/components/molecules/ThemeToggle";
 import { useQueryClient } from "@tanstack/react-query";
 import { afterSignOut } from "@/lib/returnTo";
 import { api, errorMessage } from "@/lib/api";
-import { cn } from "@/lib/cn";
 import { useCredits, useMe, useText } from "@/hooks/useApi";
-import { Avatar, Badge, Button, Card, Heading, Icon, Input, Spinner } from "@/components/atoms";
-import { ErrorBanner, Field, PageHeader, PasswordInput, SidePanel } from "@/components/molecules";
+import { Badge, Card, Spinner } from "@/components/atoms";
+import { ErrorBanner, PageHeader } from "@/components/molecules";
 import { passwordOk } from "@/lib/validate";
 import { AdSlot } from "@/components/organisms/AdSlot";
 import { useSafeQuery } from "@/lib/useSafeQuery";
-
-const day = (d: string | null) => (d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
-
-function ChangePassword({ email, onDone }: { email: string; onDone: () => void }) {
-  const text = useText();
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [again, setAgain] = useState("");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setMsg(null);
-    if (!current) return setMsg({ ok: false, text: text("account.errCurrent") });
-    if (!passwordOk(next)) return setMsg({ ok: false, text: text("account.errShort") });
-    if (next !== again) return setMsg({ ok: false, text: text("account.errMismatch") });
-    if (next === current) return setMsg({ ok: false, text: text("account.errSame") });
-    setBusy(true);
-    try {
-      await api.changePassword(current, next);
-      setCurrent(""); setNext(""); setAgain("");
-      setMsg({ ok: true, text: text("account.updated") }); toast.success(text("account.updated"));
-      setTimeout(onDone, 1500);
-    } catch (err) {
-      setMsg({ ok: false, text: errorMessage(err) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-3" aria-label={text("account.changeTitle")}>
-      <Card className="flex flex-col gap-3">
-        <Field label={text("auth.email")}><Input value={email} disabled readOnly /></Field>
-        <Field label={text("account.current")}><PasswordInput autoComplete="current-password" placeholder="••••••••" value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={text("account.newPassword")} hint={text("auth.lengthHint")} error={next && !passwordOk(next) ? text("account.errShort") : next && next === current ? text("account.errSame") : ""} ok={passwordOk(next) && next !== current ? text("auth.strongEnough") : ""}>
-            <PasswordInput autoComplete="new-password" placeholder={text("auth.newPasswordPlaceholder")} value={next} invalid={!!next && (!passwordOk(next) || next === current)} onChange={(e) => setNext(e.target.value)} />
-          </Field>
-          <Field label={text("account.confirmNew")} error={again && again !== next ? text("account.errMismatch") : ""} ok={again && again === next ? text("auth.match") : ""}>
-            <PasswordInput autoComplete="new-password" placeholder={text("auth.confirmPlaceholder")} value={again} invalid={!!again && again !== next} onChange={(e) => setAgain(e.target.value)} />
-          </Field>
-        </div>
-      </Card>
-      {msg && <p className={cn("m-0 rounded-xl border px-3 py-2 text-[13px] font-semibold", msg.ok ? "border-success/40 bg-success/10 text-success" : "border-danger/40 bg-danger/10 text-danger")}>{msg.text}</p>}
-      <Button type="submit" icon="check" loading={busy} disabled={!current || !passwordOk(next) || next === current || again !== next} className="self-end">{busy ? text("account.saving") : text("account.update")}</Button>
-    </form>
-  );
-}
-
-function Sessions() {
-  const text = useText();
-  const qc = useQueryClient();
-  const [done, setDone] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="flex flex-col gap-3">
-      <Card className="flex items-center gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-success/15 text-success"><Icon name="check" size={18} /></span>
-        <span className="min-w-0 flex-1"><b className="block text-[14px]">{text("account.thisDevice")}</b><span className="text-[12.5px] text-muted">{text("account.sessionsTitle")}</span></span>
-        <Badge tone="success">{text("account.signedIn")}</Badge>
-      </Card>
-      <p className="m-0 text-[13px] text-muted">{text("account.sessionsText")}</p>
-      {done && <p className="m-0 rounded-xl border border-success/40 bg-success/10 px-3 py-2 text-[13px] font-semibold text-success">{done}</p>}
-      <Button variant="secondary" icon="signout" loading={busy} className="self-end"
-        onClick={async () => {
-          setBusy(true);
-          try { await api.logoutEverywhere(); await qc.invalidateQueries({ queryKey: ["me"] }); setDone(text("account.everywhereDone")); toast.success(text("account.everywhereDone")); }
-          catch (e) { setDone(errorMessage(e)); }
-          finally { setBusy(false); }
-        }}>
-        {text("account.everywhere")}
-      </Button>
-    </div>
-  );
-}
-
-function DeleteAccount({ email }: { email: string }) {
-  const qc = useQueryClient();
-  const text = useText();
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (confirm.trim().toLowerCase() !== email) return setError(text("account.errEmail"));
-    if (!password) return setError(text("auth.noPassword"));
-    setBusy(true);
-    try {
-      await api.deleteAccount(password, confirm.trim());
-      qc.clear();
-      afterSignOut();
-    } catch (err) {
-      setError(errorMessage(err));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-3" aria-label={text("account.deleteTitle")}>
-      <p className="m-0 flex gap-2 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-[13px] text-danger"><Icon name="warn" size={17} className="mt-px shrink-0" />{text("account.deleteText")}</p>
-      <Card className="flex flex-col gap-3">
-        <Field label={text("account.typeEmail", { email })} error={confirm && confirm.trim().toLowerCase() !== email ? text("account.errEmail") : ""} ok={confirm.trim().toLowerCase() === email ? "✓" : ""}>
-          <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
-        </Field>
-        <Field label={text("account.yourPassword")}><PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-      </Card>
-      {error && <ErrorBanner message={error} />}
-      <Button type="submit" variant="danger" icon="trash" loading={busy} disabled={confirm.trim().toLowerCase() !== email || !password} className="self-end bg-danger text-white hover:bg-danger">{busy ? text("account.deleting") : text("account.deleteAll")}</Button>
-    </form>
-  );
-}
-
-type Panel = "password" | "sessions" | "payments" | "delete";
 
 /** Payments & receipts: every order (paid ones with their receipt number; the receipt itself was emailed). */
 function Payments() {
@@ -157,14 +37,10 @@ function Payments() {
   );
 }
 
-/** My account: who you are and your plan at the top, your credits, then the account's settings as rows (a tap opens the
- * form on the right: password, devices, delete), the look, and Sign out. Every text is in Admin → CMS → My account. */
+/** My account: the page is Shared/ui pages/account.tsx, the same as the app's. Here: the website's data, payments and
+ * receipts, and its Upgrade / Manage plan. Every text is in Admin → CMS → My account. */
 export default function AccountPage() {
-  const me = useMe();
-  const credits = useCredits();
-  const text = useText();
-  const [panel, setPanel] = useState<Panel | null>(null);
-
+  const me = useMe(), credits = useCredits(), text = useText(), qc = useQueryClient();
   if (me.isLoading) return <Spinner label={text("account.loading")} />;
   if (!me.data?.authEnabled)
     return (
@@ -176,105 +52,22 @@ export default function AccountPage() {
     );
   const user = me.data.user;
   if (!user) return <Spinner label={text("account.signingIn")} />;
-  const c = credits.data?.enabled ? credits.data : null;
-  const name = user.email.split("@")[0];
-  const paid = !!c && c.plan !== "free";
-  const signOut = async () => { await api.logout(); afterSignOut(); };
-
-  const row = (id: Panel, icon: string, title: string, line: string, danger = false) => (
-    <button type="button" onClick={() => setPanel(id)} aria-haspopup="dialog"
-      className="flex w-full items-center gap-3 border-t border-border px-4 py-3.5 text-left transition-colors first:border-t-0 hover:bg-accent/6 md:px-5">
-      <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", danger ? "bg-danger/12 text-danger" : "bg-accent/12 text-accent")}><Icon name={icon} size={18} /></span>
-      <span className="min-w-0 flex-1">
-        <b className={cn("block text-[14px]", danger && "text-danger")}>{title}</b>
-        <span className="block truncate text-[12.5px] text-muted">{line}</span>
-      </span>
-      <Icon name="chevron" size={18} className="shrink-0 text-muted" />
-    </button>
-  );
-
+  const c = credits.data?.enabled ? credits.data : null, paid = !!c && c.plan !== "free";
+  const said = async <T,>(p: Promise<T>) => { try { return await p; } catch (e) { throw new Error(errorMessage(e)); } };
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-5 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start">
-      {/* the mockup's left card: who you are, your plan, and every part of your account */}
-      <aside className="sx-panel sx-rise grid gap-1 p-4 max-lg:hidden lg:sticky lg:top-24">
-        <div className="mb-3 flex items-center gap-3 border-b border-[var(--line1)] pb-4">
-          <Avatar email={name} size={52} />
-          <div className="min-w-0"><b className="block truncate font-[family-name:var(--font-display)] text-[17px] font-extrabold capitalize">{name}</b>
-            <span className="sx-badge mt-1">{c ? text("nav.planSuffix", { plan: c.planName }) : text("plan.free")}</span></div>
-        </div>
-        {([["#profile", "user", text("account.navProfile")], ["#plan", "coins", text("account.navPlan")], ["/brands", "star", text("nav.brands")], ["/voices", "mic", text("nav.voices")], ["/rewards", "gift", text("nav.rewardsLink")], ["#settings", "gear", text("account.navSettings")]] as const).map(([href, icon, label]) => (
-          <a key={href} href={href} className="group flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-[14px] font-semibold text-muted transition-colors hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] hover:text-foreground">
-            <Icon name={icon} size={18} className="text-accent transition-transform group-hover:scale-110" />{label}</a>
-        ))}
-        <button type="button" onClick={() => void signOut()} className="mt-2 flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-left text-[14px] font-semibold text-[var(--danger)] transition-colors hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)]"><Icon name="signout" size={18} />{text("nav.signOut")}</button>
-      </aside>
-      <div className="flex min-w-0 flex-col gap-4">
-      <PageHeader title={text("nav.myAccount")} />
-
-      {/* who you are, and your plan */}
-      <Card id="profile" className="scroll-mt-24 relative flex flex-col gap-4 overflow-hidden sm:flex-row sm:items-center">
-        <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 h-44 w-44 rounded-full bg-[radial-gradient(closest-side,rgba(216,189,123,.2),transparent)]" />
-        <div className="relative flex min-w-0 flex-1 items-center gap-4">
-          <Avatar email={name} size={64} />
-          <div className="min-w-0">
-            <Heading className="truncate capitalize">{name}</Heading>
-            <p className="m-0 flex min-w-0 items-center gap-1.5 text-[13px] text-muted"><span className="truncate">{user.email}</span>
-              {user.emailVerified === false ? <Badge tone="warning" className="h-5 shrink-0 px-2 text-[11px]">{text("auth.unverifiedBadge")}</Badge>
-                : <Badge tone="success" className="h-5 shrink-0 px-2 text-[11px]"><Icon name="check" size={11} />{text("auth.verifiedBadge")}</Badge>}</p>
-            <Badge tone={paid ? "brand" : "neutral"} className="mt-1.5 h-6 px-2.5">{paid && <Icon name="crown" size={12} />}{c ? text("nav.planSuffix", { plan: c.planName }) : text("plan.free")}</Badge>
-          </div>
-        </div>
-        <div className="relative flex flex-col gap-1.5 sm:items-end">
-          <Button href="/pricing" icon={paid ? "coins" : "crown"} variant={paid ? "secondary" : "primary"}>{text(paid ? "account.manage" : "account.upgrade")}</Button>
-          {!paid && <span className="max-w-[260px] text-[12px] text-muted sm:text-right">{text("account.freeLine")}</span>}
-        </div>
-      </Card>
-
-      {/* your credits */}
-      {c && (
-        <Card id="plan" className="scroll-mt-24 grid divide-y divide-border p-0 md:grid-cols-3 md:divide-x md:divide-y-0 md:p-0">
-          {([
-            ["bolt", text("account.statCredits"), c.balance.toLocaleString("en-IN"), c.monthly ? text("account.monthly", { n: c.monthly.toLocaleString("en-IN") }) : ""],
-            ["crown", text("account.statPlan"), c.planName, paid && c.planEnds ? text("account.until", { date: day(c.planEnds) }) : text("account.forever")],
-            ["coins", text("account.statExtra"), c.extra.toLocaleString("en-IN"), text("account.neverExpire")],
-          ] as const).map(([icon, label, value, note]) => (
-            <div key={label} className="flex min-w-0 flex-col gap-1 px-3 py-3.5 sm:px-4">
-              <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-muted"><Icon name={icon} size={13} className="hidden text-accent sm:block" /><span className="truncate">{label}</span></span>
-              <b className="truncate font-[family-name:var(--font-display)] text-[22px] font-extrabold leading-tight tracking-[-0.03em] sm:text-[26px]">{value}</b>
-              {note && <span className="truncate text-[11px] text-muted">{note}</span>}
-            </div>
-          ))}
-        </Card>
-      )}
-
-      <AdSlot place="account" />
-
-      {/* the account's settings */}
-      <section id="settings" aria-label={text("account.security")} className="scroll-mt-24 flex flex-col gap-2">
-        <span className="px-1 text-[11px] font-bold uppercase tracking-[0.2em] text-muted">{text("account.security")}</span>
-        <Card className="overflow-hidden p-0 md:p-0">
-          {row("password", "key", text("account.changeTitle"), text("account.rowPassword"))}
-          {row("sessions", "shield", text("account.devices"), text("account.rowSessions"))}
-          {row("payments", "coins", text("account.paymentsTitle"), text("account.rowPayments"))}
-        </Card>
-      </section>
-
-      <ThemeChoice />
-
-      <section aria-label={text("account.danger")} className="flex flex-col gap-2">
-        <span className="px-1 text-[11px] font-bold uppercase tracking-[0.2em] text-muted">{text("account.danger")}</span>
-        <Card className="overflow-hidden border-danger/30 p-0 md:p-0">{row("delete", "trash", text("account.deleteTitle"), text("account.rowDelete"), true)}</Card>
-      </section>
-
-      <Button variant="secondary" icon="signout" onClick={() => void signOut()} className="self-center lg:hidden">{text("nav.signOut")}</Button>
-      </div>
-
-      <SidePanel open={panel === "password"} onClose={() => setPanel(null)} title={text("account.changeTitle")} where={text("nav.myAccount")}>
-        <ChangePassword email={user.email} onDone={() => setPanel(null)} />
-      </SidePanel>
-      <SidePanel open={panel === "sessions"} onClose={() => setPanel(null)} title={text("account.devices")} where={text("nav.myAccount")}><Sessions /></SidePanel>
-      <SidePanel open={panel === "payments"} onClose={() => setPanel(null)} title={text("account.paymentsTitle")} where={text("nav.myAccount")}><Payments /></SidePanel>
-      <SidePanel open={panel === "delete"} onClose={() => setPanel(null)} title={text("account.deleteTitle")} where={text("nav.myAccount")}><DeleteAccount email={user.email} /></SidePanel>
-    </div>
+    <SharedAccount
+      say={text}
+      user={user}
+      credits={c}
+      planButton={{ href: "/pricing", title: text(paid ? "account.manage" : "account.upgrade"), note: text("account.freeLine") }}
+      payments={<Payments />}
+      look={<ThemeChoice />}
+      ad={<AdSlot place="account" />}
+      signOut={() => void api.logout().then(afterSignOut)}
+      changePassword={async (cur, next) => { await said(api.changePassword(cur, next)); }}
+      signOutEverywhere={async () => { await said(api.logoutEverywhere()); await qc.invalidateQueries({ queryKey: ["me"] }); }}
+      deleteAccount={async (password, email) => { await said(api.deleteAccount(password, email)); qc.clear(); afterSignOut(); }}
+      passwordOk={passwordOk}
+    />
   );
 }
