@@ -491,6 +491,10 @@ importers:
         version: 5.9.3
 
   Shared/ui:
+    dependencies:
+      '@shubix/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       '@types/react':
         specifier: ~19.3.0

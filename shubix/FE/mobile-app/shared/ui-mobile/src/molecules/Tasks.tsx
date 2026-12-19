@@ -154,4 +154,4 @@ function AppSpin() {
   const spin = useLoop(900);
   return <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }} className="h-[22px] w-[22px] rounded-full border-2 border-accent border-r-transparent" />;
 }
-const MAKING_ART: MakingArt = { Ring: AppRing, Spin: AppSpin };
+export const MAKING_ART: MakingArt = { Ring: AppRing, Spin: AppSpin };

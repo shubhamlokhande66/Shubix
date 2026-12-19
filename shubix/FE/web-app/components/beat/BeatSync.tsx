@@ -16,10 +16,11 @@ import { BEAT_MESSAGES, BEAT_STEPS, CHAT_SUGGESTIONS, STEP_NAMES, chatLine, cloc
 import { makingNote, stopAsk } from "@shubix/core/lib/make-flow";
 import { FINISH, MAKING_READ, MAKING_WORDS, aiStepOf, makingView, stepsOf, type MakingKind } from "@shubix/core/lib/making";
 import { fill } from "@shubix/core/lib/texts";
-import { MATCH_NOTE, MATCH_POPUPS, MATCH_START, MATCH_STEPS, MATCH_STEP_NAMES, NOTHING_UPLOADED, READ_STEPS, readStepOf, refBarLine, shotsNeeded } from "@shubix/core/lib/match-style";
+import { MATCH_NOTE, MATCH_POPUPS, MATCH_START, MATCH_STEPS, MATCH_STEP_NAMES, NOTHING_UPLOADED, readingView, refBarLine, shotsNeeded } from "@shubix/core/lib/match-style";
 import { TALK_POPUPS, TALK_STEPS, TALK_STEP_NAMES } from "@shubix/core/lib/talk-style";
 import { BEAT_START, FROM_VIDEO, HOW_WORDS, LENGTH_PICKS, MEDIA_TABS, addWords, clipsSay, howTag, lengthHint, songAddWords, songSays } from "@shubix/core/lib/create-words";
 import { AddBox, AiStrip as AiLine, AutoRow, HowToMake, LengthPicks, MediaTabs, PartTimes, PlayPart, ReelOptions, SongBar, StartChecks, VideoSongRow } from "@shubix/ui/create";
+import { CopyTexts, StyleCard, StyleChoices, TextRows } from "@shubix/ui/create/match";
 import { createStudioStore, type CopyState, type StudioSnapshot } from "./studioSnapshot";
 import * as X from "./bx";
 
@@ -235,7 +236,6 @@ function SongScreen({ root, s, chat, setChat, poke, copy, toStyle }: { root: HTM
   const nudge = (d: number) => { partOf(root)?.nudge(d); poke(); };
   const pickLen = (l: string) => press(root, `#slen [data-l="${l}"]`);
   const setCustom = (v: number) => { const inp = root.querySelector<HTMLInputElement>("#slenc"); if (!inp) return; inp.disabled = false; inp.value = String(v); inp.dispatchEvent(new Event("change", { bubbles: true })); poke(); };
-  const dropIn = s.drop != null && s.partLen > 0 && s.drop >= s.partStart && s.drop <= s.partStart + s.partLen;
   const back = s.clips.total > 0;   // back on the song after adding clips (board Desk-6)
   const next = <button type="button" className={X.BTN(ready ? "gold" : "off", "lg")} disabled={!ready} onClick={() => press(root, "#fchnext")}>{back ? "Back to your clips" : "Next: your clips"}</button>;
   const nudgeOff = s.partLen <= 0 || s.partLen >= s.whole;
@@ -319,10 +319,7 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat, copy, toStyle }: { r
       ]} />}
       {copy ? (
         // the Reel being matched, over the clips (board MR-6): back to its style
-        <button type="button" className={X.SONGBAR} onClick={toStyle}>
-          <span className={X.REFTHUMB} aria-hidden="true">{copy.url && <video src={copy.url} muted playsInline preload="metadata" className="size-full object-cover" />}</span>
-          <span className={X.SONGBAR_TEXT}><b className="truncate">{copy.name || "The Reel"}</b><small className={X.SONGBAR_SMALL}>{refBarLine(copy.dur, copy.shots)} · <b className={X.GOLD}>Style read ✓</b>{(copy.own || !copy.sound) && s.songName ? ` · ${s.songName}` : ""}</small></span><span className={X.CHANGE}><span className="max-lg:hidden">Style </span>›</span>
-        </button>
+        <SongBar art={<span className={X.REFTHUMB} aria-hidden="true">{copy.url && <video src={copy.url} muted playsInline preload="metadata" className="size-full object-cover" />}</span>} name={copy.name || "The Reel"} line={refBarLine(copy.dur, copy.shots)} read="Style read ✓" more={(copy.own || !copy.sound) && s.songName ? s.songName : ""} change="Style" onPress={() => toStyle?.()} />
       ) : (
       <SongBar art={<Beats n={5} h={20} />} name={`${s.songName || "Your song"}${s.song === "ready" ? ` · from ${clock(s.partStart)}` : ""}`} auto={s.auto ? "Auto" : undefined} line={s.auto ? "as long as your clips" : `${clock(s.partLen)} of the song`} change="Change" onPress={() => press(root, "#fback")} />
       )}
@@ -346,7 +343,7 @@ function ClipsScreen({ root, s, how, setHow, chat, setChat, copy, toStyle }: { r
 }
 
 /** the Making page's two moving parts, as the website draws them (bx.ts: a CSS conic ring, the turning mark) */
-const MAKING_ART: MakingArt = {
+export const MAKING_ART: MakingArt = {
   Ring: ({ pct }) => (
     <div className={X.MK_RING} style={{ "--p": pct } as CSSProperties}>
       <div className={X.MK_IN}><i className={X.MK_SCENE} /><i className={X.MK_SCAN} /><b className={X.MK_PCT}>{pct}%</b></div>
@@ -471,8 +468,7 @@ function MatchStart({ root, credits, pick }: { root: HTMLElement; credits: numbe
 
 /** reading the Reel (board MR-3): its card with the scan, the reader's steps, Cancel */
 function MatchReading({ c, cancel }: { c: CopyState; cancel: () => void }) {
-  const at = c.reading ? READ_STEPS.findIndex(([k]) => k === readStepOf(c.what)) : c.textsBusy ? 3 : 4;
-  const pct = c.reading ? Math.round(c.p * 90) : c.textsBusy ? 95 : 100;
+  const { pct, stages } = readingView(c);
   const cancelBtn = <button type="button" className={X.BTN("ghost", "lg")} onClick={cancel}>Cancel</button>;
   return (
     <Screen title={MATCH_START.title} heading="Reading the Reel" onBack={cancel} back="✕" step={0} copy side={<><p className={X.EYEBROW}>Private</p><p className={X.MUTED}>{NOTHING_UPLOADED}</p><span className={X.GROW} /><div className={X.SIDEBTN}>{cancelBtn}</div></>} foot={cancelBtn}>
@@ -480,17 +476,7 @@ function MatchReading({ c, cancel }: { c: CopyState; cancel: () => void }) {
         <RefReel c={c} scan className="w-[110px] lg:w-[150px]" />
         <div><p className={X.EYEBROW}>Shubix AI</p><h2 className={X.MK_H}>Reading the Reel</h2><p className={X.MUTED}>{pct}% · its style, shot by shot</p></div>
       </div>
-      <ol className={X.STAGES} aria-label="Steps">
-        {READ_STEPS.map(([k, words], i) => {
-          const st = i < at ? "ok" : i === at ? "now" : "wt";
-          return (
-            <li key={k} className={X.STAGE(st)}>
-              <span className={X.STAGE_MK(st)} aria-hidden="true">{st === "ok" ? "✓" : ""}</span>
-              {st === "now" ? <div className={X.STNOW}><b>{words}</b>{k === "texts" && <small className={X.STNOW_SMALL}>Shubix AI looks at 10 small pictures of it</small>}{c.reading && <span className={X.STNOW_BAR}><i className={X.STNOW_FILL} style={{ width: `${pct}%` }} /></span>}</div> : <span>{words}</span>}
-            </li>
-          );
-        })}
-      </ol>
+      <MakingSteps art={MAKING_ART} stages={stages} credits="" />
       <p className={X.MK_NOTE + " lg:hidden"}>{NOTHING_UPLOADED}</p>
       <div className={X.DESK}>{cancelBtn}</div>
     </Screen>
@@ -505,11 +491,10 @@ function TextsSheet({ root, c, close }: { root: HTMLElement; c: CopyState; close
       <section role="dialog" aria-modal="true" aria-label="Its texts" className={X.POP}>
         <span className={X.GRAB + " lg:hidden"} aria-hidden="true" />
         <b className="text-[18px] font-extrabold">Its texts</b>
-        <ol className="m-0 grid max-h-[46vh] gap-1.5 overflow-auto p-0">
-          {(c.texts ?? []).map((t, i) => <li key={i} className={X.TEXTROW}><small className={X.GOLD + " w-[78px] flex-none font-bold"}>{clock(t.t0)}–{clock(t.t1)}</small><span className="min-w-0 flex-1">{t.text || "A text (its words are yours)"}</span></li>)}
-        </ol>
-        <div className={X.AUTOROW}><div className={X.AUTOROW_TEXT}><b>Copy its texts</b><small className={X.AUTOROW_SMALL}>Same places, styles and timing. Write your own words in the editor.</small></div>
-          <button type="button" role="switch" aria-checked={c.words} aria-label="Copy its texts" className={X.SWITCH(c.words)} onClick={() => press(root, "#refwords")} /></div>
+        <div className="grid max-h-[46vh] gap-1.5 overflow-auto">
+          <TextRows texts={c.texts ?? []} say={fill} />
+        </div>
+        <CopyTexts on={c.words} onPress={() => press(root, "#refwords")} say={fill} />
         <button type="button" className={X.BTN("gold", "lg")} onClick={close}>Done</button>
       </section>
     </>
@@ -520,42 +505,14 @@ function TextsSheet({ root, c, close }: { root: HTMLElement; c: CopyState; close
 function StyleFound({ root, s, c, next, onward }: { root: HTMLElement; s: StudioSnapshot; c: CopyState; next: () => void; onward: () => void }) {
   const [texts, setTexts] = useState(false);
   const nextBtn = <button type="button" className={X.BTN("gold", "lg")} onClick={next}>{s.clips.total ? "Back to your clips" : "Next: your clips"}</button>;
-  const nTexts = c.texts?.length ?? 0;
-  const panel = (
-    <div className={X.MATCH_PANEL}>
-      {(c.texts || c.textsBusy || c.textsLater) && <div className={X.OPTROW(true, false)}>
-        <b className={X.OPTROW_B(true)}>Its texts</b>
-        <small className={X.MUTED_SM + " flex-1"}>{c.textsLater ? "Read when Shubix AI makes your Reel" : c.textsBusy ? "Reading…" : `${nTexts} found${c.stickers ? ` · ${plural(c.stickers, "sticker")}` : ""}`}</small>
-        {nTexts > 0 && <button type="button" className={X.LINK} onClick={() => setTexts(true)}>See them</button>}
-        <button type="button" role="switch" aria-checked={c.words} aria-label="Copy its texts" className={X.SWITCH(c.words)} onClick={() => press(root, "#refwords")} />
-      </div>}
-      <div className={X.OPTROW(true, true)}>
-        <b className={X.OPTROW_B(true)}>Its song</b>
-        <small className={X.MUTED_SM + " flex-1 truncate"}>{c.own && s.songName ? `Your song · ${s.songName}` : !c.sound ? "No song to take" : c.own ? "Your own song" : [c.bpm && `${c.bpm} BPM`, c.onBeat ? `${Math.round(c.onBeat * 100)}% cuts on the beat` : ""].filter(Boolean).join(" · ") || "Its own song"}</small>
-        {/* its own song back (#frefsong), or another song (#frefother: the song screen) */}
-        {c.own && c.sound ? <button type="button" className={X.LINK} onClick={() => press(root, "#frefsong")}>Use its song</button>
-          : <button type="button" className={X.LINK} onClick={() => { press(root, "#frefother"); onward(); }}>{c.own && s.songName ? "Change" : c.sound ? "Different song" : "Add your song"}</button>}
-      </div>
-    </div>
-  );
   return (
     <Screen title={MATCH_START.title} heading="Style found" onBack={() => press(root, "#fback")} step={0} copy credits={s.ai.balance}
       side={<><p className={X.EYEBROW}>Next</p><p className={X.MUTED}>Add your clips: Shubix puts its style on them.</p><span className={X.GROW} /><div className={X.SIDEBTN}>{nextBtn}<p className={X.UNDER}>{MATCH_NOTE}</p></div></>}
       foot={<>{nextBtn}<p className={X.UNDER}>{MATCH_NOTE}</p></>}>
       <h2 className={X.H}>Style found</h2>
-      <div className={X.STYLE}>
-        <div className="grid flex-none justify-items-center gap-1.5">
-          <RefReel c={c} className="w-[96px] lg:w-[180px]" />
-          <button type="button" className={X.LINK + " text-[12px]!"} onClick={() => press(root, "#frefpick")}>Change the Reel</button>
-        </div>
-        <div className="grid min-w-0 flex-1 content-start gap-1">
-          <b className="truncate text-[15px] font-extrabold">{c.name || "The Reel"}</b>
-          <small className={X.MUTED_SM}>{refBarLine(c.dur, c.shots)} · <span className={X.GOLD}>Style read ✓</span></small>
-          <dl className={X.STYLE_ROWS}>{c.rows.map(([k, v]) => <div key={k} className={X.STYLE_ROW}><dt className="text-[var(--bx-dim)]">{k}</dt><dd className="m-0 text-right font-bold">{v}</dd></div>)}</dl>
-        </div>
-      </div>
-      {panel}
-      {!c.sound && !s.songName && <p role="status" className={X.MATCH_WARN}>{MATCH_POPUPS.noSong}</p>}
+      <StyleCard film={<RefReel c={c} className="w-[96px] lg:w-[180px]" />} name={c.name || "The Reel"} dur={c.dur} shots={c.shots} rows={c.rows} onChange={() => press(root, "#frefpick")} say={fill} />
+      {/* its own song back (#frefsong), or another song (#frefother: the song screen) */}
+      <StyleChoices c={{ ...c, ownSong: (c.own || !c.sound) && s.songName ? s.songName : "" }} onTexts={() => setTexts(true)} onWords={() => press(root, "#refwords")} onItsSong={() => press(root, "#frefsong")} onSong={() => { press(root, "#frefother"); onward(); }} say={fill} />
       {texts && <TextsSheet root={root} c={c} close={() => setTexts(false)} />}
     </Screen>
   );

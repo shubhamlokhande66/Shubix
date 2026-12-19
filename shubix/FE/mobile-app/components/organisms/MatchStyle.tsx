@@ -3,15 +3,16 @@
  * (web-app components/beat/BeatSync.tsx MatchFlow), with the same words (Shared core lib/match-style.ts). The work is the
  * engine's own Copy a Reel (nativeEngine.ts ref / refNow). */
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Switch, View } from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
 import { Text } from "@mobile/ui-mobile";
 import { StartHero, HeroScene } from "./StartHero";
-import { LinearGradient } from "expo-linear-gradient";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useStudioText } from "@mobile/hooks";
-import { Gold, Icon, useColors } from "@mobile/ui-mobile";
-import { clock, plural } from "@mobile/core/lib/beat-sync";
-import { MATCH_NOTE, MATCH_START, NOTHING_UPLOADED, READ_STEPS, readStepOf, refBarLine, shotsNeeded } from "@mobile/core/lib/match-style";
+import { Gold, MAKING_ART } from "@mobile/ui-mobile";
+import { MATCH_NOTE, MATCH_START, NOTHING_UPLOADED, readingView, refBarLine, shotsNeeded } from "@mobile/core/lib/match-style";
+import { AiStrip, SongBar, StartChecks } from "@shubix/ui/create";
+import { CopyTexts, StyleCard, StyleChoices, TextRows } from "@shubix/ui/create/match";
+import { MakingSteps } from "@shubix/ui/making";
 import type { RefNow } from "../../lib/engine";
 
 /** the Reel being matched, as the engine read it (null: not yet) */
@@ -34,14 +35,7 @@ export function MatchStart() {
     <View className="items-center gap-4 pt-2">
       <StartHero center={<HeroScene glow="#2fd6f0" person />} sides={[<HeroScene key="l" glow="#ffb36b" />, <HeroScene key="r" glow="#ff4f9a" />]} />
       <Text className="text-center font-display text-[30px] font-extrabold leading-[33px] text-foreground">{words(MATCH_START.h1[0])}{"\n"}<Text className="text-accent">{words(MATCH_START.h1[1])}</Text></Text>
-      <View className="gap-2 self-stretch px-4">
-        {MATCH_START.checks.map((c) => (
-          <View key={c} className="flex-row items-center gap-2.5">
-            <View className="h-[18px] w-[18px] items-center justify-center rounded-full bg-[#2ee6b0]"><Icon name="check" size={11} stroke={3.4} color="#0a0910" /></View>
-            <Text className="flex-1 text-[14px] text-foreground">{words(c)}</Text>
-          </View>
-        ))}
-      </View>
+      <View className="self-stretch px-4"><StartChecks items={MATCH_START.checks.map((c) => words(c))} /></View>
       <Text className="px-4 text-center text-[11.5px] text-muted">{words(MATCH_NOTE)}</Text>
     </View>
   );
@@ -50,8 +44,7 @@ export function MatchStart() {
 /** reading the Reel (board MR-3): the Reel with the steps beside it; `what` and `p`: the reader's own progress */
 export function MatchReading({ uri, what, p, textsBusy, reading }: { uri: string; what: string; p: number; textsBusy: boolean; reading: boolean }) {
   const words = useStudioText();
-  const at = reading ? READ_STEPS.findIndex(([k]) => k === readStepOf(what)) : textsBusy ? 3 : 4;
-  const pct = reading ? Math.round(p * 90) : textsBusy ? 95 : 100;
+  const { pct, stages } = readingView({ reading, what, p, textsBusy });
   return (
     <View className="gap-4 pt-2">
       <View className="flex-row items-center gap-4">
@@ -62,21 +55,7 @@ export function MatchReading({ uri, what, p, textsBusy, reading }: { uri: string
           <Text className="text-[13px] text-muted">{pct}% · {words("its style, shot by shot")}</Text>
         </View>
       </View>
-      <View className="gap-2.5 rounded-2xl border border-foreground/10 bg-surface px-3.5 py-3">
-        {READ_STEPS.map(([k, w], i) => {
-          const st = i < at ? "ok" : i === at ? "now" : "wt";
-          return (
-            <View key={k} className="flex-row items-center gap-2.5">
-              <View className={`h-5 w-5 items-center justify-center rounded-full ${st === "ok" ? "bg-[#2ee6b0]" : st === "now" ? "border-2 border-accent" : "border border-foreground/20"}`}>{st === "ok" && <Icon name="check" size={11} stroke={3.4} color="#0a0910" />}</View>
-              <View className="flex-1 gap-1">
-                <Text className={`text-[14px] ${st === "now" ? "font-extrabold text-foreground" : st === "ok" ? "text-foreground" : "text-muted"}`}>{words(w)}</Text>
-                {st === "now" && k === "texts" && <Text className="text-[11.5px] text-muted">{words("Shubix AI looks at 10 small pictures of it")}</Text>}
-                {st === "now" && reading && <View className="h-1 overflow-hidden rounded-full bg-foreground/10"><View className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} /></View>}
-              </View>
-            </View>
-          );
-        })}
-      </View>
+      <MakingSteps art={MAKING_ART} stages={stages.map((x) => ({ ...x, text: words(x.text), detail: x.detail && words(x.detail) }))} credits="" label={words("Steps")} />
       <Text className="text-center text-[12px] text-muted">{words(NOTHING_UPLOADED)}</Text>
     </View>
   );
@@ -84,7 +63,7 @@ export function MatchReading({ uri, what, p, textsBusy, reading }: { uri: string
 
 /** its texts (board MR-5): each with its time, the switch that copies them, Done */
 function TextsSheet({ info, onWords, close }: { info: RefInfo; onWords: (on: boolean) => void; close: () => void }) {
-  const words = useStudioText(), look = useColors();
+  const words = useStudioText();
   return (
     <Modal visible transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
       <Pressable className="flex-1 justify-end bg-black/60" onPress={close} accessibilityLabel={words("Close")}>
@@ -92,17 +71,9 @@ function TextsSheet({ info, onWords, close }: { info: RefInfo; onWords: (on: boo
           <View className="h-1 w-10 self-center rounded-full bg-foreground/20" />
           <Text className="text-[18px] font-extrabold text-foreground">{words("Its texts")}</Text>
           <ScrollView className="max-h-[320px]" contentContainerClassName="gap-1.5">
-            {(info.texts ?? []).map((t, i) => (
-              <View key={i} className="flex-row items-baseline gap-2 rounded-[10px] bg-foreground/5 px-2.5 py-2">
-                <Text className="w-[78px] text-[11.5px] font-bold text-accent">{clock(t.t0)}–{clock(t.t1)}</Text>
-                <Text className="flex-1 text-[13px] text-foreground">{t.text || words("A text (its words are yours)")}</Text>
-              </View>
-            ))}
+            <TextRows texts={info.texts ?? []} say={words} />
           </ScrollView>
-          <View className="flex-row items-center gap-3">
-            <View className="flex-1"><Text className="text-[14px] font-bold text-foreground">{words("Copy its texts")}</Text><Text className="text-[11.5px] text-muted">{words("Same places, styles and timing. Write your own words in the editor.")}</Text></View>
-            <Switch value={info.words} onValueChange={onWords} trackColor={{ true: look.accent }} accessibilityLabel={words("Copy its texts")} />
-          </View>
+          <CopyTexts on={info.words} onPress={() => onWords(!info.words)} say={words} />
           <Pressable onPress={close} accessibilityRole="button" className="h-12 items-center justify-center overflow-hidden rounded-[14px]"><Gold /><Text className="text-[15px] font-extrabold text-[#1a1405]">{words("Done")}</Text></Pressable>
         </Pressable>
       </Pressable>
@@ -112,45 +83,11 @@ function TextsSheet({ info, onWords, close }: { info: RefInfo; onWords: (on: boo
 
 /** its style found (board MR-4): the Reel, what was read, its texts and its song */
 export function StyleFound({ info, ownSong, onChange, onSong, onWords }: { info: RefInfo; ownSong: string; onChange: () => void; onSong: () => void; onWords: (on: boolean) => void }) {
-  const words = useStudioText(), look = useColors();
-  const [texts, setTexts] = useState(false);
-  const n = info.texts?.length ?? 0;
+  const words = useStudioText(), [texts, setTexts] = useState(false);
   return (
     <View className="gap-3 pt-1">
-      <View className="flex-row gap-3.5 rounded-[22px] border border-accent/45 bg-foreground/[0.04] p-3.5">
-        <View className="items-center gap-1.5">
-          <RefReel uri={info.uri} width={96} />
-          <Pressable onPress={onChange} accessibilityRole="button"><Text className="text-[12px] font-bold text-accent">{words("Change the Reel")}</Text></Pressable>
-        </View>
-        <View className="min-w-0 flex-1 gap-1">
-          <Text numberOfLines={1} className="text-[15px] font-extrabold text-foreground">{info.name}</Text>
-          <Text className="text-[11.5px] text-muted">{refBarLine(info.dur, info.shots)} · <Text className="font-bold text-accent">{words("Style read ✓")}</Text></Text>
-          <View className="mt-1 gap-[5px]">
-            {info.rows.map(([k, v]) => (
-              <View key={k} className="flex-row items-baseline justify-between gap-2 border-b border-foreground/10 pb-[5px]">
-                <Text className="text-[12px] text-muted">{words(k)}</Text>
-                <Text numberOfLines={2} className="flex-1 text-right text-[12px] font-bold text-foreground">{v}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      </View>
-      <View className="gap-2.5 rounded-[14px] border border-foreground/10 bg-surface p-3">
-        {(info.texts || info.textsBusy || info.textsLater) && (
-          <View className="flex-row items-center gap-2">
-            <Text className="text-[13px] font-bold text-foreground">{words("Its texts")}</Text>
-            <Text className="flex-1 text-[11.5px] text-muted">{info.textsLater ? words("Read when Shubix AI makes your Reel") : info.textsBusy ? words("Reading…") : `${n} ${words("found")}${info.stickers ? ` · ${plural(info.stickers, "sticker")}` : ""}`}</Text>
-            {n > 0 && <Pressable onPress={() => setTexts(true)} accessibilityRole="button"><Text className="text-[12.5px] font-bold text-accent">{words("See them")}</Text></Pressable>}
-            <Switch value={info.words} onValueChange={onWords} trackColor={{ true: look.accent }} accessibilityLabel={words("Copy its texts")} />
-          </View>
-        )}
-        <View className="flex-row items-center gap-2">
-          <Text className="text-[13px] font-bold text-foreground">{words("Its song")}</Text>
-          <Text numberOfLines={1} className="flex-1 text-[11.5px] text-muted">{ownSong ? `${words("Your song")} · ${ownSong}` : info.sound ? [info.bpm ? `${info.bpm} BPM` : "", info.onBeat ? `${Math.round(info.onBeat * 100)}% ${words("cuts on the beat")}` : ""].filter(Boolean).join(" · ") || words("Its own song") : words("No song to take")}</Text>
-          <Pressable onPress={onSong} accessibilityRole="button"><Text className="text-[12.5px] font-bold text-accent">{words(info.sound && !ownSong ? "Different song" : ownSong ? "Change" : "Add your song")}</Text></Pressable>
-        </View>
-      </View>
-      {!info.sound && !ownSong && <Text className="rounded-[14px] border border-[#ff963c]/40 bg-[#ff963c]/10 px-3 py-2.5 text-[12.5px] font-bold text-[#ffb05c]">{words("Its Reel has no song we can read. Add your song: its cuts move to your song's beats.")}</Text>}
+      <StyleCard film={<RefReel uri={info.uri} width={96} />} name={info.name} dur={info.dur} shots={info.shots} rows={info.rows} onChange={onChange} say={words} />
+      <StyleChoices c={{ ...info, own: !!ownSong, ownSong }} onTexts={() => setTexts(true)} onWords={onWords} onSong={onSong} say={words} />
       {texts && <TextsSheet info={info} onWords={onWords} close={() => setTexts(false)} />}
     </View>
   );
@@ -161,27 +98,15 @@ export function RefBar({ info, song, onPress }: { info: RefInfo; song: string; o
   const words = useStudioText();
   const player = useVideoPlayer(info.uri, (p) => { p.muted = true; });
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" className="mb-3 flex-row items-center gap-3 rounded-2xl border border-foreground/10 bg-surface px-3 py-2 active:opacity-80">
-      <View style={{ width: 30, height: 44, borderRadius: 7, overflow: "hidden", borderWidth: 1.5, borderColor: "rgba(235,198,110,.6)", backgroundColor: "#000" }}><VideoView player={player} style={{ flex: 1 }} contentFit="cover" nativeControls={false} /></View>
-      <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-[13.5px] font-bold text-foreground">{info.name}</Text>
-        <Text numberOfLines={1} className="text-[11.5px] text-muted">{refBarLine(info.dur, info.shots)} · <Text className="font-bold text-accent">{words("Style read ✓")}</Text>{song ? ` · ${song}` : ""}</Text>
-      </View>
-      <Text className="text-[18px] text-muted">›</Text>
-    </Pressable>
+    <View className="mb-3"><SongBar art={<View style={{ width: 30, height: 44, borderRadius: 7, overflow: "hidden", borderWidth: 1.5, borderColor: "rgba(235,198,110,.6)", backgroundColor: "#000" }}><VideoView player={player} style={{ flex: 1 }} contentFit="cover" nativeControls={false} /></View>}
+      name={info.name} line={refBarLine(info.dur, info.shots)} read={words("Style read ✓")} more={song} change={words("Style")} onPress={onPress} /></View>
   );
 }
 
 /** the AI strip on Your clips: how many shots the copy wants */
 export function ShotsStrip({ shots, clips, onChat }: { shots: number; clips: number; onChat?: () => void }) {
   const words = useStudioText();
-  return (
-    <View className="mb-3 flex-row items-center gap-2.5 rounded-[14px] border border-accent/35 bg-accent/10 px-3 py-2.5">
-      <View className="h-8 w-8 items-center justify-center overflow-hidden rounded-[10px]"><Gold /><Text className="text-[14px] font-extrabold text-[#1a1405]">✦</Text></View>
-      <View className="flex-1"><Text className="text-[13px] font-bold text-foreground">{words("Shubix AI matches its shots")}</Text><Text className="text-[11.5px] text-muted">{shotsNeeded(shots, clips)}</Text></View>
-      {clips > 0 && onChat && <Pressable onPress={onChat} accessibilityRole="button" className="h-8 items-center justify-center overflow-hidden rounded-[10px] px-3"><Gold /><Text className="text-[12.5px] font-extrabold text-on-accent">✦ {words("Chat")}</Text></Pressable>}
-    </View>
-  );
+  return <View className="mb-3"><AiStrip title={words("Shubix AI matches its shots")} line={shotsNeeded(shots, clips)} chat={clips > 0 ? onChat : undefined} chatLabel={words("Chat")} /></View>;
 }
 
 /** the reader's progress, from the engine's "ref" task (lib/engine.ts watchRef) */

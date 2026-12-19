@@ -1,5 +1,5 @@
 import { safeMessage } from "@mobile/utils";
-import type { CapLine, TalkDone } from "@mobile/core/lib/talk-style";
+import type { CapLine, Moment, MomentLength, TalkDone } from "@mobile/core/lib/talk-style";
 import { AppRegistry, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { askAction, tasks, tell, type TaskKind } from "@mobile/ui-mobile";
@@ -352,9 +352,7 @@ function restart() {
  * part (FileServer /voice16), each part transcribed by Shubix (/api/studio/transcribe), then Shubix AI finds the moments
  * that stand on their own (/api/studio/moments). A moment is cut out on the phone (/copy with a and z) and made as a
  * Talking Reel. */
-export type Moment = { start: number; end: number; text: string; score: number; title: string; hook: string; reason: string };
-export type MomentLength = "short" | "medium" | "long";
-export const MOMENT_LENGTHS: readonly (readonly [MomentLength, string])[] = [["short", "15–35 s"], ["medium", "30–60 s"], ["long", "55–90 s"]];
+export type { Moment, MomentLength };
 type Word = { text: string; start: number; end: number };
 const PART_SECONDS = 170;
 /** an answer that is not a Reel: our words only, and the status (401 sign in, 402/403 the plan) */

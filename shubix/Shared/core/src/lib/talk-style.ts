@@ -12,6 +12,12 @@ export const TALK_STEP_NAMES: Record<TalkStep, string> = { video: "Your video", 
 /** one video up to 120 minutes; one Reel of the whole talk up to 3 minutes; several Reels from 45 s */
 export const TALK_MAX_MINUTES = 120, TALK_ONE_MAX = 180, TALK_MANY_MIN = 45;
 
+/** Several Reels from a long video: the moments Shubix finds in it, how long and how many */
+export type Moment = { start: number; end: number; text: string; score: number; title: string; hook: string; reason: string };
+export type MomentLength = "short" | "medium" | "long";
+export const MOMENT_LENGTHS: readonly (readonly [MomentLength, string])[] = [["short", "15–35 s"], ["medium", "30–60 s"], ["long", "55–90 s"]];
+export const MOMENT_COUNTS = [3, 4, 5, 6, 8, 10] as const;
+
 export const TALK_START = {
   title: "Vlog / Talking video",
   eyebrow: "Talking Reel",
@@ -29,6 +35,9 @@ export const HEAR_STEPS = [
   ["read", "Reading your video"],
   ["voice", "Listening for your voice"],
 ] as const;
+
+/** the steps as the shared Making list draws them: the first while the video is read, then the voice */
+export const hearStages = (heard: boolean) => HEAR_STEPS.map(([id, text], i) => ({ id, text, st: (heard ? (i ? "now" : "ok") : i ? "wt" : "now") as "ok" | "now" | "wt", p: null, detail: id === "read" ? "Its length and its sound" : undefined, credits: false }));
 
 /** Your Reel (board TV-Phone 3): every choice is made here, before making */
 export const TALK_OPTIONS = {

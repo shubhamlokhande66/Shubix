@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Box, Go, GoldFill, Txt, cx, pick } from "../tw";
+import { CARD, DIM, DISPLAY, GOLD, GOLD_BG, INK, LINE, MUTED, ON_GOLD } from "./look";
 
 /** The Create flow's parts (Your song, Add your clips), written ONCE for the website's studio flow
  * (FE/web-app/components/beat/BeatSync.tsx) and the Android app (FE/mobile-app/components/organisms/CreateFlow.tsx).
@@ -8,10 +9,6 @@ import { Box, Go, GoldFill, Txt, cx, pick } from "../tw";
  *
  * Each platform keeps what is truly its own: the file pickers, the clip cards (drag, players), the song's waveform and
  * its frame. The words are the caller's (Shared/core create-words.ts), already in the person's language. */
-const INK = pick("text-[var(--bx-fg)]", "text-foreground"), DIM = pick("text-[var(--bx-dim)]", "text-foreground/45"), MUTED = pick("text-[var(--bx-muted)]", "text-muted"), GOLD = pick("text-[var(--bx-gold)]", "text-accent");
-const GOLD_BG = pick("bg-[image:var(--bx-gold-grad)]!", "overflow-hidden"), ON_GOLD = pick("text-[var(--bx-on-gold)]", "text-on-accent");
-const DISPLAY = pick("font-[family-name:var(--font-display)]", "font-display");
-const LINE = pick("border-[var(--bx-line2)]!", "border-foreground/[0.16]"), CARD = pick("bg-[var(--bx-card)]! border! border-[var(--bx-line)]!", "border border-foreground/10 bg-foreground/[0.05]");
 const PULSE = pick("animate-[bxpulse_2.4s_ease-in-out_infinite]", "");
 
 /** a small gold label: ✦ what Shubix AI does */
@@ -74,14 +71,16 @@ export function MediaTabs<T extends string>({ tabs, on, onPick, label }: { tabs:
   );
 }
 
-/** the song over the clips: its name and part, Auto or the length; a tap goes back to it */
-export function SongBar({ art, name, line, auto, change, onPress }: { art: ReactNode; name: string; line: string; auto?: string; change: string; onPress: () => void }) {
+/** over the clips: the song (its name and part, Auto or the length) or the Reel being matched (`read`: Style read ✓, `more`:
+ * the song over it); a tap goes back to it */
+export function SongBar({ art, name, line, auto, read, more, change, onPress }: { art: ReactNode; name: string; line: string; auto?: string; read?: string; more?: string; change: string; onPress: () => void }) {
+  const gold = (t: string) => <Txt as="b" className={cx("text-[11px] font-bold", GOLD)}>{t}</Txt>;
   return (
     <Go onPress={onPress} label={`${change}: ${name}`} className={cx("flex-row items-center gap-2.5", CARD, pick("flex! max-w-[560px] rounded-[14px]! px-2.5! py-2!", "rounded-[14px] px-2.5 py-2"))}>
       {art}
       <Box className="min-w-0 flex-1">
         <Txt as="b" lines={1} className={cx("text-[13.5px] font-bold", INK)}>{name}</Txt>
-        <Txt as="span" lines={1} className={cx("text-[11px]", DIM)}>{auto ? <Txt as="b" className={cx("text-[11px] font-bold", GOLD)}>{`✦ ${auto}`}</Txt> : null}{auto ? ` · ${line}` : line}</Txt>
+        <Txt as="span" lines={1} className={cx("text-[11px]", DIM)}>{auto ? gold(`✦ ${auto}`) : null}{auto ? ` · ${line}` : line}{read ? " · " : ""}{read ? gold(read) : null}{more ? ` · ${more}` : ""}</Txt>
       </Box>
       <Txt as="span" className={cx("text-[12.5px] font-bold", MUTED)}>›</Txt>
     </Go>
@@ -89,9 +88,9 @@ export function SongBar({ art, name, line, auto, change, onPress }: { art: React
 }
 
 /** on or off, gold */
-export function Switch({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
+export function Switch({ on, onPress, label, disabled }: { on: boolean; onPress: () => void; label: string; disabled?: boolean }) {
   return (
-    <Go onPress={onPress} label={label} role="switch" checked={on} className={cx("h-7 w-[46px] flex-none justify-center", pick(cx("flex! rounded-full! px-[3px]!", on ? "bg-[var(--bx-gold)]!" : "bg-[var(--bx-line2)]!"), cx("rounded-full px-[3px]", on ? "bg-accent" : "bg-foreground/[0.16]")))}>
+    <Go onPress={onPress} disabled={disabled} label={label} role="switch" checked={on} className={cx("h-7 w-[46px] flex-none justify-center", pick(cx("flex! rounded-full! px-[3px]!", on ? "bg-[var(--bx-gold)]!" : "bg-[var(--bx-line2)]!"), cx("rounded-full px-[3px]", on ? "bg-accent" : "bg-foreground/[0.16]")))}>
       <Box className={cx("h-[22px] w-[22px] rounded-full", on ? "self-end" : "self-start", on ? pick("bg-[var(--bx-on-gold)]", "bg-[#1a1405]") : "bg-white")} />
     </Go>
   );

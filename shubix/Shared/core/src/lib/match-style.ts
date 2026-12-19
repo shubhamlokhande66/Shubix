@@ -34,6 +34,27 @@ export function readStepOf(what: string): ReadStep {
   return "look";
 }
 
+/** reading the Reel as the shared Making list draws it: how far, and each step done, running or to come. `what`, `p`: the
+ * reader's own progress; textsBusy: Shubix AI is on its texts */
+export function readingView(a: { reading: boolean; what: string; p: number; textsBusy: boolean }) {
+  const at = a.reading ? READ_STEPS.findIndex(([k]) => k === readStepOf(a.what)) : a.textsBusy ? 3 : 4;
+  const pct = a.reading ? Math.round(a.p * 90) : a.textsBusy ? 95 : 100;
+  return { pct, stages: READ_STEPS.map(([id, text], i) => ({ id, text, st: (i < at ? "ok" : i === at ? "now" : "wt") as "ok" | "now" | "wt", p: a.reading ? pct / 100 : null, detail: id === "texts" ? "Shubix AI looks at 10 small pictures of it" : undefined, credits: false })) };
+}
+
+/** what was read of the Reel, and the song chosen over it */
+export interface RefFacts { texts: { t0: number; t1: number; text: string }[] | null; textsBusy: boolean; textsLater?: boolean; stickers: number; words: boolean; sound: boolean; bpm: number; onBeat: number | null; /** another song is used */ own: boolean; ownSong: string }
+type Say = (t: string, v?: Record<string, string | number>) => string;
+/** its texts in a line (null: it says nothing of texts) */
+export const refTexts = (c: RefFacts, say: Say): string | null => !(c.texts || c.textsBusy || c.textsLater) ? null
+  : c.textsLater ? say("Read when Shubix AI makes your Reel") : c.textsBusy ? say("Reading…") : `${c.texts?.length ?? 0} ${say("found")}${c.stickers ? ` · ${plural(c.stickers, "sticker")}` : ""}`;
+/** its song in a line, and the button that changes it */
+export const refSong = (c: RefFacts, say: Say) => ({
+  line: c.ownSong ? `${say("Your song")} · ${c.ownSong}` : !c.sound ? say("No song to take") : c.own ? say("Your own song")
+    : [c.bpm ? `${c.bpm} BPM` : "", c.onBeat ? `${Math.round(c.onBeat * 100)}% ${say("cuts on the beat")}` : ""].filter(Boolean).join(" · ") || say("Its own song"),
+  button: say(c.ownSong ? "Change" : c.sound ? "Different song" : "Add your song"),
+});
+
 /** Making (board MR-7): the studio's task ids as in Beat Sync, with the copy's words */
 export const MATCH_MAKING_STEPS = (shots: number) => [
   ["song", "Reading its song and beats"],

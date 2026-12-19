@@ -12,7 +12,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import type { ImagePickerAsset } from "expo-image-picker";
 import type { MediaPick } from "@mobile/video-engine";
 import { useStudioText } from "@mobile/hooks";
-import { Button, Gold, Icon, IconButton, Input, Segmented, useColors, LoaderIcon } from "@mobile/ui-mobile";
+import { Button, Gold, Icon, Input, Segmented, useColors, LoaderIcon } from "@mobile/ui-mobile";
 import type { IconName } from "@mobile/ui-core";
 import { clock } from "@mobile/utils";
 import { forgetSong, type Song } from "../../lib/songs";
@@ -25,7 +25,7 @@ import { songLength } from "../../lib/songs";
 import { FROM_VIDEO, LENGTH_PICKS, MEDIA_TABS, addWords, clipsSay, lengthHint, songAddWords, songSays } from "@mobile/core/lib/create-words";
 import { AddBox, AiStrip, AutoRow, LengthPicks, MediaTabs, PartTimes, PlayPart, ReelOptions, VideoSongRow } from "@shubix/ui/create";
 import { Beats, SxReel } from "./home/HomeStory";
-import { Floaty, GoldPulse, RiseIn, Scan, Spin } from "./home/Motion";
+import { Floaty, GoldPulse, RiseIn, Spin } from "./home/Motion";
 
 /** The website's phone Create flow (FE/web-app/components/studio/flow.ts and markup.ts), one screen at a time: the
  * intro, Choose Music, Adjust Music, Add Your Clips and Analysing. The words are the studio's (Admin → CMS → Create
@@ -78,7 +78,6 @@ export function FlowHead({ title, at, onBack, onSkip, credits }: { title: string
 function BeatClips({ kind, pick, onTab, media, states, onAdd, onRemove, onMove, play, settings, onSettings, onChat, reelSecs }: { onChat?: () => void; reelSecs?: number; kind: FlowKind; pick: MediaPick; states?: (ClipState | undefined)[]; onTab: (pick: MediaPick) => void; media: ImagePickerAsset[]; onAdd: () => void; onRemove: (i: number) => void; onMove: (from: number, to: number) => void; play: boolean; settings: ClipSettings; onSettings: (s: Partial<ClipSettings>) => void }) {
   const words = useStudioText(), { width } = useWindowDimensions(), tile = (Math.min(width, 560) - 32 - 24) / 4, has = media.length > 0;
   const reading = states?.filter((x) => x === "wait").length ?? 0, ready = states?.filter((x) => x === "ok").length ?? 0, hook = (settings.text ?? "none") !== "none";
-  const plural = (n: number, one: string) => `${n} ${words(n === 1 ? one : `${one}s`)}`;
   const say = clipsSay({ total: media.length, ready, reading: reading > 0 }), add = addWords(pick);
   return (
     <View className="gap-3">

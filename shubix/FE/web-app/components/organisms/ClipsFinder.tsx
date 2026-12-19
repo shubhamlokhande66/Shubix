@@ -4,9 +4,13 @@ import { CAPTION_LANGS, DUB_LANGS } from "@shubix/video-engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KindStory } from "@/components/molecules/KindStory";
-import { AiStrip, MatchPop, Screen, TALK_NAMES } from "@/components/beat/BeatSync";
+import { AiStrip, MAKING_ART, MatchPop, Screen, TALK_NAMES } from "@/components/beat/BeatSync";
 import * as X from "@/components/beat/bx";
-import { TALK_OPTIONS, TALK_POPUPS, TALK_START, TALK_WAYS } from "@shubix/core/lib/talk-style";
+import { TALK_MANY_MIN, TALK_MAX_MINUTES, TALK_ONE_MAX, TALK_POPUPS, TALK_START, TALK_WAYS, hearStages, type Moment, type MomentLength } from "@shubix/core/lib/talk-style";
+import { fill } from "@shubix/core/lib/texts";
+import { StartChecks } from "@shubix/ui/create";
+import { Chip, MomentCard, MomentChoices, MomentsHead, TalkSettings, TalkWays } from "@shubix/ui/create/talk";
+import { MakingSteps } from "@shubix/ui/making";
 import { toast } from "@/lib/toast";
 import { signInHere } from "@/lib/returnTo";
 import { cutClip, fmt, keepForStudio, keepTalkPrefs, PART_SECONDS, probe, voiceParts } from "@/lib/clips/media";
@@ -24,15 +28,12 @@ import { cutClip, fmt, keepForStudio, keepTalkPrefs, PART_SECONDS, probe, voiceP
  */
 
 type Word = { text: string; start: number; end: number };
-type Moment = { start: number; end: number; text: string; score: number; title: string; hook: string; reason: string };
-type Length = "short" | "medium" | "long";
 type Stage = { label: string; pct: number } | null;
 
-const LENGTHS: { value: Length; label: string }[] = [{ value: "short", label: "15–35 s" }, { value: "medium", label: "30–60 s" }, { value: "long", label: "55–90 s" }];
 /** AI dub: the talk said again in another language by an AI voice (the studio's own list) */
 const DUBS = [["", "Off"], ...DUB_LANGS] as const;   // (video-engine dub.ts: the one list, website and app)
 const LANGS = CAPTION_LANGS;   // (video-engine dub.ts: the one list, website and app)
-const MAX_MINUTES = 120, ONE_REEL_MAX = 180;   // one Reel: up to 3 minutes of talking (its captions are read in one part)
+const MAX_MINUTES = TALK_MAX_MINUTES, ONE_REEL_MAX = TALK_ONE_MAX;   // one Reel: up to 3 minutes of talking (its captions are read in one part)
 type Way = "one" | "many";
 
 async function api<T>(url: string, init: RequestInit, signal: AbortSignal): Promise<T> {
@@ -50,7 +51,7 @@ async function api<T>(url: string, init: RequestInit, signal: AbortSignal): Prom
 }
 
 const isVideo = (f: File) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name);
-const scoreTone = (s: number) => (s >= 80 ? "text-emerald-400" : s >= 60 ? "text-[var(--bx-gold)]" : "text-[var(--bx-muted)]");
+
 
 export function ClipsFinder() {
   const router = useRouter();
@@ -58,7 +59,7 @@ export function ClipsFinder() {
   const file = files[0] ?? null;
   const [meta, setMeta] = useState<{ duration: number; audio: boolean } | null>(null);
   const [way, setWay] = useState<Way>("one");
-  const [length, setLength] = useState<Length>("medium");
+  const [length, setLength] = useState<MomentLength>("medium");
   const [count, setCount] = useState(6);
   const [lang, setLang] = useState("");
   // the Reel's settings, chosen here before it is made (the studio does them by itself): captions on, no pictures, no dub
@@ -123,7 +124,7 @@ export function ClipsFinder() {
       location.assign("/create/talking?from=clips");
     } catch (e) { setError((e as Error).message || "The videos could not be handed to the studio. Please try again."); setBusy(null); }
   }
-  const canOne = !!meta && meta.duration <= ONE_REEL_MAX, canMany = !!meta && files.length === 1 && meta.duration >= 45;
+  const canOne = !!meta && meta.duration <= ONE_REEL_MAX, canMany = !!meta && files.length === 1 && meta.duration >= TALK_MANY_MIN;
 
   async function find() {
     if (!file || !meta) return;
@@ -227,30 +228,11 @@ export function ClipsFinder() {
     : null;
 
   // Your Reel's settings (board TV-Phone 3): all chosen here, before making
-  const opt = (icon: string, [title, hint]: readonly [string, string], right: React.ReactNode, credits = false) => (
-    <div className="flex items-center gap-2.5 border-t border-[var(--bx-line)] py-2.5 first:border-t-0">
-      <span className="grid size-8 flex-none place-items-center rounded-[10px] bg-[rgba(var(--bx-gold-rgb),.16)] text-[14px] font-extrabold text-[var(--bx-gold)]" aria-hidden="true">{icon}</span>
-      <div className="grid min-w-0 flex-1"><b className="text-[13px] font-bold">{title}{credits && <span className="ml-1.5 rounded-[5px] bg-[rgba(185,166,255,.2)] px-1.5 py-px align-[1px] text-[9.5px] font-extrabold text-[#B9A6FF]">Credits</span>}</b><small className="text-[11px] text-[var(--bx-muted)]">{hint}</small></div>
-      {right}
-    </div>
-  );
-  const sw = (on: boolean, set: (v: boolean) => void, label: string) => <button type="button" role="switch" aria-checked={on} aria-label={label} className={X.SWITCH(on)} disabled={working} onClick={() => set(!on)} />;
-  const chips = (list: readonly (readonly [string, string])[], val: string, set: (v: string) => void, label: string) => (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5 pb-2.5 pl-[42px]">{list.map(([v, l]) => <button key={v} type="button" aria-pressed={val === v} disabled={working} className={X.CHIP(val === v)} onClick={() => set(v)}>{l}</button>)}</div>
-  );
   const settings = (title = "Your Reel") => (
-    <div className="grid rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-card)] px-3.5 lg:max-w-[760px]" aria-label="Your Reel's settings">
-      <div className="flex items-baseline gap-2 pt-2.5 pb-0.5"><b className="flex-1 text-[15px] font-extrabold">{title}</b><small className="text-[11px] text-[var(--bx-muted)]">Change any of it later</small></div>
-      {opt("Aa", TALK_OPTIONS.captions, sw(caps, setCaps, "Captions"))}
-      {caps && opt("✦", TALK_OPTIONS.aiCaps, sw(aiCaps, setAiCaps, "Shubix AI designs the captions"), true)}
-      {caps && opt("✎", TALK_OPTIONS.script, <button type="button" className={X.CHIP(!!script.trim())} disabled={working} onClick={() => setScriptOpen(true)}>{script.trim() ? "Edit" : "+ Add"}</button>)}
-      {opt("🎙", TALK_OPTIONS.lang, null)}
-      {chips(LANGS, lang, setLang, "Language you speak")}
-      {opt("▦", TALK_OPTIONS.broll, sw(broll, setBroll, "Pictures for what you say"), true)}
-      {opt("〜", TALK_OPTIONS.dub, null, !!dub)}
-      {chips(DUBS, dub, (v) => { setDub(v); if (v) setVoiceOpen(true); }, "AI dub")}
-      {dub && <div className="flex items-center gap-2 pb-2.5 pl-[42px] text-[12px]"><span className="text-[var(--bx-muted)]">Voice:</span><b className="truncate">{voiceName?.split(" · ")[0] ?? "Shubix picks one"}</b><button type="button" className={X.LINK + " text-[12px]!"} onClick={() => setVoiceOpen(true)}>Change</button></div>}
-    </div>
+    <TalkSettings title={title} say={fill} off={working} langs={LANGS} dubs={DUBS} value={{ captions: caps, aiCaps, lang, broll, dub }}
+      onChange={(c) => { if (c.captions !== undefined) setCaps(c.captions); if (c.aiCaps !== undefined) setAiCaps(c.aiCaps); if (c.lang !== undefined) setLang(c.lang); if (c.broll !== undefined) setBroll(c.broll); if (c.dub !== undefined) { setDub(c.dub); if (c.dub) setVoiceOpen(true); } }}
+      hasScript={!!script.trim()} scriptWord={script.trim() ? "Edit" : "+ Add"} onScript={() => setScriptOpen(true)}
+      voice={<div className="flex items-center gap-2 pb-2.5 pl-[42px] text-[12px]"><span className="text-[var(--bx-muted)]">Voice:</span><b className="truncate">{voiceName?.split(" · ")[0] ?? "Shubix picks one"}</b><button type="button" className={X.LINK + " text-[12px]!"} onClick={() => setVoiceOpen(true)}>Change</button></div>} />
   );
   const [voiceOpen, setVoiceOpen] = useState(false);
   const scriptSheet = scriptOpen && (
@@ -311,7 +293,7 @@ export function ClipsFinder() {
         <div className={X.START_T}>
           <p className={X.EYEBROW + " max-lg:hidden"}>{TALK_START.eyebrow}</p>
           <h1 className={X.START_H1}>{TALK_START.h1[0]}<br /><span className={X.GOLD}>{TALK_START.h1[1]}</span></h1>
-          <ul className={X.CHECKS}>{TALK_START.checks.map((t) => <li key={t} className={X.CHECK}><span className={X.CHECK_MARK}>✓</span>{t}</li>)}</ul>
+          <StartChecks items={TALK_START.checks} />
           <button type="button" className={X.DROPREF(drag)} onClick={browse}
             onDragOver={(e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag(true); } }}
             onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); take([...e.dataTransfer.files]); }}>
@@ -331,21 +313,13 @@ export function ClipsFinder() {
         <div className={X.REFREEL + " w-[110px] lg:w-[150px]"}>{url ? <video src={url} muted playsInline autoPlay loop className="size-full object-cover" /> : <i className={X.SCENE.s2} />}<i className={X.MK_SCAN} /></div>
         <div><p className={X.EYEBROW}>Shubix Studio</p><h2 className={X.MK_H}>Hearing your video</h2><p className={X.MUTED}>{files.length > 1 ? `${files.length} clips` : file?.name.replace(/\.[^.]+$/, "")}</p></div>
       </div>
-      <ol className={X.STAGES} aria-label="Steps">
-        <li className={X.STAGE("now")}><span className={X.STAGE_MK("now")} aria-hidden="true" /><div className={X.STNOW}><b>Reading your video</b><small className={X.STNOW_SMALL}>Its length and its sound</small></div></li>
-        <li className={X.STAGE("wt")}><span className={X.STAGE_MK("wt")} aria-hidden="true" /><span>Listening for your voice</span></li>
-      </ol>
+      <MakingSteps art={MAKING_ART} stages={hearStages(false)} credits="" />
       <p className={X.MK_NOTE}>Nothing is uploaded: your original is exported at the end.</p>
     </Screen>
   );
 
   // ---- Your Reel (board TV-Phone 3 / 8 / 9, TV-Desk 2 / 5)
-  const ways = canOne && canMany && (
-    <div role="radiogroup" aria-label="What to make" className="grid grid-cols-2 gap-1 rounded-[14px] bg-[var(--bx-card)] p-1 lg:max-w-[380px]">
-      {(["one", "many"] as const).map((w) => <button key={w} type="button" role="radio" aria-checked={way === w} disabled={working} onClick={() => setWay(w)}
-        className={"rounded-[10px] px-1.5 py-2.5 text-[12.5px] font-bold " + (way === w ? "bg-[var(--bx-gold)] text-[var(--bx-on-gold)]" : "text-[var(--bx-muted)]")}>{TALK_WAYS[w]}</button>)}
-    </div>
-  );
+  const ways = canOne && canMany && <TalkWays way={way} off={working} onPick={setWay} say={fill} />;
   const vidCard = (
     <div className="grid flex-none justify-items-center gap-1.5 max-lg:hidden">
       <div className={X.REFREEL + " w-[230px]"}><video ref={video} src={url} controls playsInline preload="metadata" className="size-full bg-black object-contain" /></div>
@@ -363,8 +337,7 @@ export function ClipsFinder() {
   const findBtn = <button type="button" className={X.BTN(working || busy !== null ? "off" : "gold", "lg")} disabled={working || busy !== null || !meta || meta.duration > MAX_MINUTES * 60} onClick={() => void find()}>{working ? "Finding the moments…" : clips ? "Find again" : "✦ Find the best moments"}</button>;
   const momentsPart = many && (
     <div className="grid gap-2.5 lg:max-w-[760px]">
-      <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]"><b className="mr-1">Length</b>{LENGTHS.map((l) => <button key={l.value} type="button" aria-pressed={length === l.value} disabled={working} className={X.CHIP(length === l.value)} onClick={() => setLength(l.value)}>{l.label}</button>)}</div>
-      <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]"><b className="mr-1">How many</b>{[3, 4, 5, 6, 8, 10].map((n) => <button key={n} type="button" aria-pressed={count === n} disabled={working} className={X.CHIP(count === n)} onClick={() => setCount(n)}>{n}</button>)}</div>
+      <MomentChoices length={length} count={count} off={working} onLength={setLength} onCount={setCount} say={fill} />
       {stage && <>
         <AiStrip title="Shubix AI is finding your best moments" sub={`${stage.label} · ${Math.round(stage.pct)}%`} />
         <div className="h-[74px] animate-pulse rounded-[14px] bg-[var(--bx-card)]" /><div className="h-[74px] animate-pulse rounded-[14px] bg-[var(--bx-card)] [animation-delay:.1s]" />
@@ -372,26 +345,14 @@ export function ClipsFinder() {
       </>}
       {error && <p className={X.MATCH_WARN}>{error}</p>}
       {clips && clips.length > 0 && <>
-        <div className="flex items-baseline"><b className="flex-1 text-[15px] font-extrabold">{clips.length} moments found</b><small className="text-[11.5px] text-[var(--bx-muted)]">{by === "ai" ? "Picked by Shubix AI · best first" : "Quick picks · best first"}</small></div>
+        <MomentsHead n={clips.length} by={by} say={fill} />
         {clips.map((c, i) => (
-          <div key={`${c.start}-${c.end}`} className="grid grid-cols-[62px_1fr] gap-2.5 rounded-[14px] border border-[var(--bx-line)] bg-[var(--bx-card)] p-2">
-            <button type="button" aria-label={playing === i ? "Pause" : "Play this moment"} onClick={() => play(i)} className="relative aspect-[9/16] overflow-hidden rounded-[9px] bg-black">
+          <MomentCard key={`${c.start}-${c.end}`} m={c} off={busy !== null} busy={busy === i ? `Cutting… ${cutPct}%` : undefined} onMake={() => void use(i, "studio")} say={fill}
+            film={<button type="button" aria-label={playing === i ? "Pause" : "Play this moment"} onClick={() => play(i)} className="relative aspect-[9/16] w-[62px] flex-none self-start overflow-hidden rounded-[9px] bg-black">
               <video ref={(el) => { thumbs.current[i] = el; }} src={`${url}#t=${c.start}`} muted playsInline preload="metadata" className="size-full object-cover" />
               <span className="absolute inset-0 grid place-items-center text-[18px] text-white [text-shadow:0_1px_4px_rgba(0,0,0,.7)]">{playing === i ? "❚❚" : "▶"}</span>
-            </button>
-            <div className="grid min-w-0 content-start gap-1">
-              <b className="text-[13px] leading-snug">“{c.title}”</b>
-              <small className="text-[11px] text-[var(--bx-muted)]">{fmt(c.start)}–{fmt(c.end)} · {Math.round(c.end - c.start)} s{c.hook && c.hook !== c.title ? ` · Hook: “${c.hook}”` : ""}</small>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className={"rounded-[6px] bg-[rgba(46,230,176,.14)] px-1.5 py-0.5 text-[10px] font-extrabold " + scoreTone(c.score)}>Hook {c.score}</span>
-                <span className="flex-1" />
-                {busy === i ? <small className="text-[11.5px] font-bold text-[var(--bx-gold)]">Cutting… {cutPct}%</small> : <>
-                  <button type="button" className={X.CHIP(false)} disabled={busy !== null} onClick={() => void use(i, "download")}>Download</button>
-                  <button type="button" className={X.CHIP(true)} disabled={busy !== null} onClick={() => void use(i, "studio")}>✦ Make</button>
-                </>}
-              </div>
-            </div>
-          </div>
+            </button>}
+            more={<Chip on={false} off={busy !== null} onPress={() => void use(i, "download")}>Download</Chip>} />
         ))}
       </>}
       <p className={X.MUTED_SM}>Each Reel gets your settings: captions, language, pictures, dub.</p>

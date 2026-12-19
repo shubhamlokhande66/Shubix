@@ -140,17 +140,10 @@ export const WIN = (auto: boolean) => `absolute top-0 bottom-0 z-2 rounded-xl bo
 export const HANDLE = "absolute top-1/2 -left-2 w-3.5 h-[38px] -mt-[19px] rounded-[7px] bg-[var(--bx-gold)] grid place-items-center after:content-[''] after:w-0.5 after:h-4 after:rounded-[1px] after:bg-[#0a0910] after:opacity-60";
 export const PLAYHEAD = "absolute -top-1 -bottom-1 z-3 w-0.5 -ml-px rounded-[1px] bg-[var(--bx-fg)] pointer-events-none";
 export const DROP = "absolute -top-2 z-3 -translate-x-1/2 font-extrabold text-[9px] py-0.5 px-1.5 rounded-[5px] bg-[#b9a6ff] text-[#0a0910] pointer-events-none";
-export const AUTOROW = "flex items-center gap-2.5 py-2 px-2.5 rounded-[14px] bg-[rgba(var(--bx-gold-rgb),.1)]";
-export const AUTOROW_TEXT = "flex-1 grid";
-export const AUTOROW_SMALL = "text-[11.5px] font-medium text-[var(--bx-dim)]";
 export const CUSTOM = "flex items-center gap-2 text-[13px] text-[var(--bx-muted)]";
 export const CUSTOM_IN = "w-20 h-9 rounded-xl border border-[var(--bx-line2)] bg-[var(--bx-soft)] text-[var(--bx-fg)] px-2.5 font-bold text-[14px]";
 
 /* Your clips */
-export const SONGBAR = "flex! items-center gap-2.5 py-2! px-2.5! rounded-[14px]! bg-[var(--bx-card)]! border! border-[var(--bx-line)]! max-w-[560px] text-left";
-export const SONGBAR_TEXT = "flex-1 min-w-0 grid";
-export const SONGBAR_SMALL = "text-[11px] text-[var(--bx-dim)]";
-export const CHANGE = "text-[12.5px] font-bold whitespace-nowrap text-[var(--bx-muted)]";
 /** the clip cards (the studio's own, moved in): 4 a row on phones, 6 on computers, a box 2 rows tall that scrolls */
 export const CLIPS = (has: boolean) =>
   `relative [counter-reset:bxclip] ${has ? "grid grid-cols-4 gap-2 max-h-[244px] overflow-y-auto overscroll-contain [scrollbar-width:thin] [scrollbar-color:var(--bx-gold)_transparent] pr-1 rounded-[14px] lg:grid-cols-6 lg:max-h-[400px]" : ""}`;
@@ -171,9 +164,6 @@ export const ADDCLIP = (has: boolean) => has
   ? "h-[118px] lg:h-[196px] rounded-[14px]! border-[1.5px]! border-dashed! border-[rgba(var(--bx-gold-rgb),.6)]! bg-[rgba(var(--bx-gold-rgb),.06)]! grid! place-items-center font-extrabold! text-[12px]! text-[var(--bx-gold)]!"
   : `${ADD_BOX} h-[300px] lg:h-auto lg:min-h-[340px]`;
 export const OPTS = "grid gap-2.5";
-/** Your Reel's options (clip order, opening text): a box in the computer's side panel, one plain row on a phone (BS-Phone 2) */
-export const OPTROW = (row: boolean, last: boolean) => `flex items-center gap-1.5 text-[12.5px] ${row && last ? "flex-1 justify-end" : ""}`;
-export const OPTROW_B = (row: boolean) => (row ? "text-[12.5px]" : "text-[13.5px]");
 /** a way to make it, with its radio dot */
 
 /* Making your Reel */
@@ -241,13 +231,6 @@ export const REFREEL = "relative grid overflow-hidden aspect-[9/16] rounded-[16p
 export const REFTHUMB = "relative flex-none w-[30px] h-[44px] overflow-hidden rounded-[7px] bg-black shadow-[0_0_0_1.5px_rgba(var(--bx-gold-rgb),.6)]";
 /** a computer: drop the Reel here (phones: the button at the bottom) */
 export const DROPREF = (drag: boolean) => `${ADD_BOX} h-[150px] max-w-[460px] max-lg:hidden! ${drag ? "outline-2 outline-dashed outline-[var(--bx-gold)] bg-[rgba(var(--bx-gold-rgb),.14)]!" : ""}`;
-/** Style found: the Reel beside what was read */
-export const STYLE = "flex gap-3.5 p-3.5 rounded-[22px] border border-[rgba(var(--bx-gold-rgb),.45)] bg-[rgba(255,255,255,.04)] in-data-[theme=light]:bg-white animate-[bxrise_.6s_both] lg:gap-6 lg:p-5 lg:max-w-[760px]";
-export const STYLE_ROWS = "m-0 mt-1 grid gap-[5px] lg:gap-2";
-export const STYLE_ROW = "flex items-baseline justify-between gap-3 text-[12.5px] pb-[5px] border-b border-[var(--bx-line)] last:border-0 lg:text-[14px]";
-/** its texts and its song, under the style */
-export const MATCH_PANEL = "grid gap-2.5 p-3 rounded-[14px] bg-[var(--bx-card)] border border-[var(--bx-line)] lg:max-w-[760px] [&>div]:justify-start";
-export const TEXTROW = "flex items-baseline gap-2 py-2 px-2.5 rounded-[10px] bg-[var(--bx-card)] text-[13px]";
 /** a line over Your song: its Reel had no song (orange), or another song was asked for */
 export const MATCH_WARN = "m-0 py-2.5 px-3 rounded-[14px] text-[12.5px] font-bold text-[#ffb05c] bg-[rgba(255,150,60,.12)] border border-[rgba(255,150,60,.4)] lg:max-w-[760px]";
 export const MATCH_INFO = "m-0 py-2.5 px-3 rounded-[14px] text-[12.5px] text-[var(--bx-muted)] bg-[var(--bx-card)] border border-[var(--bx-line)] lg:max-w-[760px]";
