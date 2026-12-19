@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@mobile/api-client": "workspace:*",
-    "@mobile/core": "workspace:*",
-    "@mobile/types": "workspace:*",
-    "@mobile/validations": "workspace:*"
+    "@mobile/core": "link:../../../../Shared/core",
+    "@mobile/types": "link:../../../../Shared/types",
+    "@mobile/validations": "link:../../../../Shared/validations"
   },
   "peerDependencies": {
     "react": ">=19"

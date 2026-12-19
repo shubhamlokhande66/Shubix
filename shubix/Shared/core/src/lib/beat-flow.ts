@@ -3,7 +3,7 @@
  * and a test can walk the whole flow. Each app feeds it what its engine reports (the song read, the clips counted, the
  * AI started) and draws what it says. Words are in ./beat-sync.ts.
  *
- * Copied to FE/mobile-app/shared/core/src/lib/beat-flow.ts (FE/web-app/tests/shared-copies.test.ts keeps them alike). */
+ * One copy: the Android app links Shared/core (2026-12-19). */
 import type { BeatPopup, BeatStep, ClipSummary, MakeHow } from "./beat-sync";
 
 export type SongIssue = "unreadable" | "too-short" | "no-beat" | "no-sound";

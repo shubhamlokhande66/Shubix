@@ -6,5 +6,5 @@
   "types": "./src/index.ts",
   "exports": { ".": "./src/index.ts" },
   "scripts": { "typecheck": "tsc --noEmit" },
-  "dependencies": { "@mobile/types": "workspace:*" }, "devDependencies": { "typescript": "^5.9.2" }
+  "dependencies": { "@mobile/types": "link:../../../../Shared/types" }, "devDependencies": { "typescript": "^5.9.2" }
 }

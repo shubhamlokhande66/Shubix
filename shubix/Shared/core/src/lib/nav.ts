@@ -66,6 +66,8 @@ export const TABS: NavTab[] = [
 
 /** Pages shown on their own (no bars). Which pages are open before signing in: lib/access.ts (the administrator's rules). */
 export const AUTH_PAGES = ["/login", "/forgot", "/reset", "/verify", "/signed-in"];
+/** the app's pages open before signing in, whatever the administrator's rules say */
+export const PUBLIC_PAGES = ["/about", "/pricing", "/terms", "/privacy", "/refunds", "/delete-account", "/contact", "/editor"];
 
 export function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";

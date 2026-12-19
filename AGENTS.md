@@ -16,8 +16,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Two engines make the Reel and must make it alike.** The website's is `FE/web-app/components/studio/engine.ts`; the
   Android app's is `FE/mobile-app/engine/brain/*.ts`, the same logic with `ES.` / `EH.` in front of its names. A change
   to how shots are picked, cut or styled goes into both.
-- **Two copies of the shared packages.** `FE/mobile-app/shared/*` is a copy of `Shared/*`. A change to a shared file is
-  made in both; `FE/web-app/tests/shared-copies.test.ts` fails by name when they differ.
+- **One copy of the shared packages.** `core`, `validations`, `types`, `utils` and `video-engine` live only in `Shared/*`;
+  the app links them (`@mobile/*` in `FE/mobile-app/package.json`, 2026-12-19). Never copy one back into
+  `FE/mobile-app/shared`; `FE/web-app/tests/shared-copies.test.ts` fails if one returns.
 - **One UI for the website and the app (`Shared/ui`).** Screens are moving there one page at a time (Home first);
   the website's look is the master. Write them with `Shared/ui/src/tw.tsx` (Box, Txt, Go, Grid, Row and Tailwind
   classes): plain HTML with Tailwind on the website (server HTML, SEO), React Native with NativeWind in the app. A

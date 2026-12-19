@@ -5,7 +5,7 @@
  * screen. Example numbers ("10 credits", "1 credit a message") are placeholders the screens fill from the plan and
  * Admin; they never show as written.
  *
- * Copied to FE/mobile-app/shared/core/src/lib/beat-sync.ts (FE/web-app/tests/shared-copies.test.ts keeps them alike). */
+ * One copy: the Android app links Shared/core (2026-12-19). */
 
 export const BEAT_STEPS = ["song", "clips", "making", "edit"] as const;
 export type BeatStep = (typeof BEAT_STEPS)[number];

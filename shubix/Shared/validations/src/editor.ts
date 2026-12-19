@@ -15,6 +15,8 @@ export const clipSchema = z.object({
   id: z.string(), uri: z.string(), name: z.string(), kind: mediaKindSchema, duration: z.number().positive(),
   sourceDuration: z.number().positive(), start: z.number().min(0), end: z.number().positive(), speed: z.number().min(0.25).max(4),
   reverse: z.boolean(), muted: z.boolean(), volume: z.number().min(0).max(2), filter: z.string(), transition: z.string(),
+  // the whip goes right (with a camera panning left): the studio matched it to the camera move
+  trRev: z.boolean().optional(),
   rotation: z.number(), mirror: z.boolean(), flip: z.boolean(), fit: z.enum(["cover", "contain"]),
   // the studio's effect during the shot (its name: punch, shake, glow…) when the website's engine made the Reel
   effect: z.string().optional(),
@@ -25,18 +27,36 @@ export const clipSchema = z.object({
   // Optional source-time variable speed curve (1 = normal speed); renderers can subdivide it into constant-rate segments.
   speedRamp: z.array(z.object({ time: z.number().min(0), speed: z.number().min(0.25).max(4), easing: z.enum(["linear", "hold", "in", "out", "inOut", "inQuad", "outCubic", "outBack", "outExpo", "bezier"]).optional() })).optional(),
 }).refine((clip) => clip.end <= clip.sourceDuration && clip.end > clip.start, { message: "The selected clip range must be inside the original media." });
+/** a line of Ask Shubix and Shubix AI's history, with its time (ms), kept with the Reel */
+export const chatLineSchema = z.object({ at: z.number(), me: z.boolean(), text: z.string().max(2000) });
+export type ChatLine = z.infer<typeof chatLineSchema>;
 export const projectSchema = z.object({
   id: z.string(), title: z.string().max(120), kind: z.enum(["music", "talking", "photo", "copy", "story"]), clips: z.array(clipSchema).min(1),
   audioUri: z.string().optional(), audioName: z.string().optional(), templateId: z.string().optional(), overlays: z.array(overlaySchema),
+  chat: z.array(chatLineSchema).max(40).optional(),
+  // Earlier versions in Ask Shubix: the Reel before an Ask Shubix change or another mix (the last 5), kept with the Reel
+  versions: z.array(z.object({ at: z.number(), label: z.string().max(80), clips: z.array(clipSchema).min(1), overlays: z.array(overlaySchema), studio: z.boolean().optional() })).max(5).optional(),
+  // Your Reel is ready (2026-12-12, as the website's): Shubix's Reel as it was made, the creator's kept edit, which one is
+  // shown, and while the editor is open on a copy, the version it opened from (✕ asks Keep your edit?)
+  rv: z.object({ on: z.enum(["ai", "mine"]), from: z.enum(["ai", "mine"]),
+    ai: z.object({ clips: z.array(clipSchema).min(1), overlays: z.array(overlaySchema), studio: z.boolean().optional(), settings: z.record(z.string(), z.unknown()).optional() }),
+    mine: z.object({ clips: z.array(clipSchema).min(1), overlays: z.array(overlaySchema), studio: z.boolean().optional(), settings: z.record(z.string(), z.unknown()).optional() }).optional(),
+    open: z.object({ clips: z.array(clipSchema).min(1), overlays: z.array(overlaySchema), studio: z.boolean().optional(), settings: z.record(z.string(), z.unknown()).optional() }).optional() }).optional(),
+  // Shubix AI's plan of this Reel (its story and a line per shot), kept so Ask Shubix shows it when the Reel is opened again
+  aiPlan: z.object({ story: z.string().max(400), lines: z.array(z.string().max(400)).max(120) }).optional(),
   createdAt: z.string(), updatedAt: z.string(), status: z.enum(["draft", "rendered"]), outputUri: z.string().optional(),
   // the Create flow's choices: how much of the song (seconds, 0 = all), the clip order, the format, a Talking Reel's pauses and music under the voice, and what was asked of Shubix AI
   // the song as the website's engine heard it (its tempo, beats, drops, breaks), and whether that engine made the Reel (its shots: the clips)
+  /** a Manual edit Reel (the + sheet's Manual edit): My Reels tags it Manual */
+  manual: z.boolean().optional(),
   music: z.object({ duration: z.number(), bpm: z.number(), beats: z.number(), drops: z.number(), breaks: z.number() }).optional(), studio: z.boolean().optional(),
   settings: z.object({ start: z.number().min(0), length: z.number(), order: z.enum(["mix", "order"]), aspect: z.enum(["9:16", "4:5", "1:1", "16:9", "3:4", "4:3", "2:1", "2.35:1"]), pace: z.enum(["tight", "natural", "relaxed", "off"]), under: z.string(), wish: z.string().max(800),
     // the studio's choices in the editor's tools (as the website's): style, filter, Shubix touch-ups, hook, text style, the clips' sound, background
     mode: z.string(), look: z.string(), touch: z.boolean(), hook: z.string().max(40), tstyle: z.string(), csnd: z.string(), bg: z.string(), musicVolume: z.number().min(0).max(1), musicFadeIn: z.number().min(0).max(10), musicFadeOut: z.number().min(0).max(10), musicDucking: z.boolean(), musicDuckLevel: z.number().min(0.1).max(1),
     // a Talking Reel: what Shubix did to the talk (Your Reel is ready, the Vlog / Talking video design 2026-12-14)
     talkDone: z.object({ total: z.number(), talk: z.number(), cut: z.number(), kept: z.array(z.tuple([z.number(), z.number()])).max(2000), lines: z.number(), lang: z.string(), retakes: z.number() }),
+    /** made with the Free edit (the phone's own edit, no Shubix AI): Your Reel is ready says "a free edit by Shubix", as the website's (S.free) */
+    free: z.boolean(),
     /** the captions as the Android renderer draws them (one a line: its words and times, its design by Shubix AI) */
     caps: z.array(z.object({ a: z.number(), b: z.number(), y: z.number(), st: z.string().max(20), ac: z.string().max(40).optional(), bx: z.string().max(40).optional(),
       sh: z.string().max(20).optional(), sz: z.string().max(4).optional(),

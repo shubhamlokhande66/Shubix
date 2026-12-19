@@ -1,9 +1,9 @@
 // The studio's flows: a song, its part, the clips, the Reel. It starts from a saved start state (initial-state.json),
 // and takes what the phone worked out: the song's analysis (SongAnalysis.kt) and each clip's reading (ClipScan.kt).
 // @ts-nocheck
-import { DEFAULT_LOCKS, needMap } from "../../shared/core/src/lib/plan-locks";
-import { chatSize } from "../../shared/core/src/lib/chatSize";
-import { templateTexts } from "../../shared/core/src/lib/text-templates";
+import { DEFAULT_LOCKS, needMap } from "@mobile/core/lib/plan-locks";
+import { chatSize } from "@mobile/core/lib/chatSize";
+import { templateTexts } from "@mobile/core/lib/text-templates";
 import { parseDirectorVisualIntent } from "../components/studio/visualIntent";
 import { toSlots, voiceBand } from "./pure";
 import { brainFromCopy } from "./index";
