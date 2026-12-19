@@ -11,7 +11,7 @@ export const CARD = pick(
 /** sx.css .sx-chip (`on`: gold): a filter; `count` faint after the words, `icon` before them */
 export function SxChip({ label, on = false, onPress, count, icon }: { label: string; on?: boolean; onPress: () => void; count?: number; icon?: ReactNode }) {
   return (
-    <Go pressed={on} onPress={onPress} className={pick(cx("sx-chip shrink-0", on && "on"),
+    <Go pressed={on} onPress={onPress} className={pick(cx("sx-chip flex-row shrink-0", on && "on"),
       cx("h-[34px] flex-row items-center gap-1.5 rounded-[10px] border px-3.5", on ? "border-[#ebc66e] bg-[#ebc66e]" : "border-foreground/15"))}>
       {icon}
       <Txt as="span" lines={1} className={pick("", cx("text-[13px] font-semibold", on ? "text-[#1a1405]" : "text-muted"))}>{label}</Txt>
