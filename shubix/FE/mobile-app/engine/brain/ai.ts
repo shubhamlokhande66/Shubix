@@ -1,7 +1,10 @@
 // Shubix AI: looking at the clips, the pace, the plan and its steps. Moved from
 // the website's studio: its state is the object ES, and what is the app's own comes through EH.
 // The golden test (scripts/engine-golden.mjs) says it still makes the same Reel.
+// Its rules are ONE copy with the website since 2026-12-17: Shared/video-engine/src/partsBrain.ts (createAiBrain). Here only
+// what is the app's own.
 // @ts-nocheck
+import { createAiBrain as createSharedPart } from '@mobile/video-engine';
 import { songSample, toSlots } from './pure';
 import { momentsFound, compareMoments, applyCompared, keepOneComparison } from '@mobile/video-engine';
 import { sectionsOf } from '../components/studio/soundmap';
@@ -9,7 +12,9 @@ import { TEXT_TEMPLATES } from '@mobile/core/lib/text-templates';
 import { STICKERS } from '@mobile/core/lib/stickers';
 
 export function createAiBrain(ES, EH){
-const framesMade = new WeakMap();   // a clip's frames are made once (Cancel, then Proceed: not again)
+const S = createSharedPart(ES, EH, { sectionsOf, TEXT_TEMPLATES, STICKERS });
+const framesMade = new WeakMap();
+   // a clip's frames are made once (Cancel, then Proceed: not again)
 // pressed: Make Reel (Next after the clips) asked it: a plan goes straight on, a Free account chooses (Shubix AI or the Free edit)
 function aiGate(again = false, pressed = false){
   if(!ES.aiOn) return Promise.resolve(false);
@@ -48,24 +53,11 @@ function aiGate(again = false, pressed = false){
   })().finally(() => { ES.gateP = null; });
   return ES.gateP;
 }
+
 // the Reel's moments side by side (compare-shots): asked once the clips are seen, so Shubix knows which one opens best and
 // what belongs where. Only a help: when it fails or takes too long the Reel is made as before.
 const aiPics = new WeakMap();
-async function aiCompare(stop){
-  const list = ES.sources.filter(s=>!s.removed), want = compareMoments(list); if(want.length < 3) return;
-  const cut = new AbortController(), end = () => cut.abort(), timer = setTimeout(end, 30000); stop.addEventListener('abort', end);
-  try{
-    EH.aiStat('Shubix is comparing your best moments…');
-    for(const s of list) if(s.ai && !aiPics.has(s)){ if(cut.signal.aborted) return; aiPics.set(s, await EH.aiFrames(s)); }   // (seen in an earlier Reel)
-    const moments = want.map(([i, k]) => ({ id: i + '_' + k, image: (aiPics.get(list[i]).find(f => Math.abs(f.t - list[i].ai.frames[k].t) < 0.02) || {}).image })).filter(m => m.image);
-    if(cut.signal.aborted || moments.length < 3) return;
-    const r = await EH.apiFetch('/api/studio/compare-shots', { method:'POST', headers:{'Content-Type':'application/json'}, signal: cut.signal, body: JSON.stringify({ moments }) });
-    if(!r.ok) return;
-    const res = await r.json(); if(cut.signal.aborted) return;
-    if(applyCompared(list, res.moments)) for(const s of list) if(s.ai){ const fp = EH.fpOf(s); EH.aiCache.set(fp, s.ai); try{ EH.keepAiPick(fp, s.ai); }catch(e){} }
-  }catch(e){ console.info('moments not compared:', e && e.message); }
-  finally{ clearTimeout(timer); stop.removeEventListener('abort', end); list.forEach(s => aiPics.delete(s)); keepOneComparison(list); }
-}
+
 async function aiRun(){
   if(!ES.aiOn || ES.aiBusy || !ES.sources.length || EH.aiHeldBack()) return;
   if(!EH.aiReelOk()){ ES.aiBusy = true; const go = await aiGate(); ES.aiBusy = false; if(!go) return; }
@@ -96,7 +88,7 @@ async function aiRun(){
       { const line = momentsFound(found); if(line) EH.aiStat(line + '…'); }
       for(const f of res.failed || []){ const j = part.find(x=>x.id===f.id); if(j){ j.src.aiFailed = true; framesMade.delete(j.src); failed++; } }
     }
-    if(!ES.sources.some(s=>!s.ai && !s.aiFailed && !s.removed)) await aiCompare(ES.aiStopper.signal);
+    if(!ES.sources.some(s=>!s.ai && !s.aiFailed && !s.removed)) await S.aiCompare(ES.aiStopper.signal);
     if(ES.aiStopper.signal.aborted) return;
     ES.aiBusy = false;
     if(ES.sources.some(s=>!s.ai && !s.aiFailed && !s.removed) && !ES.pending) return aiRun();   // clips added meanwhile
@@ -113,97 +105,19 @@ async function aiRun(){
     EH.aiLog('Shubix AI could not look at your clips this time: your Reel uses the phone’s own edit.');
   }
 }
-// New mix: the AI's other plans for these cuts, all in one call (the input is sent once)
-async function variantsRun(st){
-  st.asked = true; st.busy = true;
-  EH.aiStat('Shubix is making ' + EH.VARIANTS + ' more versions for Change Reel…');
-  const tm = timeoutSignal(90000);
-  let n = 0;
-  try{
-    const cands = EH.directorCandidates(), { req, ctx } = EH.dirRequest(cands), sig = EH.planSig();
-    const r = await EH.apiFetch('/api/studio/direct', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...req, variants: EH.VARIANTS }), signal: tm.signal });
-    const res = await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error((res.error && res.error.message) || ('Shubix could not make the mixes (' + r.status + ').'));
-    let k = 1;
-    for(const pl of res.plans || []){ while(st.plans[k]) k++; st.plans[k] = { slots: toSlots(pl.slots, cands), ctx, sig, story: pl.story || '' }; n++; }
-    EH.aiStat('Shubix made ' + n + ' more version' + (n === 1 ? '' : 's') + ' · press Change Reel to see each.');
-    if(n) EH.aiLog('Shubix AI made ' + n + ' more version' + (n === 1 ? '' : 's') + ' of your Reel (Change Reel shows each).');
-  }catch(e){
-    if(!(e && e.name==='AbortError') || tm.timedOut()) console.warn('AI mixes not used:', e);
-    EH.aiStat('Change Reel uses the phone\'s own versions in Shubix\'s style.');
-  }finally{ st.busy = false; tm.done(); }
-  if(ES.mixNo > 0 && ES.buf && ES.sources.length && !ES.recording) EH.makeEdit();
-}
-// a request that gives up after ms (the phone's own edit is already on screen, so nobody waits for a slow AI)
-function timeoutSignal(ms){
-  const c = new AbortController(); let late = false;
-  const t = setTimeout(()=>{ late = true; c.abort(); }, ms), stop = () => c.abort();
-  ES.aiStopper?.signal.addEventListener('abort', stop);
-  EH.ac.signal.addEventListener('abort', stop);
-  return { signal: c.signal, timedOut: () => late, done: () => { clearTimeout(t); EH.ac.signal.removeEventListener('abort', stop); } };
-}
-// Shubix AI hears 30 s of the part the Reel uses, once per song and part; a failure never stands in the way of the Reel
-async function hearSong(){
-  if(!ES.song || !ES.song.mono || ES.kind === 'talk') return;
-  const key = ES.song.key + '|' + Math.round(ES.secStart || 0); if(ES.songHeard === key) return;
-  const body = songSample(ES.song.mono, ES.song.buf.sampleRate, ES.secStart || 0, 30); if(!body) return;
-  ES.songHeard = key; ES.songFeel = null;
-  const tm = timeoutSignal(45000);   // the AI hears the song with retries on the server (20 s was cut short on QA, 2026-11-18)
-  try{ const r = await EH.apiFetch('/api/studio/song?reel=' + encodeURIComponent(EH.reelIdNow()), { method:'POST', headers:{'Content-Type':'audio/wav'}, body, signal: tm.signal });
-    // another song (or part) chosen meanwhile: this answer is not about it (the website's guard)
-    if(!r.ok) throw new Error('song ' + r.status); const feel = await r.json(); if(ES.songHeard === key) ES.songFeel = feel; }
-  catch(e){ if(ES.songHeard === key) ES.songHeard = ''; console.warn('The song was not heard:', e); }
-  finally{ tm.done(); }
-}
-async function paceRun(key){
-  const sm = EH.getSoundMap(); if(!sm){ ES.paceFailedKey = key; return; }
-  const whole = EH.wholeSections(), songKey = EH.paceSongKey();
-  const secs = whole || sectionsOf(sm, ES.basePlan, ES.beats, ES.period, ES.buf.duration).slice(0, 24);
-  if(!secs.length){ ES.paceFailedKey = key; return; }
-  ES.paceBusy = true; EH.aiStat('Shubix is listening to the song and choosing the pace…');
-  await hearSong();
-  const tm = timeoutSignal(25000);
-  try{
-    const req = { mode: ES.mode, reelId: EH.reelIdNow(), ...(ES.tplKind ? { reelKind: ES.tplKind } : {}), wish: ES.wish.slice(-800), duration: +(whole ? ES.song.buf.duration : ES.buf.duration).toFixed(2), bpm: +(60/(whole ? ES.song.r.period : ES.period)).toFixed(1), clips: ES.sources.filter(s=>!s.removed).length,
-      footage: +ES.sources.reduce((a,s)=>a+(s.removed?0:s.dur||0),0).toFixed(1), kind: EH.isPhotoMode() ? 'photo' : 'music', sections: secs, reference: EH.refContext(), ...(ES.songFeel ? { song: ES.songFeel } : {}), about: ES.sources.map(s=>!s.removed && s.ai && s.ai.about).filter(Boolean).join('; ').slice(0, 400),
-      ...(whole ? { reel: +ES.buf.duration.toFixed(2) } : {}) };
-    const r = await EH.apiFetch('/api/studio/pace', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(req), signal: tm.signal });
-    const res = await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error((res.error && res.error.message) || ('Shubix could not choose the pace (' + r.status + ').'));
-    EH.aiSpent();
-    const every = new Map((res.sections || []).map(x=>[x.i, x.every]));
-    const answer = secs.map(s=>({ t: s.t, len: s.len, every: every.get(s.i) || s.now }));
-    if(whole) ES.songPace.set(songKey, { secs: answer, story: res.story || '' });   // kept even if the part moved meanwhile
-    if(EH.paceKey() !== key){ ES.paceBusy = false; if(ES.buf && ES.sources.length && !ES.recording) EH.paceMaybe(); return; }
-    if(whole){ const p = EH.paceFromSong(ES.songPace.get(songKey)); ES.pacing = p ? { key, ...p, why: res.sections || [] } : null; }
-    else ES.pacing = { key, story: res.story || '', secs: answer, why: res.sections || [] };
-    if(!ES.pacing){ ES.paceFailedKey = key; ES.paceBusy = false; return; }
-    ES.paceCache.set(key, ES.pacing);
-    EH.aiStat('Shubix chose the pace' + (ES.pacing.story ? ': ' + ES.pacing.story : '') + '. Now planning the shots…');
-    EH.aiLog('Shubix AI chose the pace' + (ES.pacing.story ? ': ' + ES.pacing.story : '.'));
-    ES.paceBusy = false; EH.makeEdit();
-  }catch(e){
-    ES.paceFailedKey = key;
-    if(!(e && e.name==='AbortError') || tm.timedOut()) console.warn('AI pace not used:', e);
-    ES.paceBusy = false; if(ES.buf && ES.sources.length && !ES.recording) EH.directorMaybe();
-    // the director did not start (already planned, or no edit yet): the line must not stay on "choosing the pace…"
-    if(!ES.dirBusy && /…$/.test(EH.aiStatText())) EH.aiStat('Your Reel keeps the song\'s own pace.');
-  }finally{ ES.paceBusy = false; tm.done(); }
-}
-/* Shubix AI could not do this Reel after a minute of asking (the server down): no Reel from the phone's own edit. Make Reel
- * says so (nativeEngine "ai" fails with TEAM_MSG); the server gives back any credits taken. */
-const TEAM_MSG = 'Our team is working on it. Please try again in a little while. No credits were used.';
+
 function aiDown(){ if(!ES.aiOn) return; ES.aiDown = true; ES.aiGaveUp = EH.reelIdNow();   // (nothing is waited for any more)
-  EH.aiStat(TEAM_MSG); EH.chatFail(TEAM_MSG); EH.aiLog('Shubix AI was not available. ' + TEAM_MSG); }
+  EH.aiStat(S.TEAM_MSG); EH.chatFail(S.TEAM_MSG); EH.aiLog('Shubix AI was not available. ' + S.TEAM_MSG); }
+
 async function directorRun(key){
   ES.dirBusy = true; EH.aiStat('Shubix is choosing every shot, transition and effect…');
   // the loader stays until Shubix answers (a down server is asked again for a minute: apiFetch); 4 min: given up (the
   // server's AI gives up before that and the credits come back). Never the phone's own edit instead: aiDown.
-  const tm = timeoutSignal(240000);
+  const tm = S.timeoutSignal(240000);
   let late = false;
   const soft = setTimeout(() => EH.aiStat('Shubix is still working on your Reel…'), 75000);   // no phone's edit meanwhile: the loader stays
   try{
-    await hearSong();
+    await S.hearSong();
     const cands = EH.directorCandidates(); ES.dirCands = cands;
     const { req, ctx } = EH.dirRequest(cands), sig = EH.planSig(), mix = ES.mixNo, st = EH.mixStore();
     const r = await EH.apiFetch('/api/studio/direct', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(req), signal: tm.signal });   // (asked again for a minute: nativeEngine apiFetch)
@@ -241,17 +155,7 @@ async function directorRun(key){
     if(!(e && (e.status === 402 || e.status === 403)) && (late || !(e && e.name==='AbortError') || tm.timedOut())) aiDown();
   }finally{ clearTimeout(soft); if(!late) ES.dirBusy = false; tm.done(); }
 }
-/* ---- Shubix AI as the editor: what a person does with the tools (texts and their keyframes, video boxes, the look, captions,
- * the song's sound, the voice), the AI does with the same tools; its steps are used as it gave them ---- */
-function aiTexts(list){
-  if(!Array.isArray(list) || !list.length) return 0;
-  const D = EH.reelLen();
-  ES.overlays = ES.overlays.filter(o => o.aiIntent !== 'ai').concat(list.map(x => ({ id: ++ES.ovSeq, aiIntent: 'ai', text: x.text, emoji: !!x.emoji || !!STICKERS[x.stk], ...(STICKERS[x.stk] ? { stk: x.stk } : {}), style: x.style, color: x.color, anim: x.anim,
-    loop: x.loop === 'none' ? undefined : x.loop, out: x.out === 'none' ? undefined : x.out, font: x.font || undefined, behind: !!x.behind, track: !!x.track, x: x.x, y: x.y, size: x.size, all: false, ...(Number.isFinite(x.focus) ? { focus: x.focus } : {}),
-    t0: Math.max(0, Math.min(D - 0.1, x.start)), t1: Math.max(0.1, Math.min(D, x.end)), uk: (x.keys || []).map(k => ({ t: k.at, x: k.x, y: k.y, s: k.s, r: k.r, o: k.o, ez: k.ez })) })));
-  ES.overlays.filter(o => o.font).forEach(o => EH.loadFont(o.font).then(EH.redraw));
-  ES.ovSel = -1; EH.renderOvList(); EH.redraw(); return list.length;
-}
+
 async function aiActions(list){
   let done = 0;
   const steps = (Array.isArray(list) ? list : []).slice().sort((a, b) => a.do === 'shot' && b.do === 'shot' ? (+b.i || 0) - (+a.i || 0) : 0);
@@ -288,5 +192,6 @@ async function aiActions(list){
   if(ES.layers.length){ EH.lyUI(); await EH.prepLayers(ES.pos); }
   EH.redrawFrame(); EH.saveNow(); return done;
 }
-  return { aiRun, aiGate, directorRun, variantsRun, paceRun, aiActions, aiTexts, timeoutSignal };
+
+return { ...S, aiRun, aiGate, directorRun, aiActions, aiPics };
 }

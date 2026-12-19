@@ -5,7 +5,7 @@ export const maskEmail = (s: string) => s.replace(/^([^@]{1,2})[^@]*(@.*)$/, (_m
 /** "{email}" placeholders in a CMS text */
 export const fill = (text: string, vars: Record<string, string | number> = {}) => text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 /** A length as "1:05" (seconds in). */
-export const clock = (s = 0) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+export const clock = (s = 0) => { const r = Math.round(s); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`; };  // rounded first: 179.6 s is 3:00, not 2:60
 /** When something happened, said shortly: "just now", "5 min ago", "3 h ago", "2 d ago", else the date. */
 export function formatRelative(iso: string, now: Date = new Date()): string {
   const diff = (now.getTime() - new Date(iso).getTime()) / 1000;

@@ -15,7 +15,9 @@ export const adsInApp = !!lib;
 let ready: Promise<boolean> | null = null;
 export const adsReady = () => ready ??= (async () => {
   if (!lib) return false;
-  const can = await lib.AdsConsent.gatherConsent().then((c) => c.canRequestAds).catch(() => false);
+  // (Google's consent step failing once, a slow network or a form not set up, turned every ad off for the whole run: its own
+  // answer is asked again, a consent given before or a country with no form still lets ads come, 2026-12-17)
+  const can = await lib.AdsConsent.gatherConsent().then((c) => c.canRequestAds).catch(() => lib.AdsConsent.getConsentInfo().then((c) => c.canRequestAds).catch(() => false));
   if (can || __DEV__) await lib.default().initialize();
   return can || __DEV__;
 })();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 
 // Opening text: Auto gives a Reel with no text Shubix's opening line (autoHook); None gives none and takes one already
 // there away (a creator who wants no text got "WATCH TILL THE END" on every Reel: QA 2026-11-18). engine.ts alike.

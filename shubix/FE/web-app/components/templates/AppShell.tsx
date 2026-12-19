@@ -17,7 +17,8 @@ import { ReviewPrompt } from "@/components/organisms/ReviewPrompt";
 import { Icon } from "@/components/atoms/Icon";
 import { Logo } from "@/components/atoms/Logo";
 import { GlobalActivity } from "@/components/molecules/GlobalActivity";
-import { HomeFooter } from "@/components/organisms/home/HomeStory";
+import { HomeFooter } from "@shubix/ui/home";
+import { WebFoot } from "@/lib/homeKit";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { BottomNav } from "@/components/molecules/BottomNav";
 import { ProPill } from "@/components/molecules/ProPill";
@@ -526,7 +527,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </>
           )}
           {/* the same footer as Home on every page (its link columns; the editor itself hides it, studio.css) */}
-          {!home && <div className="shell-foot -mx-4 mt-12 md:-mx-8"><HomeFooter features={features} /></div>}
+          {!home && <div className="shell-foot -mx-4 mt-12 md:-mx-8"><WebFoot><HomeFooter /></WebFoot></div>}
         </div>
       </main>
     </div>

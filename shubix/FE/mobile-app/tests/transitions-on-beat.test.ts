@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 import { velocitySpeed, rampSpeed, curveSpeed, leadSpeed } from "../engine/brain/pure";
 
 // A song with parts: a hi-hat on every beat (0.75 s, 80 BPM), the bass in at 6 s, out at 12 s, back at 15 s (a Reel song's shape).

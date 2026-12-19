@@ -8,9 +8,8 @@ import { api, errorMessage } from "@/lib/api";
 import { useMe, useText } from "@/hooks/useApi";
 import { useCountdown } from "@/lib/useCountdown";
 import { maskEmail } from "@/lib/validate";
-import { Button, Spinner } from "@/components/atoms";
-import { ErrorBanner } from "@/components/molecules";
-import { OtpInput } from "@/components/molecules/OtpInput";
+import { Spinner } from "@/components/atoms";
+import { CodeBody } from "@shubix/ui/pages";
 
 /** The 6-digit code from the sign-up email (the person is signed in). */
 export function CodeForm({ justSent, done: Done, onVerified, onOther }: {
@@ -46,19 +45,8 @@ export function CodeForm({ justSent, done: Done, onVerified, onOther }: {
     catch (e) { const w = (e as { details?: { wait?: unknown } }).details?.wait; if (typeof w === "number") wait.start(w); else setError(errorMessage(e)); }
   };
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void verify(); }}><fieldset disabled={busy} className="contents">
-      <p className="m-0 text-[13px] text-muted">{text("auth.codeSentTo", { email: maskEmail(email) })}</p>
-      <OtpInput label={text("auth.codeLabel")} value={code} onChange={(v) => { setCode(v); setError(null); }} onComplete={(v) => void verify(v)} invalid={!!error} disabled={busy} />
-      {error && <ErrorBanner message={error} />}
-      {note && !error && <p className="m-0 text-[12.5px] font-semibold text-success">{note}</p>}
-      <Button type="submit" loading={busy} disabled={code.length !== 6}>{text("auth.verifyButton")}</Button>
-      <p className="m-0 text-center text-[12.5px] text-muted">
-        {text("auth.noCode")}{" "}
-        {wait.left > 0 ? <span>{text("auth.resendIn", { s: wait.left })}</span>
-          : <button type="button" className="font-bold text-accent" onClick={() => void resend()}>{text("auth.resendCode")}</button>}
-      </p>
-      <p className="m-0 text-center text-[11.5px] text-muted">{text("auth.checkSpam")}</p>
-      <button type="button" className="text-center text-[12.5px] font-bold text-accent" onClick={() => void api.logout().then(() => qc.invalidateQueries()).then(() => (onOther ? onOther() : router.replace("/login")))}>{text("auth.useOtherEmail")}</button>
-    </fieldset></form>
+    <CodeBody say={text} email={maskEmail(email)} code={code} setCode={(v) => { setCode(v); setError(null); }} verify={(c) => void verify(c)} resend={() => void resend()}
+      wait={wait.left} busy={busy} error={error} note={note}
+      other={() => void api.logout().then(() => qc.invalidateQueries()).then(() => (onOther ? onOther() : router.replace("/login")))} />
   );
 }

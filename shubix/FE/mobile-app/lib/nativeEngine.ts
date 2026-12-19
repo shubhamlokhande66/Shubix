@@ -1,9 +1,11 @@
 import { safeMessage } from "@mobile/utils";
+import { TPL_STYLE } from "@mobile/core/lib/studio-templates";   // (a template's kind of Reel: one list with the website)
 import { freeBytes, shortOfRoom, videoBytes } from "./space";
 import { createHost, soundOf } from "../engine/brain/host";
 import { TR_DUR } from "@mobile/core/lib/shaders";
 import initial from "../engine/brain/initial-state.json";
 import { goodSecs, limitStereo, seqFoot, srcPos, windowStats } from "../engine/brain/pure";
+import { avgLook, refDesignPlace } from "@mobile/video-engine";
 import { bestMoment, checkExportedReel, clipAdvice, instaCardStart, lookStats, lookStep, onsetCurve, reactionsOf, readReel, refStyleRows, stillEnd, type ExportExpect, type Pic } from "@mobile/video-engine";
 import { describeCut, soundMap } from "../engine/components/studio/soundmap";
 import { TTS_VOICES, voiceLanguage } from "../engine/lib/tts/voices";
@@ -30,9 +32,6 @@ const PHOTO = /\.(jpe?g|png|webp|heic|heif|avif|gif|bmp)$/i;
 /** what is read in place of the file picked: a heavy clip's smooth copy, or a photo made a moving clip (`photo`: its seconds) */
 type Copy = { name: string; path: string; w: number; h: number; photo?: number };
 
-/** A template's kind of Reel (the website's TPL_STYLE, components/studio/engine.ts): its learned style and AI trend */
-const TPL_STYLE: Record<string, string> = { wedding: "wedding", travel: "travel", tripphotos: "travel", ganpati: "festival", diwali: "festival", navratri: "festival", holi: "festival", padwa: "festival", eid: "festival",
-  christmas: "festival", newyear: "festival", product: "product", sale: "product", recipe: "food", gym: "fitness", birthday: "birthday", bdayphotos: "birthday", dayinlife: "vlog", cardelivery: "car", opening: "shop", party: "event" };
 const ascii = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return s; };
 
 /** A clip's frame gaps say whether its frame rate varies: screen recordings, WhatsApp, many Android phones in low light. */
@@ -142,7 +141,7 @@ export function createNativeEngine(io: NativeIo) {
   // My brand (the app keeps it: lib/engine.ts): every new Reel's host gets it
   let brand: { handle: string; logoPath: string | null; logoW?: number; logoH?: number; mark: boolean; end: boolean } | null = null;
   const make = () => { const h = make0(); h.ES.brand = brand; (h.values as Record<string, unknown>).copyLookSoon = () => { void copyAfterEdit(h); }; return h; };
-  let host = make(), signedIn = false;
+  let host = make(), signedIn = false, planReadAt = 0;   // (planReadAt: when the plan was last read for an export)
   /** Shubix AI did not edit this Reel: the reason, in Ask Shubix's history (it was silent before) */
   function aiWhyOff() {
     const i = host.ES.aiInfo as { available?: boolean; planAi?: boolean } | null;
@@ -208,15 +207,32 @@ export function createNativeEngine(io: NativeIo) {
 
   /** a call to Shubix's server, tried 3 times by itself when it could not answer (no answer, 408, 429, 5xx), 1 s then 2 s
    * apart; then it fails and the person gets the popup. A real "no" is answered at once. */
+  // a call the server never answers is given up (owner's phone 2026-12-19: a Talking Reel sat at 92% for minutes, both
+  // steps ticked, one call with no answer and no end): each try waits API_WAIT_MS (hearing a long talk and the AI voices
+  // longer), then counts as no answer, so after its tries the person gets the popup and the Making screen closes
+  const API_WAIT_MS = 45_000, API_WAIT_LONG_MS = 120_000, LONG_CALL = /\/api\/studio\/(transcribe|speak|dub|broll)/;
   async function apiFetch(path: string, o: { method?: string; headers?: Record<string, string>; body?: unknown; signal?: unknown } = {}) {
-    const stopped = () => !!(o.signal as { aborted?: boolean } | undefined)?.aborted;
+    const outer = o.signal as { aborted?: boolean; addEventListener?: (t: string, f: () => void) => void; removeEventListener?: (t: string, f: () => void) => void } | undefined;
+    const stopped = () => !!outer?.aborted;
+    const limit = LONG_CALL.test(path) ? API_WAIT_LONG_MS : API_WAIT_MS;
     for (let n = 1; ; n++) {
       let r: Response | null = null;
+      const ctl = new AbortController(), stop = () => ctl.abort();
+      let late = false;
+      const timer = setTimeout(() => { late = true; ctl.abort(); }, limit);
+      outer?.addEventListener?.("abort", stop);
+      const t0 = Date.now();
       try {
+        if (stopped()) throw Object.assign(new Error("Stopped"), { name: "AbortError" });
         const token = await io.token?.();
-        r = await io.fetch(io.base + path, { ...o, headers: { ...o.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } } as never) as Response;
+        r = await io.fetch(io.base + path, { ...o, signal: ctl.signal, headers: { ...o.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } } as never) as Response;
+        // how long each step of Shubix AI waits on the server (owner's phone, 2026-12-16: the AI step took 3 min on Android)
+        if (path.startsWith("/api/studio/")) console.warn("AI call", path.split("?")[0], r.status, `${((Date.now() - t0) / 1000).toFixed(1)} s`, n > 1 ? `try ${n}` : "");
         if (r.ok || !(r.status === 408 || r.status === 429 || r.status >= 500)) return r;
-      } catch (e) { if ((e as { name?: string })?.name === "AbortError") throw e; }
+      } catch (e) {
+        if ((e as { name?: string })?.name === "AbortError" && !late) throw e;
+        if (late) console.warn("AI call", path.split("?")[0], "no answer", `${((Date.now() - t0) / 1000).toFixed(1)} s`, n > 1 ? `try ${n}` : "");
+      } finally { clearTimeout(timer); outer?.removeEventListener?.("abort", stop); }
       if (n >= 3) { if (r) return r; throw new Error("Our team is working on it. Please try again in a little while. No credits were used."); }
       await new Promise((ok) => setTimeout(ok, (io.apiWait ?? 1000) * n));
       if (stopped()) throw Object.assign(new Error("Stopped"), { name: "AbortError" });
@@ -228,10 +244,12 @@ export function createNativeEngine(io: NativeIo) {
     const w = Math.max(2, Math.round(src.w * sc / 2) * 2), h = Math.max(2, Math.round(src.h * sc / 2) * 2);
     // from the clip's small copy when it has one (960 on its long side: the same 384 px pictures, from a key frame every
     // 0.25 s instead of a 4K decode from one up to 2 s before each), else the clip itself
-    const small = src.name ? await (previews.get(src.name) ?? null) : null;
+    const small = src.name ? await (previews.get(src.name) ?? null) : null, t0 = Date.now();
     const res = await io.fetch(url("aiframes", `&p=${encodeURIComponent(small ?? src.path)}&w=${w}&h=${h}`), { method: "POST", body: ts.map((t) => t.toFixed(3)).join(",") });
     if (!res.ok) throw new Error(await res.text());
-    return (await res.json() as (string | null)[]).map((image, i) => image ? { t: +ts[i].toFixed(2), image } : null).filter(Boolean);
+    const pics = (await res.json() as (string | null)[]).map((image, i) => image ? { t: +ts[i].toFixed(2), image } : null).filter(Boolean);
+    console.warn("AI frames", src.name ?? "", `${pics.length} pictures`, small ? "from the small copy" : "from the clip", `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    return pics;
   }
   // the server's AI voices (OpenAI, Gemini: /api/studio/speak, 1 credit a piece), offered after the phone's own languages
   let aiVoices: { key: string; label: string; lang: string }[] | null = null;
@@ -363,8 +381,8 @@ export function createNativeEngine(io: NativeIo) {
         // at the same moments, so the same picture is compared (the website's copyLookPoints, 2026-11-28); an older
         // reading without them: six frames across the Reel, as before
         type Pt = { t: number; look: Record<string, number> };
-        const t0 = ES.edit[0].start, len = ES.edit[n - 1].end - t0, at = ((R.lookAt || []) as Pt[]).filter((q) => q && q.look && q.t > 0.05 && q.t < len - 0.05);
-        const k = Math.min(16, at.length), pts: Pt[] | null = at.length >= 3 ? Array.from({ length: k }, (_, i) => at[Math.floor(i * at.length / k)]) : null;
+        // (the brain's copyLookPoints: the website's own choice of moments, one copy)
+        const t0 = ES.edit[0].start, pts = ((h as Record<string, any>).brain.copyLookPoints(R) as Pt[] | null);   // eslint-disable-line @typescript-eslint/no-explicit-any
         const spots = pts ? pts.map((q) => { const t = t0 + q.t; return { look: q.look, e: ES.edit.find((x: { start: number; end: number }) => t >= x.start && t < x.end) || ES.edit[n - 1], local: (e: { start: number; end: number }) => Math.max(0, Math.min(e.end - e.start - 0.03, t - e.start)) }; })
           : [0.08, 0.25, 0.42, 0.58, 0.75, 0.92].map((f) => ({ look: null as Record<string, number> | null, e: ES.edit[Math.min(n - 1, Math.floor(f * n))], local: (e: { start: number; end: number }) => 0.5 * (e.end - e.start) }));
         for (const { e, local, look } of spots) {
@@ -375,9 +393,8 @@ export function createNativeEngine(io: NativeIo) {
           if (!live()) return;
         }
         if (looks.length >= 2) {
-          const avg = (L: Record<string, number>[]) => { const o: Record<string, number> = {}; for (const k of ["mean", "std", "sat", "warm", "vig", "p5", "grain", "split"]) o[k] = L.reduce((q, l) => q + (+l[k] || 0), 0) / L.length; return o; };
-          const T = pts ? avg(pts.map((q) => q.look)) : R.look as Record<string, number>, O: Record<string, number> = {};
-          for (const k of ["mean", "std", "sat", "warm", "vig", "p5", "grain", "split"]) O[k] = looks.reduce((q, l) => q + (+l[k] || 0), 0) / looks.length;
+          // the averages: the shared avgLook (refReader.ts), as the website's copyLook
+          const T = (pts ? avgLook(pts.map((q) => q.look)) : R.look) as Record<string, number>, O = avgLook(looks) as Record<string, number>;
           // each reference moment against the clip's own frame there (the shared lookStep: the median of what they agree on,
           // the website's copyLook); an older reading without moments: the averages, as one pair
           const mono = T.sat < 0.05 ? 1 : 0, paired = pts && targets.length === looks.length;
@@ -442,11 +459,7 @@ export function createNativeEngine(io: NativeIo) {
     if (!R || !R.design || R.designDone || ES.mode !== "copy" || !ES.edit?.length) return;
     const D = R.design, L = V.reelLen?.() || ES.buf?.duration || 0; if (!L) return;
     R.designDone = true;
-    const clip = (x: number, a: number, b: number) => Math.min(b, Math.max(a, Number.isFinite(x) ? x : a));
-    const k = L / Math.max(0.5, R.dur), base = Math.min(R.w, R.h * 0.5625);
-    const sizeOf = (hf: number, emoji: boolean) => clip(emoji ? hf * R.h / (base * 0.16) : hf * R.h / 0.75 / (base * 0.075), 0.4, 2.6);
-    const timing = (x: { t0: number; t1: number }) => { const whole = x.t0 <= 0.05 && x.t1 >= R.dur - 0.05, t0 = whole ? 0 : Math.max(0, Math.min(L - 0.5, x.t0 * k));
-      return { all: whole, t0, t1: whole ? L : Math.min(L, Math.max(t0 + 0.5, x.t1 * k)), ref: true }; };
+    const { sizeOf, timing } = refDesignPlace(R, L);   // (video-engine refReader.ts: the website's same numbers, one copy)
     ES.overlays = ES.overlays.filter((o: { ref?: boolean }) => !o.ref);   // an earlier reference's texts go
     // its texts as on the Reel, their words too (the server leaves out Instagram's marks and @names: never a watermark);
     // "Copy its texts" off (the creator's choice, as the website's): none of them
@@ -555,7 +568,8 @@ export function createNativeEngine(io: NativeIo) {
       const up = await apiFetch(start.uploadUrl, { method: "PUT", headers: { "Content-Type": "video/mp4" }, body: await io.readBytes(path, 0, size) });
       if (!up.ok) throw new Error(`upload ${up.status}`);
       return await send(`/api/studio/reels/${start.id}/complete`, "POST", { parts: [] });
-    } catch {
+    } catch (e) {
+      console.warn("My Reels save failed:", e instanceof Error ? e.message : String(e));   // the reason, for the logs (the person sees the plain line below)
       await apiFetch(`/api/studio/reels/${start.id}`, { method: "DELETE" }).catch(() => {});
       throw new Error("Your Reel is saved on your phone, but it could not be saved to My Reels. Please try again.");
     }
@@ -648,6 +662,7 @@ export function createNativeEngine(io: NativeIo) {
       if (a.mode) { const R = host.ES.refProfile; host.ES.mode = a.mode === "auto" && R && !R.learned ? "copy" : String(a.mode); }
       if (a.template !== undefined) await templateKind(String(a.template));
       if (a.order) host.ES.seqOn = a.order === "order";
+      if (a.fit !== undefined) host.ES.fitClips = a.fit !== false;   // "Make the Reel as long as my clips" (reel.ts: never slowed to fill)
       if (a.text) { host.ES.hookNone = a.text === "none"; if (a.text === "auto") { host.ES.autoHookOff = false; host.ES.autoHookUsed = false; } else host.ES.overlays = host.ES.overlays.filter((o: { auto?: boolean }) => !o.auto); }   // Opening text (engine.ts setHookPref alike)
       if (a.aspect) host.ES.aspect = String(a.aspect);
       if (a.length !== undefined) { host.sec.len = Number(a.length); host.sec.auto = true; await host.useSection(); }
@@ -693,7 +708,8 @@ export function createNativeEngine(io: NativeIo) {
     remix: () => { host.brain.remixNow?.(); return { ok: true, state: state() }; },
     aiState: async () => { if (!signedIn) { signedIn = true; await host.account().catch(() => false); } return { on: !!host.ES.aiOn }; },
     /** the good footage in the clips read, in whole seconds, and the Reel's length: enough clips? */
-    footage: () => { const exact = host.ES.sources.reduce((t: number, c: Parameters<typeof goodSecs>[0]) => t + goodSecs(c), 0) as number;
+    footage: (a) => { if (a && a.order) host.ES.seqOn = a.order === "order";   // (the order the Reel is made in: measured for it)
+      const exact = host.ES.sources.reduce((t: number, c: Parameters<typeof goodSecs>[0]) => t + goodSecs(c), 0) as number;
       // In my order: never more than the clips' own footage as the Reel walks it (seqFoot), so no clip is slowed to fill the Reel
       const walk = host.ES.sources.reduce((t: number, c: Parameters<typeof seqFoot>[0]) => t + seqFoot(c).foot, 0) as number;
       return { have: Math.floor(host.ES.sources.length > 1 && !host.ES.seqOn && exact >= 10 ? exact * 0.85 : host.ES.seqOn && host.ES.sources.length > 1 ? Math.min(exact, walk) : exact), exact, clips: host.ES.sources.length as number, period: Number(host.ES.song?.r?.period) || 0, need: (host.ES.buf?.duration as number | undefined) ?? 0 }; },
@@ -745,6 +761,9 @@ export function createNativeEngine(io: NativeIo) {
     refNow: () => refSummary(),
     smoothSlow: (a) => { host.ES.smoothAuto = !!a.on; if (host.ES.edit?.length && host.brain?.smoothSlowShots) host.brain.smoothSlowShots(); return { ok: true }; },
     exportOptions: async (a) => {
+      // the person's plan read again, as the website reads it at every export (planLoad): a Reel opened from drafts or My Reels
+      // had never read it (only Make Reel and Shubix AI did), and Free exported 1080p on the code's own defaults (2026-12-17)
+      if (Date.now() - planReadAt > 60_000) { planReadAt = Date.now(); signedIn = true; await host.account().catch(() => { planReadAt = 0; return false; }); }
       const base = host.exportOptions(a) as Args, u = await myReelsRoom();
       return u ? { ...base, myReels: true, myReelsNote: `Also kept in your account, to watch, download or share anywhere · ${u.used} of ${u.limit} used` } : base;
     },
@@ -853,7 +872,12 @@ export function createNativeEngine(io: NativeIo) {
       // its captions by themselves (the website's autoCaptions): most people watch with the sound off; in the language
       // chosen before (lang). Captions off but its words wanted (words: pictures for what is said): read, then not shown
       const lang = a.lang === undefined ? undefined : String(a.lang);
-      if ((a.captions !== false || a.words) && !ES.capsOn) await host.setCaptions(true, lang, undefined).catch(() => { ES.capsOn = false; });
+      // its own step on the Making screen (Tasks.tsx "hear"): ticked once the words are heard, not before
+      if ((a.captions !== false || a.words) && !ES.capsOn) {
+        io.task?.("start", "hear", "Hearing every word", "", "voice");
+        await host.setCaptions(true, lang, undefined).catch(() => { ES.capsOn = false; });
+        io.task?.("done", "hear", "Words heard");
+      }
       if (a.captions === false && ES.capsOn) await host.setCaptions(false, undefined, undefined);
       // Shubix AI designs the captions line by line (the website's planCaptionsSoon), with the creator's script; on a plan
       // without it, or when it fails, the captions keep one style and the Reel is still made

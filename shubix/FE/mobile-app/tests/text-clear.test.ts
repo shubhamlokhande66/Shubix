@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { textBoxEstimate, TEXT_SAFE } from "@mobile/video-engine";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 
 /** Shubix's own texts move off a face (core.ts clearTexts, as the website's engine.ts; Shared/video-engine clear.ts). */
 type Ov = { text: string; size: number; emoji?: boolean; x: number; y: number; y0?: number; auto?: boolean; aiIntent?: string };

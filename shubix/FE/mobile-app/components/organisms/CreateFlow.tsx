@@ -1,3 +1,4 @@
+import { CAPTION_LANGS, DUB_LANGS } from "@mobile/video-engine";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -108,12 +109,13 @@ function BeatClips({ kind, pick, onTab, media, states, onAdd, onRemove, onMove, 
       )}
       {has && media.length > 1 && <Text className="text-[12px] text-foreground/45">{words("{r} of {n} read", { r: String(ready), n: String(media.length) })}{reelSecs ? ` · ${words("Reel of about {n} s", { n: String(Math.round(reelSecs)) })}` : ""}</Text>}
       {/* what Shubix AI does with them (bx.ts AI): gold-violet, the ✦ tile, ✦ Chat in it once there are clips */}
-      <View className="flex-row items-center gap-2.5 overflow-hidden rounded-[14px] border border-accent/35 px-3 py-[11px]">
+      {/* (Match a Reel: its own strip, "Shubix AI matches its shots", is the one, as the website's; not two, 2026-12-19) */}
+      {kind !== "copy" && <View className="flex-row items-center gap-2.5 overflow-hidden rounded-[14px] border border-accent/35 px-3 py-[11px]">
         <LinearGradient colors={["rgba(235,198,110,0.16)", "rgba(185,166,255,0.12)"]} start={{ x: 0, y: 0.3 }} end={{ x: 1, y: 0.7 }} style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }} />
         <View className="h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-[10px]"><Gold /><Text className="text-[14px] font-extrabold text-on-accent">✦</Text></View>
         <View className="min-w-0 flex-1"><Text className="text-[14px] font-bold text-foreground">{words(ai[0])}</Text><Text className="text-[11.5px] leading-[15.5px] text-muted">{words(ai[1])}</Text></View>
         {has && onChat && <Pressable onPress={onChat} accessibilityRole="button" className="h-8 items-center justify-center overflow-hidden rounded-[10px] px-3"><Gold /><Text className="text-[12.5px] font-extrabold text-on-accent">✦ {words("Chat")}</Text></Pressable>}
-      </View>
+      </View>}
       {/* Your Reel on a phone: one plain row, Order (In my order · Mix) and Opening text */}
       {has && (
         <View className="flex-row items-center gap-1.5">
@@ -448,9 +450,9 @@ export type ClipSettings = { order: ClipOrder; aspect: Aspect; pace: TalkPace; u
   /** Shubix AI designs the captions line by line (off: one style), and the creator's script for spelling them */
   aiCaps?: boolean; script?: string; way?: "one" | "many" };
 /** AI dub: the talk said again in another language by an AI voice (the website's list, engine/brain/dub.ts) */
-const DUBS = [["", "Off"], ["hi", "Hindi"], ["mr", "Marathi"], ["en", "English"], ["hinglish", "Hinglish"], ["gu", "Gujarati"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"], ["pa", "Punjabi"]] as const;
+const DUBS = [["", "Off"], ...DUB_LANGS] as const;   // (video-engine dub.ts: the one list, website and app)
 /** the language spoken (the website's Captions language): "" lets the server hear it */
-const CAP_LANGS = [["", "Auto"], ["en", "English"], ["hi", "Hindi"], ["mr", "Marathi"], ["gu", "Gujarati"], ["pa", "Punjabi"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"]] as const;
+const CAP_LANGS = CAPTION_LANGS;   // (video-engine dub.ts: the one list, website and app)
 
 /** Add Your Clips: Videos / Photos, the tap-to-add area, the clips as squares (their length, remove), the clip order,
  * a Talking Reel's pauses and music, and the format. */

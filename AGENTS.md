@@ -18,6 +18,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   to how shots are picked, cut or styled goes into both.
 - **Two copies of the shared packages.** `FE/mobile-app/shared/*` is a copy of `Shared/*`. A change to a shared file is
   made in both; `FE/web-app/tests/shared-copies.test.ts` fails by name when they differ.
+- **One UI for the website and the app (`Shared/ui`).** Screens are moving there one page at a time (Home first);
+  the website's look is the master. Write them with `Shared/ui/src/tw.tsx` (Box, Txt, Go, Grid, Row and Tailwind
+  classes): plain HTML with Tailwind on the website (server HTML, SEO), React Native with NativeWind in the app. A
+  look only one side has goes through `pick(web, app)`; moving or painted parts and the data come from each platform's
+  kit (`FE/web-app/lib/homeKit.tsx`, `FE/mobile-app/lib/homeKit.tsx`). Once a screen is shared, delete the
+  platform's old copy of it.
 - **Checks.** `npm run typecheck`, `npm test` in `shubix/`. CI (`.github/workflows/shubix-ci.yml`) runs only when
   started by hand, so run them before a pull request.
 - **GitHub Actions minutes are limited (the repository is private).** Every workflow is started by hand and costs

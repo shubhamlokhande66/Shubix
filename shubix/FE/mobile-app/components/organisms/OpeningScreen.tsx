@@ -11,7 +11,9 @@ import { AdBanner } from "../molecules/AdBanner";
  * while the draft is read and the preview gets its clips ready. `at`: the step on now ("find" until the draft is read,
  * then "clips" until the preview has loaded it); `failed`: the Reel could not be opened (Try again / Back to My Reels).
  * Its steps creep on with their time (the preview cannot say how far it is). */
-export function OpeningScreen({ at, name, clips, seconds, failed, onRetry }: { at: "find" | "clips"; name?: string; clips?: number; seconds?: number; failed?: boolean; onRetry?: () => void }) {
+/** `fresh`: the Reel was just made (Making → the editor): not one opened from My Reels, so "Shubix Studio" above its
+ * title, as the Making page's (it said "My Reels" right after Making, owner's phone 2026-12-19) */
+export function OpeningScreen({ at, name, clips, seconds, failed, onRetry, fresh }: { at: "find" | "clips"; name?: string; clips?: number; seconds?: number; failed?: boolean; onRetry?: () => void; fresh?: boolean }) {
   const words = useStudioText();
   const began = useRef(Date.now()), since = useRef<Record<string, number>>({});
   const [now, setNow] = useState(() => Date.now()), [tip, setTip] = useState(0);
@@ -44,7 +46,7 @@ export function OpeningScreen({ at, name, clips, seconds, failed, onRetry }: { a
             <Text className="font-display text-[22px] font-extrabold text-white">{pct}%</Text>
           </View>
           <View className="flex-1">
-            <Text className="text-[11px] font-extrabold uppercase tracking-[1.3px] text-accent">{words("My Reels")}</Text>
+            <Text className="text-[11px] font-extrabold uppercase tracking-[1.3px] text-accent">{words(fresh ? "Shubix Studio" : "My Reels")}</Text>
             <Text className="font-display text-[22px] font-extrabold text-foreground">{words("Opening your Reel")}</Text>
             <Text numberOfLines={1} className="text-[13px] text-muted">{meta || words("Getting the song and the clips")}</Text>
           </View>

@@ -159,6 +159,15 @@ const ROWS: Row[] = [
   ["Yes, every word in the studio.", "हाँ, स्टूडियो में हर शब्द।", "हो, स्टुडिओत प्रत्येक शब्द."],
   ["Can I keep the pauses?", "क्या मैं रुकावटें रख सकता हूँ?", "मी विराम ठेवू शकतो का?"],
   ["Yes. Choose Keep all under Pauses.", "हाँ। रुकावटें में “सब रखें” चुनें।", "हो. विराम मध्ये “सर्व ठेवा” निवडा."],
+  ["Welcome to Shubix", "Shubix में आपका स्वागत है", "Shubix मध्ये तुमचं स्वागत आहे"],
+  ["To make your Reel, Shubix asks for two things:", "आपकी Reel बनाने के लिए Shubix को दो चीज़ें चाहिए:", "तुमची Reel बनवण्यासाठी Shubix ला दोन गोष्टी हव्या आहेत:"],
+  ["Photos and videos", "फ़ोटो और वीडियो", "फोटो आणि व्हिडिओ"],
+  ["To pick the clips for your Reel. They stay on your phone.", "आपकी Reel की क्लिप चुनने के लिए। वे आपके फ़ोन पर ही रहती हैं।", "तुमच्या Reel साठी क्लिप निवडायला. त्या तुमच्या फोनवरच राहतात."],
+  ["Notifications", "सूचनाएँ", "सूचना"],
+  ["To tell you when your Reel is ready.", "आपकी Reel तैयार होने पर बताने के लिए।", "तुमची Reel तयार झाली की सांगायला."],
+  ["You can change this any time in your phone's Settings.", "आप इसे कभी भी फ़ोन की Settings में बदल सकते हैं।", "तुम्ही हे कधीही फोनच्या Settings मध्ये बदलू शकता."],
+  ["Allow", "अनुमति दें", "परवानगी द्या"],
+  ["Not now", "अभी नहीं", "आत्ता नको"],
 ];
 // the tips' titles show with a "✦ " in front (one text): the same words with it
 for (const w of ["Put your best clip first", "Shoot 3 to 5 seconds per clip", "Pick a song with a clear beat", "Use 8 to 20 photos", "Keep faces near the middle", "Use clips like theirs", "Have as many clips as their cuts", "Save the style", "Look at the camera", "Speak in short sentences", "Use a quiet place"]) { const r = ROWS.find((x) => x[0] === w); if (r) ROWS.push([`✦ ${w}`, `✦ ${r[1]}`, `✦ ${r[2]}`]); }

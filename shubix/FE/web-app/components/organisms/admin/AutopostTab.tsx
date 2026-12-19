@@ -15,7 +15,7 @@ import { api, errorMessage, type AutopostJob, type AutopostPlanItem, type Autopo
  * stops the channel earning), only to Instagram and Facebook, where it may be muted. */
 
 const MOODS = ["energetic", "happy", "calm", "romantic", "emotional", "devotional", "cinematic", "festive"];
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const clock = (s: number) => { const r = Math.round(s); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`; };
 
 type Part = "plan" | "videos" | "trends" | "motion" | "people" | "results" | "songs" | "clips" | "ai";
 const PARTS: { id: Part; label: string }[] = [{ id: "plan", label: "Month plan" }, { id: "videos", label: "Videos" }, { id: "trends", label: "Trends" }, { id: "motion", label: "Motion styles" }, { id: "people", label: "From people" }, { id: "results", label: "Results" }, { id: "songs", label: "Songs" }, { id: "clips", label: "Clips" }, { id: "ai", label: "AI & limits" }];

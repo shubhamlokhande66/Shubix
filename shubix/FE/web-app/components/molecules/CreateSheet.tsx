@@ -7,7 +7,8 @@ import { Icon } from "@/components/atoms/Icon";
 /** The + (Create) sheet, board Phone-1 / Desk-1 "How do you want to make it?" (2026-12-13): Shubix auto edit (the Beat
  * Reel flow, big and gold, recommended) or Manual edit (the clips whole on the timeline, /create/manual). It opens for a
  * click on any link inside [data-create] (the phones' + in the bottom bar, the side menu's New Reel); without script the
- * link still goes to /create/music. One <CreateHost/> on every page (components/templates/Providers). */
+ * link still goes to /create/music. Inside [data-create-music] (a shared page, which cannot mark its own links) every
+ * link to /create/music opens it. One <CreateHost/> on every page (components/templates/Providers). */
 export function CreateHost() {
   const text = useText();
   const [open, setOpen] = useState(false);
@@ -15,7 +16,7 @@ export function CreateHost() {
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      const a = (e.target as Element | null)?.closest?.("[data-create] a, a[data-create]");
+      const a = (e.target as Element | null)?.closest?.('[data-create] a, a[data-create], [data-create-music] a[href="/create/music"]');
       if (!a) return;
       e.preventDefault(); e.stopPropagation(); setOpen(true);
     };

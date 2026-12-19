@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 
 /** The subject pop in the Android brain (core.ts subjectPop, as the website's engine.ts): the phone's frames and cut-out
  * stand in (edit-repairs world with `pop`). Shubix offers one by itself, the native renderer gets its growth, deleting it is

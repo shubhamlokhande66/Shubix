@@ -13,7 +13,11 @@ import * as Sharing from "expo-sharing";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStudioText } from "@mobile/hooks";
-import { Button, Chip, IconButton, ThemeLayer, colors, tell } from "@mobile/ui-mobile";
+import { Directory, File, Paths } from "expo-file-system";
+import { planGateAsk, reelFileName } from "@mobile/core/lib/make-flow";
+import { noSongTipFor } from "@mobile/video-engine";
+import { Button, Chip, IconButton, ThemeLayer, askAction, colors, tell } from "@mobile/ui-mobile";
+import { PLAN_NAME, type PlanId } from "@mobile/core/lib/plan-locks";
 import { errorMessage } from "@mobile/api-client";
 import type { ReelProject } from "@mobile/validations";
 import { canUseSharedAndroidRenderer, cancelExport, exportReel, exportReelWithSharedRenderer, nativeExportGaps, type NativeLayerRow } from "../../lib/video";
@@ -22,6 +26,22 @@ import { notifyAway } from "../../lib/notify";
 import { useThumb } from "../../lib/thumbs";
 import { engine, keepAwake, type ExportChoice, type ExportOptions } from "../../lib/engine";
 import { mobileApi } from "../../lib/api";
+
+/** the exported Reel under the name shown above it ("File name": the Reel's own, as the website's download), not the
+ * render's (draft-….mp4 in the gallery: QA 2026-12-18). Moved, not copied (instant for a big file), each export into a
+ * folder of its own so two with one name never meet; anything wrong: the file as it was */
+async function namedAs<T extends { uri: string }>(r: T, name?: string): Promise<T> {
+  const clean = name?.replace(/[\\/:*?"<>|]+/g, "").trim();
+  if (!clean) return r;
+  try {
+    const dir = new Directory(Paths.cache, "exports", String(Date.now())); dir.create({ intermediates: true, idempotent: true });
+    // (a plain path stays a plain path: My Reels reads it as one)
+    const plain = !r.uri.startsWith("file:"), from = new File(plain ? `file://${r.uri}` : r.uri);
+    const to = new File(dir, clean); await from.move(to);
+    if (!to.exists) return r;
+    return { ...r, uri: plain ? decodeURIComponent(to.uri.replace(/^file:\/\//, "")) : to.uri };
+  } catch { return r; }
+}
 
 /** Exporting's ring (board BS-Phone 9, the same as Making's): gold progress round a dark circle with the Shubix scene */
 function ExportRing({ pct }: { pct: number }) {
@@ -66,7 +86,10 @@ const RATIO: Record<string, number> = { "9:16": 9 / 16, "1:1": 1, "4:5": 4 / 5, 
 export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelProject | null; format?: string; onFormat?: (a: string) => void; onClose: () => void }) {
   const words = useStudioText(), insets = useSafeAreaInsets();
   const [step, setStep] = useState<"choose" | "make" | "done">("choose"), [allowed, setAllowed] = useState<ExportOptions | null>(null);
+  // the file's name: the Reel's own, as the website's (Shared/core make-flow.ts reelFileName), shown at once and kept by the file
+  const fileName = reelFileName(reel?.title);
   const [choice, setChoice] = useState<Required<Omit<ExportChoice, "fixLocked">>>({ res: "1080", fps: 30, noWatermark: false, noSong: false, myReels: false });   // (Save to My Reels off for every Reel: the person turns it on, owner 2026-12-12)
+  const [checking, setChecking] = useState(false);   // the finished video read back (export check): said, not a still 99%
   const [pct, setPct] = useState(0), [done, setDone] = useState<Made | null>(null), [saved, setSaved] = useState(false), [notice, setNotice] = useState(""), [songTip, setSongTip] = useState(""), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
   const player = useVideoPlayer(done?.uri ?? null, (p) => { p.bufferOptions = SMALL_BUFFER; p.loop = true; if (done) p.play(); });
   const first = reel?.clips[0], picture = useThumb(first?.uri, first?.kind === "image" ? "image" : "video");
@@ -110,7 +133,8 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
         // belongs, a short file) is made once more. A finished Reel is never thrown away: a second miss keeps it.
         const once = () => exportReel(choice.noSong && !path ? silent(reel) : reel, (p) => live && setPct(p), { mix: path, layers, plan });
         const checked = async (made: Made, take: number) => {
-          const v = (await engine.checkExport(made.uri).catch(() => null))?.verdict ?? null;
+          if (live) setChecking(true);
+          const v = (await engine.checkExport(made.uri).catch(() => null).finally(() => { if (live) setChecking(false); }))?.verdict ?? null;
           if (v && !v.ok) void mobileApi.reelLog(reel.id, { step: "export", msg: `Export check (take ${take}): ${v.problems.map((x) => x.msg).join(" ")}`.slice(0, 500), data: { ...v, take } }).catch(() => undefined);
           return v;
         };
@@ -124,17 +148,18 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
         return again;
       }
       const what = choice.noSong ? silent(reel) : reel;
-      if (choice.noSong && reel.audioName) setSongTip(`in Instagram tap "Add audio" and choose "${reel.audioName.replace(/\.[^.]+$/, "")}" — start it at ${Math.floor((reel.settings?.start ?? 0) / 60)}:${String(Math.floor((reel.settings?.start ?? 0) % 60)).padStart(2, "0")}.`);
+      if (choice.noSong && reel.audioName) setSongTip(noSongTipFor({ song: reel.audioName, start: reel.settings?.start ?? 0 }));   // (video-engine songTip.ts, as the studio's)
       if (canUseSharedAndroidRenderer(what)) return exportReelWithSharedRenderer(what, (p) => live && setPct(p));
       return exportReel(what, (p) => live && setPct(p));
     };
     keepAwake(true, words("Shubix is exporting your Reel"));
     const run = make();
     void run.catch(() => undefined).finally(() => keepAwake(false));
-    run.then(async (r) => {
+    run.then(async (made) => {
       if (!live) return;
+      const r = await namedAs(made, fileName);
       setPct(1); setDone(r); setStep("done"); if (adPlan && full) void showInterstitial(full); notifyAway(words("Reel Exported!"), words("Your Reel is ready"), "/reels");
-      if (reel.studio && allowed?.myReels && choice.myReels) void engine.saveToMyReels(r.uri, allowed.fileName).then(() => tell(words("Saved to My Reels"), "success")).catch((e) => tell(errorMessage(e), "danger"));
+      if (reel.studio && allowed?.myReels && choice.myReels) void engine.saveToMyReels(r.uri, fileName).then(() => tell(words("Saved to My Reels"), "success")).catch((e) => tell(errorMessage(e), "danger"));
       // saved to the gallery at once when allowed (a Photos permission error never undoes the export)
       try {
         if ((await MediaLibrary.requestPermissionsAsync(true)).granted) { await MediaLibrary.createAssetAsync(r.uri); if (live) { setSaved(true); tell(words("Saved to your phone"), "success"); } }
@@ -157,7 +182,18 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
       await MediaLibrary.createAssetAsync(done.uri); setSaved(true); tell(words("Saved to your phone"), "success");
     } catch { tell(words("Couldn't save to Photos. Your exported video is still available to Share."), "danger"); }
   };
-  const pro = (on?: boolean) => (on ? " · Pro" : "");
+  // the plan a locked choice needs, by its name (as the website: 4K is Pro, 1080p and 60 fps are Editor); it said "Pro" for all
+  const pro = (on?: boolean, need: PlanId = "creator") => (on ? ` · ${PLAN_NAME[need]}` : "");
+  const planOf = (need: string) => PLAN_NAME[need as PlanId] ?? need;
+  // Export with things the plan does not include: asked first, as the website's export (planGate): Upgrade Now (the plans,
+  // the Reel kept) or take them out and export. It exported at once before, the 1080p a Free plan does not have taken out
+  // without a word (owner 2026-12-17)
+  const go = async () => {
+    if (!locked.length) return setStep("make");
+    const g = planGateAsk(locked);   // (Shared/core make-flow.ts, the website's planGate words)
+    const v = await askAction({ title: words(g.title), body: g.list.map((x) => `• ${x}`).join("\n") + "\n" + words(g.note), ok: words(g.ok), cancel: words(g.upgrade) });
+    if (v === 0) setStep("make"); else if (v === 1) router.push("/credits");
+  };
   const set = (patch: Partial<typeof choice>) => setChoice((c) => ({ ...c, ...patch }));
   const label = (s: string) => <Text className="px-1 text-[11px] font-bold uppercase tracking-[2px] text-muted">{words(s)}</Text>;
   const toggle = (title: string, sub: string, on: boolean, change: (v: boolean) => void, disabled = false) => (
@@ -182,29 +218,29 @@ export function ExportScreen({ reel, format, onFormat, onClose }: { reel: ReelPr
                     <Text className={`text-[13.5px] font-bold ${format === a ? "text-accent" : "text-foreground"}`}>{a}</Text><Text className="text-[10.5px] font-semibold text-muted">{words(n)}</Text>
                   </Pressable>))}</View></>}
               {label("Quality")}
-              <View className="flex-row flex-wrap gap-2">{RES.filter(([r]) => !allowed?.res[r].off).map(([r, name]) => <Chip key={r} label={name + pro(allowed?.res[r].locked)} on={choice.res === r} onPress={() => set({ res: r })} />)}</View>
+              <View className="flex-row flex-wrap gap-2">{RES.filter(([r]) => !allowed?.res[r].off).map(([r, name]) => <Chip key={r} label={name + pro(allowed?.res[r].locked, r === "4k" ? "pro" : "creator")} on={choice.res === r} onPress={() => set({ res: r })} />)}</View>
               {label("Frame rate")}
               <View className="flex-row flex-wrap gap-2">{([25, 30, 60] as const).map((f) => <Chip key={f} label={`${f} fps${f === 60 ? pro(allowed?.fps60Locked) : ""}`} on={choice.fps === f} onPress={() => set({ fps: f })} />)}</View>
               {!!allowed?.size && <Text className="px-1 text-[12.5px] text-muted">{allowed.size}</Text>}
-              {!!allowed?.fileName && <Text className="px-1 text-[12.5px] text-muted">{words("File name")}: <Text className="font-semibold text-foreground">{allowed.fileName}</Text></Text>}
+              {!!reel?.studio && <Text className="px-1 text-[12.5px] text-muted">{words("File name")}: <Text className="font-semibold text-foreground">{fileName}</Text></Text>}
               {toggle(words("Remove Watermark"), allowed && !allowed.watermarkOff ? words("Paid plans can remove the watermark") : "", choice.noWatermark, (v) => set({ noWatermark: v }), !!allowed && !allowed.watermarkOff)}
               {allowed?.myReels && toggle(words("Save to My Reels"), allowed.myReelsNote, choice.myReels, (v) => set({ myReels: v }))}
               {toggle(words("Without the song"), words("Instagram may mute a song it has not cleared for your account. To use Instagram's own music, export without the song and add it there."), choice.noSong, (v) => set({ noSong: v }))}
               {locked.length > 0 && (
                 <View className="gap-1 rounded-2xl border border-accent/30 bg-accent/5 px-4 py-3">
                   <Text className="text-[14px] font-semibold text-foreground">{words("Your Reel uses features your plan does not include")}</Text>
-                  {locked.map((x) => <Text key={x.name} className="text-[12.5px] text-muted">• {x.name} · {x.need}</Text>)}
+                  {locked.map((x) => <Text key={x.name} className="text-[12.5px] text-muted">• {x.name} · {planOf(x.need)}</Text>)}
                   <Text className="mt-1 text-[12px] text-muted">{words("They are taken out when you export.")}</Text>
                 </View>
               )}
-              <Button full size="xl" icon="download" title={words(locked.length ? "Take them out and export" : "Export to phone")} onPress={() => setStep("make")} />
+              <Button full size="xl" icon="download" title={words("Export to phone")} onPress={() => void go()} />
             </>
           ) : step === "make" ? (
             // board BS-Phone 9, Exporting: the ring, what is made (quality · frame rate · length), Cancel export at the bottom
             <>
               <Text className="font-display text-[17px] font-extrabold text-foreground">{words("Exporting")}</Text>
               <ExportRing pct={pct} />
-              <View className="items-center gap-1"><Text className="text-center font-display text-[23px] font-extrabold text-foreground">{words("Shubix is exporting your Reel")}</Text><Text className="text-center text-[13.5px] text-muted">{words("This may take a few moments. Please keep this screen open.")}</Text></View>
+              <View className="items-center gap-1"><Text className="text-center font-display text-[23px] font-extrabold text-foreground">{words("Shubix is exporting your Reel")}</Text><Text className="text-center text-[13.5px] text-muted">{checking ? words("Checking every second of your Reel…") : words("This may take a few moments. Please keep this screen open.")}</Text></View>
               <View className="self-center rounded-lg bg-accent/15 px-2.5 py-1"><Text className="text-[11.5px] font-extrabold text-accent">{`${choice.res === "4k" ? "4K" : choice.res + "p"} · ${choice.fps} fps · ${clock(reel)}`}</Text></View>
               <View className="flex-row items-center gap-3 rounded-[14px] border border-border bg-surface px-3 py-2.5">
                 <View className="h-5 w-9 flex-row items-end gap-[3px]">{[0.5, 0.9, 0.6, 1, 0.7].map((h, i) => <View key={i} className={`w-1 rounded-sm ${i === 2 ? "bg-[#ff4f9a]" : "bg-accent"}`} style={{ height: `${h * 100}%` }} />)}</View>

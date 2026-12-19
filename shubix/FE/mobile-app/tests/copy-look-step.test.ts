@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lookStep } from "../shared/video-engine/src/refReader";
+import { lookStep } from "@mobile/video-engine";
 
 /** Copy a Reel's colour: a grade that moves every moment the same way is copied; content that differs from moment to
  * moment (another part of the clip, the subject elsewhere) is not read as colour (2026-11-30: contrast 2.0, warmth 1.6

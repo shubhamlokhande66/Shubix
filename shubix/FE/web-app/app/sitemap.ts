@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { GUIDES } from "@/lib/guides";
+import { GUIDES } from "@shubix/core/lib/guides";
 
 /** The public pages for search engines (the same ones robots.ts allows), the guides among them. */
 export default function sitemap(): MetadataRoute.Sitemap {

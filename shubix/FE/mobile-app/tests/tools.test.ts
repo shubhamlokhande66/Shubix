@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 
 /** Every editing tool on a made Reel, through the app's own engine with no page (the same logic as the website's
  * studio): each must do what its button says, never throw, and come back with undo. Pictures are not drawn here:

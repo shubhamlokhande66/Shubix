@@ -1,63 +1,65 @@
 "use client";
 
 import { AdSlot } from "@/components/organisms/AdSlot";
-import { RichText } from "@/components/molecules/RichText";
-import Link from "next/link";
 import { useState } from "react";
-import { DurationTag, Photo, Skeleton } from "@/components/atoms";
-import { ProBanner, Scroller, SectionHeader } from "@/components/molecules";
-import { ContinueSection, TemplatesSection, TipsSection } from "@/components/organisms/home/HomeSections";
-import { ReviewsSection } from "@/components/organisms/home/ReviewsSection";
-import { AppBand, Band, FaqSection, FeaturesSection, FinalCta, HomeFooter, HomeHeader, HomeHero, HowSection, MoreSection, ProblemSection, ReelMarquee, StudioSection, WaysSection, WhoSection, WhySection } from "@/components/organisms/home/HomeStory";
-import { useCredits, useFeatures, useMe, useText } from "@/hooks/useApi";
+import { ProBanner } from "@/components/molecules";
+import { DraftCard } from "@/components/molecules/DraftCard";
+import { TemplateCard } from "@/components/molecules/TemplateCard";
+import { confirmAction } from "@/components/molecules/ConfirmDialog";
+import { HomeBody, type HomeCard, type HomeReview, type HomeSaved } from "@shubix/ui/home";
+import { WebHome } from "@/lib/homeKit";
+import { AppBand, HomeHeader } from "@/components/organisms/home/HomeStory";
+import { useCredits, useMe, useText } from "@/hooks/useApi";
+import { api } from "@/lib/api";
 import { useSafeQuery as useQuery } from "@/lib/useSafeQuery";
-import { listCloudReels, type CloudReel } from "@/lib/cloudReels";
-import { clock, useDrafts } from "@/lib/drafts";
+import { listCloudReels } from "@/lib/cloudReels";
+import { clock, deleteDraft, draftPreview, useDrafts, type Draft } from "@/lib/drafts";
+import { formatRelative } from "@/lib/format";
+import { useTemplates } from "@/lib/useTemplates";
 
-// Home (2026 design, the mockup "Home · computer"): its own top bar, the hero, Reels going by, the ways to make a Reel,
-// the person's drafts and saved Reels, then the story of Shubix (the problem, every feature, the studio, why Shubix,
-// how it works, who it is for, the rest of the app), tips, reviews, the app, questions, a last call and the footer.
+// Home (2026 design): its own top bar, then the page shared with the Android app (Shared/ui/src/home). Here only what
+// the website reads (the drafts in this browser, saved Reels, templates, reviews) and its own parts: the draft's card
+// (its video plays, its ⋯ menu), the template's poster, the ads, the store band and Go Pro.
 
-function useSaved(on: boolean) {
+function useSaved(on: boolean): HomeSaved[] | null {
   // the same list (and request) as the notification bell's: one read for the page, kept a minute
   const q = useQuery({ queryKey: ["cloud-reels"], queryFn: listCloudReels, enabled: on, staleTime: 60_000, retry: false });
-  const reels: CloudReel[] | null = !on ? null : q.data ? q.data.reels : q.isError ? [] : null;
-  return reels;
+  return q.data ? q.data.reels.map((r) => ({ id: r.id, name: r.name, thumb: r.thumb, duration: clock(r.dur) })) : null;
 }
 
-/** The Reels saved in My Reels (cloud), as a row. */
-function SavedSection({ reels }: { reels: CloudReel[] | null }) {
+function useReviews(): HomeReview[] {
+  const q = useQuery({ queryKey: ["public-reviews"], queryFn: api.publicReviews, staleTime: 5 * 60_000, retry: false });
+  return q.data?.reviews ?? [];
+}
+
+/** the drafts as the website's cards: the video plays, ⋯ opens or deletes */
+function useDraftCards(drafts: Draft[] | null, changed: () => void): HomeCard[] | null {
   const text = useText();
-  if (reels === null) return <Skeleton className="h-40 w-full" />;
-  if (!reels.length) return null;
-  return (
-    <section aria-labelledby="saved-h" className="flex flex-col gap-3">
-      <SectionHeader id="saved-h" title={text("home.savedTitle")} href="/reels?tab=saved" />
-      <Scroller label="Saved Reels" grid="md:grid md:grid-cols-6 md:overflow-visible">
-        {reels.slice(0, 6).map((r) => (
-          <Link key={r.id} href="/reels?tab=saved" className="group flex w-[31vw] max-w-[150px] shrink-0 snap-start flex-col gap-1.5 md:w-auto md:max-w-none" title={r.name}>
-            <Photo className="aspect-[9/16] w-full rounded-2xl">
-              {/* eslint-disable-next-line @next/next/no-img-element -- a small picture kept with the Reel */}
-              {r.thumb && <img src={r.thumb} alt="" loading="lazy" className="h-full w-full object-cover" />}
-              <DurationTag>{clock(r.dur)}</DurationTag>
-            </Photo>
-            <b className="truncate text-[13px] group-hover:text-accent">{r.name}</b>
-          </Link>
-        ))}
-      </Scroller>
-    </section>
-  );
+  if (!drafts) return null;
+  async function remove(d: Draft) {
+    if (await confirmAction({ title: text("reels.deleteDraftTitle", { name: d.name }), body: text("reels.deleteDraftText"), ok: text("reels.delete"), danger: true })) {
+      await deleteDraft(d.id);
+      changed();
+    }
+  }
+  return drafts.map((d) => {
+    const href = `/editor?p=${encodeURIComponent(d.id)}`;
+    return {
+      id: d.id,
+      card: <DraftCard href={href} name={d.name} thumb={d.thumb} preview={() => draftPreview(d.id)} duration={clock(d.dur)}
+        edited={text("common.edited", { when: formatRelative(new Date(d.updated).toISOString()) })}
+        menu={[{ label: text("common.open"), icon: "scissors", href, reload: true }, { label: text("reels.delete"), icon: "trash", danger: true, onClick: () => void remove(d) }]} />,
+    };
+  });
 }
 
 export default function Home() {
-  const text = useText();
-  const features = useFeatures();
   const me = useMe();
   const credits = useCredits();
   const [reload, setReload] = useState(0);
-  const drafts = useDrafts(reload);
   const signedIn = !me.data?.authEnabled || !!me.data?.user;
-  const saved = useSaved(signedIn);
+  const drafts = useDraftCards(useDrafts(reload), () => setReload((n) => n + 1));
+  const saved = useSaved(signedIn), reviews = useReviews(), { templates } = useTemplates();
   const paid = credits.data?.enabled && credits.data.plan !== "free";
   const balance = credits.data?.enabled ? credits.data.balance : null;
 
@@ -67,29 +69,12 @@ export default function Home() {
       <div className="sx-aurora"><i /><i /><i /></div>
       <div className="sx-grain" />
       <HomeHeader signedIn={!!me.data?.user} credits={balance} onMenu={() => window.dispatchEvent(new Event("shubix-menu"))} />
-      <HomeHero />
-      <ReelMarquee />
-      <WaysSection features={features} />
-      {drafts && drafts.length > 0 && <Band><ContinueSection drafts={drafts} onChange={() => setReload((n) => n + 1)} /></Band>}
-      {saved && saved.length > 0 && <Band><SavedSection reels={saved} /></Band>}
-      <ProblemSection />
-      <Band><AdSlot place="home" /></Band>
-      <FeaturesSection features={features} />
-      <Band><TemplatesSection /></Band>
-      <StudioSection />
-      <WhySection />
-      <HowSection />
-      <Band><AdSlot place="homeEnd" /></Band>
-      <WhoSection />
-      <MoreSection features={features} />
-      <Band><TipsSection /></Band>
-      <Band><ReviewsSection /></Band>
-      <AppBand />
-      {!paid && <Band><ProBanner /></Band>}
-      <FaqSection />
-      <FinalCta />
-      <Band className="pb-8"><section aria-label="About Shubix" className="sx-muted max-w-3xl text-[14px] leading-relaxed"><RichText text={text("home.aboutBody")} /><p className="mt-3 mb-0">{text("home.softwareNote")}</p></section></Band>
-      <HomeFooter features={features} />
+      <WebHome>
+        <HomeBody
+          data={{ drafts, saved, reviews, templates: templates.slice(0, 6).map((t) => ({ id: t.id, card: <TemplateCard t={t} compact /> })) }}
+          slots={{ ad: <AdSlot place="home" />, adEnd: <AdSlot place="homeEnd" />, app: <AppBand />, pro: paid ? undefined : <ProBanner /> }}
+        />
+      </WebHome>
     </div>
   );
 }

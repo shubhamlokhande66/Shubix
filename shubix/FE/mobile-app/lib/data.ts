@@ -6,7 +6,7 @@ import { chooseAction, confirmAction, tell } from "@mobile/ui-mobile";
 import { listDef, type ListItem } from "@mobile/core/lib/collections";
 import { DEFAULTS, type Features } from "@mobile/core/lib/features-list";
 import { DEFAULT_TEMPLATES } from "@mobile/core/lib/studio-templates";
-import { DEFAULT_LOCKS, PAGE_LOCK, lockedFor, needMap, type PlanId } from "@mobile/core/lib/plan-locks";
+import { DEFAULT_LOCKS, PAGE_LOCK, lockedFor, needMap, planReach, type PlanId } from "@mobile/core/lib/plan-locks";
 import { mobileApi } from "./api";
 import { listProjects, removeProject, type MobileProject } from "./projects";
 
@@ -57,7 +57,7 @@ export function useDraftActions() {
 function usePlanReach() {
   const credits = useCredits(), d = credits.data;
   if (credits.isLoading) return null;
-  return { open: !d || (!d.enabled && !d.billing), plan: d?.enabled ? d.plan : "free" };
+  return planReach(d);   // (Shared/core plan-locks.ts, as the website's)
 }
 /** A page's lock (Shared/core plan-locks "page:…"): (address) => the plan it needs, or "" when open. */
 export function useLockCheck(): ((href: string) => PlanId | "") | null {

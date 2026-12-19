@@ -4,6 +4,13 @@
 /** The AdSense publisher id the root layout's tag loads (app/layout.tsx): what ads.txt says when the API cannot be asked. */
 export const ADSENSE_PUB = "pub-2674245962230934";
 
+/** The live site (shubix.in, PUBLIC_BASE_URL of the deploy): the only one search engines index and AdSense runs on. qa and
+ * uat are copies of it: kept out of search (noindex) and without ads, so Google sees one site, and ads only where the
+ * AdSense account approved them. Unset (the laptop): as the live site. */
+export const LIVE_SITE = !process.env.PUBLIC_BASE_URL || new URL(process.env.PUBLIC_BASE_URL).hostname === "shubix.in";
+/** In the browser: is this page on the live site (or the laptop)? */
+export const liveHost = (host: string) => ["shubix.in", "www.shubix.in", "localhost", "127.0.0.1"].includes(host);
+
 const kept = new Map<string, { at: number; status: number; body: string }>();
 const KEEP_MS = 300_000;
 

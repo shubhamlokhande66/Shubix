@@ -1,5 +1,4 @@
-import type { ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Text } from "../atoms/Font";
 import { colors } from "../colors";
 import { Icon } from "../atoms/Icon";
@@ -16,15 +15,5 @@ export function SectionHeader({ title, more, onPress, className = "" }: { title:
         </Pressable>
       )}
     </View>
-  );
-}
-
-/** A row that scrolls sideways (snapping to each card), inside the page's side padding. `step`: a card's width. */
-export function Scroller({ label, step, children }: { label: string; step?: number; children: ReactNode }) {
-  return (
-    <ScrollView horizontal accessibilityLabel={label} showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 pb-1"
-      snapToInterval={step ? step + 12 : undefined} decelerationRate={step ? "fast" : "normal"}>
-      {children}
-    </ScrollView>
   );
 }

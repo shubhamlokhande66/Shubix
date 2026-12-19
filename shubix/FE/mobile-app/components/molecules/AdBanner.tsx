@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useRouter } from "expo-router";
 import { Platform, View } from "react-native";
 import { Text } from "@mobile/ui-mobile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +18,7 @@ export function useAdPlan() {
   const plans = useQuery({ queryKey: ["native-plans"], queryFn: mobileApi.pricing, staleTime: 300_000 });
   const credits = useQuery({ queryKey: ["native-credits"], queryFn: mobileApi.credits, staleTime: 60_000, retry: false });
   const c = credits.data, plan = c?.enabled ? plans.data?.plans.find((p) => p.id === c.plan) : undefined;
-  return { ads, credits, adPlan: !!c?.enabled && !!plan && (plan.ads ?? plan.id === "free") && ads.data?.enabled !== false };
+  return { ads, credits, plans, adPlan: !!c?.enabled && !!plan && (plan.ads ?? plan.id === "free") && ads.data?.enabled !== false };
 }
 
 /** Watch a rewarded ad for credits (any plan, with credits on): the server gives them once AdMob confirms the ad was
@@ -56,16 +57,30 @@ export function RewardedAdCard() {
 }
 
 export function AdBanner({ place }: { place: AdPlace }) {
-  const text = useText(), [failed, setFailed] = useState(false), [ready, setReady] = useState(false);
-  const { ads, adPlan, credits } = useAdPlan(), show = adPlan && ads.data?.places?.[place] !== false;
+  const text = useText(), router = useRouter(), [failed, setFailed] = useState(false), [ready, setReady] = useState<boolean | null>(null);
+  const { ads, adPlan, credits, plans } = useAdPlan(), show = adPlan && ads.data?.places?.[place] !== false;
   useEffect(() => { if (show) void adsReady().then(setReady); }, [show]); // consent first, then the ad
   if (!show || !credits.data) return null;
   const unit = __DEV__ ? TestIds.ADAPTIVE_BANNER : Platform.OS === "ios" ? ads.data?.admob?.ios : ads.data?.admob?.android;
-  if (!BannerAd || !unit || failed || !ready) return null;
+  if (ready === null && BannerAd && unit) return null;   // (Google's consent step still running: a moment)
+  // no Google ad here (no AdMob in this build, no ad unit set in Admin, no consent, or none came): the app's own card, as
+  // the website's AdSlot shows (owner 2026-12-17: the website shows Free people its ads, the app showed them nothing)
+  if (!BannerAd || !unit || failed || !ready) {
+    const lower = place === "homeEnd" || place === "account";
+    const price = plans.data?.plans.find((p) => p.id !== "free" && !p.hidden)?.monthly ?? 199;
+    return (
+      <Card className="gap-2">
+        <Text className="text-[15px] font-bold text-foreground">{text(lower ? "plan.inviteAdTitle" : "plan.aiAdTitle")}</Text>
+        <Text className="text-[13px] text-muted">{lower ? text("plan.inviteAdText") : text("plan.aiAdText", { price: `₹${price}` })}</Text>
+        <Button size="sm" variant="secondary" icon={lower ? "gift" : undefined} title={text(lower ? "plan.inviteAdButton" : "plan.aiAdButton")} onPress={() => router.push(lower ? "/rewards" : "/credits")} />
+      </Card>
+    );
+  }
   return (
     <View accessibilityLabel="Advertisement" className="overflow-hidden rounded-2xl border border-border bg-surface p-2">
       <Text className="mb-1 text-[10px] uppercase tracking-[1px] text-muted">{text("plan.adLabel")}</Text>
-      <BannerAd unitId={unit} size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER} onAdFailedToLoad={() => setFailed(true)} />
+      {/* why no ad came is said to the team (the rewarded card does the same): it was dropped without a word */}
+      <BannerAd unitId={unit} size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER} onAdFailedToLoad={(e: { code?: string; message?: string }) => { reportProblem(`Banner ad (${place}): ${e?.code ?? e?.message ?? "no ad"}`); setFailed(true); }} />
     </View>
   );
 }

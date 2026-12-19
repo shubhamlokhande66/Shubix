@@ -453,7 +453,7 @@ export const TEXT_GROUPS: TextGroup[] = [
     S("Message",
       C("Message form", T("contact.formTitle", "Title", "Send us a message"), T("contact.yourEmail", "Your email", "Your email"), T("contact.message", "Message", "Message"),
         T("contact.messagePlaceholder", "Message placeholder", "How can we help?"), T("contact.send", "Button", "Send"),
-        T("contact.yourName", "Your name", "Your name (optional)"), T("contact.namePlaceholder", "Name placeholder", "Riya"), T("contact.topic", "Topic", "What is it about?"),
+        T("contact.yourName", "Your name", "Your name (optional)"), T("contact.namePlaceholder", "Name placeholder", "Your name"), T("contact.topic", "Topic", "What is it about?"),
         T("contact.topic.account", "Topic: account", "Account & sign-in"), T("contact.topic.payment", "Topic: payment", "Payments & credits"), T("contact.topic.reels", "Topic: Reels", "Making Reels"),
         T("contact.topic.rewards", "Topic: rewards", "Invites & affiliates"), T("contact.topic.other", "Topic: other", "Something else"),
         T("contact.paymentHint", "Payment topic hint", "Add your receipt number (from the receipt email) or the payment date and amount, so we can find it quickly.", true),

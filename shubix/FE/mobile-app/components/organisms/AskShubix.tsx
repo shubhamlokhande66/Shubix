@@ -1,3 +1,4 @@
+import { styleWish } from "@mobile/video-engine";
 import { CHAT_SUGGESTIONS } from "@mobile/core/lib/beat-sync";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState, type ReactNode } from "react";
@@ -184,10 +185,5 @@ const MeBubble = ({ children }: { children: ReactNode }) => (
 );
 
 /** What the phone can do from your words itself (the website's chatLocal, when Shubix AI is not on): the Fast or the
- * Smooth style. Returns which it used ("" when none). */
-export function styleFromWords(text: string): "fast" | "smooth" | "" {
-  const x = text.toLowerCase(), has = (...w: string[]) => w.some((k) => x.includes(k));
-  if (has("faster", "fast", "energetic", "energy", "jalad", "जलद", "speed up", "quick")) return "fast";
-  if (has("calm", "slow", "smooth", "cinematic", "halu", "हळू", "shant", "शांत")) return "smooth";
-  return "";
-}
+ * Smooth style, "" when none. The website's own word list, one copy (video-engine styleWish.ts). */
+export const styleFromWords = (text: string) => styleWish(text);

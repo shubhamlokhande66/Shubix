@@ -116,6 +116,11 @@ class ShubixVideoModule : Module() {
     }
   }
 
+  // the work the person started (keepAwake): its words, and whether the app is on screen (no notice then)
+  @Volatile private var working = false
+  @Volatile private var workWords = "Shubix is working on your Reel"
+  @Volatile private var inFront = true
+
   override fun definition() = ModuleDefinition {
     Name("ShubixVideo")
     Events("onProgress")
@@ -206,10 +211,16 @@ class ShubixVideoModule : Module() {
     }
     // the person's work goes on: the screen stays on while they watch; away from the app, a foreground service keeps the
     // app alive and a JS task keeps its timers running (React Native stops them when the app is not on screen)
+    // a newer job while the work goes on: only the notice's words change (no second JS task, no new service start)
+    Function("workTitle") { title: String -> workWords = title; appContext.reactContext?.let { ShubixWorkService.retitle(it, title) } }
+    // The notice only while the person is away (2026-12-17, the owner: in the app they see the work; a notice there, with an
+    // upload arrow, looked like the phone sending their data). In the app: the screen stays on. Away (another app, the
+    // screen off): the notice and the service keep the work going; back in the app: the notice goes, the work goes on.
     Function("keepAwake") { on: Boolean, title: String ->
       appContext.currentActivity?.let { a -> a.runOnUiThread { if (on) a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else a.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } }
       val c = appContext.reactContext
-      if (c != null) { if (on) ShubixWorkService.start(c, title) else ShubixWorkService.stop(c) }
+      working = on; workWords = title
+      if (c != null) { if (!on) ShubixWorkService.stop(c) else if (!inFront) ShubixWorkService.start(c, title) }
       if (on) main.post {
         val rc = c as? com.facebook.react.bridge.ReactContext ?: return@post
         runCatching { com.facebook.react.jstasks.HeadlessJsTaskContext.getInstance(rc).startTask(com.facebook.react.jstasks.HeadlessJsTaskConfig("ShubixWork", com.facebook.react.bridge.Arguments.createMap(), 0L, true)) }
@@ -278,6 +289,17 @@ class ShubixVideoModule : Module() {
       val c = appContext.reactContext ?: throw IllegalStateException("No app")
       val s = files ?: FileServer(c, listOf(c.filesDir, c.cacheDir), File(c.cacheDir, "engine-out"), api.trimEnd('/')).also { files = it }
       mapOf("port" to s.port, "key" to s.key)
+    }
+    // leaving the app (paused: another app, the screen off) while work runs: the notice and the service from now on
+    // (started as the app leaves its screen: Android allows it then); back: the notice goes, the work goes on
+    OnActivityEntersBackground {
+      inFront = false
+      val c = appContext.reactContext
+      if (working && c != null) ShubixWorkService.start(c, workWords)
+    }
+    OnActivityEntersForeground {
+      inFront = true
+      appContext.reactContext?.let { ShubixWorkService.stop(it) }
     }
     OnDestroy {
       // Keep the local media server alive until Media3 has finished cancelling an

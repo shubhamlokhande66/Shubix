@@ -36,17 +36,20 @@ export const onClipRead = (fn: typeof clipRead) => { clipRead = fn; };
 /** The person's work goes on while they are away (the screen off, another app): a notification says so, the screen stays on
  * while they watch. Counted: it ends when the last job has ended. The JS task only keeps the app's timers running. */
 let working = 0, endTask: (() => void) | null = null, awake = false, ending: ReturnType<typeof setTimeout> | null = null;
+const titles: string[] = [];   // the jobs running now, newest last: the notice names the newest (2026-12-17: it kept the first job's words)
 if (Platform.OS === "android") AppRegistry.registerHeadlessTask("ShubixWork", () => () => new Promise<void>((done) => { endTask = done; }));
+// the first job starts the work (the notice, the screen on, the JS task); a later job only changes the notice's words
+const showWork = (title: string) => { try { if (awake) ShubixVideo?.workTitle?.(title); else ShubixVideo?.keepAwake?.(true, title); } catch { /* an older build: nothing */ } };
 export const keepAwake = (on: boolean, title = "Shubix is working on your Reel") => {
   working = Math.max(0, working + (on ? 1 : -1));
-  if (on ? working !== 1 : working !== 0) return;
+  if (on) titles.push(title); else titles.pop();
   if (on) {
     if (ending) { clearTimeout(ending); ending = null; }
-    if (awake) return;   // still on from a job that just ended
+    showWork(title);   // a new job: its own words
     awake = true;
-    try { ShubixVideo?.keepAwake?.(true, title); } catch { /* an older build: nothing */ }
     return;
   }
+  if (working) { if (titles.length) showWork(titles[titles.length - 1]); return; }   // another job goes on: its words
   // the end a few seconds later: Android closes the whole app when its work notice is taken down before it is up (a job
   // that ended at once, an export that failed at its start: 2026-12-16), and a job right after keeps it on
   if (ending) clearTimeout(ending);
@@ -56,6 +59,15 @@ export const keepAwake = (on: boolean, title = "Shubix is working on your Reel")
     try { ShubixVideo?.keepAwake?.(false, title); } catch { /* an older build: nothing */ }
     endTask?.(); endTask = null;
   }, 4000);
+};
+/** what the notice says while an engine step runs away from the app (not "working" for everything) */
+const WORK_WORDS: Record<string, string> = {
+  song: "Shubix is listening to your song", songAgain: "Shubix is listening to your song", part: "Shubix is finding the best part of your song",
+  clips: "Shubix is reading your clips", footage: "Shubix is reading your clips", ai: "Shubix AI is looking at your clips", aiPlan: "Shubix AI is planning your Reel",
+  edit: "Shubix is making your Reel", remix: "Shubix is making another mix", story: "Shubix is making your story", talk: "Shubix is finding where you speak",
+  talkMix: "Shubix is mixing your voice", chat: "Shubix is changing your Reel", caps: "Shubix is writing your captions", look: "Shubix is colouring your Reel",
+  copies: "Shubix is copying the Reel's style", refNow: "Shubix is reading the Reel to copy", refWords: "Shubix is reading the Reel to copy",
+  exportMix: "Shubix is exporting your Reel", checkExport: "Shubix is checking your Reel", saveToMyReels: "Shubix is saving your Reel",
 };
 const files = ShubixVideo ? ShubixVideo.fileServer(API_URL) : null;
 
@@ -73,7 +85,8 @@ const native = files ? createNativeEngine({
   // (during an Ask Shubix change the editor stays usable: its line goes to the chat panel, not a full-screen popup)
   stat: (text, err) => { if (chatting) { chatSays.forEach((f) => f(text && !err ? text.replace(/…$/, "") : "")); return; } if (!text) return tasks.clear("ai"); if (text.endsWith("…")) { tasks.start("ai", "ai", "Shubix at work", text.slice(0, -1)); return; } if (err) tasks.fail("ai", text); else tasks.done("ai", text); },
   clipDone: (name, ok, best) => clipRead?.(name, ok, best),
-  readBytes: async (path, at, length) => { const h = new File(`file://${path}`).open(); try { h.offset = at; return h.readBytes(length); } finally { h.close(); } },
+  // await the read before close(): readBytes is async, so returning it unawaited lets finally close the handle first ("file handle is closed")
+  readBytes: async (path, at, length) => { const h = new File(`file://${path}`).open(); try { h.offset = at; return await h.readBytes(length); } finally { h.close(); } },
   tell: (text) => tell(text, "danger"),
   freeSpace: () => ShubixVideo?.freeSpace?.() ?? -1,
   task: (state, id, title, detail, kind, p) => onTask({ event: "task", id, state, p: p ?? null, title, detail, kind: kind as TaskKind | undefined }),
@@ -96,7 +109,7 @@ async function call<T>(op: string, args: Record<string, unknown> = {}): Promise<
   if (!native) throw new Error("Making Reels needs the Shubix app (not Expo Go).");
   // whatever takes more than a moment (Ask Shubix, captions, Remix, a tool) goes on in another app and with the screen off
   let held = false;
-  const t = setTimeout(() => { held = true; keepAwake(true); }, 400);
+  const t = setTimeout(() => { held = true; keepAwake(true, WORK_WORDS[op]); }, 400);
   try { return await (native.call(op, args) as Promise<T>); } finally { clearTimeout(t); if (held) keepAwake(false); }
 }
 /** the studio's texts as the phone keeps them (its own: a number id, t0 / t1, size as a multiple of 36); every setting kept */
@@ -126,7 +139,7 @@ export const engine = {
   /** Match a Reel: what was read of it, its texts once read, the match of the Reel made (null: none yet) */
   refNow: () => call<RefNow>("refNow", {}),
   /** the Reel's choices, as the website's buttons: length (0 = the whole song), clip order, format, style */
-  choose: (c: { length?: number; order?: "mix" | "order"; text?: "auto" | "none"; aspect?: string; mode?: "auto" | "smooth" | "fast"; template?: string }) => call<{ start: number }>("choose", c),
+  choose: (c: { length?: number; order?: "mix" | "order"; fit?: boolean; text?: "auto" | "none"; aspect?: string; mode?: "auto" | "smooth" | "fast"; template?: string }) => call<{ start: number }>("choose", c),
   /** the song's part moved on the waves: the Reel uses the song from `start` */
   part: (start: number) => call<{ start: number }>("part", { start }),
   /** how many clips this song's part asks for: videos, photos, or either under Mix (video-engine clipAdvice.ts); null: no song yet */
@@ -248,7 +261,9 @@ export const engine = {
   newReel: () => call<{ ok: boolean }>("newReel"),
   keptOldReel: () => call<{ ok: boolean }>("keptOldReel"),
   /** the good footage in the clips read (whole seconds; `exact`: not rounded), the Reel's length, and the song's beat (seconds apart, 0: none) */
-  footage: () => call<{ have: number; need: number; exact?: number; period?: number; clips?: number }>("footage"),
+  // `order`: the clips' order the Reel is made in ("order": In my order, "mix"): measured for it, so the length set from it is
+  // the one the Reel can fill (measured as Mix, then made In my order, the clips were slowed to 0.34x to fill the song)
+  footage: (order?: string) => call<{ have: number; need: number; exact?: number; period?: number; clips?: number }>("footage", order ? { order } : {}),
   /** Shubix AI's price for this Reel and the balance */
   aiPrice: () => call<{ on: boolean; cost: number; balance: number | null; paid: boolean }>("aiPrice"),
   /** whether this person's plan has Shubix AI */

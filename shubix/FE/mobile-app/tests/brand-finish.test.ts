@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 
 /** My brand and the finish in the Android brain (core.ts brandFinish / finishSet, as the website's engine.ts): the logo in
  * the corner, the end card, cinematic bars, the colour flash and B&W until the drop, and what the phone draws. */

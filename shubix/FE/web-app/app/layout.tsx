@@ -4,7 +4,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { AppShell } from "@/components/templates/AppShell";
 import { Providers } from "@/components/templates/Providers";
-import { ADSENSE_PUB, fetchAdsFile } from "@/lib/adsFile";
+import { ADSENSE_PUB, LIVE_SITE, fetchAdsFile } from "@/lib/adsFile";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 // One clean geometric sans (UI/ design): bold for headings, regular for everything else.
@@ -38,6 +38,8 @@ const site: Metadata = {
 
 /** The AdSense publisher id for Google's site check, from the public /ads.txt (the id set in Admin → Settings → Ads; none: no tag). */
 export async function generateMetadata(): Promise<Metadata> {
+  // qa and uat: out of search, no AdSense tag (lib/adsFile.ts LIVE_SITE)
+  if (!LIVE_SITE) return { ...site, robots: { index: false, follow: false } };
   const pub = await fetchAdsFile("ads.txt")
     .then(async (r) => (r.ok ? /pub-\d+/.exec(await r.text())?.[0] : undefined)).catch(() => undefined);
   return pub ? { ...site, other: { "google-adsense-account": `ca-${pub}` } } : site;
@@ -49,9 +51,9 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <head>
         {/* the saved (or system) theme is applied before the first paint: no flash of the other theme */}
         <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        {/* Google AdSense on every page, as Google asks. Same id as AdSlot's, so AdSlot does not load it twice. Google's script
+        {/* Google AdSense on every page of the live site, as Google asks (none on qa and uat). Same id as AdSlot's, so AdSlot does not load it twice. Google's script
             puts one of its own at the top of the head before the page hydrates: not a mismatch to report */}
-        <script suppressHydrationWarning id="adsbygoogle-js" async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-${ADSENSE_PUB}`} crossOrigin="anonymous" />
+        {LIVE_SITE && <script suppressHydrationWarning id="adsbygoogle-js" async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-${ADSENSE_PUB}`} crossOrigin="anonymous" />}
       </head>
       <body className="min-h-full">
         <Providers>

@@ -15,7 +15,7 @@ import { SongSites } from "./SongSites";
 
 const MOODS = ["energetic", "happy", "calm", "romantic", "emotional", "devotional", "cinematic", "festive"];
 const EMPTY = { name: "", artist: "", licence: "", source: "", moods: "", bpm: "" };
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const clock = (s: number) => { const r = Math.round(s); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`; };
 
 export function SongsTab() {
   const qc = useQueryClient();
