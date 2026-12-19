@@ -647,8 +647,9 @@ export function initFlow(root: HTMLElement): () => void {
         })();
         return;
       }
-      // too few credits: said at once, before any waiting (Top up, or a free edit)
-      if (live()?.aiPrice?.().low) { void live()!.askLow!().then(() => { if (live()?.aiPrice?.().low) return; const g = $<HTMLButtonElement>("fgen"); g.disabled = false; g.click(); }); return; }   // (Free edit goes on; Top up and closing it do not)
+      // too few credits: said at once, before any waiting (Top up, or a free edit); never for the Free edit chosen before Make
+      // (on a plan its button did nothing once the credits were used up, 2026-12-19)
+      if (root.dataset.how !== "free" && live()?.aiPrice?.().low) { void live()!.askLow!().then(() => { if (live()?.aiPrice?.().low) return; const g = $<HTMLButtonElement>("fgen"); g.disabled = false; g.click(); }); return; }   // (Free edit goes on; Top up and closing it do not)
       // still being read: the one popup shows it now, and this goes on by itself when it is done
       if (!stopped().song && !stopped().clips && (working.size > 0 || aiRunning() || !made())) { wantGen = true; apply(); return; }
       // Free: first, once per Reel, Shubix AI (the plans, credits) or the Free edit (the phone's own edit), or ✕ to stay here

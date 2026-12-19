@@ -30,7 +30,7 @@ import { smallFrames, frameAt } from '@/lib/smallFrames';
 import { i420Of, REC709 } from '@/lib/videoColor';
 let ownYuvOff = false;   // this browser did not take our own video frames (lib/videoColor.ts): the canvas, as before
 import { chatSize } from '@shubix/core/lib/chatSize';
-import { agoWords, lowCredits, lowCreditsNext, planGateAsk, reelFileName, resumeAsk } from '@shubix/core/lib/make-flow';
+import { agoWords, captionsFit, lowCredits, lowCreditsNext, planGateAsk, reelFileName, resumeAsk } from '@shubix/core/lib/make-flow';
 import { fill as fillWords } from '@shubix/core/lib/texts';
 import { TPL_STYLE } from '@shubix/core/lib/studio-templates';
 import { RECENT_SONGS_MAX } from '@shubix/core/lib/beat-sync';   // (a template's kind of Reel: one list with the Android app)
@@ -4605,6 +4605,9 @@ async function planCaptionsSoon(){
   const script = talkPrefs && typeof talkPrefs.script === 'string' ? talkPrefs.script.slice(0, 6000) : '';
   const key = capKeyNow + '|' + capLines.length + '|' + script.length;
   if(capPlan && capPlanKey === key) return;
+  // never the credits of a Reel not paid yet (Shared/core make-flow.ts captionsFit, as the Android app)
+  const id = reelIdNow();
+  if(!captionsFit({ reel: aiCostOf('reel'), captions: aiCostOf('small'), balance: aiBal(), settled: aiReel === id || aiReel === 'no:' + id || dirPlannedReel === id })){ $('capainote').textContent = 'Not enough credits: the captions keep one style'; return; }
   capPlanBusy = true; const token = musicToken, lines = capLines.slice(0, 150);
   try{
     const r = await apiFetch('/api/studio/captions/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,

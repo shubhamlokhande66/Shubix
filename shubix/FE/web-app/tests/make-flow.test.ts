@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { fill } from "@shubix/core/lib/texts";
 import { MAKING_STEPS } from "@shubix/core/lib/beat-sync";
-import { creditNote, lowCredits, lowCreditsNext, madeBy, makingHow, makingNote, makingSteps, reelFileName, stopAsk, type Said } from "@shubix/core/lib/make-flow";
+import { creditNote, captionsFit, lowCredits, lowCreditsNext, madeBy, makingHow, makingNote, makingSteps, reelFileName, stopAsk, type Said } from "@shubix/core/lib/make-flow";
 
 const say = (s: Said | null) => (s ? fill(s.t, s.v) : "");
 
@@ -91,5 +91,12 @@ describe("Making a Reel: the shared flow", () => {
     expect(madeBy({ free: false, mine: false, two: false })).toMatchObject({ badge: "✦ Shubix AI", line: "made by Shubix AI" });
     expect(madeBy({ free: true, mine: true, two: true })).toMatchObject({ badge: "✎ My edit", title: "My edit", line: "Shubix's Reel is kept too" });
     expect(madeBy({ free: false, mine: false, two: true })).toMatchObject({ title: "Shubix AI", line: "as Shubix AI made it", versions: ["✦ Shubix AI", "✎ My edit"] });
+  });
+});
+
+describe("captionsFit: a Talking Reel's captions never take its own credits", () => {
+  const at = (balance: number | null, settled = false) => captionsFit({ reel: 10, captions: 5, balance, settled });
+  it("only when the credits cover the Reel and its captions, or the Reel's question is answered", () => {
+    expect([at(5), at(10), at(14), at(15), at(null), at(5, true)]).toEqual([false, false, false, true, true, true]);
   });
 });

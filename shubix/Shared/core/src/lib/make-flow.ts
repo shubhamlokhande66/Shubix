@@ -51,6 +51,13 @@ export function stopAsk(a: { lost: number; how: MakeHow; talk?: boolean }): { ti
 /** n credits, as words fill it: "1 credit", "10 credits" */
 const credits = (n: number) => `${n} credit${n === 1 ? "" : "s"}`;
 
+/** A Talking Reel's captions are designed (and paid) before the Reel itself: only when the credits cover both. With too few
+ * they were taken first, then the Reel could not be made ("If it fails, no credits are used", 2026-12-19). `settled`: this
+ * Reel's own question is answered already (made, or being made); a balance not known is the server's to check. */
+export function captionsFit(a: { reel: number; captions: number; balance: number | null; settled: boolean }): boolean {
+  return a.settled || a.balance === null || a.balance >= a.reel + a.captions;
+}
+
 /** Make with Shubix AI and too few credits: the question, said at once, before any waiting. The website's studio aiGate
  * and the Android app's Make asked it each in their own copy. Null: enough credits (or nothing to pay).
  * - `topup`: on a plan: its plan stays; only more credits, the Reel waits for them
