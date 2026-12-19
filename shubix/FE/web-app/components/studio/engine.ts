@@ -13,13 +13,16 @@ import { createTasks } from './tasks';
 import { confirmAction } from '@/components/molecules/ConfirmDialog';
 import { safeMessage } from '@shubix/utils';
 import { reelKey } from '@/lib/reelKey';
-import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, activity } from './dub';
+import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, activity, brollWordAt, brollUntil, brollCount } from '@shubix/video-engine';
 import { createDirectorPlan, createAutonomousReelPlan, validateAutonomousReelPlan, assessAutonomousRenderQuality, inferAutonomousMood, evaluateKeyframes, reviewAutonomousEdit, describeEditReview, chooseEditTake, editTakesFor, EDIT_REVIEW_LIMITS, shortReelFor, SHORT_REEL, ONE_TAKE, clearOfFaces, textBoxEstimate } from '@shubix/video-engine';
 import { frameTone, toneOf, matchTones } from '@shubix/video-engine';
 import { budgetEffects, budgetLiftFrom, describeBudget, shotWords, momentsFound, bestMoment, bestMomentWords } from '@shubix/video-engine';
 import { compareMoments, applyCompared, keepOneComparison } from '@shubix/video-engine';
 import { findRetakes, wordsWithout } from '@shubix/video-engine';
 import { clipUse, wasteShare, absorbRepeats } from '@shubix/video-engine';
+import { createReelBrain, createEditBrain, createCoreBrain, FILLS } from '@shubix/video-engine';
+import { createSmallBrain, createCommonBrain, createAiBrain, createChatBrain, createTalkBrain, FX_NAME, SIZES, SPEED, SNAP_T, snapSpeed, ACCENTS, TR_STYLE, RECIPES, SEQ_FAST, SEQ_MAX, SPEED_KEYS, holdSpeed, REF_TR, TEAM_MSG, CHAT_SAME, VOICE_RMS } from '@shubix/video-engine';   // the brain's other parts and the values both apps share (partsBrain.ts)   // making the Reel: one copy with the Android app (reelBrain.ts)
+import { srcPosF, fmt, endWell, nearestS, crossesScene, clipBytes, whatClip, splitPoint, rmsOf, statsIndex, lowerB, upperB, useOf, TAIL, blackPart, blackEnds, windowStats, velocitySpeed, leadSpeed, rampSpeed, panClamp, keyframesFor, aiBonus, songSample, toSlots, suitFx, seqFoot, goodSecs, moveWords, curveSpeed, srcPos, csFilter, wrapLines, isIndic, buildCapLines, maskPath, revFrame, shotBeats, beatFxOf, colourD, histD, seqBeatCuts, SCENE_FEAT, findScenes as findScenesShared } from '@shubix/video-engine';   // the Reel brain's pure helpers: one copy with the Android app (Shared/video-engine/src/reelPure.ts)
 import { storyRoles, storyBonus, teaserCut, teaserWorth, teaserFree, flowBonus, reactionBonus, reactionsOf, clipAdvice, adviceLine, boxFit, boxWords } from '@shubix/video-engine';
 import { boxShots, boxShotsAt, boxSources, boxCrop, boxLayers, bumpAt, BOX_ASPECT, instaCardStart, coverMove, tiltMove, styleKindOrder, styleFxShots, REF_FX, REF_TRX, refTrOf, popScore, popAlpha, popShots, popWindow, popLayer, popAt, popSteady, POP_SIDE, handleOf, endCardTime, MARK, END_LOGO, barsBand, tintPulses, tintAt, bwShots, pictureOf, pictureWords, fitLook } from '@shubix/video-engine';
 import { showablePhoto } from '@/lib/heic';
@@ -27,6 +30,10 @@ import { smallFrames, frameAt } from '@/lib/smallFrames';
 import { i420Of, REC709 } from '@/lib/videoColor';
 let ownYuvOff = false;   // this browser did not take our own video frames (lib/videoColor.ts): the canvas, as before
 import { chatSize } from '@shubix/core/lib/chatSize';
+import { agoWords, captionsFit, lowCredits, lowCreditsNext, planGateAsk, reelFileName, resumeAsk } from '@shubix/core/lib/make-flow';
+import { fill as fillWords } from '@shubix/core/lib/texts';
+import { TPL_STYLE } from '@shubix/core/lib/studio-templates';
+import { RECENT_SONGS_MAX } from '@shubix/core/lib/beat-sync';   // (a template's kind of Reel: one list with the Android app)
 import { commandsFor, choicesFor } from '@shubix/core/lib/chatCommands';
 import { TEXT_TEMPLATES, templateTexts, autoHook } from '@shubix/core/lib/text-templates';
 import { STICKERS } from '@shubix/core/lib/stickers';
@@ -37,7 +44,7 @@ import { DEFAULT_TEMPLATES, liveTemplates, edgeAt } from '@shubix/core/lib/studi
 import { songAnalysis } from '@shubix/core/engine/studio/song';
 import { soundMap, describeCut, sectionsOf, repace } from './soundmap';
 import { shapeInside, SHAPE_REACH } from './refread';
-import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS, refStyleRows } from '@shubix/video-engine';
+import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS, refStyleRows, refDesignPlace } from '@shubix/video-engine';
 import { onsetCurve, alignInSong, refineAlign } from './songAlign';
 import { Button, Chip } from "./ui";
 import { blobTarget, reserveHead } from '../../lib/blobTarget';
@@ -138,12 +145,8 @@ let playGen = 0, starting = false;   // Preview's start / stop number (startPlay
 const PLAN_KEY = 'brs-plan';
 let planNow = 'free', planOpen = false, LOCKS = needMap(DEFAULT_LOCKS), EXR = DEFAULT_LOCKS.export;
 try{ const c = JSON.parse(localStorage.getItem(PLAN_KEY) || 'null'); if(c && Date.now() - c.at < 7*864e5){ planNow = c.plan; planOpen = !!c.open; if(c.need) LOCKS = c.need; if(c.ex) EXR = c.ex; } }catch(e){}
-const lockNeed = (cat, key) => LOCKS[cat + ':' + key] || 'free';
 const asFree = () => root.classList.contains('admin') && root.classList.contains('asfree');
 const allOpen = () => !asFree() && (planOpen || root.classList.contains('planadmin'));
-// the editor is open and free (the owner, 2026-12-10): every tool, effect, transition and filter for everyone; plans
-// still decide the export (exRule: 4K, 60 fps, no watermark) and Shubix AI's credits
-const isLocked = (cat, key) => cat === 'export' && !allOpen() && planRank(lockNeed(cat, key)) > planRank(asFree() ? 'free' : planNow);
 const crown = (cat, key, name) => (isLocked(cat, key) ? '👑 ' : '') + name;
 const exRule = () => allOpen() ? { maxRes: '4k', fps60: true, noWatermark: true } : asFree() ? EXR.free : (EXR[planNow] || EXR.free);
 function planLoad(first = false){
@@ -165,7 +168,6 @@ const wmImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: '
 /* ---- a flicker montage (Copy a Reel): a different picture on every frame, from sharp stills of the clips taken once at
  * the Reel's size (preview and export draw the same stills) ---- */
 let flickPool = [], flickKey = '', flickBusy = false;
-function flickPick(e, local){ const n = flickPool.length, f = Math.floor((e.start + local)*30 + 1e-6), st = n % 5 ? 5 : n % 3 ? 3 : 1; return flickPool[((f*st) % n + n) % n]; }
 async function flickBuild(){
   if(flickBusy || !edit.some(e => e.flick) || !sources.length || !out.width) return;
   const W = out.width, H = out.height, key = sources.map(fpOf).join(';') + '|' + W + 'x' + H;
@@ -213,29 +215,13 @@ function smoothPic(e, pic, ts, want, step){
   g.globalAlpha = 1; g.drawImage(s.a, 0, 0); if(f > 0.01){ g.globalAlpha = f; g.drawImage(s.b, 0, 0); g.globalAlpha = 1; }
   return s.m;
 }
-// the preview: the video's own frame times (requestVideoFrameCallback), the picture mixed toward the next one
-function smoothLive(e, local){ const v = e.el; if(!v || v.readyState < 2 || !v.requestVideoFrameCallback) return v;
-  if(!v.__rvf){ v.__rvf = 1; const cb = (now, m) => { if(v.__mt !== undefined && m.mediaTime > v.__mt && m.mediaTime - v.__mt < 0.2) v.__dt = m.mediaTime - v.__mt; v.__mt = m.mediaTime; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
-  if(v.__mt === undefined) return v;
-  // its frame times behind the video (Chrome tells them rarely for a video not on the page): the video as it is, never a
-  // picture standing still while the song plays (2026-12-12)
-  if(Math.abs(v.currentTime - v.__mt) > 0.15) return v;
-  return smoothPic(e, v, v.__mt, srcPos(e, local), v.__dt || 1/30); }
-const fmt = t => { t = Math.max(0,t); const m = Math.floor(t/60), s = t - m*60; return m + ':' + (s<10?'0':'') + s.toFixed(2); };
 let ctx = null, buf = null, mono = null;
 let period = 0, phase = 0, hopSec = 0, rmsF = null, hitsStr = [], barOff = 0, beatLvl = [];
 let onEnv=null, onFps=0, onOff=0, hitsRaw=[];
 let cutFx = [], pfArr = null;
 const DRUM_MIN = 0.7;
 let beats = [], beatAccents = [], drumHits = [], cuts = [], cutType = [], peaks = [], peakS = [], downbeats = [];   // downbeats: each bar's "1"
-let userMarks = [];   // beats the creator tapped in (song time): cuts can land on them like on the song's own beats
-function withMarks(b, dur){ if(!userMarks.length) return b; const out = b.slice();
-  for(const m of userMarks){ const t = m - secStart; if(t > 0.05 && t < dur - 0.05 && !out.some(x => Math.abs(x - t) < 0.08)) out.push(t); }
-  return out.sort((x, y) => x - y); }
-function addMark(t){ if(!buf || !edit.length) return false; remakeOk(); userMarks.push(+(secStart + t).toFixed(3)); beats = withMarks(beats, buf.duration); makeEdit(); notify('Beat added at ' + t.toFixed(1) + ' s: a cut can land there now'); return true; }
-function delMark(t){ const T = secStart + t, i = userMarks.findIndex(m => Math.abs(m - T) < 0.15); if(i < 0){ notify('No marker of yours here: move the playhead onto a yellow marker.'); return false; }
-  remakeOk(); const m = userMarks.splice(i, 1)[0] - secStart; beats = beats.filter(b => Math.abs(b - m) > 0.005); makeEdit(); notify('Marker removed'); return true; }
-function clearMarks(){ if(!userMarks.length) return false; remakeOk(); const ts = userMarks.map(m => m - secStart); userMarks = []; beats = beats.filter(b => !ts.some(t => Math.abs(t - b) < 0.005)); makeEdit(); notify('Your beats are cleared'); return true; }
+let userMarks = [];
 // On an iPhone the page's sound is muted by the ring/silent switch unless it says it is playing media (Audio Session API)
 function getCtx(){ if(!ctx){ try{ if(navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){} ctx = new (window.AudioContext||window.webkitAudioContext)(); } return ctx; }
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -262,13 +248,6 @@ function analyseInWorker(m, sr, opts){
 }
 // the page keeps these for the edit (same as inside songAnalysis)
 const mod = (a,n) => ((a%n)+n)%n;
-function drumness(t){ const c=Math.round((t-onOff)*onFps); let m=0; for(let j=c-2;j<=c+4;j++) if(j>=0 && j<pfArr.length && pfArr[j]>m) m=pfArr[j]; return m; }
-function snap(t, w){
-  let best=t, bs=0;
-  let lo=0, hi=peaks.length; while(lo<hi){ const m=(lo+hi)>>1; if(peaks[m]<t-w) lo=m+1; else hi=m; }
-  for(let i=lo; i<peaks.length && peaks[i]<=t+w; i++){ const sc = peakS[i]*(1-Math.abs(peaks[i]-t)/(w*1.5)); if(sc>bs){ bs=sc; best=peaks[i]; } }
-  return best;
-}
 
 /* =============== STEP 1: MUSIC =============== */
 let plan = [], basePlan = [], normGain = 1, mode = 'auto', musicToken = 0, editGen = 0;
@@ -278,152 +257,7 @@ let refReading = false, refRun = 0, refJob = Promise.resolve(), refWaiters = [];
 // Copy a Reel: clips added while the Reel to copy is read wait for it (one heavy job at a time on a phone), and no Reel is
 // made meanwhile (it would be an ordinary Reel, replaced moments later by the copy)
 const refDone = () => refReading ? new Promise(r => refWaiters.push(r)) : Promise.resolve();
-let tplKind = '';   // the template's kind of Reel (car, wedding...): with Shubix AI its trend leads the AI's guide
-// Style: Auto follows the music as analysed; Smooth keeps fewer, longer shots on the strong beats; Fast cuts on every beat.
-// (a copied Reel keeps its short shots: no flash-cut merging; another song puts them on its beats, copyPlan)
-function adaptPlan(){ return copyTimed() ? copyPlanTimed() : mode === 'copy' && refProfile ? endWell(adaptPlan0()) : paceWell(beatEdit(endWell(noFlashCuts(adaptPlan0())))); }
-/* ---- the beat edit of car, bike and sports Reels (measured on such Reels: cuts land on the drum hits, 88% of them) ----
- * Where the song's strong drum hits are dense (5 a second or more, for 2 s or longer: a fast verse, a dhol or snare roll,
- * a build-up) a cut on every hit, never closer than a third of a beat; where it stays loud with no strong hits for 1.5 s
- * or more and the drums come back right after (a riser, a held note before the drop) a flicker montage (a different still
- * of the clips on every frame, at most 3 s); elsewhere the plan as it is. "Strong": at least the song's median hit (all of
- * a busy mix's onsets are dense everywhere). Smooth keeps its calm; a copied Reel keeps its own edit. */
-// ai: the AI's pace (its sections with "hits" and "flicker" are used as they are, in any style; nothing else is added)
-function beatEdit(p, ai){
-  if(!(mode === 'auto' || mode === 'fast' || ai) || mode === 'copy' || (!ai && naturalFootage()) || !buf || !rmsF || !hopSec || !hitsRaw || hitsRaw.length < 8 || p.length < 2 || !(period > 0)) return p;
-  const dur = buf.duration, H = hitsRaw.filter(t => t > 0.1 && t < dur - 0.15), W = 1, step = 0.25;
-  const ss = (hitsStr || []).slice().sort((a,b)=>a-b), sMed = ss.length ? ss[ss.length>>1] : 0;
-  const HS = hitsRaw.filter((t, i) => (hitsStr[i] || 0) >= sMed && t > 0.1 && t < dur - 0.15);   // the strong hits
-  const dbAt = (a, b) => { const fa = Math.max(0, Math.floor(a/hopSec)), fb = Math.min(rmsF.length, Math.ceil(b/hopSec)); let s2 = 0; for(let f=fa; f<fb; f++) s2 += rmsF[f]*rmsF[f]; return 10*Math.log10(s2/Math.max(1, fb-fa) + 1e-10); };
-  const cnt = (A, a, b) => { let n = 0; for(const h of A) if(h >= a && h < b) n++; return n; };
-  const wins = []; for(let t=0; t+W <= dur + 1e-6; t+=step) wins.push({ t, n: cnt(HS, t, t+W), db: dbAt(t, t+W) });
-  if(wins.length < 8) return p;
-  const lv = wins.map(w => w.db).filter(x => x > -60).sort((a,b)=>a-b), med = lv.length ? lv[lv.length>>1] : -20;
-  const runsOf = (test, minLen) => { const out = []; let a = null;
-    wins.forEach((w, i) => { const on = test(w); if(on && a === null) a = w.t; if((!on || i === wins.length-1) && a !== null){ const b = on ? w.t + W : wins[i-1].t + W; if(b - a >= minLen) out.push([a, Math.min(dur, b)]); a = null; } });
-    return out; };
-  const burst = ai ? ai.filter(x => x.every === 'hits').map(x => [x.t, Math.min(dur, x.t + x.len)]) : runsOf(w => w.n >= 5 && w.db >= med - 3, 2);
-  const flick = (ai ? ai.filter(x => x.every === 'flicker').map(x => { const b = Math.min(dur - 0.15, x.t + x.len); return [Math.max(x.t, b - 3), b]; })
-    : runsOf(w => w.n <= 1 && w.db >= med + 1, 1.5).filter(([, b]) => cnt(HS, b, b + 2) >= 6).map(([a, b]) => [Math.max(a + 0.25, b - 3.25), b - 0.25])).filter(([a, b]) => b - a >= 0.5);
-  if(!burst.length && !flick.length) return p;
-  const inR = (t, R) => R.some(([a, b]) => t > a + 0.02 && t < b - 0.02);
-  // the cut points: the plan's own, outside the bursts and flickers; every hit inside a burst; both ends of a flicker
-  // a drop's own cut stays where it is inside a burst (the hits beside it give way): an editor never misses the drop
-  const keep = p.slice(1).filter(x => x.type === 'drop' && inR(x.start, burst) && !inR(x.start, flick)).map(x => x.start);
-  let pts = p.slice(1).map(x => x.start).filter(t => !inR(t, burst) && !inR(t, flick)).concat(keep);
-  const gap = Math.max(0.3, period/2);   // creators' shortest shots: about 0.33 s (a third of a beat made 0.17 s flashes)
-  burst.forEach(([a, b]) => { let last = -9; H.forEach(h => { const t = h - 1/30; if(t > a && t < b && t - last >= gap && !inR(t, flick) && !keep.some(k => Math.abs(k - t) < gap)){ pts.push(t); last = t; } }); });
-  flick.forEach(([a, b]) => { pts.push(a, b); });
-  pts = pts.filter(t => t > 0.12 && t < dur - 0.15).sort((x,y)=>x-y).filter((t, i, A) => !i || t - A[i-1] >= 0.1);
-  const of = t => p.find(x => t >= x.start - 1e-3 && t < x.end) || p[p.length-1];
-  const starts = [0, ...pts], out = starts.map((a, i) => { const b = i + 1 < starts.length ? starts[i+1] : dur, src = of(a), own = Math.abs(src.start - a) < 0.02;
-    return { ...src, start: a, end: b, type: own ? src.type : 'cut', fx: own ? src.fx : 'Hard cut', flick: flick.some(([fa, fb]) => Math.abs(fa - a) < 0.02 && Math.abs(fb - b) < 0.02) || undefined }; });
-  return out;
-}
-/* ---- the pace of creators' beat Reels (measured on 19 of them: scripts/studio-references/README.md) ----
- * The opening shot holds about 4 beats (median 2.7 s) before the cutting starts; the shots get longer toward the end
- * (0.63 cuts a second in the first third, 0.48 in the middle, 0.2 in the last); few shots are under 0.5 s (8%), the
- * shortest about 0.33 s. Auto only (Fast cuts on every beat on purpose, Smooth and Natural are long already, a copied
- * Reel keeps its own edit); a drop, a break and a flicker montage keep their cut. */
-function paceWell(p){
-  if(mode !== 'auto' || p.length < 3 || !(period > 0) || !buf) return p;
-  const dur = buf.duration, hard = s => s.type === 'drop' || s.type === 'break' || s.flick;
-  // the opening: no cut before about 4 beats (when the next shot is long, it starts on the beat nearest 4 beats instead)
-  const open = Math.min(3, Math.max(1.6, 4*period));
-  while(p.length > 2 && p[1].start < open - 0.1 && !hard(p[1])){
-    if(p[1].end <= open + 2*period){ p[0].end = p[1].end; p.splice(1, 1); continue; }
-    const b = gridOf(dur).map(x => x - 1/30).filter(x => x >= open - 0.1 && x < p[1].end - 0.4)[0];
-    if(b !== undefined){ p[0].end = b; p[1].start = b; }
-    break;
-  }
-  // the last fifth: no shot shorter than two beats (it joins the shot before)
-  const tail = 0.8*dur, least = Math.max(0.9, 2*period);
-  for(let i = p.length - 1; i > 1 && p[i].start >= tail; i--) if(!hard(p[i]) && p[i].end - p[i].start < least){ p[i-1].end = p[i].end; p.splice(i, 1); }
-  return endWell(p);
-}
-function noFlashCuts(p){
-  for(let i=1;i<p.length;i++){ const s = p[i], pt = partAt(s.start + 0.05); if(s.end - s.start >= (pt === 'drop' || pt === 'up' ? 0.4 : 0.6)) continue;
-    const keepStart = s.type === 'drop' || s.type === 'break' || isPartStart(s.start + 1/30);
-    if(keepStart && p[i+1] && !(p[i+1].type === 'drop' || p[i+1].type === 'break' || isPartStart(p[i+1].start + 1/30))){ s.end = p[i+1].end; p.splice(i+1, 1); i--; }
-    else if(!keepStart){ p[i-1].end = s.end; p.splice(i, 1); i--; } }
-  return p;
-}
-/* ---- Natural: the edit a person makes in VN or CapCut of family, festival, travel and home clips (measured on such a
- * Reel: shots of 3-15 s, the clip's own camera only, a few soft transitions where the song's phrase changes, no zooms,
- * shakes or flashes). Chosen by the phone itself in the Auto style when the footage is people and places, not action:
- * a dance, gym, car or sports Reel keeps the beat edit. ---- */
-const LIFE_TAGS = /travel|wedding|devot|temple|prayer|festival|diwali|holi|ganpati|puja|family|home|house|food|nature|landscape|baby|kid|child|garden|decor|rangoli|light/;
-const ACTION_TAGS = /dance|gym|workout|sport|action|car|bike|race|stunt|party|club|skate/;
-function naturalFootage(){
-  if(mode !== 'auto' || !sources.length) return false;
-  // clips shorter than the Reel play slowed to fill it (shortReel): "as filmed" would run them past their end (QA 2026-11-29)
-  if(buf && sources.reduce((a, s) => a + (s.removed ? 0 : s.dur || 0), 0) < buf.duration) return false;
-  let n = 0, act = 0, life = 0, faces = 0;
-  for(const src of sources){
-    const S = src.samples || []; if(!S.length) continue; n++;
-    const m = S.reduce((a, x) => a + (Number(x.m) || 0), 0)/S.length, tags = aiTags(src).join(' ').toLowerCase();
-    if(m > 0.68 || ACTION_TAGS.test(tags)) act++;
-    if(LIFE_TAGS.test(tags)) life++;
-    const F = src.faces || []; if(F.length && F.filter(x => x.n).length/F.length >= 0.3) faces++;
-  }
-  if(!n || act/n >= 0.4) return false;
-  // family, festival, travel or home clips (the AI's tags), or people on a slow song (100 BPM or less); a beat song
-  // (pop, EDM, Bollywood dance: 100-140 BPM) with people keeps the beat edit
-  return life > 0 || (faces/n >= 0.3 && period >= 0.6) || period >= 0.66;
-}
-function adaptPlan0(){
-  if(mode==='copy' && refProfile) return copyPlan();
-  if(naturalFootage()){
-    // one shot per musical phrase: 3-8 s, cut on the song's own part changes
-    const bar = Math.max(1.4, period*4), want = Math.min(8, Math.max(3, 2*bar)), outP = [];
-    basePlan.forEach(s=>{ const last = outP[outP.length-1], since = last ? s.start - last.start : 0;
-      const part = s.type==='drop' || s.type==='break' || isPartStart(s.start);
-      const keep = !last || (part && since >= 2.4) || since >= want - 0.1 || s.end - last.start > 8.5;
-      if(keep) outP.push({...s}); else last.end = s.end; });
-    return outP;
-  }
-  if(mode==='smooth'){
-    const bar = Math.min(3, Math.max(1.4, period*4)), outP = [];
-    basePlan.forEach(s=>{ const last = outP[outP.length-1], minLen = outP.length === 1 ? Math.min(bar, 2.6) : partAt(s.start) === 'drop' ? (bar > 2.2 ? bar/2 : bar) : Math.min(4, 2*bar);
-      const keep = !last || s.type==='drop' || s.type==='break' || isPartStart(s.start) || (s.start-last.start) >= minLen - 0.1 || (s.end-last.start) > (partAt(s.start) === 'drop' ? 4.5 : 5.2);
-      if(keep) outP.push({...s}); else last.end = s.end; });
-    return outP;
-  }
-  if(mode==='fast'){
-    const outP = [];
-    basePlan.forEach(s=>{
-      const G = gridOf(buf.duration), one = period < 0.4 ? 2*period - 0.02 : 0.3, bs = G.map(b=>b-1/30).filter(b=>b>s.start+0.3 && b<s.end-0.3);
-      let a = s.start, first = true;
-      for(const b of bs){ const pt = partAt(b), step = pt === 'drop' || pt === 'up' ? one : Math.max(one, 1.9*period);
-        if(b-a >= step && s.end-b >= Math.min(step, 0.6)){ outP.push({...s, start:a, end:b, type:first?s.type:'cut', fx:first?s.fx:'Hard cut'}); a=b; first=false; } }
-      outP.push({...s, start:a, end:s.end, type:first?s.type:'cut', fx:first?s.fx:'Hard cut'});
-    });
-    return outP;
-  }
-  return basePlan.map(s=>({...s}));
-}   // [{start,end,type,fx}]
-function buildPlan(){
-  const dur = buf.duration, list = [];
-  const cs = cuts.slice(), ts = cutType.slice(), fx = cutFx.slice();
-  if(!cs.length || cs[0] > 0.05){ cs.unshift(0); ts.unshift('cut'); fx.unshift('Hard cut'); } else cs[0] = 0;
-  // cut one frame (1/30 s) before the beat: on screen it feels exactly on the beat, with more energy
-  for(let i=1;i<cs.length;i++) cs[i] = Math.max(cs[i-1]+0.05, cs[i]-1/30);
-  for(let i=0;i<cs.length;i++){ const end = i+1<cs.length ? cs[i+1] : dur; if(end-cs[i] < 0.08) continue; list.push({start:cs[i], end, type:ts[i], fx:fx[i]}); }
-  // pattern interrupt: no shot longer than 3.5 s; split long ones on a beat
-  const outL = [], G = gridOf(dur);
-  list.forEach(s=>{
-    let a = s.start; const segs = [];
-    while(s.end - a > 3.5){
-      const mid = a + Math.min(3.0, (s.end-a)/2);
-      const btG = G.filter(b=>b>a+1.2 && b<s.end-1.0).reduce((best,b)=>best==null || Math.abs(b-mid)<Math.abs(best-mid)?b:best, null) ?? mid;
-      const bt = btG - 1/30;
-      segs.push([a, bt]); a = bt;
-    }
-    segs.push([a, s.end]);
-    segs.forEach(([x,y],k)=>outL.push({start:x, end:y, type: k ? 'cut' : s.type, fx: k ? 'Hard cut' : s.fx}));
-  });
-  basePlan = outL; planSong = song ? song.key : ''; plan = adaptPlan(); clipWantPaint();
-}
+let tplKind = '';
 // the clips step says how many clips (videos, photos, or either under Mix) this song asks for: read from the plan before any clip is in (the clips
 // change the plan's pace a little, the advice stays), for this song's part and length (video-engine clipAdvice.ts)
 // planSong: the song the plan was made for. A second song (Back, another song) was painted with the first one's plan
@@ -577,6 +411,13 @@ function songAgain(file, why, secs = 0){
   const vid = /^video\//.test(file.type || '') || /\.(mov|mp4|m4v|webm)$/i.test(file.name || '');
   // the Reel being matched had no song: Match a Reel's own screens say so and ask for a song (no popup over them)
   if(vid && why !== 'short' && refProfile && !refProfile.learned && refProfile.name === file.name && root.classList.contains('bnew')) return;
+  // the Reel to match is the short one, not a song (2026-12-19): say so, and its own picker picks another
+  const ref = vid && ((refFileKept && refFileKept === file) || (refProfile && refProfile.name === file.name));
+  if(why === 'short' && ref){
+    const n = String(Math.max(1, Math.round(secs)));
+    void askCredits({ title: 'This Reel is too short', text: 'It is ' + n + ' s long. Pick a Reel of at least 10 s to match.', ok: 'Pick another Reel', bal: null, no: 'Cancel' }).then(v => { if(v) $('reffile').click(); });
+    return;
+  }
   const o = why === 'short'
     ? { title: 'This song is too short', text: 'It is ' + Math.max(1, Math.round(secs)) + ' s long. A Beat Reel needs a song of at least 10 s.', ok: 'Choose another song' }
     : vid ? { title: 'This video has no sound', text: 'Pick a video with music in it, or add a song file.', ok: 'Choose another video' }
@@ -671,162 +512,8 @@ async function loadMusic(file, cached = null){
  * hook in the first seconds), no quiet start; dragging on the waveform picks it by hand (snapped to the nearest beat). */
 let song = null, sec = { len: 0, auto: true, start: 0 }, secStart = 0, dragStart = null, secBusy = 0, partSrc = null, partFrom = 0, partT0 = 0, partPos = null, partRaf = 0;   // part*: the song's part heard on the waveform (playPart)
 const secLenNow = () => partBeats(sec.len).len;
-// whole beats nearest to the length asked (never longer by more than a few hundredths), whole bars when that costs at
-// most one beat; no steady beat: the length as asked
-function partBeats(L){
-  const r = song && song.r, p = r && r.period;
-  if(!p || !r.beats || r.beats.length < 8) return { n: 0, len: L };
-  let n = Math.floor((L + 0.05)/p); if(n % 4 && (n - n % 4) >= 4 && (n % 4) <= 1) n -= n % 4;
-  return { n: Math.max(4, n), len: Math.max(4, n)*p };
-}
-function bestPart(L){
-  const r = song.r, D = song.buf.duration, bt = r.beats || [], hs = r.hopSec, E = r.rmsF;
-  if(D <= L + 0.5) return 0;
-  const starts = bt.length >= 8 ? bt.filter(t => t + L <= D - 0.05) : Array.from({length: Math.floor((D-L)/0.5)+1}, (_,i)=>i*0.5);
-  if(!starts.length) return 0;
-  const eAt = (a, b) => { const fa = Math.max(0, Math.floor(a/hs)), fb = Math.min(E.length, Math.ceil(b/hs)); let s2 = 0; for(let f=fa; f<fb; f++) s2 += E[f]; return s2/Math.max(1, fb-fa); };
-  let eMax = 1e-9; const ew = starts.map(t => { const v = eAt(t, t+L); if(v > eMax) eMax = v; return v; });
-  const pt = partsOfSong(), byParts = pt && pt.length;
-  const drops = byParts ? pt.filter(x => x.ty === 'drop').map(x => x.t) : (r.cuts || []).filter((c,k)=>r.cutType[k] === 'drop'),
-    brk = byParts ? pt.filter(x => x.ty === 'break').map(x => x.t) : (r.cuts || []).filter((c,k)=>r.cutType[k] === 'break');
-  // how hard each beat hits (a bar's first beat usually hits hardest): a part starts best on a strong one
-  const hit = t => eAt(t, t + 0.12), hMax = Math.max(1e-9, ...starts.map(hit));
-  let best = 0, bs = -Infinity;
-  starts.forEach((t, i) => {
-    const full = ew[i]/eMax, head = eAt(t, t + Math.min(2, L*0.15));
-    let sc = full;
-    // a drop on the part's first beat counts (it is found a few ms before or after its beat)
-    if(drops.some(d => d >= t - 0.12 && d <= t + 0.4*L)) sc += 0.35; else if(drops.some(d => d > t + 0.4*L && d < t + L)) sc += 0.12;
-    if(head < 0.55*ew[i]) sc -= 0.3;                                   // quiet start: no hook
-    if(brk.some(b => b > t && b < t + 0.25*L)) sc -= 0.15;              // a break right away
-    sc += 0.12*hit(t)/hMax - 0.04*t/D;                                  // a strong first beat; the first chorus over a later one
-    if(sc > bs){ bs = sc; best = t; }
-  });
-  return best;
-}
-function snapToBeat(t){ const bt = song.r.beats || []; if(bt.length < 8) return Math.max(0, t); let b = bt[0]; for(const x of bt) if(Math.abs(x - t) < Math.abs(b - t)) b = x; return b; }
-/* ---- the song's parts, the way an editor hears them: intro, build-up, DROP, break ----
- * Loudness and low end (kick + bass) per beat; a part starts where both change for good (8 beats before vs after),
- * placed on the exact beat and on the bar line. A rise into one of the loudest parts is a drop, a fall is a break.
- * The edit's drops and breaks come only from here, so every Reel cuts where the song changes and nowhere else. */
-function songParts(mono, sr, beats){
-  if(!beats || beats.length < 16) return [];
-  let n = beats.length; const dur = mono.length/sr;
-  // Preserve the tracker's local beat spacing. A single song-wide average drifts away from the
-  // real grid when tempo changes; only extrapolate the untracked intro/outro from nearby beats.
-  const median = xs => { const a=xs.filter(x=>x>0).sort((x,y)=>x-y); return a.length ? a[a.length>>1] : 0.5; };
-  const startPeriod = median(beats.slice(1, Math.min(beats.length, 6)).map((t,i)=>t-beats[i]));
-  const endPeriod = median(beats.slice(-5).slice(1).map((t,i)=>t-beats[beats.length-5+i]));
-  const g = beats.slice();
-  if(startPeriod>0) for(let t=g[0]-startPeriod; t>=0; t-=startPeriod) g.unshift(t);
-  if(endPeriod>0) for(let t=g[g.length-1]+endPeriod; t<dur-endPeriod; t+=endPeriod) g.push(t);
-  beats = g; n = g.length;
-  const p = median(beats.slice(1).map((t,i)=>t-beats[i]));
-  // per beat: loudness and low end (kick + bass), in dB
-  let lp = 0; const a = Math.exp(-2*Math.PI*150/sr), low = new Float32Array(mono.length);
-  for(let i=0;i<mono.length;i++){ lp = (1-a)*mono[i] + a*lp; low[i] = lp; }
-  const db = (arr, t0, t1) => { const i0 = Math.max(0, Math.round(t0*sr)), i1 = Math.min(arr.length, Math.round(t1*sr)); let s = 0; for(let i=i0;i<i1;i+=2) s += arr[i]*arr[i]; return 10*Math.log10(s/Math.max(1,(i1-i0)/2) + 1e-9); };
-  const F = beats.map((b,k) => { const e = k+1<n ? beats[k+1] : b+p; return [db(mono,b,e), db(low,b,e)]; });
-  const W = 8, nov = beats.map((_,k) => { if(k < 4 || k > n-4) return 0; const w = Math.min(W, k, n-k);
-    let d = 0; for(const j of [0,1]){ let A=0,B=0; for(let q=1;q<=w;q++){ A += F[k-q][j]; B += F[k+q-1][j]; } d += (B-A)/w; } return d/2; });
-  // boundaries: strongest changes, at least 8 beats apart
-  const cand = nov.map((v,k)=>({k, v})).filter(c => c.v >= 3 || c.v <= -3.5).sort((x,y)=>Math.abs(y.v)-Math.abs(x.v)), keep = [];
-  cand.forEach(c => { if(keep.every(o => Math.abs(o.k-c.k) >= 8)) keep.push(c); });
-  // a short song (a Reel's audio, under 40 s): 8 beats either side is much of it, and a few bars of bass coming in or going
-  // (most of a Reel song's change: its loudness is mastered flat) were averaged away, so its strongest moment had no cut
-  // (QA 2026-11-18: bass in at 7.3 s, out at 11.5 s, one soft shot over both). Here the low end alone, about 1.3 s either
-  // side, a change of 2.5 dB or more. Changes at an even spacing are the song's loop (tabla, a dhol pattern), not its
-  // parts; else the strongest, 2 s apart at least, one for every 4 s of song at most. A change the other way (bass back after
-  // a short break, gone after a short drop) may come sooner: about 0.9 s (QA 2026-11-19: bass out at 11.5 s, back at 12.5 s;
-  // the return, the moment ChatGPT and an editor cut on, was dropped for being near the break).
-  if(dur < 40){
-    const Wb = Math.max(4, Math.min(8, Math.round(1.3/p))), bc = [];
-    for(let k=Wb; k<=n-Wb; k++){ let A=0,B=0; for(let q=1;q<=Wb;q++){ A += F[k-q][1]; B += F[k+q-1][1]; } const d = (B-A)/Wb;
-      if(Math.abs(d) >= 2.5) bc.push({ k, v: Math.sign(d)*(3.5 + Math.abs(d) - 2.5) }); }
-    bc.sort((x,y)=>Math.abs(y.v)-Math.abs(x.v)); const bk = [];
-    const away = (o, c) => Math.sign(o.v) !== Math.sign(c.v);   // a change the other way
-    bc.forEach(c => { if(bk.every(o => Math.abs(o.k-c.k) >= (away(o, c) ? Math.max(2, Math.round(0.9/p)) : Wb))) bk.push(c); });
-    const ts = bk.map(c => beats[c.k]).sort((x,y)=>x-y), gaps = ts.slice(1).map((t,i)=>t-ts[i]);
-    const gm = gaps.reduce((s,x)=>s+x,0)/Math.max(1,gaps.length), gsd = Math.sqrt(gaps.reduce((s,x)=>s+(x-gm)*(x-gm),0)/Math.max(1,gaps.length));
-    if(!(ts.length >= 3 && gsd/Math.max(1e-9,gm) < 0.25)){ let added = 0;
-      for(const c of bk){ if(added >= Math.max(1, Math.floor(dur/4))) break;
-        if(keep.every(o => Math.abs(beats[o.k]-beats[c.k]) >= (away(o, c) ? 0.9 : 2))){ c.bass = true; keep.push(c); added++; } } }
-  }
-  // the exact beat: where the sound changes most from one beat to the next (same direction), near the coarse change
-  const step = (k, w) => { let A=0,B=0; for(let q=1;q<=w;q++){ A += F[k-q][0]+F[k-q][1]; B += F[k+q-1][0]+F[k+q-1][1]; } return (B-A)/(2*w); };
-  // (a change of the bass alone, from the short-song rule: the beat where the low end itself steps most and stays (two beats
-  // before against two after, so bass on one beat and off the next is no change); it is on its beat
-  // already and is not moved onto a bar line: QA 2026-11-19, the bass goes at 11.52 s and is back at 12.51 s, both one beat
-  // off this song's bar lines, and moved onto them they were a beat early)
-  keep.forEach(c => { let bk = c.k, bv = 0; for(let k=Math.max(2,c.k-3); k<=Math.min(n-2,c.k+3); k++){ const v = (c.bass ? (F[k][1] + F[Math.min(n-1,k+1)][1] - F[k-1][1] - F[k-2][1])/2 : step(k, 2))*Math.sign(c.v); if(v > bv){ bv = v; bk = k; } } c.k = bk; });
-  // bars: the phase most changes agree on; a change one beat off a bar line moves onto it
-  const ph = [0,1,2,3].map(r => keep.reduce((s,c)=>s + (c.k%4===r && !c.bass ? Math.abs(c.v) : 0), 0)), P = ph.indexOf(Math.max(...ph));
-  // (only where the bar line's own change is nearly as strong: a change clearly a beat off the bar stays on its beat; the bass
-  // back one beat after a bar line was put a beat early, before the bass: 2026-11-19)
-  keep.forEach(c => { if(c.bass) return; const o = ((c.k - P)%4+4)%4, to = o === 1 ? c.k - 1 : o === 3 ? c.k + 1 : c.k;
-    if(to !== c.k && to >= 2 && to <= n-2 && step(to, 2)*Math.sign(c.v) >= 0.8*step(c.k, 2)*Math.sign(c.v)) c.k = to; });
-  for(let i=keep.length-1;i>=0;i--) if(beats[n-1] - beats[Math.min(n-1,keep[i].k)] < 4*p || keep[i].k >= n) keep.splice(i,1);
-  keep.sort((x,y)=>x.k-y.k);
-  const all = F.map(f=>f[0]).sort((x,y)=>x-y), hi = all[Math.floor(all.length*0.55)];
-  const segE = (k0,k1) => { const v = F.slice(k0, Math.max(k0+1,k1)).map(f=>f[0]).sort((x,y)=>x-y); return v[v.length>>1]; };   // median: a silent tail does not count
-  return keep.map((c,i) => { const nx = i+1<keep.length ? keep[i+1].k : n; const e = segE(c.k, nx);
-    return { t: beats[c.k], ty: c.v > 0 && e >= hi ? 'drop' : c.v < 0 ? 'break' : 'up', v: +c.v.toFixed(1) }; });
-}
-// the analysis' cuts, put on the beat grid and on the song's parts (st, L: the part of the song in use)
-function applyParts(r, parts, st, L){
-  const p = r.period, bt = r.beats || [];
-  if(!p || !r.cuts) return r;
-  const cuts = r.cuts.slice(), ty = r.cutType.slice(), fx = r.cutFx.slice();
-  // the grid: beats, carried on before the first and after the last one (a quiet intro still has a pulse)
-  const grid = [];
-  if(bt.length >= 8){ for(let t=bt[0]-p; t>-0.05; t-=p) grid.unshift(t); grid.push(...bt); for(let t=bt[bt.length-1]+p; t<L; t+=p) grid.push(t); }
-  const near = (t, step) => { let b = null, bd = Infinity; for(const g of grid) for(let q=0; q<1; q+=step){ const c = g + q*p, d = Math.abs(c - t); if(d < bd){ bd = d; b = c; } } return [b, bd]; };
-  const rel = (parts || []).map(x => ({ t: Math.max(0, x.t - st), ty: x.ty })).filter(x => x.t >= 0 && x.t < L - 0.5 && (x.t > 0 || x.ty === 'drop'));
-  // on the beat; half beats only in a build-up (its roll speeds up)
-  const inBuild = t => { let ty = ''; for(const x of rel){ if(x.t <= t + 0.02) ty = x.ty; else break; } return ty === 'up'; };
-  if(grid.length) for(let i=0;i<cuts.length;i++){ if(cuts[i] < 0.05) continue;
-    const [b1, d1] = near(cuts[i], 1), [b2] = near(cuts[i], 0.5);
-    cuts[i] = d1 <= 0.1 || !inBuild(cuts[i]) ? b1 : b2; }
-  const FX = { drop: 'Best shot · flash + zoom-in', break: 'Slow-mo / freeze / text' };
-  rel.forEach(x => {
-    let j = -1, bd = 0.25; cuts.forEach((c,k) => { const d = Math.abs(c - x.t); if(d < bd){ bd = d; j = k; } });
-    const T = x.ty === 'drop' || x.ty === 'break' ? x.ty : (j >= 0 && ty[j] !== 'drop' && ty[j] !== 'break' ? ty[j] : 'cut');
-    if(j >= 0){ cuts[j] = x.t; ty[j] = T; fx[j] = FX[T] || fx[j]; }
-    else { let k = cuts.findIndex(c => c > x.t); if(k < 0) k = cuts.length; cuts.splice(k, 0, x.t); ty.splice(k, 0, T); fx.splice(k, 0, FX[T] || 'Hard cut'); }
-  });
-  const isPart = t => rel.some(q => Math.abs(q.t - t) < 0.01);
-  // a drop or break anywhere else is only a hit / a cut; a cut right after a part's start goes (the part's shot plays)
-  const out = { c: [], t: [], f: [] }, ord = cuts.map((c,k) => k).sort((x,y) => cuts[x] - cuts[y]);
-  ord.forEach(k => { const c = cuts[k]; let T = ty[k], F = fx[k];
-    if(parts && parts.length && (T === 'drop' || T === 'break') && !isPart(c)){ T = T === 'drop' ? 'hit' : 'cut'; F = T === 'hit' ? 'Zoom punch' : 'Hard cut'; }
-    const n = out.c.length - 1;
-    if(n >= 0 && c - out.c[n] < 0.3){ if(isPart(c) && !isPart(out.c[n])){ out.c[n] = c; out.t[n] = T; out.f[n] = F; }
-      else if(!isPart(out.c[n]) && out.t[n] === 'cut' && T !== 'cut'){ out.t[n] = T; out.f[n] = F; } return; }
-    out.c.push(c); out.t.push(T); out.f.push(F); });
-  return { ...r, cuts: out.c, cutType: out.t, cutFx: out.f, parts: rel };
-}
 // which part of the song a moment (in the Reel's time) is in: intro, up (build), drop, break
 let songPartsRel = [];
-function partAt(t){ let ty = 'intro'; for(const x of songPartsRel){ if(x.t <= t + 0.02) ty = x.ty; else break; } return ty; }
-const isPartStart = t => songPartsRel.some(x => Math.abs(x.t - t) < 0.08);
-function gridOf(dur){ const g = []; if(beats.length < 8 || !period) return beats.slice();
-  for(let t=beats[0]-period; t>0.05; t-=period) g.unshift(t); g.push(...beats); for(let t=beats[beats.length-1]+period; t<dur-0.05; t+=period) g.push(t); return g; }
-// the last shot is a whole one (a cut just before the end looks like a mistake)
-// a cut wherever a part of the song starts (the AI's pace keeps drops and breaks; a build-up's start too)
-function withPartCuts(p){
-  songPartsRel.forEach(x => { const t = x.t - 1/30; if(t < 0.3) return;
-    if(p.some(s => Math.abs(s.start - t) < 0.1)) return;
-    const k = p.findIndex(s => s.start < t && s.end > t); if(k < 0) return;
-    const s = p[k], T = x.ty === 'drop' || x.ty === 'break' ? x.ty : 'cut';
-    p.splice(k + 1, 0, { ...s, start: t, type: T, fx: T === 'drop' ? 'Best shot · flash + zoom-in' : T === 'break' ? 'Slow-mo / freeze / text' : 'Hard cut' }); s.end = t; });
-  return p;
-}
-function endWell(p){ while(p.length > 1 && p[p.length-1].end - p[p.length-1].start < 1){ const l = p.pop(); p[p.length-1].end = l.end; } return p; }
-function partsOfSong(){
-  if(song && song.r && song.partsOf !== song.r){ try{ song.parts = songParts(song.mono, song.buf.sampleRate, song.r.beats); }catch(e){ console.warn('song parts', e); song.parts = []; }
-    song.partsOf = song.r; }
-  return song ? song.parts : [];
-}
 async function useSection(token = musicToken){
   if(!song || !song.r) return;
   footCheckSoon();   // the Reel's length may change (another song, length, part): enough clips?
@@ -903,11 +590,6 @@ $('sauto').addEventListener('click', () => { remakeOk(); sec.auto = true; if(pla
 // the song's part, heard on the waveform: let go of the part and it plays from its start; a tap pauses it and a tap
 // plays it again from there; a line on the waveform shows where it is. It stops when the Reel plays.
 function partNow(){ return partSrc ? partFrom + (getCtx().currentTime - partT0) : partPos; }
-function stopPart(keep){
-  if(partSrc){ const s = partSrc, at = partNow(); partSrc = null; try{ s.stop(); }catch(e){} partPos = keep ? at : null; }
-  else if(!keep) partPos = null;
-  cancelAnimationFrame(partRaf); if(song) drawMusic();
-}
 function playPart(from, base){
   if(!song || !song.buf) return; stopPart();
   const D = song.buf.duration, a = base ?? secStart, end = Math.min(D, a + (sec.len ? secLenNow() : D - a));
@@ -960,13 +642,6 @@ let beatsBusy = false, beatsFor = -1, beatsLater = -1;   // beatsLater: the song
 const AI_BEATS_OFF = 'brs-ai-beats-off';
 if(IOS && lifeBefore && lifeBefore.stage === 'checking beats' && Date.now() - lifeBefore.at < 10*60e3) try{ localStorage.setItem(AI_BEATS_OFF, String(Date.now())); }catch(e){}
 function aiBeatsOff(){ try{ return Date.now() - (+localStorage.getItem(AI_BEATS_OFF) || 0) < 7*864e5; }catch(e){ return false; } }
-async function checkBeatsWithAi(token){
-  if(!aiBeats || !song) return;
-  if(beatsBusy && beatsFor === token) return;   // this song is being checked already (Make Reel asked again): never two at once
-  if(IOS && aiBeatsOff()){ beatInfo = { source: 'own', note: 'off on this phone (it ran short of memory before)' }; return; }
-  beatsBusy = true; beatsFor = token; life({ stage: 'checking beats' });
-  try{ await checkBeatsInner(token); } finally { beatsBusy = false; if(lifeNote.stage === 'checking beats') life({ stage: 'song ready' }); }
-}
 async function checkBeatsInner(token){
   const base = 'Ready';
   const say = t => { if(token === musicToken) $('s1st').textContent = t; };
@@ -1175,7 +850,7 @@ async function scanMotion(src, onProgress, faces){
     const end = k < S.length ? S[k-1].t + step : 0, b4 = S.slice(Math.max(0, k - 10), k).map(x => x.m).sort((x, y) => x - y);
     if(end > 0.5 && src.dur - end >= 0.1 && src.dur - end <= 1.5 && b4.length && b4[b4.length >> 1] > 4*STILL){ src.dur = end; S.length = H.length = LM.length = k; } }
   // scene changes inside the clip (hard cuts, fades through black, dissolves): no shot may cross one
-  try{ src.scenes = await findScenes(rd, src, S, H, LM); } finally { rd.close(); }
+  try{ src.scenes = await findScenesIn(rd, src, S, H, LM); } finally { rd.close(); }
   // a cut inside the clip looks like a burst of "action": the samples at a cut get the motion of their neighbours
   for(const sc of src.scenes){ S.forEach((s,i)=>{ if(s.t >= sc.t0-0.01 && s.t <= sc.t1+0.3){ const a=S[i-2]||S[i+2]||s; s.m = Math.min(s.m, a.m); s.sw = 0; s.cut = true; } }); }
   // smooth motion a little
@@ -1186,157 +861,27 @@ async function scanMotion(src, onProgress, faces){
 // What a scene looks like, for spotting a change of scene: a 4x4x4 RGB colour histogram (blind to motion, very sensitive
 // to new colours), a 16-bin brightness histogram and the brightness of an 8x5 grid of blocks (these two catch the cuts a
 // colour histogram cannot see: black and white footage, night scenes, two shots in the same colours). Normalised.
-const FEAT = 64 + 16 + 40;
-function colorHist(d){
-  const h = new Float32Array(FEAT), gs = new Float32Array(40); let n = 0;
-  for(let i=0;i<d.length;i+=4){
-    h[((d[i]>>6)<<4) | ((d[i+1]>>6)<<2) | (d[i+2]>>6)]++;
-    const y = 0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]; h[64 + Math.min(15, y>>4)]++;
-    const p = i>>2, x = p % SW, yy = (p / SW) | 0; const gi = Math.min(4, (yy*5/SH)|0)*8 + Math.min(7, (x*8/SW)|0); h[80 + gi] += y/255; gs[gi]++;
-    n++; }
-  for(let k=0;k<80;k++) h[k] /= n;
-  for(let k=0;k<40;k++) h[80+k] /= Math.max(1, gs[k]);
-  return h;
-}
-// Frequency-tuned saliency (Achanta et al. 2009) on the small frame: how far each pixel's colour (in a Lab-like space)
-// is from the picture's average colour. Its centre and how concentrated it is say where the eye goes.
-function saliency(d){
-  const n = SW*SH, L = new Float32Array(n), A = new Float32Array(n), B = new Float32Array(n); let mL=0, mA=0, mB=0;
-  for(let i=0;i<n;i++){ const r=d[i*4]/255, g=d[i*4+1]/255, b=d[i*4+2]/255;
-    L[i] = 0.3*r+0.59*g+0.11*b; A[i] = r-g; B[i] = 0.5*(r+g)-b; mL+=L[i]; mA+=A[i]; mB+=B[i]; }
-  mL/=n; mA/=n; mB/=n;
-  const s = new Float32Array(n); let sm=0, sq=0;
-  for(let i=0;i<n;i++){ const v = Math.hypot(0.6*(L[i]-mL), 1.6*(A[i]-mA), 1.6*(B[i]-mB)); s[i]=v; sm+=v; sq+=v*v; }
-  const mean = sm/n, sd = Math.sqrt(Math.max(0, sq/n-mean*mean)), th = mean + 1.5*sd;
-  let w=0, x=0, y=0, xx=0, yy=0;
-  for(let i=0;i<n;i++){ const r = s[i]-th; if(r>0){ const px=((i%SW)+0.5)/SW, py=(((i/SW)|0)+0.5)/SH; w+=r; x+=r*px; y+=r*py; xx+=r*px*px; yy+=r*py*py; } }
-  if(w < 1e-4 || sd < 0.03) return {x:0.5, y:0.5, w:0};
-  x/=w; y/=w; const spread = Math.sqrt(Math.max(0, xx/w-x*x + yy/w-y*y));
-  return {x, y, w: Math.min(1, sd/0.12) * Math.max(0, 1 - spread/0.25)};   // strong contrast, in one place
-}
-// 0 = the same scene, 1 = nothing shared: the strongest of the three views (colours, brightness, layout)
-// (brightness: the earth mover's distance between the two histograms, i.e. how far the brightness moved, so a change of
-// grain or compression on a flat picture does not count, a jump to a darker or brighter scene does)
-const colourD = (a, b) => { let c=0; for(let k=0;k<64;k++) c += Math.abs(a[k]-b[k]); return c/2; };
-const histD = (a, b) => { let c=0, l=0, ca=0, cb=0, g=0; for(let k=0;k<64;k++) c += Math.abs(a[k]-b[k]);
-  for(let k=64;k<80;k++){ ca += a[k]; cb += b[k]; l += Math.abs(ca-cb); }
-  for(let k=80;k<FEAT;k++) g += Math.abs(a[k]-b[k]);
-  return Math.max(c/2, Math.min(1, 2.5*l/15), Math.min(1, 2.5*g/40)); };
-// camera motion is estimated as one global shift (block matching on the 48x27 frame), what still differs after that
-// shift is the subject: its centre, its weight and how concentrated it is
-function subjectMotion(prev, cur){
-  const R = 3; let best = Infinity, bdx = 0, bdy = 0;
-  for(let dy=-R; dy<=R; dy++) for(let dx=-R; dx<=R; dx++){
-    let s = 0; for(let y=R; y<SH-R; y++){ const o=y*SW, op=(y-dy)*SW-dx; for(let x=R; x<SW-R; x++) s += Math.abs(cur[o+x]-prev[op+x]); }
-    s += 0.002*(dx*dx+dy*dy)*SW*SH;   // prefer "no camera move" when it is a tie
-    if(s < best){ best = s; bdx = dx; bdy = dy; }
-  }
-  let w = 0, x = 0, y = 0, xx = 0, yy = 0, n = 0;
-  for(let yy0=R; yy0<SH-R; yy0++) for(let x0=R; x0<SW-R; x0++){
-    const r = Math.abs(cur[yy0*SW+x0] - prev[(yy0-bdy)*SW + x0-bdx]) - 0.05; n++;   // 0.05: noise / compression
-    if(r > 0){ const px=(x0+0.5)/SW, py=(yy0+0.5)/SH; w+=r; x+=r*px; y+=r*py; xx+=r*px*px; yy+=r*py*py; }
-  }
-  if(w < 1e-3) return {x:0.5, y:0.5, w:0, gx: bdx, gy: bdy};
-  x/=w; y/=w; const spread = Math.sqrt(Math.max(0, xx/w-x*x + yy/w-y*y));
-  // weight: enough moving pixels, and in one place (a whole-frame change is lighting or a fast pan, not a subject)
-  const conc = Math.max(0, 1 - spread/0.32);
-  return {x, y, w: Math.min(1, w/n*25) * conc, gx: bdx, gy: bdy};
-}
+const FEAT = SCENE_FEAT;
 // Candidates come from the samples (adaptive threshold: a cut is a spike far above the change around it, a fast pan is
 // not; a flash returns to the same picture and is not a cut). Hard cuts are then pinned to the frame by bisection.
-async function findScenes(rd, src, S, H, LM){
-  const n = S.length, out = []; if(n < 3) return out;
-  const c = new Float32Array(n); for(let i=1;i<n;i++) c[i] = histD(H[i-1], H[i]);
-  const isCut = new Uint8Array(n);
-  for(let i=1;i<n;i++){
-    let s=0, k=0; for(let j=Math.max(1,i-5); j<=Math.min(n-1,i+5); j++) if(Math.abs(j-i)>1){ s+=c[j]; k++; }
-    const local = k ? s/k : 0;
-    if(c[i] < 0.28 || c[i] < 2.6*local + 0.08) continue;
-    if(c[i] < c[i-1] || (i+1<n && c[i] < c[i+1])) continue;   // the peak of a two-sample change
-    // a flash or a passing object: the picture soon returns to what it was
-    let back = false; for(let j=i+1; j<n && S[j].t <= S[i].t+0.5; j++) if(histD(H[i-1], H[j]) < 0.45*c[i]){ back = true; break; }
-    if(back) continue;
-    // and the picture well before must differ from the picture well after (coming back from a flash is not a cut)
-    const pre = nearestS(S, S[i-1].t-0.45), post = nearestS(S, S[i].t+0.35);
-    if(histD(H[pre], H[post]) < 0.5*c[i]) continue;
-    isCut[i] = 1;
-  }
+async function findScenesIn(rd, src, S, H, LM){
+  // the scene changes are found by the shared findScenes (one copy with the Android app); reading the frames is the website's
   const histOf = v => { const cv = histOf.cv || (histOf.cv = Object.assign(document.createElement('canvas'), {width:SW, height:SH})), g = cv.getContext('2d', {willReadFrequently:true});
     g.drawImage(v,0,0,SW,SH); return colorHist(g.getImageData(0,0,SW,SH).data); };
-  // every moment the bisections below may ask for, decoded in one pass (asked one by one, each is decoded from the key
-  // frame before it: 57 cuts took 20 s)
+  // every moment the bisections may ask for, decoded in one pass (asked one by one, each is decoded from the key frame before
+  // it: 57 cuts took 20 s)
   const ahead = new Map();
-  if(rd.fast){
+  const before = async pairs => {
+    if(!rd.fast) return;
     const ts = [], halve = (lo, hi, it) => { if(it >= 4 || hi - lo <= 1/60) return; const mid = (lo+hi)/2; ts.push(mid); halve(lo, mid, it+1); halve(mid, hi, it+1); };
-    for(let i=1;i<n;i++) if(isCut[i]) halve(S[i-1].t, S[i].t, 0);
+    for(const [lo, hi] of pairs) halve(lo, hi, 0);
     ts.sort((x, y) => x - y);
     try{ let k = 0; for await (const v of rd.frames(ts)){ const t = ts[k++]; if(v) ahead.set(t, histOf(v)); { const b = breatheSoon(); if(b) await b; } } }catch(e){ /* asked one by one */ }
-  }
+  };
   const grabH = async (t) => { if(ahead.has(t)) return ahead.get(t); let v; try{ v = await rd.at(t); }catch(e){ return null; } return v ? histOf(v) : null; };
-  for(let i=1;i<n;i++) if(isCut[i]){
-    // bisection between the last sample of the old scene and the first of the new one, to about one frame
-    let lo = S[i-1].t, hi = S[i].t; const hA = H[i-1], hB = H[i];
-    for(let it=0; it<8 && hi-lo > 1/60; it++){
-      const mid = (lo+hi)/2, h = await grabH(mid); if(!h) break;
-      if(histD(h, hA) <= histD(h, hB)) lo = mid; else hi = mid;
-    }
-    out.push({t0:lo, t1:hi, kind:'cut'});
-  }
-  // fade through black (or white): the picture goes to one flat level and comes back. The whole fade is covered: from
-  // where the brightness starts to slide until it stops. A white flash in one scene is not a fade (same picture after).
-  const gap = n > 1 ? (S[n-1].t - S[0].t)/(n-1) : 0.2;
-  for(let i=1;i<n-1;i++){
-    const dark = S[i].b < 0.05, flat = dark || S[i].b > 0.96; if(!flat) continue;
-    const same = j => dark ? S[j].b < 0.05 : S[j].b > 0.96;
-    let a=i; while(a>0 && same(a-1)) a--;
-    let b=i; while(b<n-1 && same(b+1)) b++;
-    if(a>0 && b<n-1){
-      const sl = (j, k) => dark ? S[j].b > S[k].b + 0.004 : S[j].b < S[k].b - 0.004;   // still sliding towards the flat level
-      let a2 = a-1; while(a2>0 && sl(a2-1, a2) && S[a].t - S[a2-1].t < 2) a2--;
-      let b2 = b+1; while(b2<n-1 && sl(b2+1, b2) && S[b2+1].t - S[b].t < 2) b2++;
-      // the picture just before the fade against just after it (a flash returns to the same picture)
-      const pre = nearestS(S, S[a2].t-0.2), post = nearestS(S, S[b2].t+0.2);
-      // through white, the colours must change (a camera pan changes the layout, not the colours: a flash in a pan is no cut)
-      const changes = (dark ? histD(H[pre], H[post]) : colourD(H[pre], H[post])) > 0.3, long = dark && S[b].t - S[a].t >= 0.1;
-      if(changes || long) out.push({t0:S[a2].t - gap, t1:S[b2].t + gap, kind:'fade', tc:(S[a].t + S[b].t)/2, white: !dark});   // tc: the darkest / brightest moment
-    }
-    i = b;
-  }
-  // dissolve: a short stretch (0.25-2.2 s) of steady change between two still stretches, ending on a different picture,
-  // where each pixel of the middle frame is a blend of the frames before and after (a camera pan is not a blend)
-  const cs = [...c].slice(1).sort((x,y)=>x-y), base = cs[cs.length>>1] || 0, thr = Math.max(0.03, 2.5*base);
-  // settled: the picture barely changes in the two samples before a (it is where a transition starts) / after b (ends)
-  const calmTh = Math.max(0.06, 1.5*base);
-  const settledBefore = a => { const v = [c[a], c[a-1]].filter(x=>x!==undefined); return !v.length || v.reduce((q,x)=>q+x,0)/v.length < calmTh; };
-  const settledAfter = b => { const v = [c[b+1], c[b+2]].filter(x=>x!==undefined); return !v.length || v.reduce((q,x)=>q+x,0)/v.length < calmTh; };
-  for(let i=1;i<n;i++){
-    if(c[i] <= thr) continue;
-    let j = i; while(j+1<n && c[j+1] > thr) j++;
-    const a = i-1, b = j, dur = S[b].t - S[a].t;
-    if(dur >= 0.25 && dur <= 2.2 && histD(H[a], H[b]) >= 0.35){
-      const m = (a+b)>>1, A = LM[a], B = LM[b], M = LM[m];
-      let dA=0, dB=0; for(let k=0;k<M.length;k++){ dA += Math.abs(M[k]-A[k]); dB += Math.abs(M[k]-B[k]); }
-      let be = Infinity; for(let al=0.05; al<0.96; al+=0.05){ let e=0; for(let k=0;k<M.length;k++) e += Math.abs(M[k] - (al*A[k] + (1-al)*B[k])); be = Math.min(be, e); }
-      if(be < 0.5*Math.min(dA, dB)) out.push({t0:S[a].t - gap, t1:S[b].t + gap, kind:'dissolve'});   // a full sample of margin: its first / last frames are faint
-      else if(dur <= 0.5 && settledBefore(a) && settledAfter(b)) out.push({t0:S[a].t, t1:S[b].t, kind:'cut'});   // a quick slide / whip / zoom into another scene
-    } else if(dur > 0.05 && dur < 0.25 && histD(H[a], H[b]) >= 0.35 && settledBefore(a) && settledAfter(b) && !out.some(o=>o.t1 >= S[a].t - 0.05 && o.t0 <= S[b].t + 0.05)){
-      out.push({t0:S[a].t, t1:S[b].t, kind:'cut'});
-    }
-    i = j;
-  }
-  // merge what overlaps (a cut found inside a fade is the fade)
-  out.sort((x,y)=>x.t0-y.t0);
-  const merged = [];
-  for(const o of out){ const l = merged[merged.length-1]; if(l && o.t0 <= l.t1 + 0.05){ l.t1 = Math.max(l.t1, o.t1); if(l.kind==='cut'){ l.kind = o.kind; if(o.tc !== undefined){ l.tc = o.tc; l.white = o.white; } } } else merged.push({...o}); }
-  return merged;
+  return findScenesShared(grabH, S, H, LM, before);
 }
-function nearestS(S, t){ let lo=0, hi=S.length-1; while(lo<hi){ const m=(lo+hi)>>1; if(S[m].t < t) lo=m+1; else hi=m; } return (lo>0 && Math.abs(S[lo-1].t-t) < Math.abs(S[lo].t-t)) ? lo-1 : lo; }
 // does the stretch of footage [a,b] cross a scene change? (a small margin either side)
-function crossesScene(src, a, b){
-  const sc = src.scenes; if(!sc || !sc.length) return false;
-  for(const s of sc){ if(s.t0 > b + 0.06) break; if(s.t1 >= a - 0.03 && s.t0 <= b + 0.06) return true; }
-  return false;
-}
 // faces: up to 2.5 looks a second (at most about 60 per clip), then cleaned up over time (see trackFaces). faceScanner
 // gives the times it wants and takes their frames from any reader: its own (scanFaces), or the motion pass on an
 // iPhone (one decode of the clip for both)
@@ -1393,25 +938,6 @@ async function blazeFaces(img, W, H){
   for(const f of all){ if(f.s < 0.03 || f.x < 0 || f.x > 1 || f.y < 0 || f.y > 1) continue;
     if(keep.some(k => Math.hypot((k.x - f.x)*W, (k.y - f.y)*H) < 0.5*Math.max(k.s, f.s)*W)) continue; keep.push(f); }
   return keep.slice(0, 4).map(({x, y, s}) => ({x, y, s}));
-}
-// One face is followed through the clip: a detection is kept only when a face is seen at about the same place in a
-// neighbouring look (a lone hit is usually a false face in a pattern), and when there are several faces the one the
-// track already follows wins over a bigger one that would make the crop jump.
-function trackFaces(raw){
-  const near = (a, b) => Math.hypot(a.x-b.x, a.y-b.y) < Math.max(0.12, 1.2*Math.max(a.s, b.s)) && Math.max(a.s,b.s)/Math.min(a.s,b.s) < 1.8;
-  const ok = raw.map((f,i)=>f.rects.filter(r=>{
-    if(r.s > 0.22) return true;   // a big face is reliable on its own
-    for(const j of [i-2,i-1,i+1,i+2]) if(raw[j] && raw[j].rects.some(q=>near(r,q))) return true;
-    return false; }));
-  const out = []; let cur = null;
-  raw.forEach((f,i)=>{
-    const rs = ok[i];
-    if(!rs.length){ out.push({t:f.t, n:0}); if(cur && out.length>2 && !out[out.length-2].n) cur = null; return; }
-    let pick = rs.reduce((a,b)=>a.s>b.s?a:b);
-    if(cur){ const cont = rs.filter(r=>near(r,cur)); if(cont.length) pick = cont.reduce((a,b)=>Math.hypot(a.x-cur.x,a.y-cur.y) < Math.hypot(b.x-cur.x,b.y-cur.y) ? a : b); }
-    cur = pick; out.push({t:f.t, n:rs.length, fx:pick.x, fy:pick.y, fs:pick.s});
-  });
-  return out;
 }
 function drawSpark(src){
   const cv = src.spark; if(!cv || !src.samples) return;
@@ -1620,13 +1146,6 @@ async function keptGet(pre, f){ if(typeof indexedDB === 'undefined' || !f) retur
 function keptPut(pre, f, val){ if(typeof indexedDB === 'undefined' || !f) return Promise.resolve();
   const disk = val && diskNameOf(val.blob); if(disk) val = { ...val, blob: null, disk };
   return idb('files', 'readwrite', s => s.put(val, pre + fileFp(f))).catch(e => { console.info('clip reading not kept:', e && e.message); }); }
-async function scanGet(src){
-  const k = await keptGet('a:', src.file);
-  if(!(k && k.v === SCAN_V && Math.abs((k.dur || 0) - (src.fullDur || src.dur)) < 0.05 && k.w === src.w && Array.isArray(k.samples) && k.samples.length)) return null;
-  if(k.end > 0.3 && k.end < src.dur) src.dur = k.end;   // where its picture ends
-  return k;
-}
-function scanPut(src){ keptPut('a:', src.file, { v: SCAN_V, dur: src.fullDur || src.dur, end: src.dur, w: src.w, scenes: src.scenes || [], samples: src.samples, faces: src.faces || [], faceHow: src.faceHow, reacts: src.reacts }); }
 // results whose file is gone (its Reels deleted from Fast Studio or from My Reels): removed now and then
 async function keptSweep(){
   try{ const keys = await idb('files', 'readonly', s => s.getAllKeys()) || [], have = new Set(keys.filter(k => String(k).startsWith('f:')).map(k => String(k).slice(2)));
@@ -1649,15 +1168,6 @@ function previewBatchShow(src, message, progress){
   if(!tasks.has('clips')) tasks.start('clips', 'clips', 'Reading your clips', message);
   tasks.update('clips', progress === undefined ? null : progress, message, 'Preparing your videos for smooth editing');
 }
-function previewBatchClose(){
-  previewBatchUi = null;
-  previewBatchCompressed=0; previewBatchDetected=0;
-}
-function clipBytes(bytes){
-  if(!Number.isFinite(bytes)) return '—';
-  if(bytes < 1024*1024) return (bytes/1024).toFixed(0)+' KB';
-  return (bytes/1024/1024).toFixed(2)+' MB';
-}
 function updateClipHoverInfo(src){
   if(!src || !src.card || !src.file) return;
   // only what helps: its length and size, and whether its light copy is ready (no file name, format, bitrate, copy
@@ -1675,13 +1185,6 @@ function updateClipHoverInfo(src){
  * recordings (a varying frame rate): an H.264 1080p 30 fps SDR copy, made on this device, read by the preview, the
  * clip reading and the export. What this browser cannot decode at all (ProRes, 4:2:2, old codecs) is converted by
  * Shubix (signed in, up to 95 MB). Kept with the draft on this device (v2), so a reopened Reel does not convert again. */
-function whatClip(f){
-  const k = [];
-  if(f){ const ls = Math.max(f.width||0, f.height||0); if(ls >= 7000) k.push('8K'); else if(ls >= 3800) k.push('4K'); else if(ls > 2600) k.push(Math.round(ls/1000*10)/10 + 'K');
-    if(f.hdr) k.push('HDR'); if(f.tenBit && !f.hdr) k.push('10-bit'); if(f.chroma422) k.push('camera 4:2:2');
-    if(f.fps > 31) k.push(Math.round(f.fps) + ' fps'); if(f.vfr) k.push('changing frame rate'); }
-  return k.length ? k.join(' · ') : 'this format';
-}
 // smooth copies made behind the reading (bgCopy), one at a time; the export waits for them (copiesReady)
 const copyJobs = new Set(); let copyChain = Promise.resolve();
 function bgCopy(src, job){
@@ -1758,15 +1261,6 @@ async function makeEditCopy(src, dd, facts, plan, playable){
   previewBatchShow(src, 'Smooth copy ready (' + previewBatchCompressed + '/' + previewBatchDetected + '). Reading your videos…', 1);
   try{ await keptPut('p:', src.file, { v: EDIT_COPY_V, edit: true, audio: !!src.edAudio, blob: src.edFile, width: src.edW, height: src.edH, mime: src.edFile.type || '', fps: r && r.plan && r.plan.fps || 30 }); }catch(e){}
   return true;
-}
-// what the person sees when a heavy clip could not get its copy (it is kept, but may lag)
-function editCopyFailNote(src, facts){
-  const why = whatClip(facts);
-  const tip = src.edFail === 'limit' && src.edErr ? ' ' + src.edErr : src.edFail === 'broken' ? ' The file looks damaged or incomplete: copy it again from your phone and add it.' : src.edFail === 'signin' ? ' Sign in and add it again: Shubix converts it for you.'
-    : src.edFail === 'offline' ? ' Connect to the internet and add it again: Shubix converts it for you.'
-    : src.edFail === 'big' ? ' It is too big to convert online: save it as MP4 (H.264, 1080p, 30 fps) from your camera or phone and add it again.'
-    : ' Save it as MP4 (H.264, 1080p, 30 fps) and add it again. On an iPhone: Settings → Camera → Formats → Most Compatible.';
-  notify(src.name + ' (' + why + ') could not be made smooth on this device, so it may lag.' + tip, 'err');
 }
 async function compressHighResolutionPreview(src, dd){
   if(src.edFile){ if(src.proxyStatus === 'Checking preview…') src.proxyStatus = 'Smooth copy ready'; updateClipHoverInfo(src); return; }   // made already (a format the player could not open)
@@ -2043,8 +1537,7 @@ let kind = 'music', talkPace = 'natural', talkMusic = 0.09, talk = null, talkTok
 let talkStat = null;
 // AI dub (components/studio/dub.ts): the talk's voice in another language, made once per talk + language + voice
 let dub = null, dubLang = '', dubVoice = '', dubToken = 0;
-const PACE = { tight: { pre: 0.08, post: 0.12, merge: 0.22 }, natural: { pre: 0.12, post: 0.2, merge: 0.42 }, relaxed: { pre: 0.18, post: 0.3, merge: 0.8 } };
-const VOICE_RMS = 0.12;   // about -18 dBFS of speech: room for the music and the limiter
+const PACE = { tight: { pre: 0.08, post: 0.12, merge: 0.22 }, natural: { pre: 0.12, post: 0.2, merge: 0.42 }, relaxed: { pre: 0.18, post: 0.3, merge: 0.8 } };   // about -18 dBFS of speech: room for the music and the limiter
 async function voiceOf(src){
   if(src.voice) return src.voice;
   // each step's time goes to the Reel's log (Admin → Errors): where a phone stalls on a Talking Reel (an iPhone hung, 2026-12-07)
@@ -2071,29 +1564,11 @@ async function voiceOf(src){
   src.voice = { has: true, raw: pcm, clean, get pcm(){ return denoiseOn && this.clean ? this.clean : this.raw; }, sr, probs, hop, how };
   return src.voice;
 }
-// speech parts of a clip in seconds: in above 0.5, out after 0.2 s below 0.35, then padded and short pauses kept
-function speechParts(v, dur, pace){
-  if(pace === 'off') return [[0, dur]];
-  const P = PACE[pace] || PACE.natural, out = [], h = v.hop; let on = -1, low = 0;
-  v.probs.forEach((p, k) => { if(on < 0){ if(p > 0.5) on = k; } else if(p < 0.35){ if(++low*h >= 0.2){ out.push([on*h, (k-low+1)*h]); on = -1; low = 0; } } else low = 0; });
-  if(on >= 0) out.push([on*h, v.probs.length*h]);
-  const pad = out.filter(([a,b]) => b - a >= 0.12).map(([a,b]) => [Math.max(0, a - P.pre), Math.min(dur, b + P.post)]), merged = [];
-  for(const s of pad){ const L = merged[merged.length-1]; if(L && s[0] - L[1] < P.merge) L[1] = Math.max(L[1], s[1]); else merged.push(s.slice()); }
-  return merged.filter(([a,b]) => b - a >= 0.25);
-}
 // where to split a long take: the quietest moment (lowest speech probability) 2.5-4.5 s in
-function splitPoint(v, a, b){
-  const h = v.hop; let best = Math.min(b, a + 3.2), bp = Infinity;
-  for(let t = a + 2.5; t <= Math.min(b - 1, a + 4.5); t += h){ const p = v.probs[Math.round(t/h)] ?? 1; if(p < bp){ bp = p; best = t; } }
-  return best;
-}
-function rmsOf(x, gate = 0.01){ let s2 = 0, n = 0; for(let i=0;i<x.length;i+=4){ const v = x[i]; if(Math.abs(v) > gate){ s2 += v*v; n++; } } return Math.sqrt(s2/Math.max(1, n)); }
 // Retakes (Shared/video-engine retakes.ts): a line the creator stopped and said again soon after is left out, the last
 // take kept, as an editor does. Found from the captions' words once they are heard (no second transcription: the words
 // move with their parts), for the clips, pace and cleanup they were heard with; not for a dubbed talk or a saved Reel.
 let talkDrop = { base: '', keys: new Set() };
-const talkBase0 = () => sources.map(s => fpOf(s)).join(',') + '|' + talkPace + '|' + (denoiseOn ? 'clean' : 'raw');
-const partKey = p => p.si + ':' + p.a.toFixed(2);
 function dropRetakes(lang){
   if(kind !== 'talk' || !talk || keepSaved || dub || !capAll || capAll.from) return false;
   const base0 = talkBase0(); if(talkDrop.base === base0) return false;   // these clips' words were looked at already
@@ -2319,8 +1794,7 @@ dz.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventD
 ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev, e=>{ e.preventDefault(); dz.classList.remove('over'); }));
 dz.addEventListener('drop', e=>addVideos(e.dataTransfer.files));
 
-let aspect = '1:1';   // a new Reel is edited square; Export's Format gives it the shape it is posted in (a saved Reel keeps its own)
-const SIZES = {'9:16':[1080,1920], '4:5':[1080,1350], '1:1':[1080,1080], '16:9':[1920,1080], '3:4':[1080,1440], '4:3':[1440,1080], '2:1':[1920,960], '2.35:1':[1920,816]};   // + CapCut's other formats   // Instagram / YouTube full HD
+let aspect = '1:1';   // + CapCut's other formats   // Instagram / YouTube full HD
 $('aspect').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; aspect=b.dataset.a; root.dataset.asp = aspect; // the preview card takes this shape too
   [...$('aspect').children].forEach(x=>x.setAttribute('aria-pressed', x===b)); setCanvas(); if(edit.length && !playing && !recording) captureLoop();
   if(!$('xsheet').hidden) sheetPaint(); }); // Export's Format: its size line follows
@@ -2329,137 +1803,6 @@ $('aspect').addEventListener('click', e=>{ const b=e.target.closest('button'); i
 let edit = [], seed = 1, autoHookUsed = false, autoHookOff = false;   // autoFinish: the opening words
 // Opening text: None unless the person chose Auto (2026-11-28, the owner: no words over a Reel by default)
 let hookNone = true; try{ hookNone = localStorage.getItem('shubix.openText') !== 'auto'; }catch(e){}
-function rng(){ seed = (seed*16807) % 2147483647; return (seed-1)/2147483646; }
-// Window statistics in O(log n): prefix sums over the clip's samples and faces (built once per clip). The edit scores
-// thousands of windows, so a plain loop here froze the page on long videos.
-function statsIndex(src){
-  if(src._st && src._st.cd) return src._st;   // (an index kept from before `cd` was in it is made again)
-  const S = src.samples, n = S.length, T = new Float64Array(n), cm = new Float64Array(n+1), cb = new Float64Array(n+1), cc = new Float64Array(n+1), cs = new Float64Array(n+1), cd = new Float64Array(n+1);
-  // cd: how many readings so far are black (brightness under 0.08), so a window knows how much of it is
-  for(let i=0;i<n;i++){ T[i]=S[i].t; cm[i+1]=cm[i]+S[i].m; cb[i+1]=cb[i]+S[i].b; cc[i+1]=cc[i]+S[i].cx*S[i].m; cs[i+1]=cs[i]+S[i].sh; cd[i+1]=cd[i]+(S[i].b < 0.08 ? 1 : 0); }
-  const F = src.faces || [], k = F.length, FT = new Float64Array(k), cn = new Float64Array(k+1), cfx = new Float64Array(k+1), cfy = new Float64Array(k+1), cfs = new Float64Array(k+1);
-  for(let i=0;i<k;i++){ const f=F[i], on=f.n?1:0; FT[i]=f.t; cn[i+1]=cn[i]+on; cfx[i+1]=cfx[i]+(on?f.fx:0); cfy[i+1]=cfy[i]+(on?f.fy:0); cfs[i+1]=cfs[i]+(on?f.fs:0); }
-  return (src._st = {T, cm, cb, cc, cs, cd, FT, cn, cfx, cfy, cfs});
-}
-const lowerB = (A, x) => { let lo=0, hi=A.length; while(lo<hi){ const m=(lo+hi)>>1; if(A[m]<x) lo=m+1; else hi=m; } return lo; };
-const upperB = (A, x) => { let lo=0, hi=A.length; while(lo<hi){ const m=(lo+hi)>>1; if(A[m]<=x) lo=m+1; else hi=m; } return lo; };
-// the part of a clip that is footage (video-engine clipUse.ts), read again when its readings change
-function useOf(src){ const k = src._use;
-  if(k && k.s === src.samples && k.r === src.reacts && k.a === src.ai && k.d === src.dur) return k.u;
-  const u = clipUse(src); src._use = { s: src.samples, r: src.reacts, a: src.ai, d: src.dur, u }; return u; }
-const TAIL = 0.15;   // seconds of clip kept free after a shot's window
-// A clip's black part that is a fault in it: some of it black (brightness under 0.08), but under four fifths, so it is
-// not a dark clip (night, a stage: that is the clip as filmed).
-function blackPart(src){ if(src._bp === undefined){ const S = src.samples || [], d = S.filter(x => x.b < 0.08).length; src._bp = S.length > 0 && d > 0 && d < S.length*0.8; } return src._bp; }
-// How long such a clip is black at its start and at its end (a fade in, the lens covered, a cut to black), in seconds:
-// [0, 0] for a clip with no such fault, for under 0.2 s of it, and when less than half a second of picture would be left.
-function blackEnds(src){
-  if(src._be) return src._be;
-  const S = src.samples || []; let lead = 0, trail = 0;
-  if(blackPart(src)){
-    const a = S.findIndex(x => x.b >= 0.08); let b = S.length - 1; while(b >= 0 && S[b].b < 0.08) b--;
-    if(a > 0) lead = S[a].t; if(b >= 0 && b < S.length - 1) trail = Math.max(0, (src.dur || 0) - S[b + 1].t);
-    if(lead < 0.2) lead = 0; if(trail < 0.2) trail = 0;
-    if((src.dur || 0) - lead - trail < 0.5 + TAIL) lead = trail = 0;
-  }
-  return (src._be = [lead, trail]);
-}
-// The footage of a clip that In my order walks through at its own speed: from its first picture to its last (not a black
-// start or end, not what clipUse.ts leaves out), less TAIL. What a clip is given of the song is never more than this: the
-// code never slows a clip down to fill time (slow motion is only where the beat style or Shubix AI chose it for a shot).
-// a clip other than si that holds a shot of this much footage at its own speed (mix: it is taken instead of slowing one)
-const longEnough = (need, si) => sources.some((o, k) => k !== si && !o.removed && o.dur - TAIL >= need);
-function seqFoot(src){ const [lead, black] = blackEnds(src), part = useOf(src), from = Math.max(lead, part.from), trail = Math.max(black, src.dur - part.to); return { from, foot: Math.max(0.05, src.dur - TAIL - trail - from) }; }
-function windowStats(src, a, b){
-  const X = statsIndex(src);
-  let i0 = lowerB(X.T, a), i1 = upperB(X.T, b), n = i1 - i0, m, br, cx, sh, dk;
-  if(n > 0){ m = X.cm[i1]-X.cm[i0]; br = X.cb[i1]-X.cb[i0]; cx = X.cc[i1]-X.cc[i0]; sh = X.cs[i1]-X.cs[i0]; dk = X.cd[i1]-X.cd[i0]; }
-  else { const k = Math.min(Math.max(i0,0), src.samples.length-1), k2 = Math.max(0, k-1), s = Math.abs(src.samples[k2].t-a) < Math.abs(src.samples[k].t-a) ? src.samples[k2] : src.samples[k];
-    m = s.m; br = s.b; cx = s.cx*s.m; sh = s.sh; dk = s.b < 0.08 ? 1 : 0; n = 1; }
-  const f0 = lowerB(X.FT, a-0.5), f1 = upperB(X.FT, b+0.5), fT = f1-f0, fN = X.cn[f1]-X.cn[f0];
-  return { m: m/n, b: br/n, dark: dk/n, cx: m>1e-6 ? cx/m : 0.5, sh: sh/n, face: fT ? fN/fT : 0,
-    fx: fN ? (X.cfx[f1]-X.cfx[f0])/fN : 0.5, fy: fN ? (X.cfy[f1]-X.cfy[f0])/fN : 0.5, fs: fN ? (X.cfs[f1]-X.cfs[f0])/fN : 0 };
-}
-/* ---- editing style: transition in, effect during, speed ---- */
-const SPEED = {
-  normal: {label:'1×', at:()=>1, pos:l=>l},
-  slow:   {label:'Slow 0.5×', at:()=>0.5, pos:l=>0.5*l},
-  fast:   {label:'Fast 1.6×', at:()=>1.6, pos:l=>1.6*l},
-};
-// velocity edit: slow-mo after each beat, fast whoosh into the next one
-function velocitySpeed(len, bl){
-  const pts = [0, ...bl.filter(b=>b>0.15 && b<len-0.1), len], segs = [];
-  let acc = 0;
-  for(let k=0;k<pts.length-1;k++){ const a=pts[k], b=pts[k+1], T=b-a, m=a+0.6*T;
-    segs.push([a,m,0.45,acc]); acc += 0.45*(m-a); segs.push([m,b,2.2,acc]); acc += 2.2*(b-m); }
-  const find = l => segs.find(s=>l<=s[1]) || segs[segs.length-1];
-  return {label:'Velocity (beat)', at:l=>find(l)[2], pos:l=>{ const s=find(l); return s[3] + s[2]*(l-s[0]); }};
-}
-// photo snap: freeze 0.32 s like a camera shot, then play
-const SNAP_T = 0.32;
-const snapSpeed = {label:'Freeze → 1×', at:l=> l<SNAP_T ? 0 : 1, pos:l=> l<SNAP_T ? 0 : l-SNAP_T};
-// the same speed on a shot that now starts L s earlier (landTransitions): the lead plays at the speed it opens with, then
-// the curve stays on its beats. Without it the curve ran out L s before the cut and the picture stood still there.
-function leadSpeed(sp, L){ if(!/^(Velocity|Ramp|Custom)/.test(sp.label)) return sp;
-  const r = sp.at(0); return { label: sp.label, at: l => l < L ? r : sp.at(l - L), pos: l => l < L ? r*l : r*L + sp.pos(l - L) }; }
-function rampSpeed(len){ const sp = 0.45*len;   // fast, then slow into the next beat
-  return {label:'Ramp 1.8×→0.6×', at:l=> l<sp ? 1.8 : 0.6, pos:l=> l<sp ? 1.8*l : 1.8*sp + 0.6*(l-sp)}; }
-function styleEdit(){
-  // pros mostly hard-cut; special transitions go on hits, drops and section changes, never twice in a row
-  // every Reel (and New mix) its own order of transitions and effects; the same Reel edited again keeps its order
-  let h = mixNo + 1; for(const c of reelIdNow()) h = (h*31 + c.charCodeAt(0)) >>> 0;
-  const pick = () => { h = (h*16807 + 1) % 2147483647; return h / 2147483647; };
-  const mixed = a => { const o = [...a]; for(let i = o.length-1; i > 0; i--){ const j = Math.floor(pick()*(i+1)); [o[i], o[j]] = [o[j], o[i]]; } return o; };
-  const HIT_TR = mixed(['whip','iris','zoom','glitch','swipeup','spin','dropin','bars','pixelate','cube','flip3d','cubeup'].filter(k => !isLocked('tr', k)));   // only what the plan opens (the 3D ones: Pro)
-  const CUT_TR = mixed(['hard','wipe','hard','iris','slideleft','hard','bars','blur','hard','luma','doors'].filter(k => k === 'hard' || !isLocked('tr', k)));
-  const HIT_FX = mixed(['punch','tilt','punch','shake']);
-  let lastTr = '', lastFx = '', hk = 0, ck = 0, fk = 0, dk = 0;
-  const beatsRel = (s) => beats.filter(b=>b>s.start+0.15 && b<s.end-0.1).map(b=>b-s.start);
-  // restraint: fancy transitions are rationed (whip pans 1-2 per reel), the rest are clean hard cuts
-  const per = Math.max(1, buf.duration/30), budget = {snap:Math.round(2*per), whip:Math.round(2*per), spin:Math.round(1*per), glitch:Math.round(2*per), bars:Math.round(2*per), iris:Math.round(3*per), zoom:Math.round(3*per), wipe:Math.round(2*per), dissolve:Math.round(2*per), cube:Math.round(1*per), flip3d:Math.round(1*per), cubeup:Math.round(1*per)};
-  const take = k => { if(budget[k]===undefined) return k; if(budget[k]>0){ budget[k]--; return k; } return 'hard'; };
-  // beat shapes on a few longer shots and some drops: a different set and order with each seed / mix, never one twice in a row
-  const SH_ROT = ['boxgrow','frame','grid','circle','strips','triple','heartbeat','starbeat'].filter(k => !isLocked('fx', k)), SH_DROP = ['kaleido','strobe','triple','rgbpulse','mirror','vhs'].filter(k => !isLocked('fx', k));
-  const shOff = Math.floor(pick()*SH_ROT.length); let shLeft = Math.max(1, Math.round(2*per)), shK = 0, lastSh = '';
-  plan.forEach((s,i)=>{
-    const len = s.end - s.start, next = plan[i+1], prev = plan[i-1];
-    let tr='hard', fx='none', sp=SPEED.normal;
-    if(i===0){ tr='hard'; fx='hook'; }   // hook: no soft fade, start mid-action with a sharp zoom
-    else if(s.type==='drop'){
-      tr='flash';
-      if((dk++ % 2)===1 && len>0.7 && take('snap')==='snap'){ fx='snap'; sp=snapSpeed; }   // photographer signature, rationed
-      else { fx='zoomburst'; const bl=beatsRel(s); if(len>0.9) sp = bl.length ? velocitySpeed(len, bl) : rampSpeed(len); }
-    }
-    else if(s.type==='break'){ tr='dip'; fx='drift'; sp=SPEED.slow; }
-    else if(s.type==='hit'){
-      let k = HIT_TR[hk++ % HIT_TR.length]; if(k===lastTr) k = HIT_TR[hk++ % HIT_TR.length]; tr = take(k);
-      fx = len<0.3 ? 'shake' : HIT_FX[fk++ % HIT_FX.length];
-      if(len<0.5) sp = SPEED.fast;
-    } else {
-      if(len<0.3){ tr='hard'; fx='shake'; sp=SPEED.fast; }
-      else if(len>1.6 && (!prev || prev.type!=='drop')){ tr = take((i%2) ? 'dissolve' : 'wipe'); fx='pan'; }
-      else if(len>1.0 && next && (next.type==='drop'||next.type==='hit')){ tr='hard'; fx='pan'; const bl=beatsRel(s); sp = bl.length ? velocitySpeed(len, bl) : rampSpeed(len); }
-      else { let k = CUT_TR[ck++ % CUT_TR.length]; if(k===lastTr && k!=='hard') k='hard'; tr=take(k); fx = ['bounce','pan','shake'].includes(lastFx) ? 'none' : 'bounce'; }   // a pulse every other cut, not on all
-    }
-    if(prev && prev.type==='break' && s.type!=='break') tr = 'flash';
-    if(mode==='smooth'){   // soft camera moves only: no punches, flashes or speed tricks
-      tr = i===0 ? 'fadein' : s.type==='break' ? 'dip' : (s.type==='drop' || (prev && prev.type==='break')) ? 'dissolve' : 'hard';
-      fx = len>1.2 ? 'pan-soft' : 'none'; sp = s.type==='break' ? SPEED.slow : SPEED.normal;
-    } else if(mode==='fast'){   // every cut moves: a transition on each, punches on the hits, speed on the long ones
-      if(i>0 && tr==='hard'){ let k = HIT_TR[hk++ % HIT_TR.length]; if(k===lastTr) k = HIT_TR[hk++ % HIT_TR.length]; tr = k; }
-      if(fx==='none' || fx==='bounce' || fx==='punch-soft') fx = len<0.3 ? 'shake' : HIT_FX[fk++ % HIT_FX.length];
-      if(sp===SPEED.normal){ const bl = beatsRel(s); if(len>0.9) sp = bl.length ? velocitySpeed(len, bl) : rampSpeed(len); else if(len<0.45) sp = SPEED.fast; }
-    }
-    if(i > 0 && shLeft > 0 && SH_ROT.length && len >= (mode==='smooth' ? 1.8 : 1.2) && beatsRel(s).length >= 2 && s.type !== 'drop' && ['pan','bounce','none','pan-soft'].includes(fx)){
-      let k = mode==='smooth' ? ['frame','circle'][shK++ % 2] : SH_ROT[(shOff + shK++) % SH_ROT.length]; if(k === lastSh) k = SH_ROT[(shOff + shK++) % SH_ROT.length];
-      fx = k; shLeft--; lastSh = k; }
-    else if(s.type === 'drop' && SH_DROP.length && mode !== 'smooth' && dk % 3 === 0 && fx === 'zoomburst' && len >= 0.8){ fx = SH_DROP[(shOff + dk) % SH_DROP.length]; lastSh = fx; }
-    // a shake is an accent: never two shots in a row (a run of fast cuts is clean hard cuts; the cuts are the energy)
-    if(fx === 'shake' && lastFx === 'shake') fx = 'none';
-    s.tr = tr; s.efx = fx; s.sp = sp; lastTr = tr; lastFx = fx;
-  });
-  if(mode==='copy' && refProfile) copyStyle();
-}
 const TR_NAME = {hard:'Hard cut', fadein:'Fade-in', flash:'Exposure flash', whip:'Whip pan (blur)', zoom:'Zoom-through', glitch:'Glitch RGB', dip:'Dip to black', dissolve:'Dissolve',
   iris:'Mask: iris', wipe:'Mask: soft wipe', bars:'Mask: bars', spin:'Spin + blur', diamond:'Mask: diamond', heart:'Mask: heart', star:'Mask: star',
   slideleft:'Push left', slideright:'Push right', slideup:'Push up', slidedown:'Push down', swipeup:'Swipe up (feed scroll)', zoomout:'Zoom out', blur:'Blur through', flip:'Card flip',
@@ -2467,11 +1810,6 @@ const TR_NAME = {hard:'Hard cut', fadein:'Fade-in', flash:'Exposure flash', whip
   stripes:'Stripes', blinds:'Blinds', checker:'Checkerboard', dots:'Dots', noise:'Noise dissolve', splith:'Split open', wave:'Wave wipe', dipwhite:'Dip to white', chroma:'Colour split', tiles:'Random tiles', panels:'Panels build', hpanels:'Row panels', vpanels:'Column panels', window:'Sliding window',
   zoomblur:'Zoom blur', flashblur:'Flash blur', stretch:'Stretch smear', shake:'Shake', squeeze:'Squeeze', rotatein:'Rotate in',
   cube:'3D cube', cubeup:'3D cube (up)', flip3d:'3D card flip', swing:'3D door swing'};
-const FX_NAME = {jump:'Punch-in (jump cut)', 'punch-soft':'Soft zoom', 'pan-soft':'Ken Burns (soft)', snap:'Photo snap (freeze + flash)', hook:'Hook zoom + RGB', none:'—', pan:'Ken Burns + beat bounce', zoomburst:'Zoom burst + RGB', drift:'Slow drift + vignette', punch:'Zoom punch', tilt:'Tilt punch', shake:'Shake', bounce:'Beat bounce',
-  boxgrow:'Shape: box grows on the beat', grid:'Shape: grid opens on the beat', strips:'Shape: strips on the beat', circle:'Shape: circle pulse', heartbeat:'Shape: heart pulse', starbeat:'Shape: star pulse',
-  frame:'Frame in frame', mirror:'Mirror', kaleido:'Kaleidoscope', triple:'Triple split', vhs:'VHS retro', strobe:'Strobe on the beat', rgbpulse:'RGB split on the beat', blurpulse:'Blur pulse on the beat',
-  grain:'Film grain', leak:'Light leak', rainbow:'Rainbow', negative:'Negative', halftone:'Halftone', pixel8:'8-bit pixels', crt:'CRT screen', fisheye:'Fisheye', swirl:'Swirl', sketch:'Sketch', duotone:'Duotone', zoom3d:'3D zoom',
-  glow:'Soft glow', shine:'Light sweep', chromatic:'Chromatic', glitchfx:'Digital glitch', sparkle:'Sparkles', bokeh:'Bokeh lights', snow:'Snow', rain:'Rain', tiltshift:'Tilt-shift', thermal:'Thermal', xray:'X-ray', comic:'Comic', radialblur:'Radial blur', quad:'Four split'};
 const trDur = e => e.trd ?? (TR_DUR[e.tr] || 0);   // a shot's own (shorter) transition, else the transition's usual length
 
 
@@ -2482,57 +1820,14 @@ const EASE = {
   inOut: x=> -(Math.cos(Math.PI*x)-1)/2, inQuad: x=>x*x,
   bezier: x=>cubicBezierProgress(x, [0.25, 0.1, 0.25, 1]),
 };
-function kf(track, l){
-  if(!track) return undefined;
-  if(l <= track[0][0]) return track[0][1];
-  for(let k=1;k<track.length;k++){ const [t1,v1,ez]=track[k], [t0,v0]=track[k-1];
-    if(l <= t1){ const p=(l-t0)/Math.max(1e-6,t1-t0); return v0 + (v1-v0)*(EASE[ez||'lin'])(p); } }
-  return track[track.length-1][1];
-}
 /* ---- the creator's own keyframes (◆): position, zoom, rotation, opacity of a shot or a text, at times local to it.
    Each keyframe holds all five; the ease of a keyframe shapes the move INTO it. One keyframe = a fixed setting. ---- */
 EASE.hold = x => x < 1 ? 0 : 1;
 const UK0 = {x:0, y:0, s:1, r:0, o:1}, UK_PROPS = ['x','y','s','r','o'];
-function uAt(list, l){
-  if(!list || !list.length) return null;
-  if(l <= list[0].t) return list[0];
-  for(let k=1;k<list.length;k++){ const b = list[k]; if(l <= b.t){ const a = list[k-1], p = (EASE[b.ez||'inOut'] || EASE.inOut)((l-a.t)/Math.max(1e-6, b.t-a.t)), u = {};
-    for(const n of UK_PROPS) u[n] = a[n] + (b[n]-a[n])*p; return u; } }
-  return list[list.length-1];
-}
 // a shot that is moved, made smaller or turned shows black around it (not stretched edge pixels)
-function panClamp(p, W, dw){ return dw <= W + 0.5 ? (W - dw)/2 : Math.min(0, Math.max(W - dw, p)); }
 // The AI director's keyframes on the hits inside a shot, on top of the shot's own effect: a punch (quick zoom), a shake,
 // a flash of light or a small pulse, each starting exactly on its hit and gone within 0.4 s.
-const ACCENTS = ['punch','shake','flash','pulse'], ACC_T = 0.4;
-function accentAt(e, local){
-  const A = e.acc; if(!A || !A.length) return null;
-  let s = 1, sh = 0, ex = 0, rgb = 0, any = false;
-  for(const a of A){ const d = local - a.at; if(d < 0 || d > ACC_T) continue; any = true;
-    if(a.do==='punch'){ s *= 1 + 0.13*Math.exp(-d/0.1); rgb += 6*Math.exp(-d/0.08); }
-    else if(a.do==='pulse') s *= 1 + 0.05*Math.exp(-d/0.1);
-    else if(a.do==='shake'){ sh += Math.exp(-d/0.12); s *= 1.04; }
-    else if(a.do==='flash') ex += 0.85*Math.exp(-d/0.08); }
-  return any ? {s, sh, ex, rgb} : null;
-}
-function keyframesFor(e){
-  const L = e.end - e.start;
-  switch(e.efx){
-    case 'snap': return {expo:[[0,1.1],[0.14,0,'outCubic']]};
-    case 'hook': return {scale:[[0,1.4],[0.55,1,'outExpo']], zblur:[[0,1],[0.35,0,'outCubic']], rgb:[[0,12],[0.3,0,'outCubic']], bounce:[[0,1]]};
-    case 'zoomburst': return {scale:[[0,1.32],[0.45,1,'outExpo']], zblur:[[0,1],[0.3,0,'outCubic']], expo:[[0,0.9],[0.28,0,'outCubic']], rgb:[[0,16],[0.3,0,'outCubic']], vig:[[0,0.35]]};
-    case 'punch': return {scale:[[0,1.16],[0.32,1,'outBack']], rgb:[[0,7],[0.16,0,'outCubic']]};
-    case 'tilt': return {scale:[[0,1.18],[0.3,1.02,'outBack']], rot:[[0,-4],[0.3,0,'outBack']]};
-    case 'shake': return {scale:[[0,1.08]], shake:[[0,1],[0.3,0,'outCubic']], rgb:[[0,5],[0.12,0]]};
-    case 'pan': return {scale:[[0,1.04],[L,1.14,'inOut']], x:[[0,-0.02],[L,0.02,'inOut']], bounce:[[0,1]]};
-    case 'pan-soft': return {scale:[[0,1.02],[L,1.09,'inOut']], x:[[0,-0.015],[L,0.015,'inOut']]};
-    case 'drift': return {scale:[[0,1],[L,1.07,'inOut']], bright:[[0,0.86]], vig:[[0,0.6]]};
-    case 'bounce': return {scale:[[0,1.06],[0.25,1,'outCubic']], bounce:[[0,1]]};
-    case 'punch-soft': return {scale:[[0,1.07],[0.3,1,'outCubic']]};
-    case 'jump': return {scale:[[0,1.14]]};   // a jump cut inside one take: framed closer, so the cut reads as intended
-    default: return {};
-  }
-}
+const ACC_T = 0.4;
 
 let dupCount = 0;
 // how many takes the last edit had, and which one was kept (1 = the first: nothing in it another take could better)
@@ -2551,9 +1846,6 @@ let aiDoneSig = null, regenOk = false, leavingOk = false;
 // it: the better beats came after Shubix AI made the Reel and moved the best part's start, and the Reel said "You changed
 // your Reel" and Ask Shubix refused every ask (QA 2026-11-28)
 const inputSig = () => [song && song.file ? fileFp(song.file) : '', (+sec.len || 0).toFixed(2), sec.auto ? 'auto' : (+sec.start || 0).toFixed(2), ...[...$('clips').children].map(c => c.__src && !c.__src.removed ? fileFp(c.__src.file) : '').filter(Boolean)].join(';');
-const aiHeldBack = () => !!aiDoneSig && !regenOk && inputSig() !== aiDoneSig;
-// a Reel has its plan: the AI plans again only when it is asked (Make new Reel, or the chat, which have their charges), never by itself
-const planIsFinal = () => !!aiDoneSig && !regenOk && !chatWaiting;
 // Next on the steps: 'same' (nothing changed: the same Reel), 'new' (a new Reel, its credits are asked next), 'old' (keep the old Reel), 'stay' (closed)
 async function changeGate(){
   if(!aiDoneSig) return 'go';
@@ -2588,10 +1880,6 @@ async function makeChangedReel(){
 function keepOldReel(){ if(proj){ leavingOk = true; location.assign('/editor?p=' + encodeURIComponent(proj.id)); } }
 let reelId = '', aiReel = '', gateP = null, chatUsed = 0;   // aiReel: the Reel the person said yes to ('no:' + id: said no); chatUsed: Ask Shubix changes on it (the plan's first few are free)
 const newId = () => { try{ return crypto.randomUUID().replace(/-/g, '').slice(0, 20); }catch(e){ return Math.random().toString(36).slice(2, 12) + Date.now().toString(36); } };
-function reelIdNow(){ if(!reelId) reelId = newId(); return reelId; }
-const aiCostOf = k => (aiInfo && aiInfo.costs && Number(aiInfo.costs[k])) || 0;
-const aiBal = () => aiInfo && typeof aiInfo.balance === 'number' ? aiInfo.balance : null;
-const creditWord = n => n + ' credit' + (n === 1 ? '' : 's');
 const aiFreeChats = () => (aiInfo && Number(aiInfo.freeChats)) || 0;
 const chatSync = res => { if(res && res.chat && typeof res.chat.used === 'number') chatUsed = res.chat.used; };
 // one question at a time: a second one asked while one is open waits for it (it took the first one's buttons, and the
@@ -2649,6 +1937,7 @@ async function aiSell(low, cost, bal){
 }
 async function toPricing(where){
   if(IN_APP) return;
+  root.dataset.topay = '1';   // on the way to Pricing (the Reel is saved first): a Talking Reel's page waits (BeatSync TalkMaking)
   let id = ''; try{ id = await saveNow(); }catch(e){}
   // (the steps on screen, not only their address: a phone shows the editor at /create/music too, and Back from Pricing
   // went to the clips instead of the editor, 2026-11-28)
@@ -2690,21 +1979,28 @@ function aiGate(again = false){
   if(gateP) return gateP;
   gateP = (async () => {
     const cost = aiCostOf('reel'), bal = aiBal();
-    if(cost && bal !== null && bal < cost){
-      // too few credits, on a plan: only a top-up; the Reel waits for it (no free edit), Generate asks again
-      if(!IN_APP && planNow !== 'free'){ aiNeed(true, true); gateNo = id; aiStat('Your Reel waits for credits · Shubix AI needs ' + creditWord(cost) + ' (you have ' + creditWord(bal) + ')');
-        if(await askCredits({ title: 'Not enough credits', text: 'Shubix AI needs ' + creditWord(cost) + ' for this Reel and you have ' + creditWord(bal) + '. Your plan stays on.', bal, ok: 'Get more credits' }) === true) void toPricing('#topup');
+    // too few credits: the question and what its answer does come from the shared flow (Shared/core make-flow.ts
+    // lowCredits), as the Android app's Make asks it; the pricing page, the status line and the log are the website's own
+    const low = lowCredits({ cost, balance: bal, paid: !IN_APP && planNow !== 'free', inApp: IN_APP });
+    if(low){
+      const say = x => fillWords(x.t, x.v), answer = go => go === true ? 'ok' : go === false ? 'no' : 'closed';
+      const ask = () => askCredits({ title: say(low.title), text: say(low.body), bal, ok: say(low.ok), ...(low.no ? { no: say(low.no) } : {}) });
+      // on a plan: only a top-up; the Reel waits for it (no free edit), Generate asks again
+      if(low.kind === 'topup'){ aiNeed(true, true); gateNo = id; aiStat('Your Reel waits for credits · Shubix AI needs ' + creditWord(cost) + ' (you have ' + creditWord(bal) + ')');
+        if(lowCreditsNext(low.kind, answer(await ask())).credits) void toPricing('#topup');
         return false; }
       // without a plan: the Reel is still made, by the phone's own smart edit, never held back; the plans are offered once per Reel (not again on every Next)
       aiNeed(false); gateNo = id;
       aiStat('Free edit · Shubix AI needs ' + creditWord(cost) + ' (you have ' + creditWord(bal) + ')');
       aiLog('Edited on your phone: Shubix AI needs ' + creditWord(cost) + ' and you have ' + creditWord(bal) + '.');
       if(lowAsked !== id){ lowAsked = id;
-        if(IN_APP) await askCredits({ title: 'Not enough credits for Shubix AI', text: 'Shubix AI needs ' + creditWord(cost) + ' for this Reel and you have ' + creditWord(bal) + '. Your Reel is made now with the Free edit: no credits used.', bal, ok: 'OK' });
-        else { const go = await askCredits({ title: bal ? 'Not enough credits' : 'Your Shubix AI credits are used up', text: 'Shubix AI needs ' + creditWord(cost) + ' for this Reel and you have ' + creditWord(bal) + '. Make it now with the Free edit (no credits), or get credits for Shubix AI.', bal, ok: 'Get credits', no: 'Free edit' });
-          if(go === true) void toPricing('?feature=ai');
-          // See plans or the popup closed: nothing is made; Generate asks again
-          if(go !== false){ lowAsked = ''; gateNo = ''; } } }
+        const next = lowCreditsNext(low.kind, answer(await ask()));
+        if(next.credits) void toPricing('?feature=ai');
+        // See plans or the popup closed: nothing is made; Generate asks again
+        if(!next.free){ lowAsked = ''; gateNo = ''; } }
+      // made now with the Free edit: the Making screen and Your Reel is ready say Free edit, not Shubix AI and its credits
+      // (BeatSync's Make sets data-how again from its own choice each time)
+      if(lowAsked === id) root.dataset.how = 'free';
       return false; }
     // what Shubix AI does and what it costs, then Use (✕: nothing runs, nothing is taken; no "free" choice)
     // Generate was pressed with the price on the screen: that is the answer (flow.ts)
@@ -2721,7 +2017,6 @@ function aiGate(again = false){
   })().finally(() => { gateP = null; });
   return gateP;
 }
-const aiReelOk = () => aiOn && !!reelId && aiReel === reelId;
 // Free (no Shubix AI in the plan): on Generate, once per Reel, what Shubix AI would do and the way to it.
 // 'upgrade' (to Plans), 'basic' (the phone's own edit), 'close' (✕: nothing) or 'skip' (a plan with Shubix AI, or already asked)
 let upsold = '';
@@ -2811,60 +2106,8 @@ async function upsell(){
   return 'close';
 }
 const aiCache = new Map();
-const fpOf = src => [src.name, src.file ? src.file.size : 0, src.file ? src.file.lastModified : 0].join('|');
 function aiStat(t, err){ if(err && t) t = safeMessage(t); const el = $('aistat'); el.hidden = !t; el.textContent = t || '';
   if(!t) tasks.clear('ai'); else if(/…$/.test(t)){ tasks.start('ai', 'ai', 'Shubix at work', t.replace(/…$/, '')); tasks.units('ai', sources.filter(x => !x.removed).length); } else if(err) tasks.fail('ai', t); else if(tasks.has('ai')) tasks.done('ai', t); el.style.color = err ? 'var(--drop)' : ''; }
-// The AI's view of footage [a,b]: frames nearby (same scene only), weighted by distance
-// what a clip is about: the vision AI's subjects seen in at least a third of its frames (one stray frame says little)
-function aiTags(src){
-  const F = aiOn && src.ai ? src.ai.frames : [], n = {};
-  F.forEach(f=>(f.tags||[]).forEach(t=>{ n[t] = (n[t]||0) + 1; }));
-  return Object.keys(n).filter(t=>n[t]*3 >= F.length);
-}
-function aiAt(src, a, b){
-  if(!aiOn || !src.ai || !src.ai.frames.length) return null;
-  const F = src.ai.frames, sg = Math.max(0.6, 0.45*src.dur/F.length);
-  let w = 0, s = 0, bw = 0, best = null, cw = 0, op = 0, ps = 0; const R = {};
-  for(const f of F){
-    const d = f.t < a ? a-f.t : f.t > b ? f.t-b : 0;
-    if(d > 0 && crossesScene(src, Math.min(f.t,a), Math.max(f.t,b))) continue;   // another scene says nothing about this one
-    const k = Math.exp(-0.5*(d/sg)**2); if(k < 0.02) continue;
-    w += k; s += k*f.score; f.roles.forEach(r=>{ R[r] = (R[r]||0) + k; }); if(k > bw){ bw = k; best = f; }
-    if(f.open != null){ cw += k; op += k*f.open; ps += k*f.pos; }   // compared with the Reel's other moments (compare-shots)
-  }
-  if(w < 0.05) return null;
-  const roles = {}; for(const r in R) roles[r] = R[r]/w;
-  return { score: s/w, conf: Math.min(1, w), roles, note: best ? best.note : '', ...(cw >= 0.05 ? { open: op/cw, pos: ps/cw } : {}) };
-}
-// how much the AI's opinion adds to a candidate moment for this slot. Measured on 17 human-edited Reels (the rebuild
-// test, FE/mobile-app/tests/human-rebuild.test.ts, with GPT-5.6 Luna's answers): editors open on a reveal (the subject
-// coming into view) far more than on action, ease in with reveals and details, and end on a shot the AI scores low (a
-// logo, a fade, a quiet look). So the hook goes by reveal, the setup by reveal and detail, and the last shot by the AI's
-// "ending" alone, without its quality score (with it, editors' last shots ranked 26%; without, 41%).
-function aiBonus(ai, slot, last, part, at){
-  const role = slot==='hook' ? 'hook' : (slot==='drop' || slot==='hit') ? 'action' : slot==='break' ? 'calm' : null;
-  let fit = 0;
-  if(slot==='hook') fit = 0.6*(ai.roles.reveal || 0) + 0.3*(ai.roles.hook || 0);
-  else if(last) fit = 0.6*(ai.roles.ending || 0);
-  else if(part==='setup') fit = 0.4*((ai.roles.reveal || 0) + (ai.roles.detail || 0));
-  else if(role) fit = 0.6*(ai.roles[role] || 0);
-  // the Reel's moments seen side by side (compare-shots): what opens best among them, and where each belongs
-  if(ai.open != null && slot==='hook') fit = 1.6*(ai.open - 0.5);
-  else if(ai.pos != null && !last && part !== 'setup' && at != null) fit += 1.2*(0.35 - Math.abs(ai.pos - at));
-  return ai.conf * ((last || (slot==='hook' && ai.open != null) ? 0 : 2.2*(ai.score - 0.5)) + fit);
-}
-// which moments to show: evenly over the clip, the sharpest well-lit moment of each part, never on a scene change
-function aiTimes(src){
-  const n = Math.max(3, Math.min(5, Math.round(src.dur/3))), out = [];
-  for(let k=0;k<n;k++){
-    const a = src.dur*k/n, b = src.dur*(k+1)/n, c0 = a+(b-a)*0.2, c1 = a+(b-a)*0.8;
-    let best = null, bs = -1;
-    for(const s of src.samples){ if(s.t < c0 || s.t > c1 || s.cut || crossesScene(src, s.t-0.2, s.t+0.2)) continue;
-      const v = s.sh * (s.b > 0.08 ? 1 : 0.2); if(v > bs){ bs = v; best = s.t; } }
-    out.push(Math.min(src.dur-0.05, best ?? (a+b)/2));
-  }
-  return out;
-}
 async function aiFrames(src){
   // from the light copy when there is one (960: the same 768 px pictures, decoded far faster on a phone)
   const rd = await clipReader(src, 768, true);
@@ -2892,21 +2135,6 @@ if(aiHeld) fetch('/api/health').catch(() => {});
 // the Reel's moments side by side (compare-shots): asked once the clips are seen, so Shubix knows which one opens best and
 // what belongs where. Only a help: when it fails or takes too long the Reel is made as before.
 const aiPics = new WeakMap();
-async function aiCompare(stop){
-  const list = sources.filter(s=>!s.removed), want = compareMoments(list); if(want.length < 3) return;
-  const cut = new AbortController(), end = () => cut.abort(), timer = setTimeout(end, 30000); stop.addEventListener('abort', end);
-  try{
-    aiStat('Shubix is comparing your best moments…');
-    for(const s of list) if(s.ai && !aiPics.has(s)){ if(cut.signal.aborted) return; aiPics.set(s, await aiFrames(s)); }   // (seen in an earlier Reel)
-    const moments = want.map(([i, k]) => ({ id: i + '_' + k, image: (aiPics.get(list[i]).find(f => Math.abs(f.t - list[i].ai.frames[k].t) < 0.02) || {}).image })).filter(m => m.image);
-    if(cut.signal.aborted || moments.length < 3) return;
-    const r = await apiFetch('/api/studio/compare-shots', { method:'POST', headers:{'Content-Type':'application/json'}, signal: cut.signal, body: JSON.stringify({ moments }) });
-    if(!r.ok) return;
-    const res = await r.json(); if(cut.signal.aborted) return;
-    if(applyCompared(list, res.moments)) for(const s of list) if(s.ai){ const fp = fpOf(s); aiCache.set(fp, s.ai); try{ localStorage.setItem('brs-ai:'+fp, JSON.stringify(s.ai)); }catch(e){} }
-  }catch(e){ console.info('moments not compared:', e && e.message); }
-  finally{ clearTimeout(timer); stop.removeEventListener('abort', end); list.forEach(s => aiPics.delete(s)); keepOneComparison(list); }
-}
 async function aiRun(){
   // keepSaved: a Reel opened with its own edit is not looked at again by itself (a change, Make new Reel or the chat does)
   if(!aiOn || aiBusy || !sources.length || aiHeldBack() || keepSaved || manual) return;
@@ -2977,22 +2205,12 @@ async function aiRun(){
     console.warn('AI picks not used:', e); aiStat('Shubix could not look at your clips right now. Your Reel uses the best moments picked on your phone' + (aiCostOf('reel') && dirPlannedReel !== reelIdNow() ? ' · any credits taken for it come back within the hour.' : '.'));
   }
 }
-function aiDone(charged, failed){
-  const withAi = sources.filter(s=>s.ai), n = withAi.reduce((q,s)=>q+s.ai.frames.length, 0);
-  if(charged !== undefined) aiLog('Shubix AI looked at your ' + withAi.length + ' clip' + (withAi.length>1?'s':'') + ' and scored ' + n + ' moments' + (failed ? ' (' + failed + ' could not be read)' : '') + '.');
-  aiStat('Shubix scored ' + n + ' moments in ' + withAi.length + ' clip' + (withAi.length>1?'s':'') + (failed ? ' (' + failed + ' skipped)' : '') + (charged ? ' · ' + charged + ' credit' + (charged>1?'s':'') : ''));
-  if(buf && sources.length && !recording) makeEdit();
-}
 /* ---- Ask Shubix: the creator says in their own words how the Reel should be ("faster", "zoom on the drop", "start
  * with my face"), and the AI edits it that way. Everything they said (newest last) goes with the AI's pace and plan as
  * the creator's wish, which wins over the style and over the house taste (tastePlan / tasteFx step aside for the AI's
  * choices then). A few plain words also work without the AI: faster / calmer switch the style, "new version" remixes. */
 let wish = '', chatMsgs = [], chatWaiting = false, chatAsk = null, chatN = 0;
-const CHAT_KEEP = 40;   // the chat and Shubix AI's history kept with the Reel (the newest)
-// asked for anything in the chat: the AI's choices stand (the house taste steps aside)
-// the AI's plan is applied as it is: its transitions, keyframes and effects are not cut back by the rules' taste (that is
-// for a Reel made without the AI); what the creator asks for in Ask Shubix comes first
-const aiTrusted = () => aiOn && !!director && director.key === dirKey();
+const CHAT_KEEP = 40;
 function chatSay(who, text, wait, at){
   const p = document.createElement('p'); p.className = who + (wait ? ' wait' : ''); p.textContent = text;
   if(!wait) p.appendChild(chatTime(at));
@@ -3006,17 +2224,9 @@ function chatTime(at){
   return t;
 }
 function chatClearWait(){ $('chatlog').querySelectorAll('.wait').forEach(x => x.remove()); }
-function chatAnswer(text){ chatClearWait(); chatSay('ai', text); chatMsgs.push({ at: Date.now(), who: 'ai', text }); chatWaiting = false; $('chatsend').disabled = false; }
 // chatLocalDone: the last chatSend changed the Reel itself, with no Shubix AI plan (slow motion, a change to every clip, the
 // Free plan's style words); chatApp then hands the phone the new shots, or its "Done ✓" changed nothing there
 let chatPending = null, chatReported = '', chatLocalDone = false;
-// the AI's plan arrived: asked for in the chat, it is shown as a report and waits for Generate; otherwise it is used
-function dirArrived(key, d){
-  if(chatWaiting && chatSame){ chatSame = false; chatAnswer(CHAT_SAME); return false; }
-  if(chatWaiting){ const ask = chatMsgs.filter(m => m.who === 'me').slice(-1)[0]?.text || ''; chatPending = { key, slots: d.slots, story: d.story || '', texts: d.texts, actions: d.actions, cost: chatCost, intent: parseDirectorVisualIntent(ask) }; chatProposal(chatPending); return false; }
-  aiDoneSig = inputSig(); regenOk = false;
-  director = { key, slots: d.slots, story: d.story || '', texts: d.texts, actions: d.actions }; dirCache.set(key, director); if(d.texts || d.actions) queueMicrotask(() => void aiApply(d)); return true;   // (after the shots are made: makeEdit)
-}
 // the plan, shot by shot, in words: which clip and what is in it, the transition into it, its effect, speed and keyframes.
 // As data (planData), so the chat's history keeps it with the Reel and shows it again when the Reel is opened again.
 function planReport(slots, story, changed){ return reportBox(planData(slots, story, changed)); }
@@ -3079,119 +2289,6 @@ function chatProposal(pd){
   chatMsgs.push({ at: Date.now(), who: 'ai', text: 'Plan ready: ' + (pd.story || plan.length + ' shots'), rep });
   chatWaiting = false; $('chatsend').disabled = false;
 }
-function applyChatVisualIntent(intent, slots = []){
-  if(!intent || (!intent.openingText && !intent.squareFrameAll && !intent.transitionAll && !intent.effectsAll)) return '';
-  if(!buf || !edit.length) throw new Error('The Reel is not ready for visual edits.');
-  const D = reelLen();
-  const next = overlays
-    .filter(ov => !(intent.squareFrameAll && ov.kind === 'squareFrame') && !(intent.openingText && ov.aiIntent === 'openingText'))
-    .map(ov => ({ ...ov, start: ov.t0, end: ov.t1, size: ov.size * 36 }));
-  if(intent.openingText){
-    next.push({ id: ++ovSeq, aiIntent: 'openingText', start: 0, end: Math.min(D, 2.8), text: intent.openingText,
-      style: 'bold', color: '#FFFFFF', anim: 'pop', x: 0.5, y: 0.3, size: 48,
-      uk: [
-        { t: 0, x: 0, y: 0, s: 0.55, r: 0, o: 0, ez: 'outBack' },
-        { t: 0.18, x: 0, y: 0, s: 1.12, r: 0, o: 1, ez: 'outBack' },
-        { t: 0.42, x: 0, y: 0, s: 1, r: 0, o: 1, ez: 'inOut' }
-      ] });
-  }
-  let frameCount = 0;
-  if(intent.squareFrameAll){
-    edit.forEach(shot => {
-      const start = Math.max(0, Number(shot.start) || 0), end = Math.min(D, Number(shot.end) || D);
-      if(end <= start) return;
-      next.push({ id: ++ovSeq, kind: 'squareFrame', start, end, frameColor: '#FFFFFF', frameWidth: 0.008 });
-      frameCount++;
-    });
-  }
-  let transitionCount = 0, effectCount = 0;
-  let plannedTransitions = null, plannedEffects = null;
-  if(intent.transitionAll){
-    const valid = key => Object.prototype.hasOwnProperty.call(TR_DUR, key) && !isLocked('tr', key);
-    const available = Object.keys(TR_DUR).filter(key => key !== 'hard' && valid(key));
-    if(!available.length) throw new Error('No unlocked transition is available for every clip.');
-    const counts = new Map();
-    slots.forEach((slot, i) => {
-      const key = slot && slot.tr;
-      if(i > 0 && key && key !== 'hard' && valid(key)) counts.set(key, (counts.get(key) || 0) + 1);
-    });
-    const preferred = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
-      || (valid('dissolve') ? 'dissolve' : available[0]);
-    plannedTransitions = edit.map((shot, i) => {
-      const modelChoice = slots[i] && slots[i].tr;
-      const requested = intent.transitionType;
-      if(requested && !valid(requested)) throw new Error('That transition is locked or unavailable on your plan.');
-      let transition = requested || (modelChoice && valid(modelChoice) && modelChoice !== 'hard' ? modelChoice : (i === 0 ? 'fadein' : preferred));
-      if(!valid(transition)) transition = i === 0 && valid('fadein') ? 'fadein' : preferred;
-      if(!valid(transition)) transition = available[0];
-      return transition;
-    });
-    transitionCount = plannedTransitions.length;
-  }
-  // one effect named (an Ask Shubix "/effect" choice): that one on every clip, as asked
-  if(intent.effectsAll && intent.effectType){
-    const fx = intent.effectType;
-    if(!Object.prototype.hasOwnProperty.call(FX_NAME, fx) || isLocked('fx', fx)) throw new Error('That effect is locked or unavailable on your plan.');
-    plannedEffects = edit.map(() => fx); effectCount = plannedEffects.length;
-  }
-  else if(intent.effectsAll){
-    const allowed = FX_OK[mode] || FX_OK.auto;
-    const canUse = (fx, i) => !!fx && fx !== 'none' && Object.prototype.hasOwnProperty.call(FX_NAME, fx)
-      && (fx === 'hook' ? i === 0 : allowed.includes(fx))
-      && !isLocked('fx', fx);
-    let previousEffect = '';
-    plannedEffects = edit.map((shot, i) => {
-      const proposed = slots[i] && (slots[i].fx || slots[i].effect);
-      const roleChoices = shot.type === 'drop' ? ['zoomburst', 'punch', 'shake', 'punch-soft']
-        : shot.type === 'hit' ? ['punch', 'tilt', 'bounce', 'shake', 'punch-soft']
-        : shot.type === 'break' ? ['drift', 'pan-soft', 'punch-soft']
-        : ['punch-soft', 'pan-soft', 'drift', 'bounce', 'tilt'];
-      const choices = mode === 'smooth' ? ['pan-soft', 'drift'] : roleChoices;
-      if(i === 0) choices.unshift('hook');
-      let chosen = canUse(proposed, i) && (proposed !== previousEffect || i === 0) ? proposed : null;
-      if(!chosen) chosen = choices.find(fx => fx !== previousEffect && canUse(fx, i)) || choices.find(fx => canUse(fx, i));
-      if(!chosen) throw new Error('A suitable unlocked effect was not available for every clip. No partial visual edits were applied.');
-      previousEffect = chosen;
-      return chosen;
-    });
-    effectCount = plannedEffects.length;
-  }
-  // Commit only after every requested change has a valid choice for every clip.
-  if(plannedTransitions){
-    edit.forEach((shot, i) => {
-      shot.tr = plannedTransitions[i];
-      shot.trd = undefined;
-      shot.trByDir = true;
-    });
-  }
-  if(plannedEffects){
-    edit.forEach((shot, i) => {
-      shot.efx = plannedEffects[i];
-      shot.fxByDir = true;
-      shot.kf = keyframesFor(shot);
-    });
-  }
-  if(plannedTransitions || plannedEffects){
-    renderEDL(true);
-    redrawFrame();
-  }
-  setOverlaysFromNative(next);
-  const textApplied = !intent.openingText || overlays.some(ov => ov.text === intent.openingText && ov.aiIntent === 'openingText');
-  const framesApplied = !intent.squareFrameAll || overlays.filter(ov => ov.kind === 'squareFrame').length >= frameCount;
-  const transitionsApplied = !intent.transitionAll || (transitionCount === edit.length
-    && edit.every(shot => shot.tr && Object.prototype.hasOwnProperty.call(TR_DUR, shot.tr)));
-  const effectsApplied = !intent.effectsAll || (effectCount === edit.length && edit.every(shot => shot.efx && shot.efx !== 'none' && Object.prototype.hasOwnProperty.call(FX_NAME, shot.efx)));
-  if(!textApplied || !framesApplied || !transitionsApplied || !effectsApplied || (intent.squareFrameAll && frameCount !== edit.length)){
-    throw new Error('The requested visual edit could not be verified in the Reel.');
-  }
-  redrawFrame();
-  const applied = [];
-  if(intent.openingText) applied.push('opening text “' + intent.openingText + '”');
-  if(intent.squareFrameAll) applied.push('square frame on all ' + frameCount + ' clips');
-  if(intent.transitionAll) applied.push('transitions on all ' + transitionCount + ' clips');
-  if(intent.effectsAll) applied.push('effects on all ' + effectCount + ' clips');
-  return applied.join(' and ');
-}
 async function chatGenerate(btn){
   remakeOk();
   const pd = chatPending; btn.disabled = true;
@@ -3223,27 +2320,6 @@ function chatReportAuto(){
   if(chatWaiting || chatPending || !aiOn || !director || director.key !== dirKey() || chatReported === director.key) return;
   chatReported = director.key; const rep = planData(director.slots, director.story, null, true); aiLog(rep.head + (rep.story ? ' — ' + rep.story : ''), rep);
 }
-// the phone app's Ask Shubix: the website's own chat (the same AI, its credit questions asked on the phone); the plan it
-// makes is applied at once (the phone has no Generate button of the studio's), and the answer goes back to the phone
-async function chatApp(text){
-  const before = chatMsgs.length;
-  chatLocalDone = false;
-  await chatSend(text);
-  const t0 = Date.now(), wait = ms => new Promise(r => setTimeout(r, ms));
-  while((chatWaiting || dirBusy || paceBusy) && Date.now() - t0 < 240000) await wait(300);
-  let applied = false;
-  if(chatPending && chatPending.key === dirKey()){
-    const pd = chatPending; chatPending = null; chatReported = pd.key;
-    director = { key: pd.key, slots: pd.slots, story: pd.story }; dirCache.set(pd.key, director);
-    makeEdit(); await aiApply(pd); try{ applyChatVisualIntent(pd.intent, pd.slots); }catch(e){}
-    applied = !!edit.length; if(applied){ chatMsgs.push({ at: Date.now(), who: 'ai', text: 'Done ✓' }); saveNow(); }
-  }
-  const said = chatMsgs.slice(before).filter(m => m.who === 'ai').map(m => m.text).filter(t => t !== 'Done ✓').pop() || '';
-  if(!applied && chatLocalDone && edit.length) return { applied: true, answer: said || 'Done ✓' };
-  return { applied, answer: applied ? 'Done ✓ Your Reel is edited the way you asked' + (director && director.story ? ': ' + director.story : '.') : said || (chatWaiting ? 'Shubix is still working on it. Ask again in a moment.' : 'OK') };
-}
-function chatDone(story){ if(!chatWaiting) return; chatAnswer('Done ✓ Your Reel is edited the way you asked' + (story ? ': ' + story : '.') + ' Tell me if you want anything else.'); }
-function chatFail(msg){ if(chatWaiting) chatAnswer(safeMessage(msg, 'Shubix could not do this now. Please try again.')); }
 function chatRestore(list){
   if(!Array.isArray(list)) return; chatMsgs = list.filter(m => m && typeof m.text === 'string').slice(-CHAT_KEEP);
   $('chatlog').innerHTML = ''; chatMsgs.forEach(m => { if(m.rep && Array.isArray(m.rep.items)) $('chatlog').appendChild(reportBox(m.rep, m.at)); else chatSay(m.who === 'me' ? 'me' : 'ai', m.text, false, m.at); });
@@ -3297,58 +2373,9 @@ function reviewOffer(before){
   chatReview = row;
 }
 function reviewDone(){ if(chatReview){ chatReview.remove(); chatReview = null; } }
-// "slow it down", "slow motion", "clip slow kar", "हळू कर": slow motion asked for (true), "normal speed", "slow nako": taken
-// back (false); anything else: null. It is done here at once, for everyone, with no Shubix AI and no credits (before,
-// "slow" only switched to the Smooth style: longer shots, no slow motion, and the answer still said Done).
-function slowWish(t){
-  const x = ' ' + String(t || '').toLowerCase().replace(/[.,!?]/g, ' ') + ' ';
-  if(/normal speed|original speed|no slow|not slow|slow (motion )?(off|nako|mat|nahi|nko)|slow kadh|speed normal|नॉर्मल स्पीड|स्लो नको/.test(x)) return false;
-  if(/slow[\s-]?mo|slowmo|slow (it )?down|slow (kar|kara|kr|karo|kelas|pahije|hava|havi)|(clip|clips|video|videos|reel|shot|shots|it|everything|all) (ko |la |ch |cha |)?slow|make (it|them|the \w+) slow|slower|स्लो|हळू कर|halu kar|dhima|धीमा|dheere|धीरे/.test(x)) return true;
-  return null;
-}
-// plain words the phone understands by itself (with or without the AI)
-function chatLocal(t){
-  const x = t.toLowerCase(), did = [];
-  const has = (...w) => w.some(k => x.includes(k));
-  if(!aiOn && has('new version', 'different version', 'another version', 'dusra', 'navin', 'नवीन')){ seed = (seed*7919 + 13) % 2147483647 || 7; mixNo++; did.push('a new version'); }
-  if(has('faster', 'fast', 'energetic', 'energy', 'jalad', 'जलद', 'speed up', 'quick')){ if(mode !== 'fast'){ setModeQuiet('fast'); did.push('the Fast style'); } }
-  else if(has('calm', 'smooth', 'cinematic', 'shant', 'शांत')){ if(mode !== 'smooth'){ setModeQuiet('smooth'); did.push('the Smooth style'); } }
-  { const slow = slowWish(t); if(slow !== null && slow !== slowAll){ slowAll = slow; did.push(slow ? 'slow motion on every shot' : 'normal speed'); } }   // (the Reel is not made yet, or Shubix AI plans it: kept for when it is made)
-  return did;
-}
 function setModeQuiet(m){ mode = m; [...$('mode').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); modeWords(m); if(buf) plan = adaptPlan(); }
-let chatCost = 0;
-// a small change: only the shots it is about come back from the AI; every other shot stays exactly as it is
-// the Reel as it is now, cut by cut, sent with a chat change: the server gives the credits back when its answer changes
-// nothing (chat.unchanged), and the chat says so instead of offering a plan that is the Reel as it is
-const chatCurrent = () => edit.slice(0, 150).map((e, i) => ({ i, clip: 'c' + (e.src + 1), at: +e.in.toFixed(2), transition: e.tr || 'hard', effect: e.efx || 'none', speed: speedKey(e.sp) }));
-const CHAT_SAME = 'Sorry, I didn\'t get that, or your Reel is already that way. Tell me how it should feel, for example "faster cuts" or "more of the beach". No credit was used for this.';   // (boards Desk-3 / Phone-2: the server gave the credit back: nothing changed)
+let chatCost = 0;   // (boards Desk-3 / Phone-2: the server gave the credit back: nothing changed)
 let chatSame = false;
-async function chatPatch(text, n, id){
-  chatWaiting = true; chatPending = null; $('chatsend').disabled = true; chatSay('ai', 'Changing just that part', true);
-  const tm = timeoutSignal(45000);
-  try{
-    const cands = directorCandidates(); dirCands = cands;
-    const { req } = dirRequest(cands), key = dirKey(), len = i => edit[i].end - edit[i].start;
-    req.patch = { ask: text, current: chatCurrent() };
-    req.chat = { n, id, text };
-    const r = await apiFetch('/api/studio/direct', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req), signal: tm.signal });
-    const res = await r.json().catch(() => ({}));
-    if(!r.ok) throw new Error((res.error && res.error.message) || ('Shubix could not change it (' + r.status + ').'));
-    chatSync(res); if(typeof res.balance === 'number' && aiInfo){ aiInfo.balance = res.balance; window.dispatchEvent(new Event('brs-credits')); }
-    if(res.chat && res.chat.unchanged){ chatAnswer(CHAT_SAME); return; }
-    const base = director && director.key === key ? director.slots.slice() : edit.map((e, i) => ({ cand: { src: e.src, in: e.in }, tr: e.tr, fx: e.efx, sp: speedKey(e.sp),
-      keys: (e.acc || []).map(q => ({ at: q.at, do: q.do })), move: (e.ak || []).map(q => ({ at: q.t / Math.max(0.05, len(i)), s: q.s, x: q.x, y: q.y, r: q.r, ez: q.ez })), cs: e.cs || null, why: '' }));
-    const got = toSlots(res.slots, cands), changed = new Set();
-    got.forEach((x, i) => { if(x && base[i] !== undefined){ base[i] = { ...x, cand: x.cand || base[i].cand }; changed.add(i); } });
-    const intent = parseDirectorVisualIntent(text);
-    if(intent.transitionAll || intent.effectsAll) edit.forEach((_, i) => changed.add(i));
-    if(!changed.size && !intent.openingText && !intent.squareFrameAll && !intent.transitionAll && !intent.effectsAll){ chatAnswer('I could not tell which shot to change. Name it, e.g. "shot 3: slow-mo" or "the first clip: the dance".'); return; }
-    chatPending = { key, slots: base, story: res.story || '', texts: res.texts, actions: res.actions, changed, cost: chatCost, intent };
-    chatProposal(chatPending);
-  }catch(e){ chatFail(tm.timedOut() ? 'Shubix took too long this time. Try again in a moment.' : String(e && e.message || 'Shubix could not change it right now.')); }
-  finally{ tm.done(); }
-}
 async function chatSend(text){
   remakeOk();
   text = String(text || '').trim().slice(0, 300); if(!text || chatWaiting) return;
@@ -3568,84 +2595,20 @@ slashMenu($('chatin'), false); slashMenu($('askin'), true);
    must still be free (no footage twice, no scene crossing, not the same clip as a neighbour), the transition must fit
    the shot and the style and stay within its ration, effects and speeds must suit the cut. Whatever fails keeps the
    rule choice. One plan per edit (style, mix and clips); a new mix or style asks again. */
-let director = null, dirBusy = false, dirFailedKey = '', dirCands = null, dirPlannedReel = '', aiGaveUp = '';   // dirPlannedReel: this Reel got a plan (its credits are spent)
-const dirKey = () => [wish, tplKind, mode, mode === 'copy' && refProfile ? refProfile.name + '|' + refProfile.dur : '', mixNo, plan.length, plan.map(s=>s.start.toFixed(2)).join(','), sources.map(fpOf).join(';')].join('#');
+let director = null, dirBusy = false, dirFailedKey = '', dirCands = null, dirPlannedReel = '', aiGaveUp = '';
 let slowAll = false;   // slow motion on every shot, asked for in words (slowWish): kept while this Reel is made again
-let mixNo = 0;   // which mix: 0 = the AI's plan, 1-4 = its other mixes (one call), then the phone's own mixes in its style
-const dirSlotOf = i => { const d = (aiOn && director && director.key===dirKey() && director.slots[i]) || null; return d && !d.auto ? d : null; };   // an auto cut: the phone picks its moment too
-const dirShot = i => { const d = dirSlotOf(i); return d && d.cand ? d.cand : null; };
+let mixNo = 0;
 // the beat shapes and beat effects (drawn in drawFrameGL; see shapeAt)
 const BEAT_FX = ['boxgrow','grid','strips','circle','heartbeat','starbeat','frame','mirror','kaleido','triple','vhs','strobe','rgbpulse','blurpulse'];
 const FX_OK = { smooth: ['none','pan-soft','drift'], auto: ['none','zoomburst','punch','punch-soft','tilt','shake','bounce','pan','pan-soft','drift','snap'], fast: ['none','zoomburst','punch','punch-soft','tilt','shake','bounce','pan','pan-soft','drift','snap'] };
 FX_OK.auto.push(...BEAT_FX); FX_OK.fast.push(...BEAT_FX); FX_OK.smooth.push('frame', 'circle');
 FX_OK.copy = FX_OK.auto;
-// the director's transitions / effects / speeds, each checked; returns how many were used and how many were corrected
-function applyDirectorStyle(){
-  if(!aiOn || !director || director.key !== dirKey()) return null;
-  let used = 0, fixed = 0, asked = 0;
-  const exact = copyExact();
-  plan.forEach((s,i)=>{
-    const d = director.slots[i], len = s.end - s.start;
-    if(exact && !wish && !chatN) return;   // copying a Reel exactly: its own transitions, effects and moves (copyShots), the AI picks the moments; what the creator asks in the chat changes them
-    // The AI decides the whole Reel: the rules' own choices (styleEdit: a bounce, a shake, a hook, a speed) go, and what
-    // the AI leaves out of a shot stays plain (its answer's own defaults: a hard cut, no effect, normal speed)
-    // a cut the AI gave no usable answer for (or left out) keeps the phone's own choices, never a bare hard cut
-    if(!d || d.auto) return;
-    s.tr = 'hard'; s.efx = 'none'; s.sp = SPEED.normal; s.trByDir = false; s.fxByDir = false; s.ak = []; s.acc = [];
-    // The AI's transition and effect are used as it chose them, every one (no style filter, no count limit): only a tool
-    // the plan does not include, or one the studio does not know, is left out (finishTransitions only shortens one to fit)
-    if(d.tr){ asked++; const tr = d.tr;
-      const ok = i===0 ? (tr==='hard' || tr==='fadein') : tr in TR_DUR && !isLocked('tr', tr);
-      if(ok){ s.tr = tr; s.trByDir = true; used++; } else fixed++;
-    }
-    if(d.fx){ asked++; const fx = d.fx;
-      if(fx in FX_NAME && !isLocked('fx', fx)){ s.efx = fx; s.fxByDir = true; used++; } else fixed++;
-    }
-    // speed: the AI's, in any style (a velocity on a shot without a beat inside rides a ramp instead)
-    if(d.sp){ asked++; const bl = beats.filter(b=>b>s.start+0.15 && b<s.end-0.1).map(b=>b-s.start);
-      const sp = d.sp==='velocity' ? (bl.length ? velocitySpeed(len, bl) : rampSpeed(len)) : d.sp==='ramp' ? rampSpeed(len) : d.sp==='freeze' ? snapSpeed : d.sp==='hold' ? holdSpeed : SPEED[d.sp];
-      if(sp){ s.sp = sp; used++; } else fixed++;
-    }
-    if(s.efx==='snap' && s.sp!==snapSpeed) s.sp = snapSpeed;   // the photo snap is a freeze by definition
-    // the camera moves inside the shot: the AI's keyframes (at = fraction of the shot), on top of the shot's framing;
-    // its effect steps aside (a zoom effect and a zoom keyframe would fight)
-    s.ak = [];
-    if(d.move && d.move.length >= 2){ asked++;
-      s.ak = d.move.map(k=>({ t: +(k.at*len).toFixed(3), s: k.s, x: k.x, y: k.y, r: k.r, o: 1, ez: k.ez || 'inOut' }));
-      if(!['snap','hook'].includes(s.efx) && !(d.fx && d.fx !== 'none')) s.efx = 'none';
-      used++; }
-    // keyframes on the hits: every one the AI placed (a time outside the shot is brought just inside it)
-    s.acc = [];
-    if(d.keys && d.keys.length){ asked += d.keys.length;
-      for(const k of d.keys){ if(ACCENTS.includes(k.do)){ s.acc.push({at: Math.min(Math.max(0.04, k.at), Math.max(0.04, len-0.05)), do:k.do}); used++; } else fixed++; } }
-  });
-  aiBudget();
-  finishTransitions();
-  return {used, fixed, asked};
-}
 // The effect budget (Shared/video-engine budget.ts, agreed with ChatGPT 2026-11-20): Shubix AI's plan kept within it, as
 // the rules' own edit is (tastePlan). It put a flash, a shake or an RGB split on 5 shots of 6 of a Reel it called
 // devotional: a normal shot now gets a transition or one thing inside it, a hero shot three, 30% of the shots stay plain,
 // and a calm Reel has no loud tools on its quiet parts. What the creator asked for in their own words is kept.
 // The AI's flags stay on (trByDir / fxByDir): nothing of the rules' own is added back where the budget took one away.
 let lastBudget = null, budgetTold = '';
-// 2026-12-01, the creator: Shubix AI decides, the code does not cut its plan back. The budget is now advice in Shubix
-// AI's guide (direct.ts TASTE), never applied to its answer: every transition, effect, key and move it chose stays.
-function aiBudget(){
-  lastBudget = null; return;
-  if(!plan.length || (copyExact() && !wish && !chatN)) return;
-  let music = []; try{ music = cutMusic(); }catch(e){ music = []; }
-  const words = [wish, ...chatMsgs.filter(m => m.who === 'me').map(m => m.text)].join(' ');
-  const shots = plan.map((s, i) => ({ start: s.start, end: s.end, type: s.type, tr: s.tr, fx: s.efx, keys: (s.acc || []).map(k => ({ at: k.at, do: k.do })),
-    move: !!(s.ak && s.ak.length), loud: music[i] && typeof music[i].loud === 'number' ? music[i].loud : null }));
-  const r = budgetEffects(shots, { mood: [director && director.story, tplKind].filter(Boolean).join(' '), lift: budgetLiftFrom(words) });
-  r.shots.forEach((b, i) => { const s = plan[i];
-    if(b.tr !== s.tr) s.tr = b.tr;
-    if(b.fx !== s.efx) s.efx = b.fx;
-    if((b.keys || []).length !== (s.acc || []).length) s.acc = (b.keys || []).map(k => ({ at: k.at, do: k.do }));
-    if(!b.move && s.ak && s.ak.length) s.ak = []; });
-  if(r.changes.length) lastBudget = r;
-}
 // One last pass over every cut: the AI's transitions all stay (shortened to fit a short shot); the rules' own special
 // transitions stay within their ration, finish well inside both shots, and the same one never runs twice in a row.
 /* ---- a human editor's taste: what makes a Reel look made by a good editor, not by a random generator ----
@@ -3654,190 +2617,13 @@ function aiBudget(){
  * (heart, star, split, kaleidoscope) at most once, on a fast Reel's drop. Applied to the rules' and the AI's choices
  * alike; a copied Reel keeps its reference's own edit, and the person can still pick anything by hand afterwards. */
 const TR_CLASSY = new Set(['dissolve','fadein','dip','flash','whip','zoom','glitch','slideleft','slideright','swipeup','burn','luma','blur','zoomout']);
-const TR_STYLE = { smooth: ['dissolve', 'dip'], fast: ['whip', 'flash'], auto: ['flash', 'dissolve'] };
 const ZOOM_FX = new Set(['bounce','zoomburst','punch','tilt','shake','jump']);
 const MOVE_FX = new Set(['pan','pan-soft','drift','punch-soft']);
-// an editor's recipes: each Reel gets one (by its song, and the next one with each Remix), all of them clean. What
-// changes is how the drop lands (its transition and its zoom) and how a break opens; the rules around them stay.
-const RECIPES = [
-  { name: 'Clean cut', drop: 'flash', zoom: 'punch', brk: 'dip' },
-  { name: 'Drop punch', drop: 'whip', zoom: 'zoomburst', brk: 'dissolve' },
-  { name: 'Zoom in', drop: 'zoom', zoom: 'punch', brk: 'blur' },
-  { name: 'Cinematic', drop: 'dissolve', zoom: 'zoomburst', brk: 'dip' },
-  { name: 'Flash beat', drop: 'flash', zoom: 'zoomburst', brk: 'luma' },
-];
-function recipeNow(){
-  let h = 0; for(const c of String(musicKey || '')) h = (h*31 + c.charCodeAt(0)) >>> 0;
-  const r = RECIPES[(h + mixNo) % RECIPES.length];
-  // Smooth keeps soft transitions; Fast keeps quick ones
-  if(mode === 'smooth') return { ...r, drop: r.drop === 'dissolve' || r.drop === 'flash' ? r.drop : 'dissolve', brk: r.brk === 'blur' ? 'blur' : 'dip' };
-  if(mode === 'fast') return { ...r, drop: r.drop === 'dissolve' ? 'whip' : r.drop };
-  return r;
-}
-function tastePlan(){
-  if(mode === 'copy' || !plan.length || !buf || aiTrusted()) return;
-  const L = buf.duration, style = TR_STYLE[mode] || TR_STYLE.auto;
-  // (agreed with ChatGPT for Shubix, 2026-11-19: transitions that stand out, a flash, a whip, a glitch, a zoom, together at
-  // most 2 for every 10 s of Reel and 2.5 s apart at least; any other cut is a plain cut on its beat)
-  const most = Math.max(1, Math.round(L / 5)), apart = Math.max(4, L / 6);
-  let drops = 0, brokeAt = -99, lastDropAt = -99;
-  let used = 0, last = -99, lastAcc = -99;
-  // a song without a drop or a break (found): its hits, or else its long shots, are where it changes
-  const marked = plan.some(s => s.type === 'drop' || s.type === 'break'), hits = plan.some(s => s.type === 'hit');
-  plan.forEach((s, i) => {
-    const len = s.end - s.start, prev = plan[i - 1];
-    if(s.type === 'drop'){ drops++; } else if(s.type === 'break') brokeAt = s.start;
-    const lastDrop = lastDropAt; if(s.type === 'drop') lastDropAt = s.start;   // (the drop before this one)
-    // transitions: only where the song changes, room on both sides, spaced, one style
-    // (a drop marked after the style chose its cut, a part of the song found later: weighed too, so it gets the drop's own)
-    if(i > 0 && (s.tr !== 'hard' || (s.type === 'drop' && !s.trByDir && !s.trByRef))){
-      const at = s.type === 'drop' || s.type === 'break' || (songPartsRel.length ? isPartStart(s.start) : s.type === 'hit' && (!marked || s.start - last >= 2 * apart))
-        || (!marked && !hits && len >= 1.5);
-      // (a drop, the bass back included: its flash is a moment of light over the cut, not a blend of two shots, so a short
-      // shot on each side takes it; a fast song's drop shot is under a second, and every drop was a plain cut: QA 2026-11-19)
-      const room = s.type === 'drop' ? len >= 0.25 && prev && prev.end - prev.start >= 0.25 : len >= 1 && prev && prev.end - prev.start >= 1;
-      // (a drop may follow the transition before it sooner: 2.5 s, a break and then the drop are one move of the song)
-      // a drop's flash only where the song really starts again: its first drop, or the bass back after a break. The bass
-      // back after a short dip (no break between, QA song 15.09 s) is a plain cut with its zoom punch, not one flash more
-      const major = s.type !== 'drop' || drops === 1 || brokeAt > lastDrop;
-      if(!at || !room || !major || used >= most || s.start - last < (s.type === 'drop' ? 2.5 : apart)) s.tr = 'hard';
-      else {
-        const rc = recipeNow();
-        // a drop is the song's hit: a flash, a whip or a zoom lands on it; a dissolve or a dip there (some recipes) is soft where
-        // the song is hardest, so outside Smooth it is a flash (as every editor asked does it: one flash on the drop, one on the return)
-        if(s.type === 'drop') s.tr = mode !== 'smooth' && ['dissolve', 'dip', 'blur', 'luma'].includes(rc.drop) ? 'flash' : rc.drop; else if(s.type === 'break') s.tr = mode === 'smooth' ? rc.brk : 'hard'; else if(!TR_CLASSY.has(s.tr)) s.tr = style[1];
-        // a drop shot too short for its whip or zoom (0.29 s in the plan ChatGPT gave): a flash, light over the cut, fits it
-        if(s.type === 'drop' && s.tr !== 'flash' && (TR_DUR[s.tr] || 0) > 0.6 * len) s.tr = 'flash';
-        if((TR_DUR[s.tr] || 0) > (s.tr === 'flash' || s.tr === 'glitch' ? 0.9 : 0.6) * len) s.tr = 'hard'; else if(s.tr !== 'hard'){ used++; last = s.start; }   // (a plain cut is not counted)
-      }
-    }
-    // the AI's keyframe kicks: on a drop or a hit only, one per shot, spaced
-    if(s.acc && s.acc.length){
-      if((s.type === 'drop' || s.type === 'hit') && s.start - lastAcc >= 3){ s.acc = s.acc.slice(0, 1); lastAcc = s.start; }
-      else s.acc = [];
-    }
-  });
-}
-// per shot, once its footage is chosen (before its keyframes are made): zooms on drops only and never two in a row, gentle
-// moves on long shots, at most a third of the shots moving; photos always move gently (a still photo looks stopped)
-// Colour match (Shared/video-engine colorMatch.ts): each shot pulled part of the way to the Reel's middle look (light,
-// contrast, colour, warmth) through its Adjust (cs), as an editor evens clips from different phones and rooms. Not for a
-// copied Reel (its own look) or Shubix AI's plan; a shot the creator adjusted is left as it is.
-function colourMatch(){
-  if(mode === 'copy' || aiTrusted()) return;
-  const tones = edit.map(e => { const s = sources[e.src]; if(!s || !s.samples || (e.cs && (e.cs.bri || e.cs.con || e.cs.sat || e.cs.warm))) return null;
-    const need = e.sp.pos(e.end - e.start)*(e.scaleR || 1), t = toneOf(s.samples, e.in, e.in + Math.max(need, 0.05)); return t ? { ...t, secs: e.end - e.start } : null; });
-  matchTones(tones).forEach((f, i) => { if(f){ edit[i].cs = { ...(edit[i].cs || {}), ...f }; edit[i].cm = true; } });
-}
-function tasteFx(e, i, t){
-  if(mode === 'copy' || aiTrusted()) return;
-  const len = e.end - e.start, photo = root.classList.contains('photomode');
-  if(BEAT_FX.includes(e.efx)){ if(mode === 'fast' && e.type === 'drop' && !t.shape) t.shape = true; else e.efx = 'none'; }
-  if(e.efx === 'hook' && i > 0) e.efx = 'none';
-  if(e.type === 'drop' && i > 0 && len >= 0.4 && e.efx !== 'snap' && !BEAT_FX.includes(e.efx)) e.efx = mode === 'smooth' ? 'zoomburst' : recipeNow().zoom;
-  if(ZOOM_FX.has(e.efx)){
-    const ok = e.type === 'drop' || (mode === 'fast' && e.type === 'hit' && !t.prevZoom && e.start - t.lastZoom >= 3 && !(t.drops || []).some(d => d > e.start && d - e.start < 3));
-    if(!ok) e.efx = photo || len >= 2.5 ? 'pan-soft' : 'none';
-  }
-  if(e.efx === 'pan') e.efx = photo || len >= 2.5 ? 'pan-soft' : 'none';   // Ken Burns, without the bounce on every beat
-  if(MOVE_FX.has(e.efx) && !photo){
-    if(len < 2.5 || t.moves >= Math.ceil(t.n / 3)) e.efx = 'none'; else t.moves++;
-  }
-  if(photo && e.efx === 'none') e.efx = 'pan-soft';   // a photo always moves a little (Ken Burns); a still one looks stuck
-  t.prevZoom = ZOOM_FX.has(e.efx) || e.efx === 'hook';
-  if(t.prevZoom) t.lastZoom = e.start;
-}
-// Motion-matched cuts, as an editor makes them: where the camera pans the same way at the end of one shot and the start of
-// the next, the cut becomes a whip in that direction (the movement carries on through the cut); a whip or push the rules
-// chose goes the way the camera moves, not against it. The AI's and the copied Reel's own transitions are kept.
-function motionMatch(){
-  if(mode === 'smooth' || edit.length < 2 || copyExact()) return;   // a copied Reel: its own cuts, hard ones too
-  const gxIn = (src, a, b) => { const S = (src.samples || []).filter(x => x.t >= a && x.t <= b && x.gx !== undefined); return S.length ? S.reduce((q, x) => q + x.gx, 0)/S.length : 0; };
-  const span = e => { const used = e.sp.pos(e.end - e.start)*(e.scaleR || 1); return [e.in, e.in + used]; };
-  let whips = Math.max(1, Math.round(2*Math.max(1, buf.duration/30))) - edit.filter(e => e.tr === 'whip').length, lastWhip = -9;
-  edit.forEach((e, i) => {
-    if(!i || e.trByDir || e.trByRef) return;
-    const pe = edit[i-1], src = sources[e.src], psrc = sources[pe.src]; if(!src || !psrc) return;
-    const [, pb] = span(pe), [ea] = span(e);
-    const out = gxIn(psrc, pb - 0.45, pb), inn = gxIn(src, ea, ea + 0.45), len = e.end - e.start, plen = pe.end - pe.start;
-    const sameWay = Math.abs(out) >= 0.5 && Math.abs(inn) >= 0.5 && Math.sign(out) === Math.sign(inn);
-    const dir = Math.abs(inn) >= 0.35 ? inn : Math.abs(out) >= 0.5 ? out : 0;
-    if(e.tr === 'whip'){ if(dir) e.trRev = dir > 0; lastWhip = i; return; }
-    if(e.tr === 'slideleft' || e.tr === 'slideright'){ if(dir) e.tr = dir > 0 ? 'slideright' : 'slideleft'; return; }
-    // a pan carried through the cut: only on a plain cut or a rotating mask/push, never on the song's flashes and dips
-    if(sameWay && whips > 0 && i - lastWhip >= 3 && len >= 0.35 && plen >= 0.35 && !['flash','dip','dissolve','fadein','dipwhite'].includes(e.tr)){
-      e.tr = 'whip'; e.trRev = out > 0; e.trd = undefined; e.why = (e.why ? e.why + ' · ' : '') + 'whip with the camera move'; whips--; lastWhip = i;
-    }
-  });
-}
-function finishTransitions(){
-  const per = Math.max(1, buf.duration/30), left = {snap:Math.round(2*per), whip:Math.round(2*per), spin:Math.round(1*per), glitch:Math.round(2*per), bars:Math.round(2*per), iris:Math.round(3*per), zoom:Math.round(3*per), wipe:Math.round(2*per), dissolve:Math.round(2*per) + (mode==='smooth' ? 99 : 0), flash:Math.round(6*per) + (mode==='fast' ? 99 : 0)};
-  if(mode==='copy' && copyBudget){ Object.keys(left).forEach(k=>{ left[k] = copyBudget[k] || 0; }); }   // copying a Reel: its own counts are the ration
-  plan.forEach((s,i)=>{
-    if(i===0 || s.tr==='hard') return;
-    const len = s.end - s.start, prev = plan[i-1];
-    const fit = (s.tr==='flash' || s.tr==='glitch') ? 0.9 : 0.6;   // a flash / glitch is an overlay: it needs less room than a dissolve
-    let ok = TR_DUR[s.tr] <= fit*len && TR_DUR[s.tr] <= 0.8*(prev.end-prev.start);
-    // a copied Reel's transition on a short shot is as quick as the Reel's own (a whip of 3 frames between shots of 0.2 s)
-    s.trd = undefined;
-    // the AI's own transition is never taken out: on a short shot it is just quicker (as short as the two shots allow)
-    if(s.trByDir){ if(!ok) s.trd = +Math.max(1/30, Math.min(TR_DUR[s.tr] || 0, fit*len, 0.8*(prev.end-prev.start))).toFixed(3); return; }
-    if(!ok && s.trByRef && copyTimed()){ const d = Math.min(TR_DUR[s.tr] || 0, 0.6*len, 0.8*(prev.end-prev.start)); if(d >= 2/30){ s.trd = +d.toFixed(3); ok = true; } }
-    // the rules' choices are rationed and never repeat
-    if(ok && s.tr===prev.tr && !(s.type==='break' && prev.type==='break') && mode !== 'copy') ok = false;   // (a copied Reel may repeat its transition)
-    if(ok && left[s.tr]!==undefined && s.trByRef) left[s.tr]--;
-    else if(ok && left[s.tr]!==undefined){ ok = left[s.tr] > 0; if(ok) left[s.tr]--; }
-    if(!ok) s.tr = 'hard';
-  });
-}
-// For each cut: the moment it has now, plus up to 2 alternatives from footage that no other cut has or is offered, so
-// any combination the director chooses fits together (cuts that matter most get their alternatives first).
-function directorCandidates(){
-  const gmax = Math.max(1e-6, ...sources.flatMap(s=>s.samples.map(x=>x.m)));
-  const reserved = sources.map(()=>[]);
-  edit.forEach(e=>reserved[e.src].push([e.in, e.in + e.sp.pos(e.end-e.start)*e.scaleR]));
-  const free = (si, a, b) => !reserved[si].some(([u,v])=>Math.min(v,b+0.05)-Math.max(u,a-0.05) > 0);
-  const order = plan.map((s,i)=>i).sort((a,b)=>{ const pr={drop:0,hit:1,break:2,cut:3}; return (a===0?-1:pr[plan[a].type]) - (b===0?-1:pr[plan[b].type]) || a-b; });
-  const out = plan.map(()=>[]);
-  const describe = (i, k, si, a, need, w) => { const src = sources[si], S = src.samples.filter(x=>x.t>=a && x.t<=a+need);
-    const gx = S.length ? S.reduce((q,x)=>q+(x.gx||0),0)/S.length : 0, m = w.m;
-    return { id: i + 'abc'[k], si, a, clip: 'c'+(si+1), at: +a.toFixed(2), score: +w.sc.toFixed(2), note: w.ai ? w.ai.note : '',
-      roles: w.ai ? Object.keys(w.ai.roles).filter(r=>w.ai.roles[r] > 0.4) : [], motion: m < 0.08 ? 'still' : m < 0.3 ? 'low' : m < 0.6 ? 'medium' : 'high', people: w.st.face > 0.3,
-      camera: Math.abs(gx) < 0.35 ? 'still' : gx > 0 ? 'pans left' : 'pans right', ...shotPicWords(src, a, a + need, w.st) }; };
-  order.forEach(i=>{
-    const s = plan[i], e = edit[i], len = s.end - s.start, nb = [edit[i-1], edit[i+1]].filter(Boolean).map(x=>x.src);
-    const cur = e.sp.pos(len)*e.scaleR;
-    out[i].push(describe(i, 0, e.src, e.in, cur, scoreWindow(i, sources[e.src], e.in, cur, gmax)));
-    const all = [];
-    sources.forEach((src,si)=>{
-      if(sources.length > 1 && nb.includes(si)) return;   // not the clip of a neighbour
-      let need = s.sp.pos(len); if(need > src.dur-TAIL) need *= Math.max(0.05, (src.dur-TAIL)/need*0.98);
-      const stepT = Math.max(0.2, Math.min(0.5, src.dur/60));
-      for(let a=0; a<=src.dur-need-TAIL+1e-6; a+=stepT){ if(crossesScene(src, a, a+need) || !free(si, a, a+need)) continue; all.push({si, a, need, w: scoreWindow(i, src, a, need, gmax)}); }
-    });
-    all.sort((x,y)=>y.w.sc-x.w.sc);
-    for(const c of all){
-      if(out[i].length === 3) break;
-      if(!free(c.si, c.a, c.a+c.need)) continue;
-      if(out[i].length === 1 && c.si === e.src && all.some(o=>o.si!==e.src && free(o.si,o.a,o.a+o.need) && o.w.sc > c.w.sc-0.6)) continue;   // prefer another clip
-      out[i].push(describe(i, out[i].length, c.si, c.a, c.need, c.w)); reserved[c.si].push([c.a, c.a+c.need]);
-    }
-  });
-  return out;
-}
 // The AI's plans, kept per song, clips and style (not per part of the song): moving the song's part fits them to the
 // new cuts on this phone (by what the music does under each cut), and New mix uses the AI's other mixes, asked once.
 // The AI is asked again only for a new song, other clips or another style.
 const VARIANTS = 4;
-const aiMixes = new Map();   // dirBase -> { plans: [{ slots, ctx, sig, story }] by mix, asked, busy }
-const dirBase = () => [wish, mode, mode === 'copy' && refProfile ? refProfile.name + '|' + refProfile.dur : '', sources.map(fpOf).join(';'), song ? song.key : ''].join('#');
-const planSig = () => plan.length + ':' + plan.map(s=>s.start.toFixed(2)).join(',');
-function mixStore(){ const b = dirBase(); if(!aiMixes.has(b)) aiMixes.set(b, { plans: [], asked: false, busy: false }); return aiMixes.get(b); }
-// what the music does under every cut (the AI reads it; a fitted plan matches on it)
-function cutMusic(){
-  const sm = getSoundMap(), cx = { hits: hitsRaw || [], hitStr: hitsStr || [], drops: plan.filter(s=>s.type==='drop').map(s=>s.start), beats, downbeats };
-  return plan.map(s => sm ? describeCut(sm, s.start, s.end, cx) : null);
-}
+const aiMixes = new Map();
 /* ---- every Reel feels new: the tools each finished Reel used are kept on the phone (last 6 Reels) and the AI is told
  * which ones this creator used lately, most used first, so it makes other choices ---- */
 const RECENT_KEY = 'brs-recent-tools';
@@ -3847,108 +2633,7 @@ function recentTools(){ let L = []; try{ L = JSON.parse(localStorage.getItem(REC
 function rememberTools(){ if(!edit.length) return; const used = new Set();
   for(const e of edit){ if(e.tr && e.tr !== 'hard') used.add(e.tr); if(e.efx && e.efx !== 'none') used.add(e.efx); if(e.sp && e.sp.label && e.sp.label !== '1×') used.add('speed ' + e.sp.label); }
   try{ const L = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); L.push([...used].slice(0, 30)); localStorage.setItem(RECENT_KEY, JSON.stringify(L.slice(-6))); }catch(e){} }
-function dirRequest(cands){
-  const per = Math.max(1, buf.duration/30), music = cutMusic(), pc = paceNow();
-  const req = { mode, reelId: reelIdNow(), ...(tplKind ? { reelKind: tplKind } : {}), ...(chatAsk ? { chat: { n: chatAsk.n, id: chatAsk.id, text: chatAsk.text }, ...(chatAsk.current && chatAsk.current.length ? { current: chatAsk.current } : {}) } : {}), wish: wish.slice(-800), duration: +buf.duration.toFixed(2), bpm: +(60/period).toFixed(1), hook: hookText.slice(0,60), story: (pc && pc.story || '').slice(0,160), reference: refContext(),
-    clips: sources.map((s,k)=>({ alias:'c'+(k+1), about: (s.ai && s.ai.about) || '', summary: (s.ai && s.ai.summary) || '', mood: (s.ai && s.ai.mood) || '' })), ...(songFeel ? { song: songFeel } : {}),
-    recent: recentTools(),
-    allowed: { fx: Object.keys(FX_NAME).filter(k => !isLocked('fx', k)), tr: Object.keys(TR_DUR).filter(k => !isLocked('tr', k)) },
-    budget: mode === 'copy' && copyBudget ? copyBudget : {whip:Math.round(2*per), spin:Math.round(per), glitch:Math.round(2*per), zoom:Math.round(3*per), iris:Math.round(3*per), dissolve:Math.round(2*per), snap:Math.round(2*per)},
-    slots: plan.map((s,i)=>({ i, t:+s.start.toFixed(2), len:+(s.end-s.start).toFixed(2), type:s.type, beats: beats.filter(b=>b>s.start+0.1 && b<s.end-0.05).length,
-      ...(music[i] ? { music: music[i] } : {}),
-      candidates: cands[i].map(({si,a,...c})=>c) })).filter(x=>x.candidates.length) };
-  const ctx = plan.map((s,i)=>({ i, len: s.end - s.start, type: s.type, music: music[i] }));
-  return { req, ctx };
-}
-// the AI's answer -> one entry per cut (its shot as a moment of a clip)
-function toSlots(list, cands){
-  const slots = [];
-  // an answer that is not a list of cuts (a broken reply) gives no slots: the phone's own edit stays
-  for(const d of Array.isArray(list) ? list : []){ if(!d || typeof d !== 'object' || !Number.isInteger(d.i) || d.i < 0 || d.i > 999) continue; const c = (cands[d.i]||[]).find(x=>x.id===d.shot);
-    slots[d.i] = { cand: c ? {src:c.si, in:c.a} : null, tr: d.transition, fx: d.effect, sp: d.speed, keys: Array.isArray(d.keys) ? d.keys : [], move: Array.isArray(d.move) ? d.move : [], cs: d.clip && typeof d.clip === 'object' ? d.clip : null, why: d.why || '', ...(d.auto ? { auto: true } : {}) }; }
-  return slots;
-}
-// An AI plan made for other cuts (the song's part moved), fitted to these: every cut takes the choices of the AI's cut
-// whose music is most alike (a drop's transition goes to the new drop, the hook stays the hook), its keyframes land on
-// this cut's own hits, and its moments of the clips are kept where this cut can use them. withShots false: the phone
-// picks the moments (its own mix), the style stays the AI's. Every choice is still checked (applyDirectorStyle).
-function refitDirector(src, withShots){
-  const old = src.ctx.filter(c => src.slots[c.i]).map(c => ({ ...c, d: src.slots[c.i] }));
-  if(!old.length || !plan.length) return null;
-  const music = cutMusic(), cands = withShots ? directorCandidates() : null;
-  const pool = withShots ? src.slots.filter(d => d && d.cand).map(d => ({ ...d.cand })) : [];
-  const near = (c) => pool.findIndex(p => p.src === c.si && Math.abs(p.in - c.a) < 0.6);
-  const slots = []; let prev = null;
-  plan.forEach((s,i)=>{
-    const m = music[i], len = s.end - s.start;
-    let best = null, bs = -Infinity;
-    for(const o of old){
-      if(old.length > 1 && (i === 0) !== (o.i === 0)) continue;   // the hook from the hook
-      let sc = (o.type === s.type ? 3 : 0) - Math.abs(Math.log(Math.max(0.05, len) / Math.max(0.05, o.len)));
-      if(m && o.music) sc -= 2*(Math.abs(m.loud - o.music.loud) + Math.abs(m.drums - o.music.drums) + Math.abs(m.bass - o.music.bass)) - (m.trend === o.music.trend ? 0.5 : 0);
-      if(o === prev) sc -= 1.5;   // not the same choices twice in a row
-      if(sc > bs){ bs = sc; best = o; }
-    }
-    if(!best) best = old[0];
-    prev = best;
-    const d = best.d, hits = m && m.hits ? m.hits.slice().sort((a,b)=>b.p-a.p) : [];
-    const keys = (d.keys || []).map((k,n) => ({ at: hits[n] ? hits[n].at : +(k.at / Math.max(0.05, best.len) * len).toFixed(2), do: k.do }));
-    let cand = null;
-    if(cands){ const c = (cands[i] || []).find(c => near(c) >= 0); if(c){ pool.splice(near(c), 1); cand = { src: c.si, in: c.a }; } }
-    slots[i] = { cand, tr: d.tr, fx: d.fx, sp: d.sp, keys, move: (d.move || []).slice(), cs: d.cs || null, why: d.why || '' };
-  });
-  return slots;
-}
-function directorMaybe(){
-  if(keepSaved || manual || aiHeldBack()) return;   // (Manual edit: Shubix plans nothing)
-  if(!aiOn || dirBusy || !edit.length || recording || !aiReelOk() || refReading) return;
-  if(!sources.length || sources.some(s=>!s.ai && !s.aiFailed && !s.removed)) return;   // after the AI has looked at the clips (or could not)
-  if(paceBusy || paceWanted()) return;   // the pace first: it decides where the cuts are
-  const key = dirKey(); if((director && director.key===key && !director.interim) || dirFailedKey===key) return;
-  if(chatPending && chatPending.key === key) return;   // the creator's asked-for plan waits for Generate
-  if(dirCache.has(key)){ if(dirArrived(key, dirCache.get(key))) makeEdit(); return; }
-  const st = mixStore();
-  if(mixNo > 0 && !st.asked && st.plans[0]) variantsRun(st);   // the first New mix: the AI's other mixes, in one call
-  const own = st.plans[mixNo];
-  if(own){   // the AI's plan for this mix: as it is on the same cuts, else fitted to these (the song's part moved)
-    const slots = own.sig === planSig() ? own.slots : refitDirector(own, true);
-    if(slots){ director = { key, slots, story: own.story }; dirCache.set(key, director); makeEdit(); return; }
-  }
-  if(mixNo > 0 && st.plans.length){   // past the AI's mixes, or while they come: the phone's own mix in the AI's style
-    if(director && director.key===key && director.interim) return;   // waiting for the AI's mixes
-    const from = st.plans.filter(Boolean), src = from[mixNo % from.length], slots = refitDirector(src, false);
-    if(slots){ director = { key, slots, story: src.story, interim: st.busy }; if(!st.busy) dirCache.set(key, director); makeEdit(); return; }
-  }
-  if(planIsFinal()) return;
-  directorRun(key);
-}
-// New mix: the AI's other plans for these cuts, all in one call (the input is sent once)
-async function variantsRun(st){
-  st.asked = true; st.busy = true;
-  aiStat('Shubix is making ' + VARIANTS + ' more versions for Change Reel…');
-  const tm = timeoutSignal(90000);
-  let n = 0;
-  try{
-    const cands = directorCandidates(), { req, ctx } = dirRequest(cands), sig = planSig();
-    const r = await apiFetch('/api/studio/direct', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...req, variants: VARIANTS }), signal: tm.signal });
-    const res = await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error((res.error && res.error.message) || ('Shubix could not make the mixes (' + r.status + ').'));
-    let k = 1;
-    for(const pl of res.plans || []){ while(st.plans[k]) k++; st.plans[k] = { slots: toSlots(pl.slots, cands), ctx, sig, story: pl.story || '' }; n++; }
-    aiStat('Shubix made ' + n + ' more version' + (n === 1 ? '' : 's') + ' · press Change Reel to see each.');
-    if(n) aiLog('Shubix AI made ' + n + ' more version' + (n === 1 ? '' : 's') + ' of your Reel (Change Reel shows each).');
-  }catch(e){
-    if(!(e && e.name==='AbortError') || tm.timedOut()) console.warn('AI mixes not used:', e);
-    aiStat('Change Reel uses the phone\'s own versions in Shubix\'s style.');
-  }finally{ st.busy = false; tm.done(); }
-  if(mixNo > 0 && buf && sources.length && !recording) makeEdit();
-}
 const dirCache = new Map();
-// a request that gives up after ms (the phone's own edit is already on screen, so nobody waits for a slow AI)
-/* Every call to Shubix's server is tried 3 times by itself when the server could not answer (no answer, 408, 429, 5xx),
- * 1 s then 2 s apart; after the third it fails and the person gets the popup (Retry / Close). A real "no" (no credits, not
- * allowed, a bad request) is answered at once. Shubix AI never falls back to the phone's own edit: aiDown. */
-const TEAM_MSG = 'Our team is working on it. Please try again in a little while. No credits were used.';
 // is the server there? (8 s at most: a down or sleeping server is not waited for minutes)
 // is the server there? A sleeping server takes 20-60 s to wake (its first answer is slow, or a 502/503 meanwhile): that is
 // waited for, saying so. Down = no answer for 75 s, or no network at all (then at once). 8 s was too short: a waking
@@ -3967,11 +2652,23 @@ async function serverUp(){
   }
   return false;
 }
+// a call the server never answers is given up (2026-12-19, the Android app's Talking Reel sat at 92% for minutes on one
+// call with no answer): each try waits 45 s (hearing a long talk and the AI voices 2 min), then counts as no answer;
+// after its 3 tries TEAM_MSG ("Our team is working on it"), never a loader for ever. The Android engine does the same
+// (FE/mobile-app/lib/nativeEngine.ts apiFetch).
+const API_WAIT_MS = 45000, API_WAIT_LONG_MS = 120000, LONG_CALL = /\/api\/studio\/(transcribe|speak|dub|broll)/;
 async function apiFetch(url, opts = {}){
+  const outer = opts.signal, limit = LONG_CALL.test(String(url)) ? API_WAIT_LONG_MS : API_WAIT_MS;
   for(let n = 1; ; n++){
-    let r = null;
-    try{ r = await fetch(url, opts); if(r.ok || !(r.status === 408 || r.status === 429 || r.status >= 500)) return r; }
-    catch(e){ if(e && e.name === 'AbortError') throw e; }
+    let r = null, late = false;
+    const ctl = new AbortController(), stop = () => ctl.abort(), timer = setTimeout(() => { late = true; ctl.abort(); }, limit);
+    if(outer) outer.addEventListener('abort', stop);
+    try{
+      if(outer && outer.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
+      r = await fetch(url, { ...opts, signal: ctl.signal }); if(r.ok || !(r.status === 408 || r.status === 429 || r.status >= 500)) return r;
+    }
+    catch(e){ if(e && e.name === 'AbortError' && !late) throw e; if(late) aiLog('Shubix AI did not answer in ' + Math.round(limit / 1000) + ' s (try ' + n + ').'); }
+    finally{ clearTimeout(timer); if(outer) outer.removeEventListener('abort', stop); }
     if(n >= 3){ if(r) return r; throw new Error(TEAM_MSG); }
     await new Promise(ok => setTimeout(ok, 1000*n));
     if(opts.signal && opts.signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
@@ -3994,144 +2691,22 @@ function aiRetry(){
   const go = $('aiaskgo'); if(!go.dataset.down) return false;
   delete go.dataset.down; const id = reelIdNow(); aiRetries = aiRetryReel === id ? aiRetries + 1 : 1; aiRetryReel = id; aiDownAt = ''; root.classList.remove('aineed'); aiGaveUp = ''; dirFailedKey = ''; paceFailedKey = ''; aiRun(); return true;
 }
-function timeoutSignal(ms){
-  const c = new AbortController(); let late = false;
-  const t = setTimeout(()=>{ late = true; c.abort(); }, ms), stop = () => c.abort();
-  ac.signal.addEventListener('abort', stop); aiStopper.signal.addEventListener('abort', stop);
-  return { signal: c.signal, timedOut: () => late, done: () => { clearTimeout(t); ac.signal.removeEventListener('abort', stop); } };
-}
 /* ---- the sound map: what the AI hears (components/studio/soundmap.ts), measured once per song part ---- */
 let smapKey = '', smapVal = null;
-function getSoundMap(){
-  if(!mono || !buf) return null;
-  if(smapKey !== musicKey){ try{ smapVal = soundMap(mono, buf.sampleRate); }catch(e){ console.warn('sound map:', e); smapVal = null; } smapKey = musicKey; }
-  return smapVal;
-}
 /* ---- the AI's first decision: how fast to cut in each section of the song ----
    The phone splits the song into sections (at drops, breaks and big changes) and describes each; the AI chooses a cut
    every 1, 2, 4 or 8 beats per section; the cuts then land on the real beats (repace). The edit on screen does not wait:
    the phone's own pace shows first and the AI's replaces it when it arrives. */
 let pacing = null, paceBusy = false, paceFailedKey = '';
 const paceCache = new Map();
-const paceKey = () => [wish, tplKind, musicKey, mode, mode === 'copy' && refProfile ? refProfile.name + '|' + refProfile.dur : '', root.classList.contains('photomode') ? 'p' : 'v', sources.length, Math.round(sources.reduce((a,s)=>a+(s.removed?0:s.dur||0),0))].join('#');
-const paceUsable = () => aiOn && kind !== 'talk' && buf && beats.length >= 8 && sources.length && !recording && !(mode === 'copy' && refProfile);   // a copied Reel keeps its own rhythm
-const paceNow = () => (paceUsable() && pacing && pacing.key === paceKey()) ? pacing : null;
-const paceWanted = () => paceUsable() && !paceNow() && paceFailedKey !== paceKey();
-// a reference's shots, kept inside what the server accepts (numbers in range, known words only)
-function cleanMoments(list, max = 40){   // max: 40 for the AI's request, 200 in a fingerprint (the style library)
-  const c = (v, a, b) => Math.min(b, Math.max(a, Number.isFinite(+v) ? +v : 0)), KINDS = ['start', ...Object.keys(REF_KINDS)];
-  return (list || []).slice(0, max).map(m => { const o = { beats: c(m.beats, 0, 64), sec: c(m.sec, 0, 60), tr: KINDS.includes(m.tr) ? m.tr : 'hard', zoom: ['in','out','none'].includes(m.zoom) ? m.zoom : 'none' };
-    for(const k of ['loud','drums','bass','voice']) if(m[k] !== undefined) o[k] = c(m[k], 0, 1);
-    if(['rising','falling','steady'].includes(m.trend)) o.trend = m.trend;
-    if(['kick','dhol','snare','hat'].includes(m.hit)) o.hit = m.hit;
-    if(REF_TRX.includes(m.trx)) o.trx = m.trx; if(REF_FX.includes(m.fx)) o.fx = m.fx;
-    if(m.drop) o.drop = true; if(m.shake) o.shake = true; if(m.flick) o.flick = true; if(m.black) o.black = true; if(Number.isFinite(+m.at)) o.at = c(m.at, 0, 600); if(m.freeze !== undefined && m.freeze !== null) o.freeze = c(m.freeze, 0, 1);
-    if(Array.isArray(m.spd) && m.spd.length === 5) o.spd = m.spd.map(v => c(v, 0.2, 4)); if(m.frz !== undefined) o.frz = c(m.frz, 0, 1); if(m.mono) o.mono = true; if(Number.isFinite(+m.tilt) && m.tilt !== null) o.tilt = c(+m.tilt, -45, 45);
-    if(Array.isArray(m.move) && m.move.length >= 2){ o.move = m.move.slice(0, 5).map(k => ({ f: c(k.f, 0, 1), s: c(k.s, 0.4, 2.5), x: c(k.x, -0.6, 0.6), y: c(k.y, -0.6, 0.6), r: c(k.r, -60, 60) }));
-      if(['lin','inOut','outCubic','outExpo','outBack'].includes(m.ease)) o.ease = m.ease; }
-    return o; });
-}
-// "Copy a Reel" / a saved or learned style, for the AI: its numbers and, shot by shot, what it does on which music
-function refContext(){
-  if(mode !== 'copy' || !refProfile) return undefined;
-  const R = refProfile, c01 = v => Math.min(1, Math.max(0, +v || 0));
-  const trans = {}; for(const [k, v] of Object.entries(R.trans || {})) trans[k] = +c01(v).toFixed(3);
-  return { name: String(R.name || '').slice(0, 80), medianBeats: Math.min(64, +R.medianBeats || 0), hookBeats: Math.min(64, +R.hookBeats || 0), onBeat: c01(R.onBeat),
-    energy: ['rising','falling','steady'].includes(R.energy) ? R.energy : 'steady', zoomShare: c01(R.zoomShare), trans, moments: cleanMoments(R.moments) };
-}
 // The pace is asked for every section of the whole song (when a part of it is used), so moving the part needs no new
 // question: each of the part's sections takes the pace of the song's section it lies in.
-const songPace = new Map();   // paceSongKey -> { secs: [{ t, len, every }] in the song's time, story }
-const paceSongKey = () => song ? [song.key, mode, mode === 'copy' && refProfile ? refProfile.name + '|' + refProfile.dur : '', root.classList.contains('photomode') ? 'p' : 'v', sources.length, Math.round(sources.reduce((a,s)=>a+(s.removed?0:s.dur||0),0))].join('#') : '';
-const partOn = () => !!song && buf !== song.buf;
+const songPace = new Map();
 let wholeMapKey = '', wholeMap = null;
-// the whole song in sections (null: no part is used, or the song is too long or has too many sections to ask at once)
-function wholeSections(){
-  if(!partOn() || !song.r || !song.mono) return null;
-  const D = song.buf.duration, r = song.r; if(D > 600 || !(r.cuts || []).length || (r.beats || []).length < 8) return null;
-  if(wholeMapKey !== song.key){ try{ wholeMap = soundMap(song.mono, song.buf.sampleRate); }catch(e){ wholeMap = null; } wholeMapKey = song.key; }
-  if(!wholeMap) return null;
-  const cs = r.cuts, wp = cs.map((t,k)=>({ start: t, end: k+1 < cs.length ? cs[k+1] : D, type: r.cutType[k], fx: r.cutFx[k] }));
-  const ws = sectionsOf(wholeMap, wp, r.beats, r.period, D);
-  return ws.length && ws.length <= 24 ? ws : null;
-}
-function paceFromSong(sp){
-  const sm = getSoundMap(); if(!sm) return null;
-  const secs = sectionsOf(sm, basePlan, beats, period, buf.duration).slice(0, 24); if(!secs.length) return null;
-  return { story: sp.story, why: [], secs: secs.map(x => { const a = x.t + secStart, b = a + x.len; let best = null, bo = 0;
-    for(const w of sp.secs){ const o = Math.min(b, w.t + w.len) - Math.max(a, w.t); if(o > bo){ bo = o; best = w; } }
-    return { t: x.t, len: x.len, every: best ? best.every : x.now }; }) };
-}
-function paceMaybe(){
-  if(keepSaved || manual || aiHeldBack()) return;   // (Manual edit: Shubix plans nothing)
-  if(paceBusy || !paceWanted() || !aiReelOk() || refReading) return;
-  if(sources.some(s=>!s.ai && !s.aiFailed && !s.removed)) return;   // after the AI has seen what the clips are about
-  const key = paceKey();
-  if(paceCache.has(key)){ pacing = paceCache.get(key); makeEdit(); return; }
-  const sp = songPace.get(paceSongKey()), p = sp && paceFromSong(sp);
-  if(p){ pacing = { key, ...p }; paceCache.set(key, pacing); makeEdit(); return; }
-  paceRun(key);
-}
 /* a part of the song as a 16 kHz mono WAV: what Shubix AI hears */
-function songSample(M, sr, from, secs){
-  const a = Math.max(0, Math.round(from*sr)), n = Math.min(Math.round(secs*16000), Math.floor((M.length - a)*16000/sr)); if(n < 16000) return null;
-  let pk = 0; const y = new Float32Array(n); for(let i=0;i<n;i++){ const p = a + i*sr/16000, k = Math.floor(p), f = p - k, v = (M[k] || 0)*(1 - f) + (M[k+1] || 0)*f; y[i] = v; if(Math.abs(v) > pk) pk = Math.abs(v); }
-  const dv = new DataView(new ArrayBuffer(44 + n*2)), str = (o, x) => { for(let i=0;i<x.length;i++) dv.setUint8(o+i, x.charCodeAt(i)); }, gain = pk > 0 ? 0.9/pk : 1;
-  str(0,'RIFF'); dv.setUint32(4, 36 + n*2, true); str(8,'WAVE'); str(12,'fmt '); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true); dv.setUint32(24,16000,true); dv.setUint32(28,32000,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true); str(36,'data'); dv.setUint32(40,n*2,true);
-  for(let i=0;i<n;i++) dv.setInt16(44 + i*2, Math.max(-1, Math.min(1, y[i]*gain))*32767, true);
-  return new Uint8Array(dv.buffer);
-}
 // Shubix AI hears 30 s of the part the Reel uses, once per song and part; a failure never stands in the way of the Reel
 // (started with the clips' look, aiRun: the pace and the plan wait for that same hearing, never ask it twice)
 let songHeard = '', songFeel = null, songHearing = Promise.resolve();
-function hearSong(){
-  if(!song || !song.mono || kind === 'talk') return Promise.resolve();
-  const key = song.key + '|' + Math.round(secStart || 0); if(songHeard === key) return songHearing;
-  const body = songSample(song.mono, song.buf.sampleRate, secStart || 0, 30); if(!body) return Promise.resolve();
-  songHeard = key; songFeel = null;
-  return songHearing = (async () => {
-    const tm = timeoutSignal(45000);   // the AI hears the song with retries on the server (20 s was cut short on QA, 2026-11-18)
-    try{ const r = await apiFetch('/api/studio/song?reel=' + encodeURIComponent(reelIdNow()), { method:'POST', headers:{'Content-Type':'audio/wav'}, body, signal: tm.signal });
-      if(!r.ok) throw new Error('song ' + r.status); const feel = await r.json(); if(songHeard === key) songFeel = feel; }
-    catch(e){ if(songHeard === key) songHeard = ''; console.warn('The song was not heard:', e); }
-    finally{ tm.done(); }
-  })();
-}
-async function paceRun(key){
-  const sm = getSoundMap(); if(!sm){ paceFailedKey = key; return; }
-  const whole = wholeSections(), songKey = paceSongKey();
-  const secs = whole || sectionsOf(sm, basePlan, beats, period, buf.duration).slice(0, 24);
-  if(!secs.length){ paceFailedKey = key; return; }
-  paceBusy = true; aiStat('Shubix is listening to the song and choosing the pace…');
-  await hearSong();
-  const tm = timeoutSignal(25000);
-  try{
-    const req = { mode, reelId: reelIdNow(), ...(tplKind ? { reelKind: tplKind } : {}), wish: wish.slice(-800), duration: +(whole ? song.buf.duration : buf.duration).toFixed(2), bpm: +(60/(whole ? song.r.period : period)).toFixed(1), clips: sources.filter(s=>!s.removed).length,
-      footage: +sources.reduce((a,s)=>a+(s.removed?0:s.dur||0),0).toFixed(1), kind: root.classList.contains('photomode') ? 'photo' : 'music', sections: secs, reference: refContext(), ...(songFeel ? { song: songFeel } : {}), about: sources.map(s=>!s.removed && s.ai && s.ai.about).filter(Boolean).join('; ').slice(0, 400),
-      ...(whole ? { reel: +buf.duration.toFixed(2) } : {}) };
-    const r = await apiFetch('/api/studio/pace', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(req), signal: tm.signal });
-    const res = await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error((res.error && res.error.message) || ('Shubix could not choose the pace (' + r.status + ').'));
-    tasks.lock();
-    const every = new Map((res.sections || []).map(x=>[x.i, x.every]));
-    const answer = secs.map(s=>({ t: s.t, len: s.len, every: every.get(s.i) || s.now }));
-    if(whole) songPace.set(songKey, { secs: answer, story: res.story || '' });   // kept even if the part moved meanwhile
-    if(paceKey() !== key){ paceBusy = false; if(buf && sources.length && !recording) paceMaybe(); return; }
-    if(whole){ const p = paceFromSong(songPace.get(songKey)); pacing = p ? { key, ...p, why: res.sections || [] } : null; }
-    else pacing = { key, story: res.story || '', secs: answer, why: res.sections || [] };
-    if(!pacing){ paceFailedKey = key; paceBusy = false; return; }
-    paceCache.set(key, pacing);
-    aiStat('Shubix chose the pace' + (pacing.story ? ': ' + pacing.story : '') + '. Now planning the shots…');
-    aiLog('Shubix AI chose the pace' + (pacing.story ? ': ' + pacing.story : '.'));
-    paceBusy = false; makeEdit();
-  }catch(e){
-    paceFailedKey = key;
-    if(!(e && e.name==='AbortError') || tm.timedOut()) console.warn('AI pace not used:', e);
-    paceBusy = false; if(buf && sources.length && !recording) directorMaybe();
-    // the director did not start (already planned, or no edit yet): the line must not stay on "choosing the pace…"
-    if(!dirBusy && /…$/.test($('aistat').textContent || '')) aiStat('Your Reel keeps the song\'s own pace.');
-  }finally{ paceBusy = false; tm.done(); aiSettle(); }
-}
 // no Shubix AI work running any more, but its line still ends "…" ("…Now planning the shots…" when no plan was needed or
 // asked: a saved Reel opened again, the plan already made): closed, so the "Shubix at work" popup never stays on
 function aiSettle(){
@@ -4216,8 +2791,6 @@ async function aiCheck(){
   }catch(e){}
 }
 aiCheck();
-// the person is known now (the phone app's sign-in reached the hidden studio): their plan, credits and Shubix AI
-async function account(){ planLoad(); await aiCheck(); if(!IN_APP) void toolsAgain(); }
 // signed in over the page: the AI voices and pictures, asked for while nobody was signed in, were refused and stayed hidden
 async function toolsAgain(){
   await Promise.all([
@@ -4230,79 +2803,8 @@ async function toolsAgain(){
 // the AI voices and pictures are asked for once the studio is open, never before it: a server waking up (5-15 s) kept a
 // saved Reel from opening that long (2026-12-12)
 if(!IN_APP && (!tts || !aiPicture)) void toolsAgain();
-/* ---- virtual camera: the crop follows the subject smoothly ----
-   Like a camera operator: hold still while the subject stays near the middle (a locked-off shot looks professional),
-   pan smoothly when it moves away, never twitch. Positions come from the tracked face, else from what moves on its own
-   (camera motion removed). The path is smoothed in both directions in time (no lag), so it leads the subject a little
-   instead of chasing it. Paths are in footage time, so slow motion and speed ramps follow the same subject. */
-function camPath(src, a, b, cw, ch){
-  const DT = 0.05, n = Math.max(2, Math.ceil((b-a)/DT)+1);
-  const st = windowStats(src, a, Math.max(b, a+0.05));
-  const still = (x, y, mode) => ({a, dt:DT, x:new Float32Array(n).fill(x), y:new Float32Array(n).fill(y), mode});
-  const clampX = x => cw >= 0.999 ? 0.5 : Math.min(1-cw/2, Math.max(cw/2, x));
-  const clampY = y => ch >= 0.999 ? 0.5 : Math.min(1-ch/2, Math.max(ch/2, y));
-  // observations
-  const F = (src.faces||[]).filter(f=>f.t>=a-0.6 && f.t<=b+0.6), Fon = F.filter(f=>f.n>0);
-  let obs = [], mode = 'none', sigma;
-  if(Fon.length && Fon.length >= 0.3*F.length){
-    // a face sits a little above the middle (40% from the top), like a portrait framing
-    obs = Fon.map(f=>({t:f.t, x:f.fx, y:f.fy + 0.1*ch, w:1})); mode = 'face'; sigma = 0.35;
-  } else {
-    // what moves on its own, and what stands out in the picture (it may stand still)
-    const M = (src.samples||[]).filter(s=>s.t>=a-0.3 && s.t<=b+0.3 && !s.cut);
-    const O = []; M.forEach(s=>{ if(s.sw > 0.12) O.push({t:s.t, x:s.sx, y:s.sy, w:s.sw}); if(s.aw > 0.15) O.push({t:s.t, x:s.ax, y:s.ay, w:0.8*s.aw}); });
-    // the AI's subject box (when AI picks are on): it knows WHAT the subject is, so it weighs the most
-    if(aiOn && src.ai) src.ai.frames.forEach(f=>{ if(f.subject && f.t>=a-0.8 && f.t<=b+0.8 && !crossesScene(src, Math.min(f.t,a), Math.max(f.t,a)))
-      O.push({t:f.t, x:f.subject.x+f.subject.w/2, y:f.subject.y+f.subject.h*(f.person?0.35:0.5), w:1.5, ai:true}); });
-    const wsum = O.reduce((q,o)=>q+o.w, 0);
-    if((O.length >= 3 && wsum > 0.8) || O.some(o=>o.ai)){ obs = O; mode = 'subject'; sigma = 0.3; }
-  }
-  if(!obs.length) return still(clampX(st.face>0.3 ? st.fx : 0.5+(st.cx-0.5)*0.8), clampY(st.face>0.3 ? st.fy + 0.1*ch : 0.45), 'none');
-  // outliers: far from the median of their neighbours (a false face, a bird crossing the frame)
-  const med = arr => { const q=[...arr].sort((x,y)=>x-y); return q[q.length>>1]; };
-  obs = obs.filter(o=>{ const nb = obs.filter(p=>Math.abs(p.t-o.t) <= 0.7); if(nb.length < 3) return true;
-    return Math.abs(o.x - med(nb.map(p=>p.x))) < 0.2 && Math.abs(o.y - med(nb.map(p=>p.y))) < 0.2; });
-  if(!obs.length) return still(clampX(0.5+(st.cx-0.5)*0.8), clampY(0.45), 'none');
-  const smoothAt = (t, sg) => { let sw=0, sx=0, sy=0, nearest=obs[0];
-    for(const o of obs){ const k = o.w*Math.exp(-0.5*((t-o.t)/sg)**2); sw+=k; sx+=k*o.x; sy+=k*o.y; if(Math.abs(o.t-t) < Math.abs(nearest.t-t)) nearest=o; }
-    return sw > 1e-6 ? [sx/sw, sy/sw] : [nearest.x, nearest.y]; };
-  const X = new Float32Array(n), Y = new Float32Array(n), Xs = new Float32Array(n), Ys = new Float32Array(n);
-  for(let k=0;k<n;k++){ const t = a + k*DT, [x,y] = smoothAt(t, sigma), [x2,y2] = smoothAt(t, sigma*2.2);
-    X[k]=clampX(x); Y[k]=clampY(y); Xs[k]=clampX(x2); Ys[k]=clampY(y2); }
-  // 1) locked: one position keeps the subject in the middle 40% of the frame for the whole shot
-  const rng2 = A => { let lo=Infinity, hi=-Infinity; for(const v of A){ if(v<lo) lo=v; if(v>hi) hi=v; } return [lo,hi]; };
-  const [x0,x1] = rng2(X), [y0,y1] = rng2(Y);
-  if(x1-x0 <= 0.4*cw && y1-y0 <= 0.4*ch) return still(clampX((x0+x1)/2), clampY((y0+y1)/2), 'still');
-  // 2) a slow, smooth pan if it keeps the subject within the middle 60%; 3) otherwise the closer follow
-  let dev = 0; for(let k=0;k<n;k++) dev = Math.max(dev, Math.abs(Xs[k]-X[k])/cw, Math.abs(Ys[k]-Y[k])/ch);
-  const useX = dev <= 0.3 ? Xs : X, useY = dev <= 0.3 ? Ys : Y;
-  // a still axis stays still (no drifting up and down while the subject walks sideways)
-  const [ax0,ax1] = rng2(useX), [ay0,ay1] = rng2(useY);
-  if(ax1-ax0 <= 0.4*cw) useX.fill(clampX((ax0+ax1)/2));
-  if(ay1-ay0 <= 0.4*ch) useY.fill(clampY((ay0+ay1)/2));
-  return {a, dt:DT, x:useX, y:useY, mode};
-}
-// where the camera looks at this moment of the shot (fraction of the source frame); built once per shot and format
-function camAt(e, local){
-  const src = sources[e.src]; if(!src) return [0.5, 0.5];
-  const L = e.end - e.start, key = aspect+'|'+e.src+'|'+e.in+'|'+e.scaleR+'|'+e.sp.label+'|'+L+'|'+(aiOn && src.ai ? 1 : 0);
-  if(!e.cam || e.cam.key !== key){
-    const [W,H] = SIZES[aspect], base = Math.max(W/src.w, H/src.h);
-    e.cam = camPath(src, e.in, srcPosF(e, L), Math.min(1, W/(src.w*base)), Math.min(1, H/(src.h*base))); e.cam.key = key;
-  }
-  const c = e.cam, u = Math.max(0, Math.min(c.x.length-1.0001, (srcPos(e, Math.max(0, Math.min(L, local))) - c.a)/c.dt)), k = Math.floor(u), f = u-k;
-  return [c.x[k] + (c.x[k+1]-c.x[k])*f, c.y[k] + (c.y[k+1]-c.y[k])*f];
-}
 // Should this shot get a zoom effect at all? A punch on a big face or on footage that already moves a lot looks messy,
 // and a punch in the middle of a long calm shot is out of place: those get a softer move instead.
-function suitFx(e){
-  e.why = '';
-  if(!['punch','tilt','zoomburst','hook','bounce'].includes(e.efx)) return;
-  const len = e.end - e.start;
-  if((e.face||0) > 0.3 && (e.fs||0) > 0.28){ e.efx = (e.efx==='zoomburst' || e.efx==='hook') ? 'punch-soft' : 'none'; e.why = 'close-up: kept gentle'; }
-  else if((e.mot||0) > 0.75 && e.efx!=='hook'){ e.efx = 'punch-soft'; e.why = 'busy shot: softer zoom'; }
-  else if(len > 2.2 && (e.efx==='punch' || e.efx==='tilt')){ e.efx = 'pan'; e.why = 'long shot: slow move instead'; }
-}
 // how good footage [a, a+need] of src is for cut i (the rules, plus the AI's opinion of the moment when it is on)
 // a clip that is bad all through (shaky handheld, out of focus) looks fine next to itself: judged against the other
 // clips. Shaky = the camera's own movement jumps around from frame to frame; soft = far fewer fine edges than the rest.
@@ -4312,13 +2814,7 @@ function suitFx(e){
  * by repeating moments.
  * Very little video (2 to 5 s: one short clip): no question and no "add more clips". The song decides
  * (video-engine short.ts): slow motion under a slow song, as filmed under a fast one. Under 2 s: more clips. ---- */
-const fmtS = s => s >= 60 ? Math.floor(s/60) + ':' + String(Math.round(s % 60)).padStart(2, '0') + ' min' : Math.round(s) + ' s';
-function goodSecs(src){
-  const S = src.samples || [], med = src.shMed || 1, usable = Math.max(0, (src.dur || 0) - TAIL);
-  if(!S.length) return usable;
-  const u = useOf(src);   // (the part of it that is footage: clipUse.ts)
-  return usable * S.filter(x => x.t >= u.from && x.t <= u.to && (x.sh || 0) / med >= 0.45 && (x.b ?? 1) >= 0.08).length / S.length;
-}
+const fmtS = s => { const r = Math.round(s); return r >= 60 ? Math.floor(r/60) + ':' + String(r % 60).padStart(2, '0') + ' min' : r + ' s'; };
 // "Make the Reel as long as my clips" (on by default): the Reel's length follows the good footage, the rest of the song
 // is left out, quietly. Off: a line under it says so; nothing pops up while the person works (Make Reel asks: askShort).
 let footTimer = 0;
@@ -4408,136 +2904,10 @@ async function askShort(){
   if(v === false){ shortOk = sk; await setLen(mine); return 'again'; }
   return 'stop';
 }
-function clipFlaw(src){
-  const key = sources.length; if(src._flaw && src._flaw.key === key) return src._flaw.v;
-  const med = a => { const x = a.filter(v => isFinite(v)).sort((p,q)=>p-q); return x.length ? x[x.length>>1] : 0; };
-  const S = src.samples || [];
-  const jit = med(S.slice(1).map((x,i) => Math.abs((x.gx||0) - (S[i].gx||0)) + Math.abs((x.gy||0) - (S[i].gy||0))));
-  const shAll = med(sources.filter(o => !o.removed && o.samples && o.samples.length).map(o => med(o.samples.map(x => x.sh))));
-  const soft = shAll > 0 && sources.length > 1 ? med(S.map(x => x.sh))/shAll : 1;
-  const v = (jit >= 1.5 ? 3 : 0) + (soft < 0.15 ? 3 : 0);
-  src._flaw = { key, v }; return v;
-}
-// each shot's part in the story, worked out once for the plan as it is (it changes when the cuts change)
-let storyMemo = { p: null, sig: '', r: [] };
-function storyRole(i){
-  const sig = plan.length + ':' + (plan.length ? plan[0].start.toFixed(2) + ':' + plan[plan.length-1].end.toFixed(2) : '');
-  if(storyMemo.p !== plan || storyMemo.sig !== sig) storyMemo = { p: plan, sig, r: storyRoles(plan.map(s => ({ kind: s.type, start: s.start, end: s.end }))) };
-  return storyMemo.r[i];
-}
-// shot flow (Shared/video-engine shotFlow.ts): a moment's look (movement, light, warmth), and the looks of the shots
-// already placed beside shot i, which a moment is drawn to
-function flowLook(src, a, b, st, m){ const t = toneOf(src.samples || [], a, b); return { m, b: st.b, warm: t ? t.warm : undefined }; }
-function flowNear(i, res, gmax){
-  return [i - 1, i + 1].map(j => { const r = res[j], s = plan[j], src = r && sources[r.src]; if(!src || !s || !src.samples || !src.samples.length) return null;
-    const b = r.in + s.sp.pos(s.end - s.start)*(r.scaleR || 1), st = windowStats(src, r.in, Math.max(b, r.in + 0.05));
-    return flowLook(src, r.in, b, st, st.m/gmax); });
-}
-// a shot in slow motion (half speed or slower over most of it, as the style or Shubix AI chose for a break or a calm
-// moment): editors give slow motion a moment with smooth movement in it (a walk, an entrance, hair or a dupatta in the wind,
-// water), not a still picture (slowed, nothing changes) nor a frantic one. Not "every walk is slowed": the music decides
-// where the slow part is, this decides which footage plays in it (2026-11-19).
-const slowMo = (sp, len) => !!sp && len > 0 && sp.pos(len) < 0.8*len;
-// any part of the shot slower than its footage (a velocity's slow part, a shot stretched over the beat): its frames repeat
-const slowFit = m => 1 - Math.abs(m - 0.4)*1.6 - (m < 0.1 ? 0.5 : 0);
-function scoreWindow(i, src, a, need, gmax, near){
-  const s = plan[i], st = windowStats(src, a, a+need), m = st.m/gmax;
-  let sc;
-  if(s.type==='drop') sc = 2.2*m;
-  else if(s.type==='hit') sc = 1.5*m;
-  else if(s.type==='break') sc = 1 - Math.abs(m-0.18)*2;
-  else sc = 1 - Math.abs(m-0.55);
-  if(s.type!=='drop' && slowMo(s.sp, s.end - s.start)) sc = slowFit(m);
-  if(i===0) sc = 2.4*m;   // hook: the most action-packed moment opens the reel
-  // too dark: the whole moment (as before), or a part of it (a clip that opens on black, a fade in): half of it
-  // black costs as much as all of it did, and more black costs more, so the moment with the least black is taken
-  sc -= Math.max(st.b < 0.08 ? 1 : 0, 2*(st.dark || 0));
-  const sharp = st.sh / (src.shMed||1);
-  if(sharp < 0.45) sc -= 0.9; else sc += 0.25*Math.min(1.5, sharp); sc -= clipFlaw(src);   // blurry / shaky footage is avoided
-  sc += st.face * ((s.type==='drop'||s.type==='hit'||i===0) ? 0.8 : 0.45);   // people make shots stronger
-  const ai = aiAt(src, a, a+need); if(ai) sc += aiBonus(ai, i===0 ? 'hook' : s.type, i===plan.length-1, storyRole(i), i/Math.max(1, plan.length-1));
-  // the shot's part in the story (Shared/video-engine story.ts): wide and steady to set the scene, people close up at
-  // the peak, a calm or strong last shot (a copied Reel follows its reference instead)
-  if(mode !== 'copy') sc += storyBonus(storyRole(i), { motion: m, face: st.face, faceSize: st.fs, kind: s.type });
-  // Copy a Reel: the moment most like the reference's shot here (a calm shot for a calm one, action for action, as bright)
-  const rm = mode === 'copy' && refProfile && !refProfile.learned && refProfile.moments ? refProfile.moments[s.ref ?? i] : null;
-  if(rm && rm.mo !== undefined){ sc += 1.4*(1 - Math.min(1, 1.6*Math.abs(m - rm.mo))) - 0.7;
-    if(rm.br !== undefined) sc += 0.5*(1 - Math.min(1, 3*Math.abs(st.b - rm.br))) - 0.25; }
-  // drawn to the look of the shots already beside it (a copied Reel follows its reference instead)
-  if(near && mode !== 'copy') sc += flowBonus(flowLook(src, a, a+need, st, m), near);
-  // a moment people reacted to in the clip's own sound: a cheer, a laugh (video-engine reactions.ts)
-  // (what is not footage, before and after the clip's own moment, is taken last: clipUse.ts)
-  const waste = mode === 'copy' ? 0 : wasteShare(useOf(src), a, a+need); sc -= 2.5*waste;
-  if(src.reacts && mode !== 'copy') sc += (1 - waste)*reactionBonus(src.reacts, a, a+need);
-  return {sc, st, m, ai};
-}
-// the creator's keyframes stay on their shots when the edit is made again (the AI's scores or the director arriving,
-// New mix): the shots at the same time as before (the music fixes the times) get them back
-// (their clip settings too: on the same shot, or else on the shot playing at the old shot's middle)
-function ukKeep(){ return edit.filter(e => (e.uk && e.uk.length) || e.cs).map(e => { let cs = e.cs;
-  if(cs && cs.auto){ cs = { ...cs }; for(const k of cs.auto) delete cs[k]; delete cs.auto; if(!Object.keys(cs).length) cs = undefined; }
-  return { s: e.start, e: e.end, uk: e.uk, cs }; }); }
-function ukRestore(kept){ for(const k of kept){ const e = edit.find(x => Math.abs(x.start - k.s) < 0.02 && Math.abs(x.end - k.e) < 0.02);
-  if(e && k.uk && k.uk.length) e.uk = k.uk;
-  if(k.cs){ const m = (k.s + k.e)/2, c = e || edit.find(x => x.start <= m && x.end > m); if(c && !c.cs) c.cs = k.cs; } } }
 let remakeAfterExport = false;
 /* ---- Clip order: "Mix all clips" (the best moments of every clip, anywhere in the Reel) or "In my order" (the clips one
  * after another, as they were added: each gets a share of the shots by its length, and its moments go in time order) ---- */
-let seqOn = true; root.classList.add('seqon');   // In my order by default, as on the phone
-// In my order's cuts from its shots' lengths: each cut one frame before the beat nearest to where it falls (counted from
-// the Reel's start, so a cut moved does not push the ones after it), among the beats its clip reaches at its own speed.
-// A clip that runs out before the next beat is cut on the beat before it (a few of its last frames left out), not
-// between two beats (2026-12-01: 5 of 26 cuts 95-613 ms off the beat). A clip shorter than one beat ends with its footage.
-function seqBeatCuts(start, L, cap, beats){
-  const lead = 1/30, gaps = beats.slice(1).map((b, k) => b - beats[k]).filter(g => g > 0.2).sort((a, b) => a - b), per = gaps.length ? gaps[gaps.length >> 1] : 0.5;
-  const cuts = []; let t = start, want = start;
-  for(let i = 0; i < L.length - 1; i++){
-    want += L[i];
-    let c = Math.min(want, t + cap(i)), best = null;
-    for(const b0 of beats){
-      const b = b0 - lead;
-      if(b - t < 0.35 || b - t > cap(i) + 1e-6 || Math.abs(b - want) > Math.max(0.3, per*1.05)) continue;
-      if(best == null || Math.abs(b - want) < Math.abs(best - want)) best = b;
-    }
-    if(best != null) c = best;
-    c = Math.max(c, t + 0.05); cuts.push(c); t = c;
-  }
-  return cuts;
-}
-function seqSlots(n){
-  // each clip's share of the Reel's time is its own footage (as filmed: a 0.8 s clip a little, an 8 s clip a lot)
-  const S = sources, w = S.map(s => seqFoot(s).foot), tot = w.reduce((a,b)=>a+b,0);
-  const sum = c => c.reduce((a,b)=>a+b,0);
-  // how many shots each clip's footage fills: a short clip given more shows the same moment twice
-  const shot = plan.length ? plan.reduce((a,s)=>a+s.end-s.start,0)/plan.length : 1, room = S.map(s => Math.max(1, Math.floor((s.dur - TAIL)/Math.max(0.2, shot))));
-  // Shots enough for every clip: each clip gets its share of the Reel's TIME, as an editor lays clips out (its share
-  // of the NUMBER of shots gave the first clip 7 s of a calm intro and a later one 0.6 s where the song cuts fast).
-  // The clips' shots stay one after another, so this is where each clip ends among the song's cuts: the ends that
-  // leave every clip nearest its share (its own footage at its own speed is the most it fills: a short clip given more
-  // time was played at 0.4x, every picture held two or three frames, 2026-12-01), a drop's cut kept as an end unless
-  // that leaves a clip far from its share (an editor does not miss the drop).
-  if(S.length > 1 && n >= S.length && plan.length === n){
-    const pre = [0]; plan.forEach(s => pre.push(pre[pre.length-1] + s.end - s.start));
-    const T = pre[n], K = S.length, want = w.map(x => T*x/tot), capT = w.map(x => Math.max(0.3, x));
-    const cost = (j, a, b) => { const t = pre[b] - pre[a], d = t - want[j], over = Math.max(0, t - capT[j]), more = Math.max(0, b - a - room[j]);
-      return d*d/want[j] + over*over*4 + more*0.2 - (b < n && plan[b].type === 'drop' ? 1.5 : 0); };
-    const best = Array.from({ length: K + 1 }, () => new Array(n + 1).fill(Infinity)), from = Array.from({ length: K + 1 }, () => new Array(n + 1).fill(0));
-    best[0][0] = 0;
-    for(let j = 1; j <= K; j++) for(let b = j; b <= n - (K - j); b++) for(let a = j - 1; a < b; a++){
-      if(best[j-1][a] === Infinity) continue;
-      const c = best[j-1][a] + cost(j - 1, a, b); if(c < best[j][b]){ best[j][b] = c; from[j][b] = a; }
-    }
-    const out = new Array(n); let b = n;
-    for(let j = K; j >= 1; j--){ const a = from[j][b]; for(let i = a; i < b; i++) out[i] = j - 1; b = a; }
-    return out;   // shot i -> its clip
-  }
-  const cnt = w.map((x, j) => Math.min(room[j], Math.max(n >= S.length ? 1 : 0, Math.round(n*x/tot))));   // every clip once while there are shots enough
-  while(sum(cnt) > n){ const k = cnt.lastIndexOf(Math.max(...cnt)); cnt[k]--; }   // (fewer shots than clips: the last clips wait)
-  while(sum(cnt) < n){ const free = cnt.some((c,j) => c < room[j]); let k = 0, b = -Infinity; cnt.forEach((c,j)=>{ const r = n*w[j]/tot - c; if(r > b && (!free || c < room[j])){ b = r; k = j; } }); cnt[k]++; }
-  // strictly the person's order: a clip's shots one after another (it plays on forward across them), then the next
-  // clip; never back to a clip already left (moving a shot to avoid a repeat sent the Reel back to the clip before)
-  return cnt.flatMap((c, si) => Array(c).fill(si));   // shot i -> its clip
-}
+let seqOn = true; root.classList.add('seqon');
 // In my order, the moments: each clip is walked forward only (a shot starts where the one before it in that clip ended, so
 // no moment is ever used twice, and a clip once left is never come back to); a normal shot takes its clip's best moment
 // within its share of what is left. In a fast part of the song (4 or more cuts in a row, each 0.5 s or less) the shots
@@ -4549,146 +2919,7 @@ function seqSlots(n){
 // (its drop; else its break; else where a new part of the song begins) and in slow motion (half speed) from there. Where
 // in the clip the take begins is chosen as any moment is: the stretch that scores best over all its shots. A song part
 // with no such moment (after 1.5 s, with 2 s left): the walk below, as before.
-const SEQ_FAST = 0.5, SEQ_MAX = 40;
-let seqFloor = 0.4;   // the slowest a clip plays "In my order" (lower only when the clips are far shorter than the song)
-// "In my order" (agreed with ChatGPT, 2026-11-20): the clips keep the person's order and each clip's moments go forward
-// in time, but a clip with footage for them keeps the song's cuts inside its share, so a Beat Reel still cuts on the
-// beat (each clip one shot gave 6 shots of 3.7 s on a fast 22 s song whose cuts were 15). A cut inside a clip is let go
-// (the shots beside it become one) when a shot would be shorter than the song's pace allows (fast 0.8 s, normal 1 s,
-// slow 1.5 s) or the clip has not footage enough for its shots and a jump forward between them (SEQ_JUMP: a cut to the
-// very next frame of the same clip looks like a glitch); the cut least worth keeping goes first (a plain cut before a
-// hit, a break, a drop).
-const SEQ_JUMP = 0.6;
-function seqMinShot(){ const bpm = period > 0 ? 60/period : 110; return bpm >= 115 ? 0.8 : bpm >= 85 ? 1 : 1.5; }
-// one continuous action (an entry, a garland, a spin): a cut inside one clip is kept for a new moment, not for a beat
-// alone. Where the clip's shots will roughly land (In my order spreads them forward over the clip's footage), a frame
-// Shubix AI saw as action sits right on the cut, with no scene change around it: the cut would split that action, so
-// it is let go (a beat-drop cut stays). The AI looks at up to 8 frames a clip, so this asks for that frame on the cut.
-function oneAction(src, a, i, b, need, len){
-  const F = src && src.ai && src.ai.frames; if(!F || !F.length) return false;
-  const U = Math.max(0.05, src.dur - TAIL), s = Math.max(1, U/Math.max(0.05, need));
-  let t = 0; for(let k = a; k < i; k++) t += len(k) + SEQ_JUMP;
-  const end = Math.min(U, (t - SEQ_JUMP)*s), start = Math.min(U, t*s);
-  if(crossesScene(src, end - 0.3, start + 0.3)) return false;
-  return F.some(f => f.t >= end - 0.3 && f.t <= start + 0.3 && f.note && (f.roles || []).includes('action'));
-}
-function seqKeepCuts(seq){
-  const P = plan, minL = seqMinShot(), rank = { cut: 0, hit: 1, break: 2, drop: 3 }, len = i => P[i].end - P[i].start;
-  for(let guard = 0; guard < 500; guard++){
-    let worst = -1, wc = -Infinity;
-    for(let i = 1; i < P.length; i++){
-      if(seq[i] !== seq[i-1]) continue;
-      const si = seq[i]; let a = i; while(a > 0 && seq[a-1] === si) a--; let b = i; while(b + 1 < P.length && seq[b+1] === si) b++;
-      let need = SEQ_JUMP*(b - a); for(let k = a; k <= b; k++) need += len(k);
-      const short = Math.min(len(i), len(i-1)) < minL, tight = need > Math.max(0.05, sources[si].dur - TAIL);
-      const one = !short && !tight && P[i].type !== 'drop' && oneAction(sources[si], a, i, b, need, len);
-      if(!short && !tight && !one) continue;
-      const c = (short ? 2 : one ? 1.5 : 1) - (rank[P[i].type] || 0)*0.5 - (len(i) + len(i-1))*0.05;
-      if(c > wc){ wc = c; worst = i; }
-    }
-    if(worst < 0) break;
-    P[worst-1] = { ...P[worst-1], end: P[worst].end, sp: slowAll ? SPEED.slow : SPEED.normal }; P.splice(worst, 1); seq.splice(worst, 1);
-  }
-}
-// The shots the Reel really shows, in plain words (Shared/video-engine shotWords.ts, "one true shot plan"): Ask
-// Shubix's list is made from the finished edit, so "In my order" (which keeps the person's order, not the clips Shubix
-// AI asked for) and the repairs show as they are; what is in a shot is Shubix AI's note on that moment of the clip.
-function shotLines(){
-  const E = edit || [];
-  return E.map((e, i) => {
-    const src = sources[e.src], len = e.end - e.start;
-    const cand = ((dirCands && dirCands[i]) || []).find(x => x.si === e.src && Math.abs(x.a - e.in) < 0.6);
-    const ai = cand || !src ? null : aiAt(src, e.in, e.in + len);
-    return shotWords({ start: e.start, type: e.type, first: i === 0, clip: e.src + 1, at: e.in, what: (cand && cand.note) || (ai && ai.note) || '',
-      transition: i && e.tr && e.tr !== 'hard' && e.tr !== 'fadein' ? (TR_NAME[e.tr] || e.tr) : '',
-      effect: e.efx && e.efx !== 'none' && e.efx !== 'hook' ? (FX_NAME[e.efx] || e.efx) : '',
-      keys: (e.acc || []).map(k => k.do), move: !!(e.ak && e.ak.length), speed: e.sp && e.sp.label && e.sp.label !== '1×' ? e.sp.label : '' });
-  });
-}
-function seqPick(seq, res, gmax){
-  const n = plan.length, lenOf = i => plan[i].end - plan[i].start, fast = new Array(n).fill(false);
-  for(let i = 0; i < n;){ let j = i; while(j < n && lenOf(j) <= SEQ_FAST) j++; if(j - i >= 4) for(let k = i; k < j; k++) fast[k] = true; i = Math.max(j, i + 1); }
-  const t0 = n ? plan[0].start : 0, tEnd = n ? plan[n-1].end : 0, room = s => s.start - t0 >= 1.5 && tEnd - s.start >= 2;
-  let slowAt = -1;
-  if(sources.length === 1 && n > 1) for(const is of [s => s.type === 'drop', s => s.type === 'break', s => isPartStart(s.start) || isPartStart(s.start + 1/30)]){
-    slowAt = plan.findIndex((s, k) => k > 0 && is(s) && room(s)); if(slowAt > 0) break; }
-  if(slowAt < 0 && sources.length === 1 && n > 1){   // the song part names no moment: where a phrase of it begins (8 beats), nearest 40% of the Reel
-    const T = tEnd - t0, ph = 8*period, off = s => { const x = (s.start + 1/30 - t0)/ph; return ph > 0 ? Math.abs(x - Math.round(x))*ph : 0; };
-    let b = Infinity; plan.forEach((s, k) => { if(k > 0 && room(s)){ const c = Math.abs(s.start - t0 - ONE_TAKE.slowFrom*T) + (off(s) > 0.12 ? T : 0); if(c < b){ b = c; slowAt = k; } } });
-  }
-  for(const si of [...new Set(seq)]){
-    // a clip that opens or ends on black (a fade in, the lens covered) is walked from its first picture to its last: the
-    // black is not footage, so as for a shorter clip its shots play a little slower rather than show it
-    const src = sources[si], ids = seq.map((x, i) => x === si ? i : -1).filter(i => i >= 0), { from, foot } = seqFoot(src), end = from + foot;
-    const need = ids.map(i => plan[i].sp.pos(lenOf(i))), sum = a => a.reduce((x, y) => x + y, 0);
-    const fastNeed = sum(need.filter((x, k) => fast[ids[k]])), spare = foot - sum(need);
-    // a clip a little short for its shots (the cuts land on beats, not on its last picture) plays a hair slower over
-    // them (seqFloor: 0.95 when the clips fill the Reel), instead of standing still on its last picture until the cut
-    const fit = spare < 0 ? Math.max(seqFloor, foot/sum(need)*0.98) : 1;
-    const scale = ids.map(i => spare < 0 ? fit : fast[i] && fastNeed > 0 ? Math.min(SEQ_MAX, 1 + spare*0.6/fastNeed) : 1);
-    const use = need.map((x, k) => x*scale[k]);
-    let cur = from;
-    // one clip is one take: every shot runs straight on from the one before, each at the speed the beat style or Shubix
-    // AI chose for it (need), never a slow motion of the code's own (it slowed the clip from the song's drop and made the
-    // Reel longer than the clip, 2026-12-01). Slow motion asked for in words (slowAll) is the only other slow.
-    // (too little video for the take: the walk below)
-    const want = ids.map((i, k) => slowAll ? lenOf(i)*ONE_TAKE.slow : need[k]), all = sum(want);
-    if(slowAt > 0 && (slowAll ? all*0.8 <= foot : all <= foot/0.95)){
-      // a clip a little short for it (the cuts land on beats) plays a hair slower all through
-      const f = all > foot ? foot/all*0.98 : 1;
-      const run = want.map(x => x*f), total = sum(run), stepT = Math.max(0.05, Math.min(0.5, src.dur/120));
-      let bestA = from, bs = -Infinity;
-      for(let a = from; a <= Math.max(from, end - total) + 1e-6; a += stepT){
-        let sc = rng()*0.15, c = a; ids.forEach((i, k) => { sc += scoreWindow(i, src, c, run[k], gmax).sc*lenOf(i); c += run[k]; });
-        if(sc > bs){ bs = sc; bestA = a; }
-      }
-      ids.forEach((i, k) => { const w = scoreWindow(i, src, bestA, run[k], gmax), st = w.st;
-        res[i] = { src: si, in: bestA, scaleR: run[k]/Math.max(1e-6, need[k]), cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov: 0, aiNote: w.ai ? w.ai.note : '', byDir: false, take: slowAll ? 'slow' : 'filmed' };
-        bestA += run[k]; });
-      continue;
-    }
-    ids.forEach((i, k) => {
-      cur = Math.min(cur, Math.max(from, end - use[k]));   // (never slowed: too little footage, the last shots stay inside the clip; the Reel is cut to the clips' length)
-      const nd = use[k], rest = sum(use.slice(k + 1)), maxA = Math.max(cur, end - nd - rest);
-      // its share of the room left (so the clip's later shots still have theirs)
-      const hi = Math.min(maxA, cur + (maxA - cur)*2/(ids.length - k)), stepT = Math.max(0.05, Math.min(0.5, src.dur/120));
-      let best = null, bs = -Infinity;
-      // (a later shot of the same clip jumps forward a little, SEQ_JUMP, where the clip has room: a cut to the very next frame looks like a glitch)
-      const a0 = k > 0 && !fast[i] ? Math.min(Math.max(cur, hi), cur + SEQ_JUMP) : cur;
-      for(let a = a0; a <= Math.max(a0, hi) + 1e-6; a += fast[i] ? Infinity : stepT){   // a fast shot runs straight on from the last
-        const w = scoreWindow(i, src, a, nd, gmax), sc = w.sc - (crossesScene(src, a, a + nd) ? 1 : 0) + rng()*0.15;
-        if(sc > bs){ const st = w.st; bs = sc; best = { src: si, in: a, scaleR: scale[k], cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov: 0, aiNote: w.ai ? w.ai.note : '', byDir: false }; }
-      }
-      res[i] = best; cur = best.in + nd;
-    });
-  }
-}
-// The teaser (Shared/video-engine story.ts): "In my order" with three clips or more opens as the clips' order gives it.
-// When that opening is clearly weaker than a moment further on in the clips (one the Reel shows nowhere else, sharp and
-// light enough), the Reel opens on that moment for about a second, cut on a beat, then plays the clips from the start:
-// an editor's flash-forward. Not for a copied Reel, slow motion asked for in words, or with Shubix AI on (its plan goes
-// by the cuts' numbers and times, which the teaser would change).
-function teaserOpen(seq, res, gmax){
-  if(!seq || plan.length < 2 || sources.length < 3 || mode === 'copy' || slowAll || aiOn || director || !res[0]) return false;
-  const s0 = plan[0], b = teaserCut(s0.start, s0.end, beats); if(b == null) return false;
-  const L = b - s0.start, open = scoreWindow(0, sources[seq[0]], res[0].in, L, gmax).sc;
-  let best = null;
-  sources.forEach((src, si) => {
-    if(si === seq[0] || src.removed || !(src.samples && src.samples.length) || src.dur - TAIL < L) return;
-    const shown = res.map((r, i) => r && r.src === si ? [r.in, r.in + plan[i].sp.pos(plan[i].end - plan[i].start)*(r.scaleR || 1)] : null).filter(Boolean);
-    const stepT = Math.max(0.1, Math.min(0.5, src.dur/120));
-    for(let a = 0; a <= src.dur - L - TAIL + 1e-6; a += stepT){
-      if(!teaserFree(a, a + L, shown) || crossesScene(src, a, a + L)) continue;
-      const w = scoreWindow(0, src, a, L, gmax), st = w.st;
-      if(st.b < EDIT_REVIEW_LIMITS.dark || (st.dark || 0)*L >= EDIT_REVIEW_LIMITS.darkSeconds || st.sh/(src.shMed||1) < EDIT_REVIEW_LIMITS.soft) continue;
-      if(!best || w.sc > best.sc) best = { sc: w.sc, si, r: { src: si, in: a, scaleR: 1, cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov: 0, aiNote: w.ai ? w.ai.note : '', byDir: false, teaser: true, why: 'teaser: the strongest moment first, then your clips in order' } };
-    }
-  });
-  if(!best || !teaserWorth(open, best.sc)) return false;
-  plan.splice(0, 1, { ...s0, end: b, sp: SPEED.normal }, { ...s0, start: b, type: 'cut', tr: 'hard', efx: 'none' });
-  seq.splice(0, 0, best.si); res.splice(0, 0, best.r);
-  return true;
-}
+let seqFloor = 0.4;
 function setSeq(on, remake = true){
   seqOn = on; root.classList.toggle('seqon', on);
   [...$('seq').children].forEach(x => x.setAttribute('aria-pressed', String((x.dataset.q === 'order') === on)));
@@ -4722,373 +2953,925 @@ function shotsForLog(){
   const offs = shots.slice(1).map(x => x.offBeatMs).filter(x => x != null);
   return { shots: shots.length, onBeat: offs.filter(x => x <= 30).length, cuts: offs.length, worstOffBeatMs: offs.length ? Math.max(...offs) : 0, mode, style: typeof look !== 'undefined' ? look : null, sectionStart: +secStart.toFixed(3), list: shots };
 }
-// The edit's own review (Shared/video-engine review.ts): the finished edit measured as a careful editor would look it
-// over: cuts against the beats, drops without a cut, footage shown twice, soft or dark shots, a weak opening. It reads
-// the edit and changes nothing; a shot the creator or Shubix AI chose is reviewed but never proposed for a change.
-// Every transition lands on its beat (as an editor sets it, and as ChatGPT asked about this Reel's song put it: QA
-// 2026-11-19): the new shot is fully in ON the beat, so the transition plays in the time just before it. A transition
-// started at the beat showed the new shot 0.2-0.45 s late (a whole beat on a 185 BPM song). The shot then starts that
-// much earlier (the one before it ends earlier) and its footage starts as much earlier, so on the beat it shows the
-// moment chosen for it. A flash and a glitch are not moved: their peak is their first frame, already on the beat. The
-// lead is kept (trLead) for the edit's review, which measures the cut at start + lead. At most 45% of the shot before.
-function landTransitions(list){
-  const NO = ['hard', 'flash', 'glitch', 'fadein'];
-  for(let i = 1; i < list.length; i++){
-    const e = list[i], pv = list[i-1]; e.trLead = 0;
-    if(!e.tr || NO.includes(e.tr) || e.black || (e.cs && e.cs.rev)) continue;
-    const d = e.trd ?? (TR_DUR[e.tr] || 0), r = Math.max(0.05, (e.sp && e.sp.at ? e.sp.at(0) : 1)*(e.scaleR || 1));
-    // (footage from before its moment; else, a clip used from its first frame, the moment a little later, from the footage after it)
-    const sd = sources[e.src] ? sources[e.src].dur : 0, after = Math.max(0, sd - TAIL - (e.in + e.sp.pos(e.end - e.start)*(e.scaleR || 1)));
-    let L = Math.min(d, 0.45*(pv.end - pv.start)); const back = (e.in || 0) >= L*r;
-    if(!back) L = Math.min(L, after/r);
-    if(!(L >= 1/30)) continue;
-    // (a Reel copied: the reader gives a transition where its new shot is fully in, as the studio plans one: the whole lead)
-    L = +L.toFixed(3); pv.end -= L; e.start -= L; if(back) e.in = +Math.max(0, e.in - L*r).toFixed(3); e.sp = leadSpeed(e.sp, L); e.trLead = L;
-    for(const x of [pv, e]){ x.kf = keyframesFor(x); x.beatsIn = beats.filter(b=>b>x.start+0.12 && b<x.end-0.05).map(b=>b-x.start); }
-  }
+// ---- The shared brain (Shared/video-engine): ONE copy with the Android app ----
+// editBrain.ts: how the shots are chosen and placed (the song's parts, the picker, the camera, Copy a Reel, the undo
+// history); reelBrain.ts: making the Reel. Their state (ES) and what is the website's own (EH: the screen, the players, the
+// logs) are this page's variables and functions, read when they ask (getters: never a stale copy). Each is made on first
+// use and kept on its function (a function is there from the page's start: no "before initialisation" error).
+function editBrain(){
+  if(editBrain.made) return editBrain.made;
+  const ES = {
+    get ACCENT(){ return ACCENT; },
+    get CAPBOX(){ return CAPBOX; },
+    get TEMPLATES(){ return TEMPLATES; },
+    get TR_CLASSY(){ return TR_CLASSY; },
+    get aiMixes(){ return aiMixes; },
+    get aiOn(){ return aiOn; },
+    get aspect(){ return aspect; },
+    get au(){ return au; },
+    get basePlan(){ return basePlan; }, set basePlan(v){ basePlan = v; },
+    get beats(){ return beats; },
+    get buf(){ return buf; },
+    get capLines(){ return capLines; },
+    get capsOn(){ return capsOn; },
+    get copyBudget(){ return copyBudget; }, set copyBudget(v){ copyBudget = v; },
+    get copyLookScore(){ return copyLookScore; },
+    get cutFx(){ return cutFx; },
+    get cutType(){ return cutType; },
+    get cuts(){ return cuts; },
+    get denoiseOn(){ return denoiseOn; },
+    get dirCands(){ return dirCands; },
+    get director(){ return director; },
+    get downbeats(){ return downbeats; },
+    get edit(){ return edit; },
+    get flickPool(){ return flickPool; },
+    get hitsRaw(){ return hitsRaw; },
+    get hitsStr(){ return hitsStr; },
+    get hookText(){ return hookText; },
+    get hopSec(){ return hopSec; },
+    get keepSaved(){ return keepSaved; }, set keepSaved(v){ keepSaved = v; },
+    get keyOn(){ return keyOn; },
+    get kind(){ return kind; },
+    get mixNo(){ return mixNo; },
+    get mode(){ return mode; },
+    get mono(){ return mono; },
+    get musicKey(){ return musicKey; },
+    get onFps(){ return onFps; },
+    get onOff(){ return onOff; },
+    get overlays(){ return overlays; },
+    get peakS(){ return peakS; },
+    get peaks(){ return peaks; },
+    get period(){ return period; },
+    get pfArr(){ return pfArr; },
+    get plan(){ return plan; }, set plan(v){ plan = v; },
+    get planSong(){ return planSong; }, set planSong(v){ planSong = v; },
+    get pos(){ return pos; },
+    get previewBatchCompressed(){ return previewBatchCompressed; }, set previewBatchCompressed(v){ previewBatchCompressed = v; },
+    get previewBatchDetected(){ return previewBatchDetected; }, set previewBatchDetected(v){ previewBatchDetected = v; },
+    get previewBatchUi(){ return previewBatchUi; }, set previewBatchUi(v){ previewBatchUi = v; },
+    get reelId(){ return reelId; }, set reelId(v){ reelId = v; },
+    get refProfile(){ return refProfile; },
+    get restoring(){ return restoring; },
+    get rmsF(){ return rmsF; },
+    get secStart(){ return secStart; },
+    get seed(){ return seed; }, set seed(v){ seed = v; },
+    get seqFloor(){ return seqFloor; },
+    get sfxList(){ return sfxList; },
+    get slowAll(){ return slowAll; },
+    get smapKey(){ return smapKey; }, set smapKey(v){ smapKey = v; },
+    get smapVal(){ return smapVal; }, set smapVal(v){ smapVal = v; },
+    get song(){ return song; },
+    get songPartsRel(){ return songPartsRel; },
+    get sources(){ return sources; },
+    get strongFor(){ return strongFor; }, set strongFor(v){ strongFor = v; },
+    get strongList(){ return strongList; }, set strongList(v){ strongList = v; },
+    get talk(){ return talk; },
+    get tplName(){ return tplName; },
+    get userMarks(){ return userMarks; },
+    get vo(){ return vo; },
+    get wholeMap(){ return wholeMap; }, set wholeMap(v){ wholeMap = v; },
+    get wholeMapKey(){ return wholeMapKey; }, set wholeMapKey(v){ wholeMapKey = v; },
+  };
+  const EH = {
+    get ACC_T(){ return ACC_T; },
+    get CAP_TPL(){ return CAP_TPL; },
+    get CS0(){ return CS0; },
+    get EASE(){ return EASE; },
+    get EMOJI(){ return EMOJI; },
+    get FEAT(){ return FEAT; },
+    get FX_NAME(){ return FX_NAME; },
+    get KX(){ return KX; },
+    get KX_D(){ return KX_D; },
+    get KX_MK(){ return KX_MK; },
+    get PACE(){ return PACE; },
+    get PULSE_GAP(){ return PULSE_GAP; },
+    get RECIPES(){ return RECIPES; },
+    get REF_KINDS(){ return REF_KINDS; },
+    get REF_TR(){ return REF_TR; },
+    get ROTI(){ return ROTI; },
+    get SEQ_FAST(){ return SEQ_FAST; },
+    get SEQ_MAX(){ return SEQ_MAX; },
+    get SH(){ return SH; },
+    get SIZES(){ return SIZES; },
+    get SPEED(){ return SPEED; },
+    get STOP(){ return STOP; },
+    get SW(){ return SW; },
+    get TR_NAME(){ return TR_NAME; },
+    get TR_STYLE(){ return TR_STYLE; },
+    get UK_PROPS(){ return UK_PROPS; },
+    get WHOOSH_TR(){ return WHOOSH_TR; },
+    get XQ(){ return XQ; },
+    get aiTrusted(){ return aiTrusted; },
+    get clip(){ return clip; },
+    get clipWantPaint(){ return clipWantPaint; },
+    get copyExact(){ return copyExact; },
+    get copyTimed(){ return copyTimed; },
+    get csOf(){ return csOf; },
+    get dirBase(){ return dirBase; },
+    get fontFor(){ return fontFor; },
+    get fxCache(){ return fxCache; },
+    get holdSpeed(){ return holdSpeed; },
+    get isLocked(){ return isLocked; },
+    get isPartStart(){ return isPartStart; },
+    get lyOf(){ return lyOf; },
+    get newId(){ return newId; },
+    get out(){ return out; },
+    get partOn(){ return partOn; },
+    get reelLen(){ return reelLen; },
+    get refSongAt(){ return refSongAt; },
+    get sfxCache(){ return sfxCache; },
+    get shown(){ return shown; },
+    get snapSpeed(){ return snapSpeed; },
+    get speedKey(){ return speedKey; },
+    get storySentences(){ return storySentences; },
+    get tts(){ return tts; },
+    get xq(){ return xq; },
+  };
+  return (editBrain.made = createEditBrain(ES, EH, { TR_DUR, sfxRecorded, describeCut, soundMap, sectionsOf }));
 }
-function reviewOf(list){
-  const t0 = list[0].start, gmax = Math.max(1e-6, ...sources.flatMap(s => (s.samples || []).map(x => x.m)));
-  const shots = list.map(e => { const s = sources[e.src], need = e.sp.pos(e.end - e.start)*(e.scaleR || 1);
-    const st = s && s.samples && s.samples.length ? windowStats(s, e.in, e.in + Math.max(need, 0.05)) : null;
-    return { start: e.start - t0, end: e.end - t0, sourceIndex: e.src, sourceStart: e.in, sourceEnd: e.in + need, kind: e.type,
-      ...(st ? { sharpness: st.sh/(s.shMed || 1), brightness: st.b, darkSeconds: (st.dark || 0)*Math.max(need, 0.05), motion: Math.min(1, st.m/gmax), face: st.face } : {}),
-      effect: e.efx || 'none', transition: e.tr || 'hard', transitionLead: e.trLead || 0, locked: !!(e.byDir || (e.uk && e.uk.length)) }; });
-  // the song's own drops (its analysis, before the plan was made from it): each should have a cut on it
-  const drops = (cuts || []).filter((c, k) => cutType[k] === 'drop').map(c => c - t0);
-  return reviewAutonomousEdit({ shots, beats: beats.map(x => x - t0), drops, duration: list[list.length-1].end - t0, sourceCount: sources.length, sourceDurations: sources.map(s => s.dur), cutLead: 1/30 });
+function reelBrain(){
+  if(reelBrain.made) return reelBrain.made;
+  const ES = {
+    get aspect(){ return aspect; },
+    get basePlan(){ return basePlan; },
+    get beats(){ return beats; },
+    get budgetTold(){ return budgetTold; }, set budgetTold(v){ budgetTold = v; },
+    get buf(){ return buf; },
+    get cutType(){ return cutType; },
+    get cuts(){ return cuts; },
+    get director(){ return director; },
+    get downbeats(){ return downbeats; },
+    get dupCount(){ return dupCount; }, set dupCount(v){ dupCount = v; },
+    get edit(){ return edit; }, set edit(v){ edit = v; },
+    get editGen(){ return editGen; }, set editGen(v){ editGen = v; },
+    get editTakes(){ return editTakes; }, set editTakes(v){ editTakes = v; },
+    get exportBusy(){ return exportBusy; },
+    get fitClips(){ return fitOn(); },   // "Make the Reel as long as my clips"
+    get keepSaved(){ return keepSaved; },
+    get kind(){ return kind; },
+    get lastBudget(){ return lastBudget; },
+    get manual(){ return manual; },
+    get mode(){ return mode; },
+    get plan(){ return plan; }, set plan(v){ plan = v; },
+    get refReading(){ return refReading; },
+    get remakeAfterExport(){ return remakeAfterExport; }, set remakeAfterExport(v){ remakeAfterExport = v; },
+    get seed(){ return seed; }, set seed(v){ seed = v; },
+    get seqFloor(){ return seqFloor; }, set seqFloor(v){ seqFloor = v; },
+    get seqOn(){ return seqOn; },
+    get slowAll(){ return slowAll; },
+    get sources(){ return sources; },
+    get story(){ return story; },
+  };
+  const EH = {
+    get BEAT_FX(){ return BEAT_FX; },
+    get FX_NAME(){ return FX_NAME; },
+    get MOVE_FX(){ return MOVE_FX; },
+    get ON_PHONE(){ return typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); },
+    get SPEED(){ return SPEED; },
+    get ZOOM_FX(){ return ZOOM_FX; },
+    get adaptPlan(){ return editBrain().adaptPlan; },
+    get aiAt(){ return editBrain().aiAt; },
+    get aiLog(){ return aiLog; },
+    get aiSettle(){ return aiSettle; },
+    get aiStat(){ return aiStat; },
+    get aiTags(){ return editBrain().aiTags; },
+    get aiTrusted(){ return aiTrusted; },
+    get applyDirectorStyle(){ return applyDirectorStyle; },
+    get assignPlayers(){ return editBrain().assignPlayers; },
+    get autoTools(){ return autoTools; },
+    get beatEdit(){ return editBrain().beatEdit; },
+    get buildTalk(){ return buildTalk; },
+    get camAt(){ return editBrain().camAt; },
+    get captureLoop(){ return captureLoop; },
+    get chatReportAuto(){ return chatReportAuto; },
+    get clipFlaw(){ return editBrain().clipFlaw; },
+    get copyExact(){ return copyExact; },
+    get copyLookSoon(){ return copyLookSoon; },
+    get dirShot(){ return dirShot; },
+    get dirSlotOf(){ return dirSlotOf; },
+    get directorMaybe(){ return directorMaybe; },
+    get editShown(){ return editShown; },
+    get finishTransitions(){ return editBrain().finishTransitions; },
+    get flickBuild(){ return flickBuild; },
+    get flowNear(){ return editBrain().flowNear; },
+    get isPartStart(){ return isPartStart; },
+    get isPhotoMode(){ return isPhotoMode; },
+    get life(){ return life; },
+    get longEnough(){ return editBrain().longEnough; },
+    get manualEdit(){ return manualEdit; },
+    get naturalFootage(){ return editBrain().naturalFootage; },
+    get noFlashCuts(){ return editBrain().noFlashCuts; },
+    get paceMaybe(){ return paceMaybe; },
+    get paceNow(){ return paceNow; },
+    get recipeNow(){ return editBrain().recipeNow; },
+    get reelIdNow(){ return editBrain().reelIdNow; },
+    get renderEDL(){ return renderEDL; },
+    get repick(){ return editBrain().repick; },
+    get restoreEdit(){ return restoreEdit; },
+    get rlog(){ return rlog; },
+    get rng(){ return editBrain().rng; },
+    get scoreWindow(){ return editBrain().scoreWindow; },
+    get sec(){ return sec; },
+    get seqKeepCuts(){ return editBrain().seqKeepCuts; },
+    get seqPick(){ return editBrain().seqPick; },
+    get seqSlots(){ return editBrain().seqSlots; },
+    get setCanvas(){ return setCanvas; },
+    get speechScan(){ return speechScan; },
+    get stopAll(){ return stopAll; },
+    get storyShown(){ return storyShown; },
+    get styleEdit(){ return styleEdit; },
+    get tastePlan(){ return editBrain().tastePlan; },
+    get teaserOpen(){ return editBrain().teaserOpen; },
+    get tellReadyIfAway(){ return tellReadyIfAway; },
+    get ukKeep(){ return editBrain().ukKeep; },
+    get ukRestore(){ return editBrain().ukRestore; },
+    get withPartCuts(){ return editBrain().withPartCuts; },
+  };
+  return (reelBrain.made = createReelBrain(ES, EH, { repace, TR_DUR }));
 }
-function editReview(){ return reviewOf(edit); }
-function makeEdit(){
-  const was = (playing || starting) && !recording && !exportBusy && kind !== 'talk', at = playing ? curTime() : pos, gen = editGen;
-  makeEditNow();
-  if(edit.length && editGen !== gen){ try{ const L = shotsForLog(); rlog('edit', 'Reel made · ' + L.shots + ' shots · ' + L.onBeat + '/' + L.cuts + ' cuts on the beat (±30 ms)', L, L.cuts && L.onBeat < L.cuts ? 'warn' : 'info'); }catch(e){} }
-  if(edit.length && editGen !== gen && kind !== 'talk'){ try{ const R = editReview(); root.__lastEditReview = R;
+// coreBrain.ts: the engine's core (the song and the clips read, Shubix AI's plans and chat, the shot tools, undo, the
+// finishing touches, Copy a Reel's look, drafts). What only this page does (its canvas, the subject cut, the logo file, the
+// voices, the disk) stays here and the brain asks for it through EH.
+function coreBrain(){
+  if(coreBrain.made) return coreBrain.made;
+  const ES = {
+    get ACCENT(){ return ACCENT; },
+    get aiDoneSig(){ return aiDoneSig; }, set aiDoneSig(v){ aiDoneSig = v; },
+    get aiOn(){ return aiOn; },
+    get aspect(){ return aspect; },
+    get au(){ return au; }, set au(v){ au = v; },
+    get autoHookOff(){ return autoHookOff; }, set autoHookOff(v){ autoHookOff = v; },
+    get autoHookUsed(){ return autoHookUsed; }, set autoHookUsed(v){ autoHookUsed = v; },
+    get baseBuf(){ return baseBuf; },
+    get baseNorm(){ return baseNorm; },
+    get beatInfo(){ return beatInfo; }, set beatInfo(v){ beatInfo = v; },
+    get beats(){ return beats; }, set beats(v){ beats = v; },
+    get beatsBusy(){ return beatsBusy; }, set beatsBusy(v){ beatsBusy = v; },
+    get beatsFor(){ return beatsFor; }, set beatsFor(v){ beatsFor = v; },
+    get bgBusy(){ return bgBusy; }, set bgBusy(v){ bgBusy = v; },
+    get bgErr(){ return bgErr; }, set bgErr(v){ bgErr = v; },
+    get bgFrame(){ return bgFrame; }, set bgFrame(v){ bgFrame = v; },
+    get bgMask(){ return bgMask; },
+    get brandOff(){ return brandOff; }, set brandOff(v){ brandOff = v; },
+    get buf(){ return buf; }, set buf(v){ buf = v; },
+    get capAi(){ return capAi; },
+    get capAll(){ return capAll; },
+    get capLang(){ return $('caplang') ? $('caplang').value : ''; },
+    get capLines(){ return capLines; }, set capLines(v){ capLines = v; },
+    get capPlan(){ return capPlan; }, set capPlan(v){ capPlan = v; },
+    get capPlanKey(){ return capPlanKey; }, set capPlanKey(v){ capPlanKey = v; },
+    get capWords(){ return capWords; }, set capWords(v){ capWords = v; },
+    get capsOn(){ return capsOn; },
+    get chatAsk(){ return chatAsk; },
+    get chatCost(){ return chatCost; },
+    get chatMsgs(){ return chatMsgs; },
+    get chatN(){ return chatN; },
+    get chatPending(){ return chatPending; }, set chatPending(v){ chatPending = v; },
+    get chatSame(){ return chatSame; }, set chatSame(v){ chatSame = v; },
+    get chatWaiting(){ return chatWaiting; },
+    get clipMixKey(){ return clipMixKey; }, set clipMixKey(v){ clipMixKey = v; },
+    get cloudInfo(){ return cloudInfo; },
+    get copyBudget(){ return copyBudget; },
+    get copyLookBusy(){ return copyLookBusy; }, set copyLookBusy(v){ copyLookBusy = v; },
+    get copyLookKey(){ return copyLookKey; }, set copyLookKey(v){ copyLookKey = v; },
+    get copyLookScore(){ return copyLookScore; }, set copyLookScore(v){ copyLookScore = v; },
+    get coverMode(){ return coverMode; },
+    get cutType(){ return cutType; },
+    get cuts(){ return cuts; },
+    get denoiseOn(){ return denoiseOn; },
+    get dirBusy(){ return dirBusy; },
+    get dirCache(){ return dirCache; },
+    get dirFailedKey(){ return dirFailedKey; },
+    get director(){ return director; }, set director(v){ director = v; },
+    get edit(){ return edit; }, set edit(v){ edit = v; },
+    get editGen(){ return editGen; }, set editGen(v){ editGen = v; },
+    get exportBusy(){ return exportBusy; },
+    get exportKeep(){ return exportKeep; }, set exportKeep(v){ exportKeep = v; },
+    get exportP(){ return exportP; }, set exportP(v){ exportP = v; },
+    get exporting(){ return exporting; },
+    get flickPool(){ return flickPool; },
+    get hookNone(){ return hookNone; },
+    get hookText(){ return hookText; }, set hookText(v){ hookText = v; },
+    get keepSaved(){ return keepSaved; },
+    get kind(){ return kind; },
+    get lastBudget(){ return lastBudget; }, set lastBudget(v){ lastBudget = v; },
+    get lastVideo(){ return lastVideo; }, set lastVideo(v){ lastVideo = v; },
+    get layers(){ return layers; }, set layers(v){ layers = v; },
+    get lifeNote(){ return lifeNote; },
+    get lmedia(){ return lmedia; },
+    get look(){ return look; },
+    get lySel(){ return lySel; }, set lySel(v){ lySel = v; },
+    get lySeq(){ return lySeq; }, set lySeq(v){ lySeq = v; },
+    get manual(){ return manual; },
+    get mixNo(){ return mixNo; }, set mixNo(v){ mixNo = v; },
+    get mode(){ return mode; },
+    get noSong(){ return noSong; },
+    get normGain(){ return normGain; }, set normGain(v){ normGain = v; },
+    get ovSel(){ return ovSel; }, set ovSel(v){ ovSel = v; },
+    get ovSeq(){ return ovSeq; }, set ovSeq(v){ ovSeq = v; },
+    get overlays(){ return overlays; }, set overlays(v){ overlays = v; },
+    get paceBusy(){ return paceBusy; },
+    get paceCache(){ return paceCache; },
+    get pacing(){ return pacing; }, set pacing(v){ pacing = v; },
+    get partPos(){ return partPos; }, set partPos(v){ partPos = v; },
+    get partRaf(){ return partRaf; },
+    get partSrc(){ return partSrc; }, set partSrc(v){ partSrc = v; },
+    get pending(){ return pending; },
+    get period(){ return period; },
+    get plan(){ return plan; }, set plan(v){ plan = v; },
+    get playing(){ return playing; },
+    get popKey(){ return popKey; },
+    get popOff(){ return popOff; }, set popOff(v){ popOff = v; },
+    get pos(){ return pos; }, set pos(v){ pos = v; },
+    get recording(){ return recording; },
+    get refProfile(){ return refProfile; },
+    get refReading(){ return refReading; },
+    get regenOk(){ return regenOk; }, set regenOk(v){ regenOk = v; },
+    get restoring(){ return restoring; },
+    get secStart(){ return secStart; },
+    get seed(){ return seed; }, set seed(v){ seed = v; },
+    get sfxList(){ return sfxList; },
+    get sfxSeq(){ return sfxSeq; }, set sfxSeq(v){ sfxSeq = v; },
+    get showSafe(){ return showSafe; }, set showSafe(v){ showSafe = v; },
+    get slowAll(){ return slowAll; }, set slowAll(v){ slowAll = v; },
+    get smoothAuto(){ return smoothAuto; },
+    get song(){ return song; },
+    get songFeel(){ return songFeel; },
+    get songPace(){ return songPace; },
+    get sources(){ return sources; },
+    get speechBusy(){ return speechBusy; }, set speechBusy(v){ speechBusy = v; },
+    get starting(){ return starting; },
+    get story(){ return story; },
+    get strongList(){ return strongList; },
+    get talk(){ return talk; },
+    get textStyle(){ return textStyle; },
+    get tplKind(){ return tplKind; },
+    get trTo(){ return trTo; },
+    get ttsClips(){ return ttsClips; }, set ttsClips(v){ ttsClips = v; },
+    get userMarks(){ return userMarks; }, set userMarks(v){ userMarks = v; },
+    get vo(){ return vo; },
+    get wish(){ return wish; },
+    get wmOff(){ return wmOff; },
+  };
+  const EH = {
+    get ACCENTS(){ return ACCENTS; },
+    get AI_CS(){ return AI_CS; },
+    get CANVAS_PATS(){ return CANVAS_PATS; },
+    get CHAT_SAME(){ return CHAT_SAME; },
+    get CS0(){ return CS0; },
+    get EASE(){ return EASE; },
+    get FX_NAME(){ return FX_NAME; },
+    get FX_OK(){ return FX_OK; },
+    get GRADES(){ return GRADES; },
+    get HIST_MAX(){ return HIST_MAX; },
+    get IN_APP(){ return IN_APP; },
+    get IOS(){ return IOS; },
+    get KF_NEAR(){ return KF_NEAR; },
+    get KF_SL(){ return KF_SL; },
+    get LAYOUTS(){ return LAYOUTS; },
+    get LOOKS(){ return LOOKS; },
+    get LY0(){ return LY0; },
+    get MIN_SHOT(){ return MIN_SHOT; },
+    get REV_MAX(){ return REV_MAX; },
+    get SCAN_V(){ return SCAN_V; },
+    get SFX_NAMES(){ return SFX_NAMES; },
+    get SHAPE_K(){ return SHAPE_K; },
+    get SPEED(){ return SPEED; },
+    get UK0(){ return UK0; },
+    get accentAt(){ return accentAt; },
+    get addLayerMedia(){ return addLayerMedia; },
+    get addOverlay(){ return addOverlay; },
+    get addTemplate(){ return addTemplate; },
+    get aiActions(){ return aiActions; },
+    get aiBeats(){ return aiBeats; },
+    get aiBeatsOff(){ return aiBeatsOff; },
+    get aiCheck(){ return aiCheck; },
+    get aiHeldBack(){ return aiHeldBack; },
+    get aiLog(){ return aiLog; },
+    get aiReelOk(){ return aiReelOk; },
+    get aiStat(){ return aiStat; },
+    get aiTexts(){ return aiTexts; },
+    get apiFetch(){ return apiFetch; },
+    get beatPulse(){ return beatPulse; },
+    get bgStat(){ return bgStat; },
+    get brandFinish(){ return brandFinish; },
+    get camAt(){ return camAt; },
+    get captureLoop(){ return captureLoop; },
+    get chatAnswer(){ return chatAnswer; },
+    get chatProposal(){ return chatProposal; },
+    get checkBeatsInner(){ return checkBeatsInner; },
+    get clipMono(){ return clipMono; },
+    get clipPcm(){ return clipPcm; },
+    get clipVoiced(){ return clipVoiced; },
+    get copyExact(){ return copyExact; },
+    get copyStyle(){ return copyStyle; },
+    get csAutoClear(){ return csAutoClear; },
+    get csAutoSet(){ return csAutoSet; },
+    get csCam(){ return csCam; },
+    get csFade(){ return csFade; },
+    get csMat(){ return csMat; },
+    get csOf(){ return csOf; },
+    get csVoiced(){ return csVoiced; },
+    get curTime(){ return curTime; },
+    get cutMusic(){ return cutMusic; },
+    get denoise(){ return denoise; },
+    get dirKey(){ return dirKey; },
+    get dirSlotOf(){ return dirSlotOf; },
+    get directorRun(){ return directorRun; },
+    get drawCaptions(){ return drawCaptions; },
+    get drawFrame(){ return drawFrame; },
+    get drawMusic(){ return drawMusic; },
+    get drawOverlay(){ return drawOverlay; },
+    get drawTimeline(){ return drawTimeline; },
+    get drawWatermark(){ return drawWatermark; },
+    get drawWord(){ return drawWord; },
+    get editMade(){ return editMade; },
+    get editOf(){ return editOf; },
+    get emphAt(){ return emphAt; },
+    get extractAudio(){ return extractAudio; },
+    get finishTransitions(){ return finishTransitions; },
+    get finishUI(){ return finishUI; },
+    get flickBuild(){ return flickBuild; },
+    get fpOf(){ return fpOf; },
+    get getCtx(){ return getCtx; },
+    get greyOf(){ return greyOf; },
+    get hexRgb(){ return hexRgb; },
+    get hist(){ return hist; },
+    get histBase(){ return histBase; },
+    get histSnap(){ return histSnap; },
+    get histUI(){ return histUI; },
+    get holdSpeed(){ return holdSpeed; },
+    get inputSig(){ return inputSig; },
+    get isLocked(){ return isLocked; },
+    get keepVer(){ return keepVer; },
+    get keptGet(){ return keptGet; },
+    get keptPut(){ return keptPut; },
+    get kf(){ return kf; },
+    get kfListSoon(){ return kfListSoon; },
+    get kfSync(){ return kfSync; },
+    get kxSet(){ return kxSet; },
+    get layoutWords(){ return layoutWords; },
+    get life(){ return life; },
+    get listRecent(){ return listRecent; },
+    get lookOfImage(){ return lookOfImage; },
+    get lyOn(){ return lyOn; },
+    get lyUI(){ return lyUI; },
+    get makeEditNow(){ return makeEditNow; },
+    get makeVideo(){ return makeVideo; },
+    get markKeyWords(){ return markKeyWords; },
+    get mixStore(){ return mixStore; },
+    get musicOut(){ return musicOut; },
+    get notify(){ return notify; },
+    get og(){ return og; },
+    get out(){ return out; },
+    get ovTiming(){ return ovTiming; },
+    get paceFromSong(){ return paceFromSong; },
+    get paceKey(){ return paceKey; },
+    get paceNow(){ return paceNow; },
+    get paceRun(){ return paceRun; },
+    get paceSongKey(){ return paceSongKey; },
+    get paceWanted(){ return paceWanted; },
+    get partNow(){ return partNow; },
+    get pdb(){ return pdb; },
+    get personMask(){ return personMask; },
+    get pitchShift(){ return pitchShift; },
+    get planCaptionsSoon(){ return planCaptionsSoon; },
+    get planIsFinal(){ return planIsFinal; },
+    get planLoad(){ return planLoad; },
+    get planSig(){ return planSig; },
+    get popReady(){ return popReady; },
+    get prepLayers(){ return prepLayers; },
+    get prepare(){ return prepare; },
+    get rateAt(){ return rateAt; },
+    get recentTools(){ return recentTools; },
+    get redraw(){ return redraw; },
+    get redrawFrame(){ return redrawFrame; },
+    get reelIdNow(){ return reelIdNow; },
+    get reelLen(){ return reelLen; },
+    get refContext(){ return refContext; },
+    get refitDirector(){ return refitDirector; },
+    get remakeOk(){ return remakeOk; },
+    get renderEDL(){ return renderEDL; },
+    get renderOvList(){ return renderOvList; },
+    get repick(){ return repick; },
+    get revCache(){ return revCache; },
+    get runExport(){ return runExport; },
+    get saveNow(){ return saveNow; },
+    get segAt(){ return segAt; },
+    get segInput(){ return segInput; },
+    get setCanvas(){ return setCanvas; },
+    get setKind(){ return setKind; },
+    get setMask(){ return setMask; },
+    get setModeQuiet(){ return setModeQuiet; },
+    get setOverlaysFromNative(){ return setOverlaysFromNative; },
+    get sfxEvents(){ return sfxEvents; },
+    get sfxSynth(){ return sfxSynth; },
+    get sfxUI(){ return sfxUI; },
+    get showCopyMatch(){ return showCopyMatch; },
+    get smoothPic(){ return smoothPic; },
+    get snapSpeed(){ return snapSpeed; },
+    get speechProbs(){ return speechProbs; },
+    get speechShare(){ return speechShare; },
+    get speedFor(){ return speedFor; },
+    get speedKey(){ return speedKey; },
+    get stabAt(){ return stabAt; },
+    get startPlayback(){ return startPlayback; },
+    get stopAll(){ return stopAll; },
+    get strongHit(){ return strongHit; },
+    get subjectPop(){ return subjectPop; },
+    get tasks(){ return tasks; },
+    get texOf(){ return texOf; },
+    get toolsAgain(){ return toolsAgain; },
+    get translateSoon(){ return translateSoon; },
+    get ttsList(){ return ttsList; },
+    get ttsMake(){ return ttsMake; },
+    get ttsPcm(){ return ttsPcm; },
+    get uAt(){ return uAt; },
+    get upSharp(){ return upSharp; },
+    get variantsRun(){ return variantsRun; },
+    get versUI(){ return versUI; },
+    get voPcm(){ return voPcm; },
+    get voiceFx(){ return voiceFx; },
+    get withMarks(){ return withMarks; },
+    get xq(){ return xq; },
+  };
+  return (coreBrain.made = createCoreBrain(ES, EH, { parseDirectorVisualIntent, TR_DUR, autoHook, safeMessage }));
+}
+/** the subject tools are here (the browser cuts the picture) */
+function popReady(){ return !!subjectMask; }
+/** a new edit: its log line, and its review's score beside the shot count the creator already reads */
+function editMade(){
+  { try{ const L = shotsForLog(); rlog('edit', 'Reel made · ' + L.shots + ' shots · ' + L.onBeat + '/' + L.cuts + ' cuts on the beat (±30 ms)', L, L.cuts && L.onBeat < L.cuts ? 'warn' : 'info'); }catch(e){} }
+  if(kind !== 'talk'){ try{ const R = editReview(); root.__lastEditReview = R;
     // the review's score beside the shot count the creator already reads (makeEditNow has just written that line anew)
     const st = $('s3st'); if(st && !/quality \d/.test(st.textContent)) st.textContent += ' · quality ' + Math.round(R.score) + '/100';
     rlog('review', 'Edit review · ' + describeEditReview(R) + (editTakes.tried > 1 ? ' · take ' + editTakes.kept + ' of ' + editTakes.tried + ' kept' : ''), { status: R.status, score: R.score, takes: editTakes, metrics: R.metrics, issues: R.issues.slice(0, 40), repairs: R.repairs }, R.status === 'pass' ? 'info' : 'warn'); }catch(e){} }
-  if(edit.length && editGen !== gen){ autoFinish(); brandFinish(); finishUI(); }
-  if(editGen !== gen) histRebase();   // Shubix's plan / a new edit is the start of Undo, not a step in it
-  if(was && buf && edit.length && !playing && !starting && !recording) startPlayback(Math.min(Math.max(0, at), Math.max(0, buf.duration - 0.2)));
 }
-// No text of the creator's and no Shubix AI plan with texts: the Reel still opens on words (autoHook, the first two
-// seconds that stop the scroll), as an editor's does. A text like any other; once the creator deletes it, it is not
-// given again. When Shubix AI's plan brings its own texts, these go. Opening text: None (the creator's choice, kept for
-// their next Reels): never given, and one already on the Reel goes.
-function autoFinish(){
-  if(kind === 'talk' || mode === 'copy' || !edit.length || keepSaved) return;
-  if(manual) return;   // Manual edit: the creator's own Reel, no words of Shubix's
-  if(story && story.cards) return;   // Text & shapes: the cards are the words; no opening text or subject pop over them
-  // a subject pop before the hero shot, when one has a clear subject (an old one of Shubix's went with the old edit)
-  if(layers.some(L => L.pop === 'auto') && popKey !== String(editGen)){ layers = layers.filter(L => L.pop !== 'auto'); lyUI(); }
-  if(!popOff && subjectMask && !layers.some(isPop) && reelLen() >= 8) subjectPop(true);
-  const had = overlays.some(o => o.auto);
-  if(hookNone){ if(had){ overlays = overlays.filter(o => !o.auto); ovSel = -1; renderOvList(); } return; }
-  if(autoHookUsed && !had) autoHookOff = true;
-  if(had && director && !director.interim && overlays.some(o => !o.auto)){ overlays = overlays.filter(o => !o.auto); renderOvList(); return; }
-  if(autoHookOff || had || overlays.some(o => !o.brand) || hookText || (director && !director.interim)) return;
-  const t0 = edit[0].start, drops = (cuts || []).filter((c, k) => cutType[k] === 'drop').map(c => c - t0).filter(c => c > 0.5);
-  const h = autoHook({ firstDrop: drops.length ? drops[0] : null, kind: tplKind, seed: seed });
-  const n = addTemplate(h.key, h.words, 0, h.len, false);
-  if(n){ overlays.slice(-n).forEach(o => { o.auto = true; }); autoHookUsed = true; ovSel = -1; renderOvList(); }   // (not selected: the tools stay on the shots)
-}
-function makeEditNow(){
-  if(refReading) return;   // the Reel to copy is being read: its copy is made right after (no ordinary Reel meanwhile)
-  life({ stage: 'making the Reel', clips: sources.length });
-  if(exportBusy){ remakeAfterExport = true; return; }   // a late AI answer: the video being made keeps its edit
-  if(keepSaved) return;   // an opened Reel: as it was saved
-  if(kind === 'talk'){ if(sources.length) buildTalk(); return; }
-  if(story && storyEdit()) return;
-  if(manual && manualEdit()) return;
-  if(!buf || !sources.length) return;
-  const keptUk = ukKeep();
-  stopAll(); plan = adaptPlan(); { const pc = paceNow(); if(pc) plan = beatEdit(endWell(noFlashCuts(withPartCuts(repace(basePlan, pc.secs.map(x => ({ ...x, every: x.every === 'hits' ? 1 : x.every === 'flicker' ? 8 : x.every })), beats, buf.duration, mode, downbeats)))), pc.secs); } styleEdit(); let dirInfo = applyDirectorStyle(); if(!dirInfo) finishTransitions(); tastePlan();
-  // no shot in the plan (the song's beats not known yet): no Reel yet. It threw here, and with it the song's reading
-  // stopped: "Reading the song…" for ever (2026-11-12)
-  if(!plan || !plan.length) return;
-  // fewer shots than clips (a song with no clear cuts gave one 22 s shot, and In my order put it all on the first 6 s
-  // clip, 2026-12-11): the longest shot is cut in two on the beat nearest its middle until every clip has a shot
-  { const live = sources.filter(s => !s.removed).length;
-    // each half at least as long as the edit's shortest shot (1-2.4 s): a calm Reel's 3 s phrases were cut to 1.9 s
-    const m = Math.max(1, Math.min(2.4, ...plan.map(s => s.end - s.start)));
-    for(let guard = 0; plan.length < live && guard < 64; guard++){
-      let k = 0; plan.forEach((s, i) => { if(s.end - s.start > plan[k].end - plan[k].start) k = i; });
-      const s = plan[k], mid = (s.start + s.end)/2, len = s.end - s.start; if(len < 2*m) break;
-      const bt = (beats || []).filter(t => t >= s.start + m && t <= s.end - m).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0] ?? mid;
-      plan.splice(k, 1, { ...s, end: bt }, { ...s, type: 'cut', start: bt });
-    } }
-  if(slowAll) plan.forEach(s => { s.sp = SPEED.slow; });   // slow motion asked for in words: every shot, whatever the style gave it
-  const gmax = Math.max(1e-6, ...sources.flatMap(s=>s.samples.map(x=>x.m)));
-  const used = sources.map(()=>[]);
-  // the opening shot picks first (the first 2 seconds decide if people keep watching), then drops, hits, breaks, the rest
-  // "In my order": each shot has its clip and its part of that clip (seqSlots), so the clips play one after another
-  // one clip always plays forward (its shots out of order jump back and forth in time)
-  // several clips that are very little video together (under 5 s) play in order too: mixed, their moments showed twice
-  const thin = sources.length > 1 && sources.reduce((t, s) => t + goodSecs(s), 0) < SHORT_REEL.enough;
-  let seq = (seqOn || thin || sources.length === 1) && sources.length ? seqSlots(plan.length) : null; seqFloor = 0.4;
-  // In my order, each clip is one shot (1 2 3 4…): the song's cuts that would fall inside a clip are let go, so its
-  // shot runs on to the next clip's cut (a cut from a clip to itself looked like the same clip shown twice)
-  // Copy a Reel keeps every one of the reference's cuts where it is (a cut inside one clip is a jump forward in it)
-  if(seq && (seqOn || thin) && sources.length > 1 && !copyExact()){
-    // (very little video in all: each clip one shot, as before; otherwise the cuts a clip has footage for stay: seqKeepCuts)
-    if(thin){ for(let i = plan.length - 1; i > 0; i--) if(seq[i] === seq[i-1]){
-      plan[i-1] = { ...plan[i-1], end: plan[i].end, sp: slowAll ? SPEED.slow : SPEED.normal }; plan.splice(i, 1); seq.splice(i, 1);
-    } }
-    else seqKeepCuts(seq);
-    // a shot no longer than its clip fills at its own speed (a 2.5 s clip under a 9 s shot stood still for 3 s; slowed
-    // to fill it, it stepped): its cut moves, its time goes to the clips beside it that have footage to spare, on a beat
-    // where one is near. The code never slows clips to fill the song: the Reel is as long as the clips (Make the Reel as
-    // long as my clips: goodHave counts no more than this footage). Only a length the person set by hand (the box
-    // unticked), longer than all their clips, is still filled the old way (slower, down to 0.25x), and told (footCheck).
-    const footAll = [...new Set(seq)].reduce((a, si) => a + seqFoot(sources[si]).foot, 0), reelLen = plan[plan.length-1].end - plan[0].start;
-    seqFloor = footAll >= reelLen*0.97 || fitOn() ? 0.95 : Math.min(0.4, Math.max(0.25, footAll/reelLen*0.98));
-    const cap = i => Math.max(0.3, seqFoot(sources[seq[i]]).foot/seqFloor), len = i => plan[i].end - plan[i].start;
-    if(plan.some((_, i) => len(i) > cap(i) + 0.02)){
-      // each shot at most what its clip fills; the time over goes to the shots with room, in proportion to it
-      const L = plan.map((_, i) => Math.min(len(i), cap(i)));
-      for(let pass = 0; pass < 6; pass++){
-        const D = reelLen - L.reduce((a, b) => a + b, 0), room = L.map((l, i) => Math.max(0, cap(i) - l)), R = room.reduce((a, b) => a + b, 0);
-        if(D <= 0.01 || R <= 0.01) break;
-        L.forEach((l, i) => { L[i] = l + Math.min(room[i], D*room[i]/R); });
-      }
-      // the cuts again from these lengths, each on a beat its clip reaches (seqBeatCuts)
-      const cuts = seqBeatCuts(plan[0].start, L, cap, beats); let t = plan[0].start;
-      for(let i = 0; i < plan.length - 1; i++){ plan[i] = { ...plan[i], start: t, end: cuts[i] }; t = cuts[i]; }
-      plan[plan.length-1] = { ...plan[plan.length-1], start: t };
-    }
-  }
-  // In my order moved the cuts to fit the clips (above), after Shubix AI's plan was looked for: the plan was asked for
-  // these moved cuts, so it is applied now (it was dropped, and the paid plan's transitions, effects and keyframes with it)
-  if(!dirInfo && aiTrusted()){ dirInfo = applyDirectorStyle(); if(slowAll) plan.forEach(s => { s.sp = SPEED.slow; }); }
-  const order = plan.map((s,i)=>i).sort((a,b)=>{ const pr={drop:0,hit:1,break:2,cut:3}; return (a===0?-1:pr[plan[a].type]) - (b===0?-1:pr[plan[b].type]) || a-b; });
-  const res = new Array(plan.length); dupCount = 0;
-  // Shared Director pass: rank the source clips once, then use its explainable quality ranking
-  // as a gentle prior in the existing per-shot visual scorer. The music edit still owns timing;
-  // the existing AI's explicit shot choices remain authoritative.
-  const directorShots = sources.map((src, sourceIndex) => {
-    const samples = src.samples || [];
-    const avg = (key, fallback = 0) => samples.length ? samples.reduce((n, x) => n + (Number(x[key]) || 0), 0) / samples.length : fallback;
-    const sharp = avg('sh') / Math.max(1e-6, src.shMed || 1);
-    const faceScore = Math.max(0, Math.min(1, (src.faces || []).filter(x => x.n).length / Math.max(1, (src.faces || []).length)));
-    const quality = Math.max(0, Math.min(1, 0.55 + (sharp - 1) * 0.18 + (avg('b') - 0.45) * 0.2 - clipFlaw(src) * 0.08));
-    const aiSummary = aiAt(src, 0, src.dur);
-    const motion = Math.max(0, Math.min(1, avg('m')));
-    const roles = aiSummary ? aiSummary.roles : {}, tags = aiTags(src);
-    return { id: String(sourceIndex), sourceIndex, duration: src.dur, sourceStart: 0, sourceEnd: src.dur,
-      quality, motion, aestheticScore: aiSummary ? Math.max(0, Math.min(1, aiSummary.score || 0)) : quality,
-      faceScore, subjectScore: Math.max(faceScore, Math.max(0, Math.min(1, avg('b')))),
-      isHighlight: !!(aiSummary && aiSummary.score > 0.82),
-      tags, isProduct: tags.includes('product'), isFood: tags.includes('food'), isLandscape: tags.includes('travel'),
-      isOpening: roles.hook > 0.55, isEnding: roles.ending > 0.55, isDetail: roles.detail > 0.55,
-      isAction: motion > 0.68 || roles.action > 0.55,
-      isUsable: src.dur > 0.35 && quality > 0.08,
-      speech: !!(src.voice && src.voice.has) };
-  });
-  const directorMusic = { duration: buf.duration, beats, downbeats: downbeats.length ? downbeats : beats.filter((_, i) => i % 4 === 0),
-    drops: plan.filter(x => x.type === 'drop').map(x => x.start),
-    quietRanges: plan.filter(x => x.type === 'break').map(x => [x.start, x.end] as [number, number]) };
-  const inferredMood = mode === 'fast' ? 'energetic' : mode === 'smooth' ? 'minimal' : inferAutonomousMood(directorShots, directorMusic).mood;
-  const autonomousDirector = createAutonomousReelPlan({
-    shots: directorShots, music: directorMusic,
-    targetDuration: Math.min(180, buf.duration), aspect,
-    mood: inferredMood,
-    platform: /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'android' : 'web',
-    intensity: mode === 'fast' ? 'bold' : mode === 'smooth' ? 'subtle' : 'balanced',
-  });
-  const autonomousErrors = validateAutonomousReelPlan(autonomousDirector);
-  // Keep the established scorer as a safety fallback until the autonomous plan passes validation.
-  const sharedDirector = autonomousErrors.length ? createDirectorPlan({
-    shots: directorShots, beats, drops: plan.filter(x => x.type === 'drop').map(x => x.start),
-    targetDuration: Math.min(180, buf.duration), aspect,
-    mood: mode === 'fast' ? 'energetic' : mode === 'smooth' ? 'minimal' : 'cinematic',
-    mobile: /Android|iPhone|iPad|iPod/i.test(navigator.userAgent),
-    intensity: mode === 'fast' ? 'bold' : mode === 'smooth' ? 'subtle' : 'balanced',
-  }) : autonomousDirector;
-  const sharedRank = new Map(sharedDirector.shots.map((shot, rank) => [shot.sourceIndex, rank]));
-  const sharedRankMax = Math.max(1, sharedDirector.shots.length - 1);
-  // the director's chosen moments are held for their own cuts
-  const held = plan.map((s,i)=>{ const d = dirShot(i); return d ? {i, si:d.src, a:d.in, b:d.in + s.sp.pos(s.end-s.start)} : null; }).filter(Boolean);
-  const pick = (i, allowNeighbour, allowOverlap, anyScene, seen, only) => {
-    const s = plan[i], len = s.end - s.start, dir = dirShot(i), near = flowNear(i, res, gmax);
-    let best=null, bs=-Infinity;
-    sources.forEach((src,si)=>{
-      if(only != null && si !== only) return;   // (a repair: a moment of this one clip)
-      let need = s.sp.pos(len), scaleR = 1;
-      // a clip shorter than the shot is not slowed down to fill it while another clip holds the shot at its own speed
-      const aiClip = !!(dir && dir.src === si);   // Shubix AI chose this clip for the shot: no rule passes it by
-      if(need > src.dur-TAIL && !aiClip && longEnough(need, si)) return;
-      if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
-      if(!allowNeighbour && !aiClip && sources.length>1 && [res[i-1],res[i+1]].some(x=>x && x.src===si)) return;
-      const stepT = Math.max(0.1, Math.min(0.5, src.dur/120));
-      const tryAt = (a) => {
-        const aiAt = aiClip && Math.abs(a-dir.in) < 0.26;   // its exact moment
-        let ov = 0; used[si].forEach(([u0,u1])=>{ ov += Math.max(0, Math.min(u1,a+need)-Math.max(u0,a)); });
-        if(!allowOverlap && !aiAt && ov > 0.001) return;          // a moment of footage is used only once (not over Shubix AI's own choice)
-        if(!allowOverlap && !aiAt && held.some(h=>h.i!==i && h.si===si && !res[h.i] && Math.min(h.b,a+need)-Math.max(h.a,a) > 0.001)) return;
-        if(!anyScene && !aiAt && crossesScene(src, a, a+need)) return;   // a shot never runs across a cut inside the clip
-        const w = scoreWindow(i, src, a, need, gmax, near);
-        // A black part of a clip (it opens on black, a cut to black) is not footage to show: such a moment is not
-        // taken while any other can be, footage shown twice included (a second of black looks broken; a moment seen
-        // again does not). Not for a dark clip (night, a stage: four fifths of it or more under the limit): that is
-        // the clip as filmed, and its moments are weighed as before. The last pass takes what there is.
-        // (Shubix AI's own moment stays: it is told which moments are dark, and a dark opening can be its choice)
-        if(!anyScene && !seen && !aiAt && blackPart(src) && (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds) return;
-        // (a repair: only a moment that can be seen; for a clip brought into the Reel, a sharp one too)
-        if(seen && (w.st.b < EDIT_REVIEW_LIMITS.dark || (w.st.dark || 0)*need >= EDIT_REVIEW_LIMITS.darkSeconds || (seen === 2 && w.st.sh/(src.shMed||1) < EDIT_REVIEW_LIMITS.soft))) return;
-        let sc = w.sc - 5*ov/need + rng()*0.15;
-        const directorRank = sharedRank.get(si);
-        if(directorRank != null) sc += 0.18 * (1 - directorRank / sharedRankMax); // soft preference, never overrides explicit AI picks
-        const isDir = dir && dir.src===si && Math.abs(a-dir.in) < 0.26;
-        if(isDir) sc += 4;   // the director's choice wins whenever the rules allow it
-        if(sc>bs){ const st=w.st; bs=sc; best={src:si, in:a, scaleR, cx: st.face>0.3 ? st.fx : st.cx, cy: st.face>0.3 ? st.fy : 0.45, face: st.face, fs: st.fs, mot: w.m, ov, aiNote: w.ai ? w.ai.note : '', byDir: isDir}; }
-      };
-      for(let a=0; a<=src.dur-need-TAIL+1e-6; a+=stepT) tryAt(a);
-      if(dir && dir.src===si && dir.in <= src.dur-need-TAIL+1e-6) tryAt(dir.in);   // its exact moment too (off the scan grid)
-    });
-    return best;
+// the core brain's parts the rest of the page calls
+function smoothLive(){ return coreBrain().smoothLive.apply(undefined, arguments); }
+function addMark(){ return coreBrain().addMark.apply(undefined, arguments); }
+function delMark(){ return coreBrain().delMark.apply(undefined, arguments); }
+function clearMarks(){ return coreBrain().clearMarks.apply(undefined, arguments); }
+function stopPart(){ return coreBrain().stopPart.apply(undefined, arguments); }
+function checkBeatsWithAi(){ return coreBrain().checkBeatsWithAi.apply(undefined, arguments); }
+function scanGet(){ return coreBrain().scanGet.apply(undefined, arguments); }
+function scanPut(){ return coreBrain().scanPut.apply(undefined, arguments); }
+function editCopyFailNote(){ return coreBrain().editCopyFailNote.apply(undefined, arguments); }
+function styleEdit(){ return coreBrain().styleEdit.apply(undefined, arguments); }
+function aiDone(){ return coreBrain().aiDone.apply(undefined, arguments); }
+function dirArrived(){ return coreBrain().dirArrived.apply(undefined, arguments); }
+function applyChatVisualIntent(){ return coreBrain().applyChatVisualIntent.apply(undefined, arguments); }
+function chatFail(){ return coreBrain().chatFail.apply(undefined, arguments); }
+function slowWish(){ return coreBrain().slowWish.apply(undefined, arguments); }
+function chatLocal(){ return coreBrain().chatLocal.apply(undefined, arguments); }
+function applyDirectorStyle(){ return coreBrain().applyDirectorStyle.apply(undefined, arguments); }
+function dirRequest(){ return coreBrain().dirRequest.apply(undefined, arguments); }
+function directorMaybe(){ return coreBrain().directorMaybe.apply(undefined, arguments); }
+function paceMaybe(){ return coreBrain().paceMaybe.apply(undefined, arguments); }
+function account(){ return coreBrain().account.apply(undefined, arguments); }
+function makeEdit(){ return coreBrain().makeEdit.apply(undefined, arguments); }
+function autoFinish(){ return coreBrain().autoFinish.apply(undefined, arguments); }
+function showShot(){ return coreBrain().showShot.apply(undefined, arguments); }
+function changed(){ return coreBrain().changed.apply(undefined, arguments); }
+function lockedSay(){ return coreBrain().lockedSay.apply(undefined, arguments); }
+function shotOp(){ return coreBrain().shotOp.apply(undefined, arguments); }
+function shotReorder(){ return coreBrain().shotReorder.apply(undefined, arguments); }
+function shotCs(){ return coreBrain().shotCs.apply(undefined, arguments); }
+function shotSet(){ return coreBrain().shotSet.apply(undefined, arguments); }
+function shotSlip(){ return coreBrain().shotSlip.apply(undefined, arguments); }
+function shotTrim(){ return coreBrain().shotTrim.apply(undefined, arguments); }
+function shotRipple(){ return coreBrain().shotRipple.apply(undefined, arguments); }
+function histTick(){ return coreBrain().histTick.apply(undefined, arguments); }
+function histRebase(){ return coreBrain().histRebase.apply(undefined, arguments); }
+function histGo(){ return coreBrain().histGo.apply(undefined, arguments); }
+function snapRestore(){ return coreBrain().snapRestore.apply(undefined, arguments); }
+function remixNow(){ return coreBrain().remixNow.apply(undefined, arguments); }
+function lazyPlayer(){ return coreBrain().lazyPlayer.apply(undefined, arguments); }
+function layerAdd(){ return coreBrain().layerAdd.apply(undefined, arguments); }
+function fillMedia(){ return coreBrain().fillMedia.apply(undefined, arguments); }
+function layoutLayer(){ return coreBrain().layoutLayer.apply(undefined, arguments); }
+function lySelect(){ return coreBrain().lySelect.apply(undefined, arguments); }
+function lyDelete(){ return coreBrain().lyDelete.apply(undefined, arguments); }
+function lySet(){ return coreBrain().lySet.apply(undefined, arguments); }
+function isPop(){ return coreBrain().isPop.apply(undefined, arguments); }
+function isBox(){ return coreBrain().isBox.apply(undefined, arguments); }
+function mediaIndex(){ return coreBrain().mediaIndex.apply(undefined, arguments); }
+function finishOn(){ return coreBrain().finishOn.apply(undefined, arguments); }
+function finishSet(){ return coreBrain().finishSet.apply(undefined, arguments); }
+function bareWord(){ return coreBrain().bareWord.apply(undefined, arguments); }
+function designAt(){ return coreBrain().designAt.apply(undefined, arguments); }
+function faceZone(){ return coreBrain().faceZone.apply(undefined, arguments); }
+function capPlanText(){ return coreBrain().capPlanText.apply(undefined, arguments); }
+function facePosOnScreen(){ return coreBrain().facePosOnScreen.apply(undefined, arguments); }
+function faceYOnScreen(){ return coreBrain().faceYOnScreen.apply(undefined, arguments); }
+function drawText(){ return coreBrain().drawText.apply(undefined, arguments); }
+function aiApply(){ return coreBrain().aiApply.apply(undefined, arguments); }
+function kfTarget(){ return coreBrain().kfTarget.apply(undefined, arguments); }
+function kfLocal(){ return coreBrain().kfLocal.apply(undefined, arguments); }
+function kfAtHead(){ return coreBrain().kfAtHead.apply(undefined, arguments); }
+function kfSeek(){ return coreBrain().kfSeek.apply(undefined, arguments); }
+function kfSet(){ return coreBrain().kfSet.apply(undefined, arguments); }
+function segRegion(){ return coreBrain().segRegion.apply(undefined, arguments); }
+function maskNow(){ return coreBrain().maskNow.apply(undefined, arguments); }
+function maskSoon(){ return coreBrain().maskSoon.apply(undefined, arguments); }
+function shiftCaptions(){ return coreBrain().shiftCaptions.apply(undefined, arguments); }
+function csGeom(){ return coreBrain().csGeom.apply(undefined, arguments); }
+function layerOf(){ return coreBrain().layerOf.apply(undefined, arguments); }
+function shotReverse(){ return coreBrain().shotReverse.apply(undefined, arguments); }
+function lensOf(){ return coreBrain().lensOf.apply(undefined, arguments); }
+function shapeAt(){ return coreBrain().shapeAt.apply(undefined, arguments); }
+function exportSound(){ return coreBrain().exportSound.apply(undefined, arguments); }
+function autoExport(){ return coreBrain().autoExport.apply(undefined, arguments); }
+function renderedLook(){ return coreBrain().renderedLook.apply(undefined, arguments); }
+function copyLook(){ return coreBrain().copyLook.apply(undefined, arguments); }
+function clearTts(){ return coreBrain().clearTts.apply(undefined, arguments); }
+function ensureMix(){ return coreBrain().ensureMix.apply(undefined, arguments); }
+function sfxAdd(){ return coreBrain().sfxAdd.apply(undefined, arguments); }
+function applyVo(){ return coreBrain().applyVo.apply(undefined, arguments); }
+function smoothSlowShots(){ return coreBrain().smoothSlowShots.apply(undefined, arguments); }
+function autoTools(){ return coreBrain().autoTools.apply(undefined, arguments); }
+function speechScan(){ return coreBrain().speechScan.apply(undefined, arguments); }
+function autoSound(){ return coreBrain().autoSound.apply(undefined, arguments); }
+function cleanVo(){ return coreBrain().cleanVo.apply(undefined, arguments); }
+function placeTemplateTexts(){ return coreBrain().placeTemplateTexts.apply(undefined, arguments); }
+function nextUntitled(){ return coreBrain().nextUntitled.apply(undefined, arguments); }
+function idb(){ return coreBrain().idb.apply(undefined, arguments); }
+function restoreEdit(){ return coreBrain().restoreEdit.apply(undefined, arguments); }
+function forgetSong(){ return coreBrain().forgetSong.apply(undefined, arguments); }
+// partsBrain.ts: the brain's other parts (the small rules, the values both apps share, Shubix AI's steps, Ask Shubix's
+// answers, Talking's keys). What is this page's own (its dialogs and screens, how it reads the clips for Shubix AI, how it
+// hears a voice) stays here and the brain asks for it through EH.
+function partsBrain(){
+  if(partsBrain.made) return partsBrain.made;
+  const ES = {
+    get LOCKS(){ return LOCKS; },
+    get aiBusy(){ return aiBusy; },
+    get aiDoneSig(){ return aiDoneSig; },
+    get aiInfo(){ return aiInfo; },
+    get aiOn(){ return aiOn; },
+    get aiReel(){ return aiReel; },
+    get aiStopper(){ return aiStopper; },
+    get au(){ return au; },
+    get basePlan(){ return basePlan; },
+    get beats(){ return beats; },
+    get buf(){ return buf; },
+    get chatCost(){ return chatCost; },
+    get chatLocalDone(){ return chatLocalDone; }, set chatLocalDone(v){ chatLocalDone = v; },
+    get chatMsgs(){ return chatMsgs; },
+    get chatPending(){ return chatPending; }, set chatPending(v){ chatPending = v; },
+    get chatReported(){ return chatReported; }, set chatReported(v){ chatReported = v; },
+    get chatWaiting(){ return chatWaiting; }, set chatWaiting(v){ chatWaiting = v; },
+    get denoiseOn(){ return denoiseOn; },
+    get dirBusy(){ return dirBusy; },
+    get dirCache(){ return dirCache; },
+    get dirCands(){ return dirCands; }, set dirCands(v){ dirCands = v; },
+    get director(){ return director; }, set director(v){ director = v; },
+    get edit(){ return edit; },
+    get kind(){ return kind; },
+    get layers(){ return layers; },
+    get mixNo(){ return mixNo; },
+    get mode(){ return mode; },
+    get musicKey(){ return musicKey; },
+    get ovSel(){ return ovSel; }, set ovSel(v){ ovSel = v; },
+    get ovSeq(){ return ovSeq; }, set ovSeq(v){ ovSeq = v; },
+    get overlays(){ return overlays; }, set overlays(v){ overlays = v; },
+    get paceBusy(){ return paceBusy; }, set paceBusy(v){ paceBusy = v; },
+    get paceCache(){ return paceCache; },
+    get paceFailedKey(){ return paceFailedKey; }, set paceFailedKey(v){ paceFailedKey = v; },
+    get pacing(){ return pacing; }, set pacing(v){ pacing = v; },
+    get period(){ return period; },
+    get plan(){ return plan; },
+    get planNow(){ return planNow; },
+    get recording(){ return recording; },
+    get reelId(){ return reelId; },
+    get refProfile(){ return refProfile; },
+    get regenOk(){ return regenOk; },
+    get secStart(){ return secStart; },
+    get song(){ return song; },
+    get songFeel(){ return songFeel; }, set songFeel(v){ songFeel = v; },
+    get songHeard(){ return songHeard; }, set songHeard(v){ songHeard = v; },
+    get songHearing(){ return songHearing; }, set songHearing(v){ songHearing = v; },
+    get songPace(){ return songPace; },
+    get songPartsRel(){ return songPartsRel; },
+    get sources(){ return sources; },
+    get talkPace(){ return talkPace; },
+    get tplKind(){ return tplKind; },
+    get wish(){ return wish; },
   };
-  editTakes = { tried: 1, kept: 1 };
-  if(seq){ seqPick(seq, res, gmax); teaserOpen(seq, res, gmax); }
-  else {
-    const take = () => { res.fill(undefined); used.forEach(u => { u.length = 0; }); dupCount = 0;
-      order.forEach(i=>{
-        const len = plan[i].end - plan[i].start;
-        let best = pick(i,false,false) || pick(i,true,false) || pick(i,true,true) || pick(i,true,true,true) || {src:0,in:0,scaleR:1,cx:0.5,cy:0.5,face:0,ov:0};
-        if(best.ov > 0.001) dupCount++;
-        used[best.src].push([best.in, best.in + plan[i].sp.pos(len)*best.scaleR]);
-        res[i] = best;
-      }); };
-    // The edit reviews itself and tries again (Shared/video-engine review.ts, chooseEditTake): when the first take has
-    // a fault another take can change (footage shown twice, two parts of one clip in a row, a soft or dark moment, a
-    // weak opening), up to two more takes are made, as "New mix" would make them, and the one with the best review is
-    // kept. The first take wins a tie, so a clean edit is exactly the edit as before. The random numbers after this go
-    // on from the first take's, whichever take is kept: the same clips and song make the same Reel every time.
-    const seed0 = seed; let after = seed0, s = seed0;
-    const choice = chooseEditTake(k => {
-      if(k > 1){ s = (s*7919 + 13) % 2147483647 || 7; seed = s; }
-      take(); if(k === 1) after = seed;
-      return { res: res.slice(), used: used.map(u => u.slice()), dup: dupCount };
-    }, t => reviewOf(plan.map((p, i) => ({ ...p, ...t.res[i] }))), editTakesFor(plan.length, sources.reduce((a, s) => a + (s.dur || 0), 0)));
-    choice.take.res.forEach((r, i) => { res[i] = r; }); used.forEach((u, i) => { u.length = 0; u.push(...choice.take.used[i]); });
-    dupCount = choice.take.dup; seed = after; editTakes = { tried: choice.tried, kept: choice.kept };
-    // The review's repairs that have one right answer (the director's own moments, a copied Reel and Shubix AI's plan
-    // are left as they are):
-    //  - a shot too dark to see moves to a moment that can be seen, when unused footage has one. A soft shot is not
-    //    moved: fast action is soft too, and on a drop it is the right shot.
-    //  - a clip of the creator's that no shot shows takes a shot from a clip shown more than once: the shot that loses
-    //    least by it, and only when that is less than the scorer takes off for footage it calls bad (the opening stays).
-    // No repair shows footage twice or puts two parts of one clip in a row, and the random numbers go on as before it.
-    // On Shubix AI's plan too (2026-11-20, agreed with ChatGPT: every clip of the creator's once before any is shown
-    // twice): the AI's own moment may give way for a clip left out, never on the opening or a drop (the hero shots),
-    // keeping its place, timing and transition; its camera move goes (it was framed for the other footage)
-    if(mode !== 'copy'){
-      const seedR = seed, len = i => plan[i].sp.pos(plan[i].end - plan[i].start), span = i => len(i)*res[i].scaleR;
-      const stat = i => { const s = sources[res[i].src]; return s && s.samples && s.samples.length ? windowStats(s, res[i].in, res[i].in + Math.max(span(i), 0.05)) : null; };
-      const put = (i, alt) => { const u = used[res[i].src], k = u.findIndex(r => r[0] === res[i].in); if(k >= 0) u.splice(k, 1);
-        if(res[i].ov > 0.001) dupCount = Math.max(0, dupCount - 1);
-        res[i] = alt; used[alt.src].push([alt.in, alt.in + span(i)]); };
-      // another moment for shot i (its own footage counts as free while it is looked for), or null
-      const other = (i, only) => { const u = used[res[i].src], k = u.findIndex(r => r[0] === res[i].in), own = k >= 0 ? u.splice(k, 1)[0] : null;
-        const alt = pick(i, false, false, false, only != null ? 2 : 1, only); if(own) u.push(own); return alt && !(alt.ov > 0.001) ? alt : null; };
-      let fixedDark = 0, addedClips = 0;
-      order.forEach(i => { if(res[i].byDir) return; const st = stat(i); if(!st || (st.b >= EDIT_REVIEW_LIMITS.dark && (st.dark || 0)*span(i) < EDIT_REVIEW_LIMITS.darkSeconds)) return;
-        const alt = other(i); if(alt){ put(i, alt); fixedDark++; } });
-      sources.forEach((src, si) => {
-        if(res.some(r => r.src === si) || !(src.samples && src.samples.length)) return;
-        const count = sources.map((_, k) => res.filter(r => r.src === k).length);
-        // the shots it may take: of the clips shown most, eight at most (each one tried is a search of the clip)
-        const tryAt = res.map((_, i) => i).filter(i => i > 0 && (!res[i].byDir || (aiTrusted() && plan[i].type !== 'drop')) && count[res[i].src] >= 2).sort((x, y) => count[res[y].src] - count[res[x].src] || x - y).slice(0, 8);
-        let bi = -1, balt = null, least = 1;
-        for(const i of tryAt){
-          const alt = other(i, si); if(!alt) continue;
-          const loss = scoreWindow(i, sources[res[i].src], res[i].in, span(i), gmax).sc - scoreWindow(i, src, alt.in, len(i)*alt.scaleR, gmax).sc;
-          if(loss < least){ least = loss; bi = i; balt = alt; } }
-        if(bi >= 0){ const was = res[bi]; put(bi, balt); addedClips++; if(was.byDir){ res[bi].swapIn = true; plan[bi].ak = []; } } });
-      editTakes.fixedDark = fixedDark; editTakes.addedClips = addedClips; seed = seedR;
-    }
-    // never the same moment twice while a clip beside it can run on over its time (video-engine clipUse.ts)
-    if(mode !== 'copy' && dupCount && !(director || aiTrusted())){
-      const n = absorbRepeats(plan, res, SPEED.normal, { end: si => Math.min(useOf(sources[si]).to, sources[si].dur - TAIL), from: si => useOf(sources[si]).from, crosses: (si, a, b) => crossesScene(sources[si], a, b) });
-      if(n) dupCount = res.filter(r => r.ov > 0.001).length; }
-  }
-  const useCount = sources.map(()=>0);   // (players re-assigned by assignPlayers on manual edits)
-  edit = plan.map((s,i)=>({...s, ...res[i], el: sources[res[i].src].els[(useCount[res[i].src]++)%3]}));
-  flickBuild();
-  colourMatch();   // a copied flicker montage: its stills (once per set of clips)
-  const natural = naturalFootage();
-  const taste = { n: edit.length, moves: 0, prevZoom: false, lastZoom: -99, shape: false, drops: edit.filter(x => x.type === 'drop').map(x => x.start) };
-  edit.forEach((e,i)=>{
-    const d = dirSlotOf(i), shared = sharedDirector.shots.find(x => x.sourceIndex === e.src);
-    e.dirWhy = e.swapIn ? 'Shubix brought in a clip of yours that no shot showed' : d ? d.why : '';
-    e.cx = 0.5 + (e.cx-0.5)*(e.face>0.3 ? 1 : 0.8);
-    if(mode!=='smooth' && !e.fxByDir) suitFx(e);
-    tasteFx(e, i, taste);
-    // When the optional cloud AI director is unavailable, apply the shared on-device director's
-    // renderable treatment as a conservative fallback. Never overwrite an explicit AI choice.
-    if(!dirInfo && shared && !copyExact()){   // (a copied shot has the reference's own effect and move, or none)
-      if(!e.fxByDir && e.efx === 'none'){
-        const fx = shared.effects.find(id => !!FX_NAME[id]);
-        if(fx && (e.end - e.start) >= 0.65) e.efx = fx;
-      }
-      // The shared plan's transition IDs are renderer-native; keep explicit rules/AI choices intact.
-      // (not its transition: a plain cut here is the rules' choice, transitions only where the song changes and rationed;
-      // this put the clip's own transition on any such cut, a flash on a cut where the song does nothing: QA 2026-11-19)
-      // Apply the shared camera keyframes to the same WebGL/2D draw path used by preview and MP4 export.
-      if(!e.ak || !e.ak.length){
-        const len = e.end - e.start, scaleTrack = shared.keyframes.find(track => track.property === 'scale');
-        const xTrack = shared.keyframes.find(track => track.property === 'x');
-        if(len >= 0.3 && scaleTrack && xTrack){
-          const sourceDuration = Math.max(0.001, shared.duration);
-          e.ak = [0, len].map(t => {
-            const sourceTime = t / len * sourceDuration;
-            return { t, s: evaluateKeyframes(scaleTrack.keyframes, sourceTime), x: evaluateKeyframes(xTrack.keyframes, sourceTime), y: 0, r: 0, o: 1, ez: 'inOut' };
-          });
-        }
-      }
-      if(!natural && !slowAll && e.type === 'drop' && shared.speed > 1.05 && (e.end - e.start) >= 0.4) e.sp = rampSpeed(e.end - e.start);
-    }
-    if(shared && !e.why) e.why = shared.reason;
-    if(natural){   // the clip as it was filmed: the AI's own explicit choices stay
-      if(!e.fxByDir){ e.efx = 'none'; e.why = 'natural: the clip as filmed'; }
-      if(!e.byDir){ e.ak = []; if(!slowAll) e.sp = SPEED.normal; }
-      if(!e.trByDir) e.tr = i > 0 && (e.type === 'drop' || e.type === 'break' || isPartStart(e.start)) && e.end - e.start >= 1.2 ? 'dissolve' : 'hard';
-    }
-    e.kf = keyframesFor(e);
-    e.beatsIn = beats.filter(b=>b>e.start+0.12 && b<e.end-0.05).map(b=>b-e.start);
-  });
-  if(!natural) motionMatch();
-  landTransitions(edit);
-  // the rule (2026-12-01): the code that lays the shots on the song never slows a clip down by itself; slow motion is
-  // only the beat style's or Shubix AI's (a shot's speed), or asked for in words, or one clip's take. A shot it slowed
-  // anyway (a length set by hand longer than the clips, or a new way in) is told, so it is seen and never comes back quietly.
-  { const slowed = edit.filter(e => (e.scaleR || 1) < 0.94 && e.take !== 'slow' && !slowAll);
-    if(slowed.length) rlog('edit', 'The code slowed ' + slowed.length + ' shot' + (slowed.length > 1 ? 's' : '') + ' to fill the song', { shots: slowed.map(e => ({ at: +e.start.toFixed(2), clip: e.src + 1, speed: +(e.scaleR || 1).toFixed(2) })).slice(0, 12), fit: fitOn() }, 'warn'); }
-  ukRestore(keptUk);
-  setCanvas(); edit.forEach(e=>camAt(e, 0)); renderEDL();
-  autoTools(); speechScan();
+  const EH = {
+    get CANVAS_PATS(){ return CANVAS_PATS; },
+    get CS0(){ return CS0; },
+    get VARIANTS(){ return VARIANTS; },
+    get ac(){ return ac; },
+    get aiApply(){ return aiApply; },
+    get aiCache(){ return aiCache; },
+    get aiFrames(){ return aiFrames; },
+    get aiLog(){ return aiLog; },
+    get aiPics(){ return aiPics; },
+    get aiSettle(){ return aiSettle; },
+    get aiSpent(){ return aiSpent; },
+    get aiStat(){ return aiStat; },
+    get aiStatText(){ return aiStatText; },
+    get allOpen(){ return allOpen; },
+    get apiFetch(){ return apiFetch; },
+    get applyChatVisualIntent(){ return applyChatVisualIntent; },
+    get asFree(){ return asFree; },
+    get chatClearWait(){ return chatClearWait; },
+    get chatFail(){ return chatFail; },
+    get chatProposal(){ return chatProposal; },
+    get chatSay(){ return chatSay; },
+    get chatSend(){ return chatSend; },
+    get chatSync(){ return chatSync; },
+    get chatUiBusy(){ return chatUiBusy; },
+    get creditsChanged(){ return creditsChanged; },
+    get dirKey(){ return partsBrain.made.dirKey; },
+    get dirRequest(){ return dirRequest; },
+    get directorCandidates(){ return directorCandidates; },
+    get directorMaybe(){ return directorMaybe; },
+    get fpOf(){ return partsBrain.made.fpOf; },
+    get fxCache(){ return fxCache; },
+    get getSoundMap(){ return getSoundMap; },
+    get inputSig(){ return inputSig; },
+    get isPhotoMode(){ return isPhotoMode; },
+    get keepAiPick(){ return keepAiPick; },
+    get kxAt(){ return kxAt; },
+    get loadFont(){ return loadFont; },
+    get makeEdit(){ return makeEdit; },
+    get paceFromSong(){ return paceFromSong; },
+    get paceKey(){ return partsBrain.made.paceKey; },
+    get paceMaybe(){ return paceMaybe; },
+    get paceSongKey(){ return partsBrain.made.paceSongKey; },
+    get parseDirectorVisualIntent(){ return parseDirectorVisualIntent; },
+    get planSig(){ return partsBrain.made.planSig; },
+    get redraw(){ return redraw; },
+    get reelIdNow(){ return reelIdNow; },
+    get reelLen(){ return partsBrain.made.reelLen; },
+    get refAlign(){ return refAlign; },
+    get refContext(){ return refContext; },
+    get renderOvList(){ return renderOvList; },
+    get saveNow(){ return saveNow; },
+    get speedKey(){ return partsBrain.made.speedKey; },
+    get timeoutSignal(){ return partsBrain.made.timeoutSignal; },
+    get toSlots(){ return toSlots; },
+    get voiceFx(){ return voiceFx; },
+    get wholeSections(){ return wholeSections; },
+  };
+  const deps = { planRank, sectionsOf, TEXT_TEMPLATES, STICKERS };
+  return (partsBrain.made = Object.assign({}, createSmallBrain(ES, EH, deps), createCommonBrain(ES, EH, deps), createAiBrain(ES, EH, deps), createChatBrain(ES, EH, deps), createTalkBrain(ES, EH, deps)));
+}
+// what the shared parts ask of this page
+function keepAiPick(fp, ai){ try{ localStorage.setItem('brs-ai:'+fp, JSON.stringify(ai)); }catch(e){} }
+function aiSpent(){ tasks.lock(); }
+function aiStatText(){ return ($('aistat') && $('aistat').textContent) || ''; }
+function creditsChanged(){ window.dispatchEvent(new Event('brs-credits')); }
+function chatUiBusy(busy){ $('chatsend').disabled = !!busy; }
+// the other parts the rest of the page calls
+function lockNeed(){ return partsBrain().lockNeed.apply(undefined, arguments); }
+function isLocked(){ return partsBrain().isLocked.apply(undefined, arguments); }
+function isPartStart(){ return partsBrain().isPartStart.apply(undefined, arguments); }
+function talkBase0(){ return partsBrain().talkBase0.apply(undefined, arguments); }
+function partKey(){ return partsBrain().partKey.apply(undefined, arguments); }
+function aiHeldBack(){ return partsBrain().aiHeldBack.apply(undefined, arguments); }
+function planIsFinal(){ return partsBrain().planIsFinal.apply(undefined, arguments); }
+function aiCostOf(){ return partsBrain().aiCostOf.apply(undefined, arguments); }
+function aiBal(){ return partsBrain().aiBal.apply(undefined, arguments); }
+function creditWord(){ return partsBrain().creditWord.apply(undefined, arguments); }
+function aiReelOk(){ return partsBrain().aiReelOk.apply(undefined, arguments); }
+function fpOf(){ return partsBrain().fpOf.apply(undefined, arguments); }
+function aiCompare(){ return partsBrain().aiCompare.apply(undefined, arguments); }
+function aiTrusted(){ return partsBrain().aiTrusted.apply(undefined, arguments); }
+function chatAnswer(){ return partsBrain().chatAnswer.apply(undefined, arguments); }
+function chatApp(){ return partsBrain().chatApp.apply(undefined, arguments); }
+function chatCurrent(){ return partsBrain().chatCurrent.apply(undefined, arguments); }
+function chatPatch(){ return partsBrain().chatPatch.apply(undefined, arguments); }
+function dirKey(){ return partsBrain().dirKey.apply(undefined, arguments); }
+function dirSlotOf(){ return partsBrain().dirSlotOf.apply(undefined, arguments); }
+function dirShot(){ return partsBrain().dirShot.apply(undefined, arguments); }
+function dirBase(){ return partsBrain().dirBase.apply(undefined, arguments); }
+function planSig(){ return partsBrain().planSig.apply(undefined, arguments); }
+function variantsRun(){ return partsBrain().variantsRun.apply(undefined, arguments); }
+function timeoutSignal(){ return partsBrain().timeoutSignal.apply(undefined, arguments); }
+function paceKey(){ return partsBrain().paceKey.apply(undefined, arguments); }
+function paceNow(){ return partsBrain().paceNow.apply(undefined, arguments); }
+function paceWanted(){ return partsBrain().paceWanted.apply(undefined, arguments); }
+function paceSongKey(){ return partsBrain().paceSongKey.apply(undefined, arguments); }
+function partOn(){ return partsBrain().partOn.apply(undefined, arguments); }
+function hearSong(){ return partsBrain().hearSong.apply(undefined, arguments); }
+function paceRun(){ return partsBrain().paceRun.apply(undefined, arguments); }
+function speedKey(){ return partsBrain().speedKey.apply(undefined, arguments); }
+function lyOf(){ return partsBrain().lyOf.apply(undefined, arguments); }
+function rateAt(){ return partsBrain().rateAt.apply(undefined, arguments); }
+function lyOn(){ return partsBrain().lyOn.apply(undefined, arguments); }
+function reelLen(){ return partsBrain().reelLen.apply(undefined, arguments); }
+function aiTexts(){ return partsBrain().aiTexts.apply(undefined, arguments); }
+function csOf(){ return partsBrain().csOf.apply(undefined, arguments); }
+function hexRgb(){ return partsBrain().hexRgb.apply(undefined, arguments); }
+function csFade(){ return partsBrain().csFade.apply(undefined, arguments); }
+function refKeyOf(){ return partsBrain().refKeyOf.apply(undefined, arguments); }
+function copyTimed(){ return partsBrain().copyTimed.apply(undefined, arguments); }
+function copyExact(){ return partsBrain().copyExact.apply(undefined, arguments); }
+function clip(){ return partsBrain().clip.apply(undefined, arguments); }
+function musicOut(){ return partsBrain().musicOut.apply(undefined, arguments); }
+function csVoiced(){ return partsBrain().csVoiced.apply(undefined, arguments); }
+function clipVoiced(){ return partsBrain().clipVoiced.apply(undefined, arguments); }
+function ttsPcm(){ return partsBrain().ttsPcm.apply(undefined, arguments); }
+function AI_CS(){ return partsBrain().AI_CS.apply(undefined, arguments); }
+function storySentences(){ return partsBrain().storySentences.apply(undefined, arguments); }
+function fileFp(){ return partsBrain().fileFp.apply(undefined, arguments); }
+// the edit brain's parts the rest of the page calls
+function flickPick(){ return editBrain().flickPick.apply(undefined, arguments); }
+function withMarks(){ return editBrain().withMarks.apply(undefined, arguments); }
+function snap(){ return editBrain().snap.apply(undefined, arguments); }
+function adaptPlan(){ return editBrain().adaptPlan.apply(undefined, arguments); }
+function buildPlan(){ return editBrain().buildPlan.apply(undefined, arguments); }
+function partBeats(){ return editBrain().partBeats.apply(undefined, arguments); }
+function bestPart(){ return editBrain().bestPart.apply(undefined, arguments); }
+function snapToBeat(){ return editBrain().snapToBeat.apply(undefined, arguments); }
+function applyParts(){ return editBrain().applyParts.apply(undefined, arguments); }
+function partsOfSong(){ return editBrain().partsOfSong.apply(undefined, arguments); }
+function colorHist(){ return editBrain().colorHist.apply(undefined, arguments); }
+function saliency(){ return editBrain().saliency.apply(undefined, arguments); }
+function subjectMotion(){ return editBrain().subjectMotion.apply(undefined, arguments); }
+function trackFaces(){ return editBrain().trackFaces.apply(undefined, arguments); }
+function previewBatchClose(){ return editBrain().previewBatchClose.apply(undefined, arguments); }
+function speechParts(){ return editBrain().speechParts.apply(undefined, arguments); }
+function kf(){ return editBrain().kf.apply(undefined, arguments); }
+function uAt(){ return editBrain().uAt.apply(undefined, arguments); }
+function accentAt(){ return editBrain().accentAt.apply(undefined, arguments); }
+function reelIdNow(){ return editBrain().reelIdNow.apply(undefined, arguments); }
+function aiTimes(){ return editBrain().aiTimes.apply(undefined, arguments); }
+function recipeNow(){ return editBrain().recipeNow.apply(undefined, arguments); }
+function tastePlan(){ return editBrain().tastePlan.apply(undefined, arguments); }
+function finishTransitions(){ return editBrain().finishTransitions.apply(undefined, arguments); }
+function directorCandidates(){ return editBrain().directorCandidates.apply(undefined, arguments); }
+function mixStore(){ return editBrain().mixStore.apply(undefined, arguments); }
+function cutMusic(){ return editBrain().cutMusic.apply(undefined, arguments); }
+function refitDirector(){ return editBrain().refitDirector.apply(undefined, arguments); }
+function getSoundMap(){ return editBrain().getSoundMap.apply(undefined, arguments); }
+function refContext(){ return editBrain().refContext.apply(undefined, arguments); }
+function wholeSections(){ return editBrain().wholeSections.apply(undefined, arguments); }
+function paceFromSong(){ return editBrain().paceFromSong.apply(undefined, arguments); }
+function camAt(){ return editBrain().camAt.apply(undefined, arguments); }
+function ukKeep(){ return editBrain().ukKeep.apply(undefined, arguments); }
+function ukRestore(){ return editBrain().ukRestore.apply(undefined, arguments); }
+function shotLines(){ return editBrain().shotLines.apply(undefined, arguments); }
+function seqPick(){ return editBrain().seqPick.apply(undefined, arguments); }
+function kfSummary(){ return editBrain().kfSummary.apply(undefined, arguments); }
+function speedFor(){ return editBrain().speedFor.apply(undefined, arguments); }
+function assignPlayers(){ return editBrain().assignPlayers.apply(undefined, arguments); }
+function repick(){ return editBrain().repick.apply(undefined, arguments); }
+function kxSet(){ return editBrain().kxSet.apply(undefined, arguments); }
+function histSnap(){ return editBrain().histSnap.apply(undefined, arguments); }
+function histBase(){ return editBrain().histBase.apply(undefined, arguments); }
+function segAt(){ return editBrain().segAt.apply(undefined, arguments); }
+function strongHit(){ return editBrain().strongHit.apply(undefined, arguments); }
+function beatPulse(){ return editBrain().beatPulse.apply(undefined, arguments); }
+function drawWord(){ return editBrain().drawWord.apply(undefined, arguments); }
+function markKeyWords(){ return editBrain().markKeyWords.apply(undefined, arguments); }
+function emphAt(){ return editBrain().emphAt.apply(undefined, arguments); }
+function ovTiming(){ return editBrain().ovTiming.apply(undefined, arguments); }
+function kxAt(){ return editBrain().kxAt.apply(undefined, arguments); }
+function csMat(){ return editBrain().csMat.apply(undefined, arguments); }
+function csCam(){ return editBrain().csCam.apply(undefined, arguments); }
+function stabAt(){ return editBrain().stabAt.apply(undefined, arguments); }
+function upSharp(){ return editBrain().upSharp.apply(undefined, arguments); }
+function captionOf(){ return editBrain().captionOf.apply(undefined, arguments); }
+function exportDims(){ return editBrain().exportDims.apply(undefined, arguments); }
+function describeRef(){ return editBrain().describeRef.apply(undefined, arguments); }
+function copyPlan(){ return editBrain().copyPlan.apply(undefined, arguments); }
+function copyStyle(){ return editBrain().copyStyle.apply(undefined, arguments); }
+function copyShots(){ return editBrain().copyShots.apply(undefined, arguments); }
+function copyMatch(){ return editBrain().copyMatch.apply(undefined, arguments); }
+function fingerprintOf(){ return editBrain().fingerprintOf.apply(undefined, arguments); }
+function voPcm(){ return editBrain().voPcm.apply(undefined, arguments); }
+function sfxSynth(){ return editBrain().sfxSynth.apply(undefined, arguments); }
+function sfxEvents(){ return editBrain().sfxEvents.apply(undefined, arguments); }
+function pitchShift(){ return editBrain().pitchShift.apply(undefined, arguments); }
+function voiceFx(){ return editBrain().voiceFx.apply(undefined, arguments); }
+function csAutoSet(){ return editBrain().csAutoSet.apply(undefined, arguments); }
+function csAutoClear(){ return editBrain().csAutoClear.apply(undefined, arguments); }
+function speechShare(){ return editBrain().speechShare.apply(undefined, arguments); }
+function storyVoice(){ return editBrain().storyVoice.apply(undefined, arguments); }
+function remakeOk(){ return editBrain().remakeOk.apply(undefined, arguments); }
+function editOf(){ return editBrain().editOf.apply(undefined, arguments); }
+function makeEditNow(){ return reelBrain().makeEditNow(); }
+// the finished edit's review (null with no edit, or when it cannot be made)
+function editReview(){ return reelBrain().editReview(); }
+function storyEdit(){ return reelBrain().storyEdit(); }
+// what the website's screen shows once the brain has made the edit (Android's is its own: EH.editShown there)
+function editShown(dupCount, natural){
   $('s3').classList.remove('locked'); $('s3').classList.add('done');
-  const total = sources.reduce((a,s)=>a+s.dur,0);
   $('s3st').textContent = edit.length + ' shots · ' + fmt(buf.duration) + (natural ? ' · Natural style (your clips as filmed)' : '') + (dupCount ? ' · ' + dupCount + ' shots reused (not enough footage)' : ' · no repeated moments');
   showCopyMatch();
   if(dupCount) showMsg(dupCount + ' shot' + (dupCount>1?'s repeat':' repeats') + ': your clips are short for this song · add more clips to avoid it', false, 'addclips');
   else $('xmsg').hidden = true;
   ['play','remix','export','cover'].forEach(id=>$(id).disabled=false);
-  if(dirInfo && !director.interim && lastBudget){ const said = describeBudget(lastBudget.changes), key = reelIdNow() + '|' + said;
-    if(said && budgetTold !== key){ budgetTold = key; aiLog('Shubix checked its plan against the limits a pro editor keeps: ' + said + ' (' + lastBudget.changes.length + ' change' + (lastBudget.changes.length > 1 ? 's' : '') + ').');
-      rlog('budget', 'Effect budget · ' + lastBudget.changes.length + ' changes · ' + said, { changes: lastBudget.changes.slice(0, 40), heroes: lastBudget.heroes }); } }
-  if(dirInfo && !director.interim){ const shots = edit.filter((e,i)=>dirShot(i)).length, kept = edit.filter(e=>e.byDir).length;
-    const keys = edit.reduce((n,e)=>n+((e.acc&&e.acc.length)||0), 0);
-    // what the AI really decided: the cuts it answered; the rest are the phone's (said, never hidden)
-    const answered = plan.filter((_, i) => { const d = director.slots[i]; return d && !d.auto; }).length;
-    if(!answered) aiStat('Shubix could not plan this Reel. Your Reel uses the phone\'s own smart edit.');
-    else aiStat('Shubix planned your Reel' + (director.story ? ': ' + director.story : '') + (answered < plan.length ? ' (' + answered + ' of ' + plan.length + ' shots; the rest from your phone\'s edit)' : '') + (keys ? ' · ' + keys + ' keyframe' + (keys>1?'s':'') + ' on the hits' : '') + (answered < plan.length || director.story ? '' : '.')); }
-  // made while the person was in another app (the clips read, the AI's plan arrived): they are told
-  if(isHidden() && !aiBusy && !dirBusy && !paceBusy && readyToldGen !== reelIdNow()){ readyToldGen = reelIdNow(); void notifyDone('Your Reel is ready', 'Tap to preview it in Shubix', 'shubix-reel'); }
-  captureLoop(); editGen++;
-  paceMaybe(); directorMaybe(); aiSettle();
-  chatReportAuto();
-  if(look === 'copy' && refProfile) setTimeout(()=>{ copyLook(); }, 0);
 }
+function storyShown(){ $('s3').classList.remove('locked'); $('s3').classList.add('done'); ['play','remix','export','cover'].forEach(id => $(id).disabled = false); }
+// made while the person was in another app (the clips read, the AI's plan arrived): they are told
+function tellReadyIfAway(){ if(isHidden() && !aiBusy && !dirBusy && !paceBusy && readyToldGen !== reelIdNow()){ readyToldGen = reelIdNow(); void notifyDone('Your Reel is ready', 'Tap to preview it in Shubix', 'shubix-reel'); } }
+function copyLookSoon(){ if(look === 'copy' && refProfile) setTimeout(()=>{ copyLook(); }, 0); }
+function isPhotoMode(){ return root.classList.contains('photomode'); }
 function captureLoop(){
   if(!edit.length) return;
   // the edit made again (a late AI answer, New mix): the playhead stays where the creator left it
@@ -5096,240 +3879,13 @@ function captureLoop(){
   return prepare(0, 0.6).then(()=>{ loopImg=null; const sv=showSafe, h=hookText; showSafe=false; hookText=''; drawFrame(0.6);
     const c=document.createElement('canvas'); c.width=out.width; c.height=out.height; c.getContext('2d').drawImage(out,0,0); loopImg=c;
     showSafe=sv; hookText=h; pos = at(); return prepare(segAt(pos), pos); }).then(()=>{ drawFrame(pos); if(kfOpen()) kfSync(); });
-}
-// an AI camera move in words: "zoom 1.00→1.18, slides right, turns 4°, fast then settles"
-function moveWords(K){
-  const a = K[0], b = K[K.length-1], w = [];
-  if(Math.abs(b.s - a.s) > 0.02) w.push('zoom ' + a.s.toFixed(2) + '→' + b.s.toFixed(2));
-  if(Math.abs(b.x - a.x) > 0.01) w.push(b.x > a.x ? 'slides right' : 'slides left');
-  if(Math.abs(b.y - a.y) > 0.01) w.push(b.y > a.y ? 'slides down' : 'slides up');
-  if(Math.abs(b.r - a.r) >= 1) w.push('turns ' + Math.round(b.r - a.r) + '°');
-  const ez = { outExpo: 'fast then settles', outCubic: 'quick then eases', outBack: 'overshoots', inOut: 'smooth', lin: 'steady' }[b.ez];
-  return (w.join(', ') || 'moves') + (ez ? ' · ' + ez : '') + ' · ' + K.length + ' keyframes';
-}
-function kfSummary(e){
-  const cam = e.cam ? {face:'camera follows the face', subject:'camera follows the subject', still:'camera locked on the subject'}[e.cam.mode] : '';
-  const notes = [e.dirWhy && aiOn ? 'Shubix: ' + e.dirWhy : '', e.aiNote && aiOn ? 'Shubix saw: ' + e.aiNote : '', e.why, cam].filter(Boolean).join(' · ');
-  const why = (notes ? `<br><span style="font:11px var(--body);color:var(--muted)">${notes}</span>` : '')
-    + (e.uk && e.uk.length ? `<br><span style="font:11px var(--body);color:#c99a00">◆ ${e.uk.length} keyframe${e.uk.length > 1 ? 's' : ''} of yours</span>` : '')
-    + (e.acc && e.acc.length && aiOn ? `<br><span style="font:11px var(--body);color:var(--muted)">Shubix keyframes: ${e.acc.map(a => a.do + ' at ' + a.at.toFixed(2) + ' s').join(', ')}</span>` : '')
-    + (e.ak && e.ak.length && aiOn ? `<br><span style="font:11px var(--body);color:var(--muted)">Shubix camera move: ${moveWords(e.ak)}</span>` : '');
-  const s = e.kf && e.kf.scale; if(!s || s.length<2) return why;
-  const a=s[0], b=s[s.length-1];
-  return `<br><span style="font:11px var(--mono);color:var(--muted)">◆ scale ${a[1].toFixed(2)}→${b[1].toFixed(2)} · ${(b[0]-a[0]).toFixed(2)}s ${b[2]||''}</span>` + why;
-}
-/* ---- manual control: change any shot, the rest stays ---- */
-const SPEED_KEYS = {normal:'1×', slow:'Slow 0.5×', fast:'Fast 1.6×', velocity:'Velocity (beat)', ramp:'Ramp 1.8×→0.6×', freeze:'Freeze → 1×', hold:'Freeze frame'};
-const holdSpeed = {label:'Freeze frame', at:()=>0, pos:()=>0};   // the picture stands still for the whole shot
+}   // the picture stands still for the whole shot
 SPEED_KEYS.curve = 'Custom curve';
-/* a custom speed curve: five speeds across the shot (start, 1/4, middle, 3/4, end; 0.2x-4x), smooth in between; the clip
- * time is the integral of the speed (precomputed in 96 steps) */
-function curveSpeed(len, cv){
-  const v = ['a','b','c','d','e'].map(k => Math.min(4, Math.max(0.2, +(cv && cv[k]) || 1)));
-  const at = l => { const x = Math.min(1, Math.max(0, l/Math.max(1e-6, len)))*4, i = Math.min(3, Math.floor(x)), f = x - i, s2 = f*f*(3 - 2*f); return v[i] + (v[i+1] - v[i])*s2; };
-  const N = 96, cum = new Float64Array(N + 1); for(let k = 0; k < N; k++){ const a = k*len/N, b = (k + 1)*len/N; cum[k+1] = cum[k] + (at(a) + at(b))/2*(b - a); }
-  const pos = l => { const x = Math.min(N, Math.max(0, l/Math.max(1e-6, len)*N)), i = Math.min(N - 1, Math.floor(x)); return cum[i] + (cum[i+1] - cum[i])*(x - i) + Math.max(0, l - len)*v[4]; };   // (past its end, under the next transition: it plays on)
-  return { label:'Custom curve', at, pos };
-}
-function speedFor(key, e){
-  const len = e.end - e.start, bl = beats.filter(b=>b>e.start+0.15 && b<e.end-0.1).map(b=>b-e.start);
-  if(key==='slow') return SPEED.slow; if(key==='fast') return SPEED.fast; if(key==='ramp') return rampSpeed(len);
-  if(key==='velocity') return bl.length ? velocitySpeed(len, bl) : rampSpeed(len); if(key==='freeze') return snapSpeed; if(key==='hold') return holdSpeed; if(key==='curve') return curveSpeed(len, e.cs && e.cs.curve); return SPEED.normal;
-}
-const speedKey = sp => (Object.keys(SPEED_KEYS).find(k=>SPEED_KEYS[k]===sp.label) || (sp.label.startsWith('Ramp') ? 'ramp' : 'normal'));
-function assignPlayers(){ const uc = sources.map(()=>0); edit.forEach(e=>{ e.el = sources[e.src].els[(uc[e.src]++)%3]; }); }
-// pick another moment of footage for shot i: never one already used, never the same clip as its neighbours
-function repick(i, avoidCurrent, onlySrc){
-  const e = edit[i], len = e.end-e.start, gmax = Math.max(1e-6, ...sources.flatMap(s=>s.samples.map(x=>x.m)));
-  const used = sources.map(()=>[]); edit.forEach((x,k)=>{ if(k!==i) used[x.src].push([x.in, x.in + x.sp.pos(x.end-x.start)*x.scaleR]); });
-  let best=null, bs=-Infinity;
-  sources.forEach((src,si)=>{
-    if(onlySrc != null ? si !== onlySrc : sources.length>1 && [edit[i-1],edit[i+1]].some(x=>x && x.src===si)) return;
-    let need = e.sp.pos(len), scaleR = 1;
-    if(need > src.dur-TAIL && onlySrc == null && longEnough(need, si)) return;   // (another clip holds it at its own speed)
-    if(need > src.dur-TAIL){ scaleR = Math.max(0.05, (src.dur-TAIL)/need*0.98); need *= scaleR; }
-    for(let a=0; a<=src.dur-need-TAIL+1e-6; a+=Math.max(0.1, Math.min(0.5, src.dur/120))){
-      if(avoidCurrent && si===e.src && Math.abs(a-e.in) < Math.max(0.3, need*0.5)) continue;
-      if(used[si].some(([u0,u1])=>Math.min(u1,a+need)-Math.max(u0,a) > 0.001)) continue;
-      if(crossesScene(src, a, a+need)) continue;
-      const st = windowStats(src, a, a+need), m = st.m/gmax;
-      let sc = e.type==='drop' ? 2.2*m : e.type==='hit' ? 1.5*m : e.type==='break' ? 1-Math.abs(m-0.18)*2 : 1-Math.abs(m-0.55);
-      if(e.type!=='drop' && slowMo(e.sp, len)) sc = slowFit(m);
-      if(st.b < 0.08) sc -= 1; const sharp = st.sh/(src.shMed||1); if(sharp<0.45) sc -= 0.9; else sc += 0.25*Math.min(1.5,sharp); sc -= clipFlaw(src);
-      sc += st.face*0.6 + rng()*0.3;
-      const ai = aiAt(src, a, a+need); if(ai) sc += aiBonus(ai, i===0 ? 'hook' : e.type, i===edit.length-1, storyRole(i), i/Math.max(1, edit.length-1));
-      if(sc>bs){ bs=sc; best={src:si, in:a, scaleR, cx: st.face>0.3 ? st.fx : 0.5+(st.cx-0.5)*0.8, cy: st.face>0.3 ? st.fy : 0.45, face:st.face, fs: st.fs, mot: m, aiNote: ai ? ai.note : ''}; }
-    }
-  });
-  if(!best) return false;
-  Object.assign(e, best); e.cam = null; assignPlayers(); return true;
-}
-async function showShot(i){ pos = edit[i].start + Math.min(0.4, (edit[i].end-edit[i].start)*0.5);
-  await Promise.all([edit[i-1]?prepare(i-1,edit[i-1].end-0.01):0, prepare(i, pos)]); drawFrame(pos); drawTimeline(); }
-function changed(i, refit){
-  stopAll(); const e = edit[i]; e.kf = keyframesFor(e);
-  if(refit){ const need = e.sp.pos(e.end-e.start)*e.scaleR, src = sources[e.src];
-    const clash = edit.some((x,k)=>k!==i && x.src===e.src && Math.min(x.in+x.sp.pos(x.end-x.start)*x.scaleR, e.in+need)-Math.max(x.in,e.in) > 0.001);
-    if((e.in + need > src.dur || clash || crossesScene(src, e.in, e.in+need)) && !repick(i, false) && e.in + need > src.dur - TAIL){
-      // no other moment fits (each crosses a scene, or no clip is long enough): its own moment, played a little slower
-      // to end with its clip, never a picture standing still past the clip's end (2026-12-12)
-      const room = src.dur - TAIL - e.in, raw = e.sp.pos(e.end-e.start); if(room > 0.1 && raw > 0) e.scaleR = Math.max(0.05, room/raw); } }
-  if(kind !== 'talk') smoothShot(e, Math.max(30, xq.fps || 30));   // a speed changed: the shot glides if it now has too few pictures
-  renderEDL(true); showShot(i);
-}
 /* ---- shot tools (as in every editor): split, duplicate, delete, replace. The song's timing stays: a shot's time goes to
  * its neighbours, so the Reel keeps its length and every cut stays on the beat. ---- */
 const MIN_SHOT = 0.3;
-// a locked shot (the new editor's right-click Lock) is not moved, trimmed, split, replaced or deleted until it is unlocked
-function lockedSay(i){ if(!edit[i] || !edit[i].lock) return false; notify('Shot ' + (i + 1) + ' is locked. Unlock it to change it.'); return true; }
 function shotLock(on){ if(!edit.length || kind === 'talk') return false; const i = segAt(pos), e = edit[i]; e.lock = on == null ? !e.lock : !!on; if(!e.lock) delete e.lock;
   notify('Shot ' + (i + 1) + (e.lock ? ' locked.' : ' unlocked.')); renderEDL(true); editGen++; try{ const st = stateOf(); saveProject(st, JSON.stringify(st)); }catch(err){} return true; }
-function shotOp(op, arg){
-  if(kind === 'talk' || !edit.length || exporting || recording) return false;
-  if(lockedSay(segAt(pos))) return false;
-  stopAll();
-  const i = segAt(pos), e = edit[i], L = editOf(), x = L[i];
-  const done = (list, j, msg) => { if(!restoreEdit(list)) return false; j = Math.min(j, edit.length - 1); pos = edit[j].start + 0.05; showShot(j); if(msg) notify(msg); return true; };
-  if(op === 'split' || op === 'dup'){
-    // split: exactly where the playhead is; duplicate: in the middle, and the moment plays twice
-    let t = op === 'dup' ? (e.start + e.end) / 2 : pos;
-    const nb = beats.filter(b => b > e.start + MIN_SHOT && b < e.end - MIN_SHOT).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
-    if(nb != null && op === 'dup' && Math.abs(nb - t) < (e.end - e.start) / 4) t = nb;   // a split is exactly at the playhead (as VN)
-    const minP = op === 'split' ? 0.1 : MIN_SHOT;   // a split, as VN: any place but the very edge (cut a shot as many times as wanted)
-    if(t - e.start < minP || e.end - t < minP){ notify(op === 'dup' ? 'This shot is too short to play twice.' : 'Move the playhead inside the shot to split it there.'); return false; }
-    const at = t - e.start, uk = x.uk || [];
-    const ua = uk.filter(k => k.t < at), ub = op === 'dup' ? ua.map(k => ({ ...k })) : uk.filter(k => k.t >= at).map(k => ({ ...k, t: k.t - at }));
-    const a = { ...x, end: t, uk: ua.length ? ua : undefined };
-    if(x.cs && x.cs.rev && op === 'split') a.in = srcPos(e, at);
-    const b = { ...x, start: t, uk: ub.length ? ub : undefined, in: op === 'dup' ? x.in : x.cs && x.cs.rev ? x.in : srcPosF(e, at),
-      tr: op === 'dup' ? (x.tr === 'hard' ? 'flash' : x.tr) : 'hard' };   // a replay reads better with a little transition
-    L.splice(i, 1, a, b);
-    return done(L, i + 1, op === 'dup' ? 'Shot ' + (i + 1) + ' now plays twice.' : 'Shot ' + (i + 1) + ' split in two.');
-  }
-  if(op === 'freeze'){
-    // freeze frame: the picture at the playhead stands still (1 s, or up to the next beat), then the shot plays on from there
-    const t = Math.max(e.start, Math.min(e.end - MIN_SHOT, pos)), at = t - e.start, src = x.cs && x.cs.rev ? srcPos(e, at) : srcPosF(e, at);
-    const nb = beats.find(b => b > t + 0.45 && b < t + 1.6), hold = Math.min(e.end - t, nb ? nb - t : 1);
-    if(hold < 0.25){ notify('Move the playhead earlier in the shot to freeze it there.'); return false; }
-    const parts = [];
-    if(at >= MIN_SHOT) parts.push({ ...x, end: t, uk: undefined });
-    parts.push({ ...x, start: t, end: t + hold, in: src, sp: 'hold', tr: at >= MIN_SHOT ? 'flash' : x.tr, efx: 'none', uk: undefined });
-    if(e.end - (t + hold) >= MIN_SHOT) parts.push({ ...x, start: t + hold, in: src, tr: 'hard', uk: undefined });
-    else parts[parts.length - 1].end = e.end;
-    L.splice(i, 1, ...parts);
-    return done(L, i + (at >= MIN_SHOT ? 1 : 0), 'Freeze frame added to shot ' + (i + 1) + '.');
-  }
-  if(op === 'delete'){
-    if(L.length < 2){ notify('A Reel needs at least one shot.'); return false; }
-    // as VN: the shots after it move up (each cut stays on its beat: the shot ran beat to beat) and the Reel still ends
-    // with the song; the time freed at the end is a new shot of fresh footage (Shubix picks it), never one shot stretched
-    // past its clip (2026-12-12). Under a second freed: the last shot takes it.
-    const d = x.end - x.start, D = buf.duration;
-    if(i === 0) L[1].tr = x.tr;
-    L.splice(i, 1);
-    for(let k = i; k < L.length; k++){ L[k].start -= d; L[k].end -= d; }
-    const last = L[L.length - 1];
-    let fresh = -1;
-    // (the new shot plays at normal speed with the last shot's look: a copied 2× curve needed more footage than any clip had,
-    // and the same moment played twice)
-    if(d >= 1 && D - last.end >= 1){ L.push({ ...last, start: last.end, end: D, tr: 'hard', uk: undefined, lock: undefined, sp: 'normal', scaleR: 1, ak: undefined,
-      cs: last.cs ? { ...last.cs, curve: undefined } : last.cs }); fresh = L.length - 1; }
-    else last.end = D;
-    const k = Math.max(0, Math.min(i, L.length - 1));
-    if(!restoreEdit(L)) return false;
-    if(fresh >= 0){ repick(fresh, true); changed(fresh, true); }
-    // a shot that now runs past the end of its clip (moved, or longer) is fitted again: never a picture standing still
-    edit.forEach((e, q) => { if(q !== fresh && e.in + e.sp.pos(e.end - e.start)*(e.scaleR || 1) > sources[e.src].dur - 0.05) changed(q, true); });
-    pos = edit[k].start + 0.05; showShot(k);
-    notify('Shot ' + (i + 1) + ' deleted · the shots after it moved up.');
-    return true;
-  }
-  if(op === 'replace'){
-    const si = +arg; if(!sources[si]) return false;
-    if(!repick(i, si === e.src, si)){ notify('Every moment of that clip is already in the Reel. Pick another clip.'); return false; }
-    e.kf = keyframesFor(e); renderEDL(true); showShot(i); editGen++;
-    notify('Shot ' + (i + 1) + ' now uses ' + sources[si].name.replace(/\.[^.]+$/, '') + '.'); return true;
-  }
-  return false;
-}
-// move a shot's footage to another place in the Reel (drag on the timeline): the cuts stay on the beat, so each place keeps
-// its time, kind and transition; the moments move along, each fitted to its new length (the clip's end is not passed)
-function shotReorder(from, to){   // (not shotMove: that name is refread's camera-move reader)
-  if(kind === 'talk' || !edit.length || exporting || recording) return false;
-  from = Math.trunc(from); to = Math.max(0, Math.min(edit.length - 1, Math.trunc(to)));
-  if(lockedSay(from) || lockedSay(to)) return false;
-  if(from === to || !edit[from]) return false;
-  stopAll();
-  const L = editOf(), KEEP = ['start', 'end', 'type', 'fx', 'tr', 'sp', 'acc', 'ak'];
-  const look = L.map(x => { const c = { ...x }; KEEP.forEach(k => delete c[k]); return c; });
-  const [m] = look.splice(from, 1); look.splice(to, 0, m);
-  const lo = Math.min(from, to), hi = Math.max(from, to);
-  for(let k = lo; k <= hi; k++){
-    const slot = L[k], c = look[k], src = sources[c.src]; if(!src) return false;
-    const x = { ...slot, ...c, start: slot.start, end: slot.end };
-    const sp = speedFor(x.sp, x), need = sp.pos(x.end - x.start), room = Math.max(0.05, src.dur - TAIL);
-    x.scaleR = need > room ? Math.max(0.05, room/need*0.98) : 1;
-    x.in = Math.max(0, Math.min(x.in, room - need*x.scaleR));
-    if(x.uk) x.uk = x.uk.filter(q => q.t < x.end - x.start);
-    L[k] = x;
-  }
-  if(!restoreEdit(L)) return false;
-  pos = edit[to].start + 0.05; showShot(to); notify('Shot ' + (from + 1) + ' moved to place ' + (to + 1) + '.');
-  return true;
-}
-// the current shot's clip settings: read, change (a patch; null resets them all)
-function shotCs(){ const e = edit.length ? edit[segAt(pos)] : null, l = e ? pos - e.start : 0, K = (e && e.cs && e.cs.kx) || [];
-  return e && kind !== 'talk' ? { ...csOf(e, l), kx: K.length, kxHere: K.some(k => Math.abs(k.t - l) < 0.05), i: segAt(pos), crown: ['beauty','curve','stab'].filter(k => isLocked('tool', k)) } : null; }
-function shotSet(patch){
-  if(!edit.length || kind === 'talk' || exporting || recording) return;
-  if(patch && patch.all === true){ const { all, ...rest } = patch, at = pos; for(const x of edit){ pos = x.start + 0.01; shotSet(rest); } pos = at; if(!playing) redrawFrame(); return; }   // the same on every shot (e.g. a fade on each)
-  const e = edit[segAt(pos)];
-  if(patch && ('kxOp' in patch || (e.cs && e.cs.kx && e.cs.kx.length))) patch = kxSet(e, patch);
-  e.cs = patch === null ? undefined : { ...(e.cs || {}), ...patch };
-  if(e.cs && e.cs.auto){ e.cs.auto = e.cs.auto.filter(k => !(k in patch)); if(!e.cs.auto.length) delete e.cs.auto; }
-  if(e.cs) for(const k of Object.keys(e.cs)) if(JSON.stringify(e.cs[k]) === JSON.stringify(CS0[k])) delete e.cs[k];
-  if(e.cs && e.cs.kx === null) delete e.cs.kx;
-  if(e.cs && !Object.keys(e.cs).length) e.cs = undefined;
-  if(patch && 'curve' in patch){ e.sp = speedFor('curve', e); changed(segAt(pos), true); }
-  if(!playing) redrawFrame();
-}
-// keyframes: kxOp add (the shot as it is here), del (the key here), clear; with keys, a keyframed field changes the key at the
-// playhead (made there if none: every keyed field as it shows now); what is left of the patch goes to the shot itself
-function kxSet(e, patch){
-  const l = Math.max(0, Math.min(e.end - e.start, pos - e.start)), K = ((e.cs && e.cs.kx) || []).map(k => ({ ...k, ...(k.mk ? { mk: { ...k.mk } } : {}) })), rest = { ...patch }, op = rest.kxOp; delete rest.kxOp;
-  const now = csOf(e, l), here = () => { let k = K.find(q => Math.abs(q.t - l) < 0.05); if(k) return k;
-    k = { t: +l.toFixed(3) }; const used = new Set(K.flatMap(q => Object.keys(q)));
-    for(const n of KX) if(used.has(n) || (op === 'add' && !((n === 'cx' || n === 'cy') && now[n] == null))) k[n] = now[n] ?? KX_D[n] ?? 0;   // automatic framing (follows the face) stays automatic
-    if(now.mk && (used.has('mk') || op === 'add')) k.mk = Object.fromEntries(KX_MK.map(n => [n, now.mk[n]]));
-    K.push(k); K.sort((a, b) => a.t - b.t); return k; };
-  if(op === 'add') here();
-  else if(op === 'del'){ const i = K.findIndex(q => Math.abs(q.t - l) < 0.05); if(i >= 0) K.splice(i, 1); }
-  else if(op === 'clear') K.length = 0;
-  else if(K.length){
-    for(const n of KX) if(n in rest && typeof rest[n] === 'number'){ here()[n] = rest[n]; delete rest[n]; }
-    if(rest.mk && e.cs && e.cs.mk){ const k = here(); k.mk = Object.fromEntries(KX_MK.map(n => [n, rest.mk[n]])); rest.mk = { ...rest.mk, ...Object.fromEntries(KX_MK.map(n => [n, e.cs.mk[n]])) }; }
-  }
-  rest.kx = K.length ? K : null; return rest;
-}
-// slip: the same shot, an earlier or later moment of its clip (the shot's place in the song stays)
-function shotSlip(d){
-  if(!edit.length || kind === 'talk' || lockedSay(segAt(pos))) return false; stopAll();
-  const i = segAt(pos), e = edit[i], need = e.sp.pos(e.end - e.start)*e.scaleR, max = Math.max(0, sources[e.src].dur - need - TAIL);
-  const v = Math.max(0, Math.min(max, e.in + d)); if(Math.abs(v - e.in) < 1e-3){ notify(d < 0 ? 'This is the start of the clip.' : 'This is the end of the clip.'); return false; }
-  e.in = v; e.cam = null; e.kf = keyframesFor(e); renderEDL(true); showShot(i); editGen++; return true;
-}
-// trim: the shot's end moves one beat (the next shot starts there), so the cuts stay on the beat
-function shotTrim(dir){
-  if(!edit.length || kind === 'talk' || lockedSay(segAt(pos))) return false; stopAll();
-  const i = segAt(pos), e = edit[i], nx = edit[i+1];
-  if(!nx){ notify('The last shot ends with the song.'); return false; }
-  const grid = beats.length ? beats : [];
-  const to = dir > 0 ? grid.find(b => b > e.end + 0.05 && b < nx.end - MIN_SHOT) : [...grid].reverse().find(b => b < e.end - 0.05 && b > e.start + MIN_SHOT);
-  if(to == null){ notify(dir > 0 ? 'The next shot is too short to give a beat.' : 'This shot is already as short as it can be.'); return false; }
-  const L = editOf(), d = to - L[i+1].start; L[i].end = to; L[i+1].start = to;
-  if(L[i+1].uk) L[i+1].uk = L[i+1].uk.map(k => ({ ...k, t: k.t - d })).filter(k => k.t >= 0);
-  if(!restoreEdit(L)) return false; changed(i, true); changed(i+1, true); pos = edit[i].start + 0.05; showShot(i); return true;
-}
 // a shot's left edge dragged (VN): its start in the clip moves (the first seconds cut, or earlier footage shown) and the shots
 // after it move with it, as shotRipple does for the right edge (the left edge rolled the cut into the shot before, and on
 // the first shot did nothing: "I cannot cut the first 5 s", 2026-12-11)
@@ -5354,61 +3910,15 @@ function shotTrimIn(i, to){
   notify('Shot ' + (i + 1) + (d > 0 ? ': its first ' + d.toFixed(1) + ' s cut' : ': ' + (-d).toFixed(1) + ' s more of its start') + ' · the shots after it moved.');
   return true;
 }
-// ripple (dragging a shot's end on the timeline): shot i ends at `to` (on the nearest beat when one is close), every
-// later shot moves with it, and the last shot still ends with the song (it gives or takes the difference)
-function shotRipple(i, to){
-  if(!edit.length || kind === 'talk' || exporting || recording || !edit[i] || lockedSay(i)) return false;
-  const D = buf.duration, e = edit[i];
-  if(i === edit.length - 1){ notify('The last shot ends with the song.'); return false; }
-  const nb = beats.reduce((b, x) => Math.abs(x - to) < Math.abs(b - to) ? x : b, Infinity);
-  if(Math.abs(nb - to) < 0.12) to = nb;
-  to = Math.max(e.start + MIN_SHOT, Math.min(D - MIN_SHOT, to));
-  const d = to - e.end; if(Math.abs(d) < 0.01) return false;
-  stopAll();
-  const L = editOf(); L[i].end = to;
-  for(let k = i + 1; k < L.length; k++){ L[k].start += d; L[k].end += d; }
-  const out = L.filter(x => x.start < D - MIN_SHOT); out[out.length - 1].end = D;   // shots pushed past the song's end go
-  if(!restoreEdit(out)) return false;
-  changed(i, true); if(edit.length - 1 !== i) changed(edit.length - 1, true);
-  pos = edit[i].start + 0.05; showShot(i);
-  notify('Shot ' + (i + 1) + ' is ' + (to - edit[i].start).toFixed(1) + ' s · the shots after it moved' + (d > 0 ? ' later.' : ' earlier.'));
-  return true;
-}
 // Undo / Redo: a step is kept each time the edit or the texts change (any control, a new mix, a split…). The list starts
 // again when the song or the clips change, because an older edit would not fit them.
 const hist = { u: [], r: [], cur: null, cand: '', base: '' };
 const HIST_MAX = 60;
-const lyOf = () => layers.map(L => { const c = JSON.parse(JSON.stringify({ ...L, fc: undefined, _box: undefined })); return c; });
-function histSnap(){ const ov = overlays.map(o => { const c = { ...o }; delete c.box; return c; }), ed = editOf(), ly = lyOf(), mu = { mcut: [...(au.mcut || [])], moff: (au.moff || []).map(r => [...r]) }; return { ed, ov, ly, mu, sig: JSON.stringify([ed, ov, ly, mu]) }; }
-function histBase(){ return kind + '|' + sources.map(s => s.name + s.dur).join() + '|' + (buf ? buf.duration.toFixed(2) : ''); }
-function histTick(){
-  if(restoring || exporting || recording || pending || playing) return;
-  const base = histBase();
-  if(base !== hist.base){ hist.base = base; hist.u = []; hist.r = []; hist.cur = edit.length || overlays.length ? histSnap() : null; hist.cand = ''; histUI(); versUI(); return; }
-  if(!edit.length && !overlays.length && !layers.length) return;
-  const now = histSnap(); if(!hist.cur){ hist.cur = now; return; }
-  if(now.sig === hist.cur.sig){ hist.cand = ''; return; }
-  if(now.sig !== hist.cand){ hist.cand = now.sig; return; }   // kept once it stops changing (a drag is one step)
-  hist.u.push(hist.cur); if(hist.u.length > HIST_MAX) hist.u.shift(); hist.r = []; hist.cur = now; hist.cand = ''; histUI();
-}
 // a made (or re-made) edit: Undo / Redo hold only what the creator changes from here (the timeline, the tools, the texts)
 // How many changes the creator made after Shubix made the Reel (Undo starts at Shubix's plan: its steps, and a change not
 // yet a step), for the export's log line: Admin → Overview's "Kept as Shubix made it" (BE/api server/studio/accuracy.ts).
 // A Reel reopened from My Reels is not Shubix's edit of today: `opened`, left out of that number.
 function creatorChanges(){ let n = hist.u.length; try{ if(hist.cur && histSnap().sig !== hist.cur.sig) n++; }catch(e){} return { changes: n, opened: !!keepSaved, platform: 'web' }; }
-function histRebase(){ hist.u = []; hist.r = []; hist.cur = edit.length || overlays.length ? histSnap() : null; hist.cand = ''; histUI(); }
-function histGo(back){
-  if(exporting || recording || restoring) return;
-  const now = histSnap(); if(hist.cur && now.sig !== hist.cur.sig){ hist.u.push(hist.cur); hist.r = []; hist.cur = now; }
-  const from = back ? hist.u : hist.r, to = back ? hist.r : hist.u; if(!from.length || !hist.cur) return;
-  to.push(hist.cur); const s = from.pop(); hist.cand = '';
-  if(kind !== 'talk' && s.ed.length) restoreEdit(s.ed);
-  overlays = s.ov.map(o => ({ ...o })); ovSel = -1; renderOvList();
-  if(s.ly){ layers = s.ly.map(L => ({ ...L })); lySel = Math.min(lySel, layers.length - 1); lyUI(); clipMixKey = ''; }
-  if(s.mu){ au = { ...au, mcut: [...s.mu.mcut], moff: s.mu.moff.map(r => [...r]) }; applyVo(); }
-  if(edit.length) showShot(Math.min(segAt(pos), edit.length - 1)); else redrawFrame();
-  hist.cur = histSnap(); histUI(); notify(back ? 'Undone' : 'Redone');
-}
 /* Your Reel is ready (owner, 2026-12-12): after Making, Shubix's Reel plays first; Edit in the editor edits a copy of it and
  * Shubix's own stays as it was. Kept: "My edit" becomes a second version; each can be watched and exported. Saved with
  * the Reel (settings.rv). `open`: the version the editor opened from, while it is open (✕ asks Keep your edit?). */
@@ -5452,16 +3962,18 @@ const rvApi = {
     notify(rv.from === 'ai' ? 'Your edit was thrown away. Shubix\'s Reel is as it was.' : 'Your changes were thrown away. My edit is as it was.');
   },
   rvBack(){ rv.open = null; void saveNow(); notify('Back to your Reel. Nothing was changed.'); },
+  // Chat on Your Reel is ready (owner, 2026-12-17): the chat opens there as a popup, not the editor. It changes a copy
+  // (as Edit does); closed, a change is kept as My edit (Shubix's Reel stays), no change leaves the Reel as it was.
+  rvChat(){
+    if(!rv.seen) return;
+    if(!rv.open){ if(playing) stopAll(); rv.from = rv.on; rv[rv.on] = rvSnap(); rv.open = rv[rv.on]; histRebase(); void saveNow(); }
+    chatOpen(true);
+  },
+  rvChatDone(){
+    if(!rv.open) return;
+    if(rvSig(rvSnap()) !== rvSig(rv.open)) rvApi.rvKeep(); else { rv.open = null; void saveNow(); }
+  },
 };
-// a pop-up's changes are tried live; its ✕ puts the Reel back as it was when it opened (views.ts)
-function snapRestore(s){
-  if(!s || exporting || recording || restoring) return false;
-  if(kind !== 'talk' && s.ed.length) restoreEdit(s.ed);
-  overlays = s.ov.map(o => ({ ...o })); ovSel = -1; renderOvList();
-  if(s.ly){ layers = s.ly.map(L => ({ ...L })); lySel = Math.min(lySel, layers.length - 1); lyUI(); clipMixKey = ''; }
-  if(edit.length) showShot(Math.min(segAt(pos), edit.length - 1)); else redrawFrame();
-  return true;
-}
 function histUI(){ const u = $('undo'), r = $('redo'); if(u) u.disabled = !hist.u.length; if(r) r.disabled = !hist.r.length; }
 setInterval(histTick, 500);
 $('undo').addEventListener('click', () => histGo(true), SIG);
@@ -5520,11 +4032,6 @@ $('delbeat').addEventListener('click', () => delMark(playing ? curTime() : pos),
 $('clrbeat').addEventListener('click', () => clearMarks(), SIG);
 $('tl').addEventListener('click', ev=>{ if(!edit.length) return; const r=$('tl').getBoundingClientRect(), tt=(ev.clientX-r.left)/r.width*buf.duration;
   const i = segAt(tt); if(playing) startPlayback(tt); else { const rows=$('edl').children; rows[i] && rows[i].scrollIntoView({block:'nearest'}); showShot(i); } });
-function remixNow(){
-  if(!buf || !sources.length || !edit.length || exporting || recording) return false;
-  remakeOk(); keepVer('Before another mix'); seed = (seed*7919 + 13) % 2147483647 || 7; mixNo++; makeEdit();
-  return true;
-}
 $('remix').onclick = remixNow;
 
 /* =============== RENDERER =============== */
@@ -5534,19 +4041,6 @@ const out = $('out'), og = out.getContext('2d');
 const PREVIEW_SCALE = 0.5;
 function setCanvas(full, scale = 1){ const [W0,H0]=SIZES[aspect], s = full ? scale : PREVIEW_SCALE, w = Math.round(W0*s/2)*2, h = Math.round(H0*s/2)*2;
   if(out.width!==w||out.height!==h){ out.width=w; out.height=h; loopImg=null; } }
-function segAt(t){ let lo=0,hi=edit.length-1,r=0; while(lo<=hi){ const m=(lo+hi)>>1; if(edit[m].start<=t+1e-4){ r=m; lo=m+1; } else hi=m-1; } return r; }
-/* ---- iPhone: only the players near the playhead hold their video ----
- * Each clip has 3 players (a shot and the next shots of the same clip, for transitions). On an iPhone each player that has
- * shown a picture keeps its own decoder and decoded frames: for a 4K HEVC clip about 100-200 MB, never given back while
- * its src is set. 3 clips are 9 such players, 6 clips 18: right after the clips were read and the Reel was made, the first
- * preview loaded them and Safari reloaded the page (Admin -> Errors: "reloaded at saved / making the Reel", 4K clips).
- * So on an iPhone a player gets its video only when its shot is prepared, and the players of shots far from the playhead
- * (more than one before, two after) let theirs go: at most 4 loaded at once, whatever the number of clips. */
-/* Keep the decoder working set small on every platform, not only iPhone.
- * Desktop browsers also stutter when every clip eagerly opens three full-resolution decoders.
- * A player gets its source only when its shot is prepared; distant shots release their decoder.
- * The nearby window preserves transition look-ahead while avoiding N-clips × 3 active decoders. */
-function lazyPlayer(url){ const v = makeVideo(''); v._url = url; return v; }
 const playerLoaded = v => !!v.getAttribute('src');
 // A player used in the last 4 s keeps its video: the Reel being made asks for shots all over it in a moment, and letting go
 // and loading again each time sent a new request for the clip's blob, without end. At most PLAYERS_MAX stay loaded (the
@@ -5581,9 +4075,6 @@ async function prepare(i, t, quick, lead = 0){
   e.el.pause(); const r0 = rateAt(e, local); if(r0>0) e.el.playbackRate = r0;
   if(Math.abs(e.el.currentTime - target) > 0.04){ e.el.currentTime = target; try{ await waitEv(e.el,'seeked', quick ? 300 : 4000); }catch(err){} }
 }
-const srcPosF = (e, l) => e.in + e.sp.pos(l)*e.scaleR;
-const srcPos = (e, l) => e.cs && e.cs.rev ? e.in + (e.sp.pos(e.end - e.start) - e.sp.pos(l))*e.scaleR : srcPosF(e, l);
-const rateAt = (e, l) => { const r = e.sp.at(l)*e.scaleR; return r<=0 ? 0 : Math.max(0.0625, Math.min(16, r)); };
 // faster than a video can play (16x, a very fast shot "In my order"): the preview shows it frame by frame, by seeking
 const PLAY_MAX = 16, rawRate = (e, l) => e.sp.at(l)*e.scaleR;
 const ease = x => 1 - Math.pow(1-Math.min(1,Math.max(0,x)),3);
@@ -5607,19 +4098,6 @@ const PULSE_GAP = 0.4;
 // the song's strong hits (its top third by strength): the beat bounce follows these, not every small beat underneath
 // (a song with a busy background otherwise pulses the picture all the time, which reads as the video vibrating)
 let strongFor = null, strongList = [];
-function strongHit(t){
-  if(strongFor !== hitsRaw){ strongFor = hitsRaw; const v = (hitsStr || []).slice().sort((a,b)=>a-b), cut = v[Math.floor(v.length*0.67)] ?? 0;
-    strongList = (hitsRaw || []).filter((h, i) => (hitsStr[i] || 0) >= cut).sort((a,b)=>a-b); }
-  if(!strongList.length) return true;
-  let lo = 0, hi = strongList.length - 1; while(lo < hi){ const m = (lo + hi) >> 1; if(strongList[m] < t) lo = m + 1; else hi = m; }
-  return Math.abs(strongList[lo] - t) < 0.08 || (lo > 0 && Math.abs(strongList[lo-1] - t) < 0.08);
-}
-function beatPulse(e, local){
-  let s = 1, ex = 0, last = -Infinity;
-  for(const bt of e.beatsIn){ if(bt > local) break; if(bt - last < PULSE_GAP || !strongHit(e.start + bt)) continue; last = bt;
-    s *= 1 + 0.018*Math.exp(-(local-bt)/0.12); ex += 0.05*Math.exp(-(local-bt)/0.08); }
-  return { s, ex };
-}
 // draw one shot with its keyframed properties into context g
 function drawShot(g, e, local, o={}){
   const W=out.width, H=out.height, v=texOf(e, local), L=e.end-e.start;
@@ -5693,8 +4171,6 @@ function canvasPat(g, W, H, k, col){
   else if(k === 'grid'){ g.fillRect(-W, -H, 3*W, 3*H); g.fillStyle = L; for(let x = 0; x < W; x += 64*z) g.fillRect(x, 0, 4*z, H); for(let y = 0; y < H; y += 64*z) g.fillRect(0, y, W, 4*z); }
   else for(let y = 0, j = 0; y < H; y += 72*z, j++) for(let x = 0, i = 0; x < W; x += 72*z, i++) if((i + j) % 2) g.fillRect(x, y, 72*z, 72*z);
 }
-function csFilter(c){ if(!c.bri && !c.con && !c.sat && !c.warm) return '';
-  return ` brightness(${(1+c.bri*0.5).toFixed(3)}) contrast(${(1+c.con).toFixed(3)}) saturate(${(1+c.sat).toFixed(3)})` + (c.warm ? (c.warm > 0 ? ` sepia(${(c.warm*0.25).toFixed(3)})` : ` hue-rotate(${(c.warm*-12).toFixed(1)}deg)`) : ''); }
 // the picture in its display rect: turned, then mirrored / flipped
 function csDraw(g, v, c, x, y, w, h){
   if(!c.rot && !c.fh && !c.fv){ g.drawImage(v, x, y, w, h); return; }
@@ -5733,23 +4209,9 @@ async function addLayerMedia(file){
   await new Promise((res, rej) => { el.onloadedmetadata = res; el.onerror = () => rej(new Error('This video cannot be opened.')); });
   return { kind:'video', file, url, el, w: el.videoWidth, h: el.videoHeight, dur: el.duration, name: file.name };
 }
-async function layerAdd(files){
-  if(!edit.length){ notify('Make the Reel first, then add videos or photos on top.'); return; }
-  for(const f of files){
-    let M; try{ M = await addLayerMedia(f); }catch(err){ notify(String(err.message || err), 'err'); continue; }
-    lmedia.push(M); const D = buf.duration, t0 = Math.min(pos, Math.max(0, D - 1)), len = M.kind === 'video' ? Math.min(M.dur, D - t0) : Math.min(3, D - t0);
-    layers.push({ id: ++lySeq, m: lmedia.length - 1, t0, t1: t0 + Math.max(0.5, len), in: 0, ...JSON.parse(JSON.stringify(LY0)), x: 0.68, y: 0.3, s: 0.45 });
-    lySel = layers.length - 1;
-  }
-  lyUI(); await prepLayers(pos); redrawFrame();
-}
-const lyOn = (L, t) => t >= L.t0 && t < L.t1;
 const lyTime = (L, t) => L.in + (t - L.t0);
 // the layer's picture, cropped, masked and faded, in its own canvas; then placed on the frame
 const gifFrame = (M, t) => { const T = ((t % M.gdur) + M.gdur) % M.gdur; let k = 0; while(k + 1 < M.times.length && M.times[k + 1] <= T) k++; return M.frames[k]; };
-/* ---- the finish (Shared/video-engine/src/finish.ts): layers that need no file ---- */
-const FILLS = ['shade', 'bars', 'tint'];
-const fillMedia = kind => ({ kind, name: { shade: 'End card (dark)', bars: 'Cinematic bars', tint: 'Colour flash on the beat' }[kind], w: 2, h: 2, dur: Infinity, file: null });
 function fillLayer(g, L, M, t){
   const W = out.width, H = out.height, life = t - L.t0, left = L.t1 - t, clamp = v => Math.max(0, Math.min(1, v));
   const a = L.op * Math.min(L.fin > 0 ? Math.min(1, life/L.fin) : 1, L.fout > 0 ? Math.min(1, left/L.fout) : 1);
@@ -5864,15 +4326,6 @@ function syncLayers(t){
 const stopLayers = () => lmedia.forEach(M => M.el && M.el.pause());
 // layouts: one tap places the chosen layer
 const LAYOUTS = { tl:{x:0.27,y:0.2,s:0.42}, tr:{x:0.73,y:0.2,s:0.42}, bl:{x:0.27,y:0.78,s:0.42}, br:{x:0.73,y:0.78,s:0.42}, top:'top', bottom:'bottom', left:'left', right:'right', full:'full' };
-function layoutLayer(L, k){
-  const M = lmedia[L.m], W = out.width, H = out.height, ar = M ? M.w/M.h : 1; L.r = 0;
-  const P = LAYOUTS[k]; if(typeof P === 'object'){ Object.assign(L, P); L.crop = {l:0,t:0,r:0,b:0}; return; }
-  // a half or the whole frame: cropped to fill it exactly
-  const box = k === 'full' ? [0.5, 0.5, 1, 1] : k === 'top' ? [0.5, 0.25, 1, 0.5] : k === 'bottom' ? [0.5, 0.75, 1, 0.5] : k === 'left' ? [0.25, 0.5, 0.5, 1] : [0.75, 0.5, 0.5, 1];
-  const want = box[2]*W/(box[3]*H);   // the box's own shape
-  L.crop = {l:0,t:0,r:0,b:0}; if(ar > want){ const cut = (1 - want/ar)/2; L.crop.l = L.crop.r = cut; } else { const cut = (1 - ar/want)/2; L.crop.t = L.crop.b = cut; }
-  L.x = box[0]; L.y = box[1]; L.s = box[2];
-}
 function lyUI(){
   const box = $('lylist'); if(!box) return; box.innerHTML = '';
   layers.forEach((L, i) => { const M = lmedia[L.m], b = document.createElement('button'); b.type = 'button'; b.className = 'lyitem'; b.setAttribute('aria-pressed', String(i === lySel));
@@ -5890,26 +4343,6 @@ function lyUI(){
   // (when it shows: moved or stretched on the timeline's Photo track)
 }
 const lyFmt = (k, v) => /^(x|y|s|op|crop|mk\.(w|h|f|th)|vol)/.test(k) ? Math.round(v*100) + '%' : /^(r|mk\.a)$/.test(k) ? Math.round(v) + '°' : /^(fin|fout|rad)$/.test(k) ? (k === 'rad' ? Math.round(v*100) + '%' : v.toFixed(1) + ' s') : String(v);
-function lySelect(i){
-  if(!Number.isInteger(i) || !layers[i]) return false;
-  lySel = i; lyUI(); pos = Math.max(pos, layers[i].t0);
-  if(!lyOn(layers[i], pos)) pos = layers[i].t0 + 0.05;
-  return prepare(segAt(pos), pos).then(() => prepLayers(pos)).then(redrawFrame).then(() => true);
-}
-function lyDelete(){
-  if(!layers[lySel]) return false;
-  if(layers[lySel].pop === 'auto') popOff = true;   // Shubix's own pop, deleted: not given again for this Reel
-  const gone = layers[lySel];
-  if(gone.brand === 'auto'){   // My brand's logo or end card, deleted: not given again for this Reel (the whole end card goes)
-    if(gone.role === 'mark') brandOff.mark = true;
-    else { brandOff.end = true; layers = layers.filter(L => L === gone || !(L.brand === 'auto' && L.role === 'end')); overlays = overlays.filter(o => o.brand !== 'auto'); renderOvList(); lySel = layers.indexOf(gone); }
-  }
-  layers.splice(lySel, 1); lySel = Math.min(lySel, layers.length - 1); clipMixKey = ''; lyUI(); redrawFrame(); return true;
-}
-function lySet(k, v){ const L = layers[lySel]; if(!L) return;
-  if(k.includes('.')){ const [a, b] = k.split('.'); L[a] = { ...L[a], [b]: v }; } else L[k] = v;
-  if(k === 'vol') clipMixKey = '';
-  if(!playing) redrawFrame(); }
 $('lyadd').addEventListener('click', () => $('lyfile').click(), SIG);
 $('lyfile').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if(f.length) layerAdd(f); }, SIG);
 // AI pictures (B-roll, lib/broll/client.ts): a few words → a picture made at the Reel's shape, on the whole frame at the
@@ -5960,11 +4393,6 @@ async function popFrames(e, sides, local = 0){
     return outs;
   } finally { try{ input.dispose(); }catch(err){} }
 }
-const isPop = L => !!(L && L.pop);
-/* ---- Photo boxes (Shared/video-engine/src/boxes.ts): over the long shots, five tall boxes pop in one after another on
- * the beat, each a picture from the Reel's other clips in a white frame; they go together before the cut. Asked in
- * words ("photo boxes", "5 boxes on it") or /effect; Android: engine/brain/core.ts photoBoxes, the same. ---- */
-const isBox = L => !!(L && L.boxes);
 let boxBusy = false;
 async function photoBoxes(from = 1, by = 'mine', at = null){   // at: a copied Reel's box moments (where and how many)
   if(!edit.length || kind === 'talk' || boxBusy) return null;
@@ -6058,7 +4486,6 @@ async function logoMedia(){
   const blob = await (await fetch(brand.logo)).blob(), M = await addLayerMedia(new File([blob], 'My logo.png', { type: blob.type || 'image/png' }));
   brandLogo = { key: brand.logo.length + ':' + brand.logo.slice(-40), M }; return M;
 }
-const mediaIndex = M => { let i = lmedia.indexOf(M); if(i < 0){ lmedia.push(M); i = lmedia.length - 1; } return i; };
 async function brandFinish(){
   if(!edit.length || mode === 'copy' || keepSaved) return;
   const gen = editGen, run = ++brandBusy, D = reelLen(); if(!D) return;
@@ -6107,28 +4534,6 @@ $('brlogobtn').addEventListener('click', () => $('brlogofile').click(), SIG);
 $('brlogofile').addEventListener('change', e => { brandLogoPick(e.target.files && e.target.files[0]); e.target.value = ''; }, SIG);
 $('brlogodel').addEventListener('click', () => brandSave({ ...brand, logo: null }), SIG);
 brandUI();
-
-/* ---- Cinematic bars, a colour flash on the beat, black and white until the drop (finish.ts): one tap each ---- */
-function finishOn(what){ return what === 'bw' ? edit.some(e => e.bw) : layers.some(L => L.finish === what); }
-function finishSet(what, on){
-  if(!edit.length){ notify('Make the Reel first.'); return false; }
-  const D = reelLen(), t0 = edit[0].start;
-  if(what === 'bw'){
-    for(const e of edit) if(e.bw){ e.cs = { ...(e.cs || {}), sat: 0 }; delete e.bw; }
-    if(on){ const drop = (cuts || []).filter((c, k) => cutType[k] === 'drop').map(c => c - t0).filter(c => c > 0.5)[0] ?? null, idx = bwShots(edit, drop);
-      if(!idx.length){ notify('This song part has no drop after its opening: black and white until the drop needs one.'); return false; }
-      for(const i of idx){ edit[i].cs = { ...(edit[i].cs || {}), sat: -1 }; edit[i].bw = true; } }
-  } else {
-    layers = layers.filter(L => L.finish !== what);
-    if(on){
-      const L = { id: ++lySeq, m: mediaIndex(fillMedia(what)), in: 0, ...JSON.parse(JSON.stringify(LY0)), t0: 0, t1: D, finish: what };
-      if(what === 'bars') L.ratio = 2.39;
-      else { strongHit(0); const endAt = (layers.find(x => x.brand === 'auto' && x.role === 'end') || { t0: D }).t0; L.pulses = tintPulses(strongList.map(h => h - t0), 0.3, endAt); if(!L.pulses.length){ notify('This song part has no strong beats to flash on.'); return false; } }
-      layers.unshift(L); if(lySel >= 0) lySel++;   // under the other layers: My brand's logo and the end card show over the bars
-    }
-  }
-  lyUI(); redrawFrame(); saveNow(); return true;
-}
 for(const [id, what] of [['fxbars', 'bars'], ['fxtint', 'tint'], ['fxbw', 'bw']]) $(id).addEventListener('change', e => { if(!finishSet(what, e.target.checked)) e.target.checked = finishOn(what); }, SIG);
 function finishUI(){ for(const [id, what] of [['fxbars', 'bars'], ['fxtint', 'tint'], ['fxbw', 'bw']]) if($(id)) $(id).checked = finishOn(what); }
 // A Talking Reel's B-roll: what is said (its captions) in sentences; Shubix AI picks the moments a picture helps and
@@ -6136,17 +4541,13 @@ function finishUI(){ for(const [id, what] of [['fxbars', 'bars'], ['fxtint', 'ti
 // fade, as an editor cuts away to what is talked about. One tap; credits for the plan and each picture.
 // when a B-roll picture's word is said in its sentence (the caption words' own times); the sentence's start when the
 // word is not found. Lower case, without punctuation, a word that starts with it counts ("ghante" in "ghanton").
-function brollWordAt(word, s){
-  const key = String(word || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-  if(!key || !capWords) return s.start;
-  const w = capWords.find(x => x.start >= s.start - 0.05 && x.start <= s.end && String(x.text || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').startsWith(key.slice(0, Math.max(3, key.length - 2))));
-  return w ? Math.max(s.start, w.start - 0.1) : s.start;
-}
+// when its word is said, how long it stays, how many: video-engine dub.ts, one copy with the Android app's
+const brollWordAtNow = (word, s) => brollWordAt(word, s, capWords);
 async function brollAuto(){
   if(!aiPicture){ notify('AI pictures are not available here.', 'err'); return; }
   if(kind !== 'talk' || !talk){ notify('Pictures for what you say are for Talking Reels.'); return; }
   if(!capWords || !capWords.length){ if(!capsOn) await setCaptions(true); if(!capWords || !capWords.length){ notify('The words could not be heard yet: captions first, then the pictures.', 'err'); return; } }
-  const segs = dubSegments(capWords).filter(s => s.end - s.start >= 1), n = Math.min(4, Math.max(1, Math.round(reelLen()/15)));
+  const segs = dubSegments(capWords).filter(s => s.end - s.start >= 1), n = brollCount(reelLen());
   if(segs.length < 2){ notify('This talk is too short for pictures.'); return; }
   tasks.start('brollauto', 'ai', 'Pictures for what you say', 'Choosing the moments…');
   try{
@@ -6163,9 +4564,9 @@ async function brollAuto(){
       if(st) { used.push(st.id); free++; }
       const made = st || await aiPicture.make(p.prompt, { style: p.style || 'photo', aspect, hd: false });
       // in the moment its word is said ("ghante": a clock), else from the sentence's start
-      const at = brollWordAt(p.word, s), before = layers.length; pos = Math.max(0, at); await layerAdd([made.file]);
+      const at = brollWordAtNow(p.word, s), before = layers.length; pos = Math.max(0, at); await layerAdd([made.file]);
       if(layers.length <= before) continue;
-      const L = layers[layers.length - 1]; Object.assign(L, { x: 0.5, y: 0.5, s: 1, fin: 0.2, fout: 0.2, t0: +at.toFixed(2), t1: +Math.min(Math.max(s.end, at + 1.5), at + 2.6, reelLen()).toFixed(2), broll: true, ...(st ? { credit: st.credit } : {}) }); done++;
+      const L = layers[layers.length - 1]; Object.assign(L, { x: 0.5, y: 0.5, s: 1, fin: 0.2, fout: 0.2, t0: +at.toFixed(2), t1: +brollUntil(at, s, reelLen()).toFixed(2), broll: true, ...(st ? { credit: st.credit } : {}) }); done++;
     }
     lyUI(); await prepLayers(pos); redrawFrame(); saveNow();
     if(!done) throw new Error('The pictures could not be made. Please try again.');
@@ -6183,8 +4584,6 @@ $('lyedit').addEventListener('click', e => { const t = e.target.closest('button'
   else if(t.dataset.lykey){ L.key = { ...(L.key || { tol: 0.35 }), on: true, c: t.dataset.lykey }; lyUI(); redrawFrame(); }
   else if(t.dataset.lydel){ layers.splice(lySel, 1); lySel = Math.min(lySel, layers.length - 1); clipMixKey = ''; lyUI(); redrawFrame(); }
 }, SIG);
-function wrapLines(g, text, maxW){ const words=text.split(/\s+/), lines=[]; let cur='';
-  words.forEach(w=>{ const tryL = cur ? cur+' '+w : w; if(g.measureText(tryL).width > maxW && cur){ lines.push(cur); cur=w; } else cur=tryL; }); if(cur) lines.push(cur); return lines; }
 /* ---- text: the hook word by word on the beats, captions of the song word by word ----
    Styles: pop (each word pops in on its beat / when it is sung), karaoke (the line is shown, the sung word lights up),
    box (words on coloured boxes), clean (calm, small). Everything stays inside Instagram's safe area (the top 220 px and
@@ -6201,28 +4600,14 @@ let CAPBOX = '';          // the box style's box colour (Shubix AI's design of a
    creator's own choice of a style, or the switch, turns it off: then every line is drawn the one way chosen. */
 let capAi = true, capPlan = null, capPlanKey = '', capPlanBusy = false;
 const CAP_SIZE = { s: 0.85, m: 1, l: 1.22 };
-const bareWord = s2 => String(s2).toLowerCase().replace(/[.,!?।"'“”‘’:;()]/g, '');
-function designAt(line){
-  if(!capAi || !capPlan || kind !== 'talk' || !line) return null;
-  const mid = (line.a + line.b)/2; return capPlan.lines.find(d => mid >= d.a && mid < d.b) || null;
-}
-function faceZone(t){ const fy = faceYOnScreen(t); return fy === null ? 'none' : fy < 0.4 ? 'upper' : fy < 0.62 ? 'middle' : 'lower'; }
-// the script's spelling on a line the AI corrected: its words take the said seconds, shared by their length
-function capPlanText(){
-  if(!capPlan || !capLines) return;
-  for(const L of capLines){
-    const d = designAt(L); if(!d || !d.text) continue;
-    const now = L.words.map(w => w.text).join(' '); if(now !== d.orig || d.text === d.orig) continue;
-    const ws = d.text.split(/\s+/).filter(Boolean); if(!ws.length) continue;
-    const a = L.words[0].start, b = L.words[L.words.length-1].end, tot = ws.reduce((q, w) => q + [...w].length + 1, 0); let at = a;
-    L.words = ws.map(w => { const dur = (b - a)*([...w].length + 1)/tot, o = { text: w, start: at, end: at + dur*0.92 }; at += dur; return o; });
-  }
-}
 async function planCaptionsSoon(){
   if(kind !== 'talk' || !talk || !capAi || !capsOn || !capLines || !capLines.length || capPlanBusy) return;
   const script = talkPrefs && typeof talkPrefs.script === 'string' ? talkPrefs.script.slice(0, 6000) : '';
   const key = capKeyNow + '|' + capLines.length + '|' + script.length;
   if(capPlan && capPlanKey === key) return;
+  // never the credits of a Reel not paid yet (Shared/core make-flow.ts captionsFit, as the Android app)
+  const id = reelIdNow();
+  if(!captionsFit({ reel: aiCostOf('reel'), captions: aiCostOf('small'), balance: aiBal(), settled: aiReel === id || aiReel === 'no:' + id || dirPlannedReel === id })){ $('capainote').textContent = 'Not enough credits: the captions keep one style'; return; }
   capPlanBusy = true; const token = musicToken, lines = capLines.slice(0, 150);
   try{
     const r = await apiFetch('/api/studio/captions/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
@@ -6236,7 +4621,6 @@ async function planCaptionsSoon(){
   }catch(err){ if(!(err && err.name === 'AbortError')) console.warn('caption design failed:', err); }
   finally{ capPlanBusy = false; }
 }
-const isIndic = s2 => /[ऀ-෿]/.test(s2);
 const fontFor = (txt, px, weight=800) => isIndic(txt) ? `${weight} ${px}px "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Kohinoor Devanagari", sans-serif` : `${weight} ${px}px "Bricolage Grotesque", "Arial Black", system-ui, sans-serif`;
 const shown = txt => isIndic(txt) ? txt : txt.toUpperCase();
 // words laid out in lines centred on (W/2, cy): [{word, x, y, w}], wrapped to maxW
@@ -6249,84 +4633,6 @@ function layoutWords(g, words, fs, maxW, cy, lh){
   rows.forEach((r,k)=>{ const total = r.reduce((q,x)=>q+x.w,0) + sp*(r.length-1); let x = W/2 - total/2; const y = cy + (k-(rows.length-1)/2)*lh;
     r.forEach(x2=>{ outL.push({...x2, x: x + x2.w/2, y}); x += x2.w + sp; }); });
   return outL;
-}
-function drawWord(g, L, fs, style, state, a, sc){   // state: 0 not yet, 1 current, 2 done
-  const txt = shown(L.t); g.save(); g.globalAlpha = a; g.translate(L.x, L.y); g.scale(sc, sc);
-  g.font = fontFor(L.t, fs); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  if(style === 'box'){
-    const pw = L.w + fs*0.36, ph = fs*1.18, r = fs*0.18;
-    g.fillStyle = state === 1 ? ACCENT : (CAPBOX || 'rgba(0,0,0,0.62)'); g.beginPath(); g.roundRect ? g.roundRect(-pw/2, -ph/2, pw, ph, r) : g.rect(-pw/2, -ph/2, pw, ph); g.fill();
-    g.fillStyle = state === 1 ? '#111' : '#fff'; g.fillText(txt, 0, fs*0.03);
-  } else if(style === 'bold'){   // Bold (board 32): a heavy black outline, the word being said in the accent colour
-    g.lineWidth = fs*0.24; g.strokeStyle = '#000'; g.strokeText(txt, 0, 0);
-    g.fillStyle = state === 1 ? ACCENT : '#fff'; g.fillText(txt, 0, 0);
-  } else if(style === 'clean'){
-    g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = fs*0.25; g.fillStyle = state === 0 ? 'rgba(255,255,255,0.55)' : '#fff'; g.fillText(txt, 0, 0);
-  } else {
-    g.lineWidth = fs*0.14; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(txt, 0, 0);
-    g.shadowColor = 'rgba(0,0,0,0.4)'; g.shadowBlur = fs*0.2;
-    g.fillStyle = style === 'karaoke' ? (state === 1 ? ACCENT : state === 2 ? '#fff' : 'rgba(255,255,255,0.55)') : (state === 1 && style === 'pop' ? ACCENT : '#fff');
-    g.fillText(txt, 0, 0);
-  }
-  g.restore();
-}
-// the hook: one word per beat from the start (first word at once), each pops in; the hook stays until a little after its
-// last word and pulses on the beats while it is up
-function drawHook(t){
-  if(!hookText) return;
-  const W=out.width, H=out.height, words = hookText.split(/\s+/).filter(Boolean).slice(0, 8);
-  const bt = beats.filter(b=>b > 0.15).slice(0, words.length);
-  const at = words.map((w,k)=> k === 0 ? 0.05 : (bt[k-1] ?? (0.05 + 0.35*k)));
-  const T = Math.max(2.2, at[at.length-1] + 1.1); if(t > T && !coverMode) return;
-  const outP = coverMode ? 0 : Math.max(0, (t-(T-0.25))/0.25);
-  const fs = Math.round(Math.min(W,H*0.5625)*(textStyle === 'clean' ? 0.075 : 0.1)), cy = H*(H>W ? 0.27 : 0.3);
-  const L = layoutWords(og, words.map((w,k)=>({t:w, at:at[k]})), fs, W*0.8, cy, fs*1.12);
-  const pulse = beats.reduce((q,b)=> t >= b && t-b < 0.2 ? Math.max(q, 1 - (t-b)/0.2) : q, 0);
-  L.forEach(w=>{ const since = coverMode ? 9 : t - w.at; if(since < 0) return;
-    const pin = Math.min(1, since/0.18), sc = (textStyle === 'clean' ? 1 : 0.65 + 0.35*EASE.outBack(pin)) * (1 + 0.04*pulse), a = Math.min(1, since/0.08)*(1-outP);
-    const cur = !coverMode && since < 0.45; drawWord(og, w, fs, textStyle, textStyle === 'karaoke' ? 2 : (cur ? 1 : 2), a, sc); });
-}
-// lines of the song's words: a new line at a pause, after 4 words, or when it gets long
-function buildCapLines(words){
-  const lines = []; let cur = [];
-  const flush = () => { if(cur.length) lines.push(cur); cur = []; };
-  words.forEach((w,i)=>{ const prev = cur[cur.length-1], chars = cur.reduce((q,x)=>q+x.text.length+1,0) + w.text.length;
-    if(prev && (w.start - prev.end > 0.45 || cur.length >= 4 || chars > (isIndic(w.text) ? 20 : 24) || /[.,!?।]$/.test(prev.text))) flush();
-    cur.push(w); });
-  flush();
-  return lines.map((ws,k)=>({ words: ws, a: ws[0].start - 0.12, b: ws[ws.length-1].end + 0.3 })).map((l,k,arr)=>({ ...l, b: arr[k+1] ? Math.min(l.b, arr[k+1].a - 0.02) : l.b }));
-}
-// where a face is on the screen at t (fraction of the height), if the shot follows one
-function facePosOnScreen(t){
-  if(!edit.length) return null;
-  const e = edit[segAt(t)], src = sources[e.src]; if(!src || !src.faces?.length) return null;
-  const local = Math.max(0, t - e.start), st = srcPos(e, local), near = src.faces.filter(f=>f.n && Math.abs(f.t - st) < 0.6);
-  if(!near.length) return null;
-  const f = near.reduce((q,x)=>Math.abs(x.t-st) < Math.abs(q.t-st) ? x : q, near[0]);
-  const W=out.width, H=out.height, r = Math.max(W/src.w, H/src.h), dw=src.w*r, dh=src.h*r, [ccx, ccy] = camAt(e, local);
-  return { x: Math.max(0, Math.min(1, 0.5 + (f.fx-ccx)*dw/W)), y: Math.max(0, Math.min(1, 0.5 + (f.fy-ccy)*dh/H)), s: (f.fs || 0)*dw/W };
-}
-function faceYOnScreen(t){ const face = facePosOnScreen(t); return face ? face.y : null; }
-// Shubix's own texts (the opening words, Shubix AI's) never sit on a face (Shared/video-engine clear.ts): each group (a
-// template's parts, together) moves up or down just enough, inside Instagram's safe area, as an editor would by eye.
-// The creator's own texts, and any the creator dragged, follow-the-person or keyframed, stay where they are.
-let clearKey = '';
-function clearTexts(){
-  const key = editGen + '|' + aspect + '|' + overlays.map(o => o.id + ':' + o.t0 + ':' + o.t1 + ':' + (o.placed ? 1 : 0)).join(',');
-  if(key === clearKey) return; clearKey = key;
-  if(!edit.length) return;
-  const W = out.width, H = out.height, groups = new Map();
-  for(const o of overlays){
-    if(!(o.auto || o.aiIntent) || o.placed || o.track || o.uk || o.all || o.kind) continue;
-    if(o.y0 === undefined) o.y0 = o.y;
-    const k = (o.tpl || o.id) + '|' + o.t1; if(!groups.has(k)) groups.set(k, []); groups.get(k).push(o);
-  }
-  for(const list of groups.values()){
-    const a = Math.min(...list.map(o => o.t0)), b = Math.max(...list.map(o => o.t1)), faces = [];
-    for(let t = a; t < b; t += 0.25){ const f = facePosOnScreen(t); if(f && f.s > 0) faces.push(f); }
-    const dy = clearOfFaces(list.map(o => textBoxEstimate(o.text, o.size, !!o.emoji, o.x, o.y0, W, H)), faces, { W, H });
-    for(const o of list) o.y = +(o.y0 + dy).toFixed(4);
-  }
 }
 function drawCaptions(t){
   if(!capsOn || !capLines) return;
@@ -6375,8 +4681,7 @@ function drawLine(t, line, d, style){
       og.stroke(); og.restore();
     }
   });
-}
-function drawText(t){ drawHook(t); drawCaptions(t); drawOverlays(t); if((exporting || recording) && !wmOff) drawWatermark(); }   // both ways of exporting (WebCodecs, or in real time)
+}   // both ways of exporting (WebCodecs, or in real time)
 // small and faint in the corner (it said Shubix too loudly at 24% and 85%): 17% of the width, 60%
 function drawWatermark(){
   if(!wmImg || !wmImg.complete || !wmImg.naturalWidth) return;
@@ -6394,31 +4699,6 @@ const STOP = new Set('a an the and or but so to of in on at for with from by is 
 const EMOJI = [[/money|paisa|rupee|₹|पैसा|पैसे|रुपये/i, '💰'], [/love|pyaar|प्यार|प्रेम/i, '❤️'], [/tip|idea|trick|hack|secret/i, '💡'], [/fire|hot|viral/i, '🔥'],
   [/fast|quick|speed|जल्दी|लवकर/i, '⚡'], [/food|eat|recipe|खाना|जेवण/i, '🍲'], [/win|best|top|great|amazing|बेस्ट/i, '🏆'], [/wrong|mistake|never|गलत|चूक/i, '❌'], [/right|correct|always|सही|बरोबर/i, '✅'],
   [/time|minute|second|समय|वेळ/i, '⏰'], [/hook|start|first/i, '👀'], [/short|small/i, '✂️'], [/caption|text|write/i, '✍️'], [/ganpati|bappa|गणपती|बाप्पा/i, '🌺'], [/diwali|दिवाळी|दीवाली|दिवाली/i, '🪔']];
-function speakingVoice(){ if(kind === 'talk' && talk) return { x: talk.voice, sr: talk.sr }; if(vo) return { x: vo.pcm, sr: vo.sr }; return null; }
-function markKeyWords(lines){
-  const V = speakingVoice(); if(!lines) return;
-  const loud = w => { if(!V) return 0; const a = Math.max(0, Math.floor(w.start*V.sr)), b = Math.min(V.x.length, Math.ceil(Math.max(w.end, w.start + 0.08)*V.sr)); let s2 = 0; for(let i=a;i<b;i+=4) s2 += V.x[i]*V.x[i]; return Math.sqrt(s2/Math.max(1, (b-a)/4)); };
-  for(const L of lines){
-    L.words.forEach(w => { w.key = false; w.emoji = ''; });
-    if(!keyOn || !V) continue;
-    const cands = L.words.map(w => { const t = String(w.text).replace(/[.,!?।"'“”]/g, ''), low = t.toLowerCase();
-      if(!t || STOP.has(low) || (t.length < 3 && !/\d/.test(t))) return null;
-      return { w, sc: loud(w)*(1 + 0.08*Math.min(8, [...t].length)) * (/\d|₹/.test(t) ? 1.4 : 1) }; }).filter(Boolean);
-    if(!cands.length) continue;
-    const top = cands.reduce((q, c) => c.sc > q.sc ? c : q, cands[0]);
-    top.w.key = true; const em = EMOJI.find(([re]) => re.test(top.w.text)); top.w.emoji = em ? em[1] : '';
-  }
-}
-// the zoom punch at time t: 1 when there is none
-function emphAt(t){
-  // a talking video is shown as it was filmed (2026-11-27): its key words are highlighted, the picture does not zoom on them
-  if(kind === 'talk') return 1;
-  if(!keyOn || !capsOn || !capLines || !speakingVoice()) return 1;
-  let z = 1;
-  for(const L of capLines){ if(L.a > t + 0.01 || L.b < t - 1) continue; for(const w of L.words){ if(!w.key) continue; const d = t - w.start; if(d < 0 || d > 0.72) continue;
-    z = Math.max(z, d < 0.12 ? 1 + 0.08*EASE.outCubic(d/0.12) : 1 + 0.08*(1 - EASE.inOut((d - 0.12)/0.6))); } }
-  return z;
-}
 $('kwon').addEventListener('change', e => { keyOn = e.target.checked; markKeyWords(capLines); redraw(); }, SIG);
 /* ---- translated captions: each caption line also in another language (or only in it) ----
  * The lines the phone already has go to the server once (one text call); each translated line is shown for the same
@@ -6493,7 +4773,6 @@ const OV_PRESETS = {
   diwali:  { text: 'शुभ दीपावली 🪔', style: 'neon', color: '#FFD54A', y: 0.28, size: 1, all: true },
   hdiwali: { text: 'Happy Diwali 🪔', style: 'neon', color: '#FFD54A', y: 0.28, size: 1, all: true },
 };
-const reelLen = () => (buf ? buf.duration : 0);
 function setOverlaysFromNative(list){
   const D = reelLen(), incoming = Array.isArray(list) ? list : [];
   overlays = incoming.map(o => {
@@ -6525,17 +4804,6 @@ function addTemplate(key, words, at, len, ai){
     t0: q.start, t1: Math.min(L, q.end), x: q.x, y: q.y, size: q.size, all: false, tpl: key, ...(ai ? { aiIntent: 'ai' } : {}) };
     overlays.push(ov); if(ov.font) loadFont(ov.font).then(redraw); }
   ovSel = overlays.length - 1; renderOvList(); redraw(); return parts.length;
-}
-/* ---- Shubix AI as the editor: what a person does with the tools (texts and their keyframes, video boxes, the look, captions,
- * the song's sound, the voice), the AI does with the same tools; its steps are used as it gave them ---- */
-function aiTexts(list){
-  if(!Array.isArray(list) || !list.length) return 0;
-  const D = reelLen();
-  overlays = overlays.filter(o => o.aiIntent !== 'ai').concat(list.map(x => ({ id: ++ovSeq, aiIntent: 'ai', text: x.text, emoji: !!x.emoji || !!STICKERS[x.stk], ...(STICKERS[x.stk] ? { stk: x.stk } : {}), style: x.style, color: x.color, anim: x.anim,
-    loop: x.loop === 'none' ? undefined : x.loop, out: x.out === 'none' ? undefined : x.out, font: x.font || undefined, behind: !!x.behind, track: !!x.track, x: x.x, y: x.y, size: x.size, all: false, ...(Number.isFinite(x.focus) ? { focus: x.focus } : {}),
-    t0: Math.max(0, Math.min(D - 0.1, x.start)), t1: Math.max(0.1, Math.min(D, x.end)), uk: (x.keys || []).map(k => ({ t: k.at, x: k.x, y: k.y, s: k.s, r: k.r, o: k.o, ez: k.ez })) })));
-  overlays.filter(o => o.font).forEach(o => loadFont(o.font).then(redraw));
-  ovSel = -1; renderOvList(); redraw(); return list.length;
 }
 const BLENDS = ['source-over','multiply','screen','overlay','darken','lighten','color-dodge','color-burn','hard-light','soft-light','difference','exclusion','hue','saturation','color','luminosity','matte','matte-inv'];
 // shot steps change the shots' numbers: the last shot's first, so each step's number is the shot the AI meant
@@ -6578,14 +4846,6 @@ async function aiActions(list){
   if(layers.length){ lyUI(); await prepLayers(pos); }
   redrawFrame(); saveNow(); return done;
 }
-// the AI's whole answer for this Reel: the cuts are in `director`; its texts and other steps are put on here
-async function aiApply(d){ if(!d) return; layers = layers.filter(L => L.aiIntent !== 'ai' || !(d.actions || []).some(a => a.do === 'layer')); aiTexts(d.texts);
-  // the AI's own shot steps (split, freeze, delete...) change the plan, so its key: the plan stays the AI's (else the
-  // Reel counted as waiting for Shubix for ever: the phone stopped at 70%, and the house taste cut the AI's choices back)
-  const k0 = dirKey(), mine = !!director && director.key === k0;
-  await aiActions(d.actions);
-  const k1 = dirKey(); if(mine && k1 !== k0){ director = { ...director, key: k1 }; dirCache.set(k1, director); } }
-function ovTiming(ov){ const L = reelLen(); return ov.all ? [0, L] : [Math.max(0, Math.min(ov.t0, L)), Math.max(0, Math.min(ov.t1, L))]; }
 // one item at time t; its box is kept (fractions of the frame) for picking it on the preview
 let cutBuf = null;   // the cutout text's frame (the colour with the letters cut out)
 function drawOverlay(g, ov, t){
@@ -6702,7 +4962,6 @@ function drawOverlay(g, ov, t){
     const hr = Math.max(16, W*0.022); g.setLineDash([]); g.beginPath(); g.arc((bx + bw)*W, (by + bh)*H, hr, 0, Math.PI*2); g.fillStyle = '#ffd54a'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.55)'; g.stroke();
     g.beginPath(); g.moveTo((bx + bw)*W - hr*0.45, (by + bh)*H + hr*0.45); g.lineTo((bx + bw)*W + hr*0.45, (by + bh)*H - hr*0.45); g.strokeStyle = '#000'; g.lineWidth = 3; g.stroke(); g.restore(); }
 }
-function drawOverlays(t){ clearTexts(); for(const ov of overlays) if(!ov.behind || !personMask || !bgMask) drawOverlay(og, ov, t); }
 // the list under "Text & stickers": edit the words, style, colour, entrance, size, when it shows
 let ovTab = 'font';   // the text editor's open tab (Font, Style, Animation or Loop), the same for every text
 function renderOvList(){
@@ -6847,31 +5106,6 @@ const KF_PRESETS = {
   tilt: { name: 'Tilt + zoom', make: d => [kq(0, { s: 1.15, r: -6 }), kq(d, { s: 1.15, r: 6 }, 'inOut')] },
 };
 function kfOpen(){ const b = $('kfbox'); return !!(b && b.open); }
-function kfNow(){ return Math.max(0, playing ? curTime() : pos || 0); }
-function kfTarget(){
-  if(!edit.length) return null;
-  if(ovSel >= 0 && overlays[ovSel]){ const ov = overlays[ovSel], [a, b] = ovTiming(ov);
-    return { what: 'text', obj: ov, a, b: Math.max(a + 0.05, b), name: ov.emoji ? 'Sticker ' + ov.text : 'Text “' + (ov.text.length > 22 ? ov.text.slice(0, 21) + '…' : ov.text) + '”' }; }
-  const i = segAt(kfNow()), e = edit[i];
-  return { what: 'shot', obj: e, i, a: e.start, b: e.end, name: 'Shot ' + (i + 1) + ' · ' + sources[e.src].name.replace(/\.[^.]+$/, '') };
-}
-function kfLocal(T){ return Math.max(0, Math.min(T.b - T.a - 0.01, kfNow() - T.a)); }
-function kfAtHead(T){ const l = kfLocal(T); return (T.obj.uk || []).find(q => Math.abs(q.t - l) < KF_NEAR) || null; }
-function kfSeek(t){
-  if(playing){ stopAll(); }
-  pos = Math.max(0, Math.min(buf.duration - 0.01, t)); const i = segAt(pos); kfSync();   // the panel follows at once, the picture once decoded
-  return Promise.all([edit[i-1] ? prepare(i-1, edit[i-1].end - 0.01) : 0, prepare(i, pos)]).then(() => { drawFrame(pos); drawTimeline(); kfSync(); });
-}
-// write values at the playhead: change the keyframe there, or add one holding the in-between values
-function kfSet(vals){
-  const T = kfTarget(); if(!T) return;
-  if(playing){ pos = curTime(); stopAll(); }
-  const L = T.obj.uk || (T.obj.uk = []), l = kfLocal(T);
-  let k = kfAtHead(T);
-  if(!k){ const u = uAt(L, l) || UK0; k = { x: u.x, y: u.y, s: u.s, r: u.r, o: u.o, t: l, ez: 'inOut' }; L.push(k); L.sort((p, q) => p.t - q.t); }
-  for(const [n, v] of Object.entries(vals)){ const c = KF_SL[n]; k[n] = Math.max(c.min, Math.min(c.max, v)); }
-  redraw(); kfSync(); kfListSoon();
-}
 let kfListT = 0; function kfListSoon(){ clearTimeout(kfListT); kfListT = setTimeout(() => { if(!playing) renderEDL(true); }, 400); }
 function kfSoon(){ const now = performance.now(); if(now - kfLast > 120){ kfLast = now; kfSync(); } else if(!kfTimer) kfTimer = setTimeout(() => { kfTimer = 0; kfLast = performance.now(); kfSync(); }, 130); }
 function kfSync(){
@@ -6932,20 +5166,9 @@ const segC = Object.assign(document.createElement('canvas'), {width:256, height:
 const mC = Object.assign(document.createElement('canvas'), {width:256, height:256}), mG = mC.getContext('2d');
 let rawC = null, rawG = null, perC = null, perG = null;
 const bgNeeded = () => bgMode !== 'none' || overlays.some(o => o.behind);
-function segRegion(){ const W = out.width, H = out.height, k = 256/Math.max(W, H); return [W*k, H*k, (256 - W*k)/2, (256 - H*k)/2]; }
 // the finished frame (before text) into the 256x256 letterbox, as RGBA
 function segInput(){ const [w, h, ox, oy] = segRegion(); segG.fillStyle = '#000'; segG.fillRect(0,0,256,256); segG.drawImage(out, ox, oy, w, h); return segG.getImageData(0,0,256,256).data; }
 function setMask(m){ const id = mG.createImageData(256, 256); for(let i=0;i<65536;i++){ const a = Math.max(0, Math.min(1, (m[i] - 0.25)/0.5)); id.data[i*4+3] = Math.round(a*255); } mG.putImageData(id, 0, 0); bgMask = true; }
-async function maskNow(){   // export: this frame's own mask
-  if(!personMask || bgErr) return;
-  try{ setMask(await personMask(segInput())); }catch(err){ bgErr = String(err && err.message || err); bgStat(); }
-}
-function maskSoon(t){   // preview: ask for the next one, use it when it comes (paused: once per frame, then drawn again)
-  const key = playing ? -1 : Math.round(t*1000);
-  if(!personMask || bgBusy || bgErr || (key >= 0 && key === bgFrame)) return;
-  bgBusy = true; const data = segInput();
-  personMask(data).then(m => { setMask(m); bgBusy = false; bgFrame = key; if(!playing && key >= 0) redrawFrame(); }, err => { bgBusy = false; bgErr = String(err && err.message || err); bgStat(); });
-}
 const redrawFrame = () => { if(!playing && edit.length) drawFrame(pos || 0.3); };
 function bgStat(){ $('bgstat').textContent = bgErr ? 'Background effects do not work on this phone.' : (bgMode === 'photo' && !bgImg ? 'Choose a photo' : ''); }
 function bgPass(t){
@@ -6993,14 +5216,6 @@ async function songWav(src = mono, sr = buf.sampleRate, from = 0){
   return dv.buffer;
 }
 const capCache = new Map(); let musicKey = '', capAll = null;
-// The words are transcribed once for the whole song (up to 3 minutes, from where the part starts if it starts later)
-// and the part's words are taken from them: changing the part costs nothing and the words keep their sung timing.
-function shiftCaptions(){
-  if(!capAll) return;
-  const a = (vo && kind !== 'talk') ? 0 : secStart - capAll.from, L = buf.duration;
-  capWords = capAll.words.filter(w => w.end > a + 0.05 && w.start < a + L - 0.05).map(w => ({ ...w, start: Math.max(0, w.start - a), end: Math.min(L, w.end - a) }));
-  capLines = buildCapLines(capWords); capPlanText(); markKeyWords(capLines); redraw(); if(trTo) translateSoon(); planCaptionsSoon();
-}
 function capStat(t, err){ const el = $('capstat'); el.textContent = t || '';
   if(!t) tasks.clear('caps'); else if(/…$/.test(t)) tasks.start('caps', 'voice', 'Captions', t.replace(/…$/, '')); else if(err) tasks.fail('caps', t); else if(tasks.has('caps')) tasks.done('caps', t); el.style.color = err ? 'var(--drop)' : ''; }
 async function loadCaptions(){
@@ -7389,16 +5604,6 @@ function shotKey(t){
   chromaKey(q, W, H, k);
   og.save(); og.setTransform(1, 0, 0, 1, 0, 0); og.globalAlpha = 1; og.globalCompositeOperation = 'source-over'; og.fillStyle = k.bg || '#000000'; og.fillRect(0, 0, W, H); og.drawImage(ckBuf, 0, 0); og.restore();
 }let mkBuf = null;
-function maskPath(q, m, W, H){
-  const w = m.w*W, h = m.h*W, R = Math.hypot(W, H)*2;   // sized on the width, so a circle stays round
-  q.translate(m.x*W, m.y*H); q.rotate((m.a || 0)*Math.PI/180); q.beginPath();
-  if(m.s === 'rect') q.rect(-w/2, -h/2, w, h);
-  else if(m.s === 'heart'){ const s = w/2; q.moveTo(0, s*0.9); q.bezierCurveTo(-s*1.7, -s*0.15, -s*0.65, -s*1.35, 0, -s*0.45); q.bezierCurveTo(s*0.65, -s*1.35, s*1.7, -s*0.15, 0, s*0.9); }
-  else if(m.s === 'star'){ for(let k = 0; k < 10; k++){ const r = k % 2 ? w*0.21 : w/2, a = -Math.PI/2 + k*Math.PI/5; q.lineTo(Math.cos(a)*r, Math.sin(a)*r); } q.closePath(); }
-  else if(m.s === 'split') q.rect(-R, 0, 2*R, R);      // one side of a line through the centre
-  else if(m.s === 'film') q.rect(-R, -h/2, 2*R, h);    // a band across the frame
-  else q.ellipse(0, 0, w/2, h/2, 0, 0, 2*Math.PI);
-}
 function shotMask(t){
   const e = edit[segAt(t)], m = e && e.cs && e.cs.mk && csOf(e, t - e.start).mk; if(!m) return;
   const W = out.width, H = out.height;
@@ -7414,88 +5619,11 @@ function shotMask(t){
  * ease, a field a key leaves out is the shot's own value. Once a shot has keys, changing one of these at the playhead
  * changes (or adds) the key there, as in CapCut. ---- */
 const KX = ['bri','con','sat','warm','hi','sh','hue','vig','sharp','zoom','cx','cy','vol'], KX_MK = ['x','y','w','h','a','f'], KX_D = { cx: 0.5, cy: 0.5 };
-function kxAt(c, l){ const K = c.kx; if(!Array.isArray(K) || !K.length || l === undefined) return c;
-  let a = K[0], b = K[0], p = 0;
-  if(l >= K[K.length-1].t) a = b = K[K.length-1];
-  else if(l > K[0].t) for(let k=1;k<K.length;k++) if(l <= K[k].t){ a = K[k-1]; b = K[k]; p = (EASE[b.ez || 'inOut'] || EASE.inOut)((l - a.t)/Math.max(1e-6, b.t - a.t)); break; }
-  const o = { ...c }, mix = (x, y, d) => { const A = x ?? d, B = y ?? d; return A + (B - A)*p; };
-  for(const n of KX) if(n in a || n in b) o[n] = mix(a[n], b[n], c[n] ?? KX_D[n] ?? CS0[n] ?? 0);
-  if(c.mk && (a.mk || b.mk)){ o.mk = { ...c.mk }; for(const n of KX_MK) o.mk[n] = mix(a.mk && a.mk[n], b.mk && b.mk[n], c.mk[n]); }
-  return o; }
-// a shot's settings (at `l` seconds into it, when it has keyframes)
-const csOf = (e, l) => e && e.cs ? kxAt({ ...CS0, ...e.cs }, l) : CS0;
-const ROTI = [[1,0,0,1],[0,1,-1,0],[-1,0,0,-1],[0,-1,1,0]];   // display -> source, per quarter turn
-// display uv -> source uv: the picture is turned, then mirrored / flipped
-function csMat(c){ const R = ROTI[(c.rot/90)&3], fx = c.fh ? -1 : 1, fy = c.fv ? -1 : 1; return [R[0]*fx, R[1]*fy, R[2]*fx, R[3]*fy]; }
-// a point of the source (0..1) on the display
-function csFwd(c, x, y){ const R = ROTI[(c.rot/90)&3], sx = x-0.5, sy = y-0.5; return [(R[0]*sx + R[2]*sy)*(c.fh?-1:1) + 0.5, (R[1]*sx + R[3]*sy)*(c.fv?-1:1) + 0.5]; }
-const hexRgb = h => { const n = parseInt(String(h).replace('#',''), 16) || 0; return [(n>>16&255)/255, (n>>8&255)/255, (n&255)/255]; };
-// the picture's size on the display (turned a quarter: width and height swap) and its scale (fill or fit)
-function csGeom(e, scale, l){
-  const W=out.width, H=out.height, c = csOf(e, l), odd = (c.rot/90)&1, s0 = sources[e.src];
-  const sw = odd ? s0.h : s0.w, sh = odd ? s0.w : s0.h, r = (c.fit ? Math.min(W/sw, H/sh) : Math.max(W/sw, H/sh))*scale*(c.zoom || 1);
-  return { c, odd, sw, sh, dw: sw*r, dh: sh*r };
-}
-const csFade = (c, local, L) => Math.min(c.fin > 0 ? Math.min(1, local/c.fin) : 1, c.fout > 0 ? Math.min(1, Math.max(0, (L-local)/c.fout)) : 1);
-function csCam(e, local, c){ if(c.cx != null && c.cy != null) return [c.cx, c.cy]; const [x, y] = camAt(e, local); return c.rot || c.fh || c.fv ? csFwd(c, x, y) : [x, y]; }
-/* stabilize (basic): the camera's own shake, measured while the clip was read (a global shift per frame), is taken out:
- * the path of the camera is smoothed over about 0.8 s and the picture is moved by what the smoothing removed, a little
- * zoomed so no edge shows */
-function stabPath(src){
-  if(src._stab) return src._stab; const S = src.samples || []; if(S.length < 4) return null;
-  const t = S.map(x => x.t), cx = [0], cy = [0];
-  for(let k = 1; k < S.length; k++){ cx.push(cx[k-1] + (S[k].gx || 0)/SW); cy.push(cy[k-1] + (S[k].gy || 0)/SH); }
-  const dt = Math.max(1e-3, (t[t.length-1] - t[0])/(t.length - 1)), R = Math.max(2, Math.round(0.4/dt));
-  const sm = a => a.map((_, k) => { let s = 0, w = 0; for(let j = Math.max(0, k - R); j <= Math.min(a.length - 1, k + R); j++){ const g = Math.exp(-(((j - k)/(R*0.6))**2)); s += a[j]*g; w += g; } return s/w; });
-  const sx = sm(cx), sy = sm(cy);
-  return (src._stab = { t, dx: cx.map((v, k) => sx[k] - v), dy: cy.map((v, k) => sy[k] - v) });
-}
-function stabAt(src, st){ const P = stabPath(src); if(!P) return null; const t = P.t; let lo = 0, hi = t.length - 1;
-  if(st <= t[0]) return [P.dx[0], P.dy[0]]; if(st >= t[hi]) return [P.dx[hi], P.dy[hi]];
-  while(hi - lo > 1){ const m = (lo + hi) >> 1; if(t[m] <= st) lo = m; else hi = m; } const f = (st - t[lo])/Math.max(1e-6, t[hi] - t[lo]);
-  return [P.dx[lo] + (P.dx[hi] - P.dx[lo])*f, P.dy[lo] + (P.dy[hi] - P.dy[lo])*f]; }
-function layerOf(e, local, o={}){
-  const W=out.width, H=out.height, K=e.kf||{};
-  let scale = (kf(K.scale,local) ?? 1)*(o.scale||1)*(o.noFx ? 1 : emphAt(e.start + local));
-  let x = (kf(K.x,local) ?? 0)*W + (o.dx||0), y = o.dy||0, rot = (kf(K.rot,local) ?? 0) + (o.rot||0);
-  const sh = kf(K.shake,local) || 0;
-  if(sh){ x += Math.sin(local*38)*0.007*W*sh; y += Math.cos(local*29)*0.005*H*sh; rot += Math.sin(local*23)*0.45*sh; }   // a light shake (stronger read as the video vibrating)
-  let expo = o.noFx ? 0 : (kf(K.expo,local) || 0);
-  if(K.bounce && e.beatsIn){ const bp = beatPulse(e, local); scale *= bp.s; if(!o.noFx) expo += bp.ex; }
-  const ac = o.noFx ? null : accentAt(e, local);
-  if(ac){ scale *= ac.s; expo += ac.ex; if(ac.sh){ x += Math.sin(local*38)*0.01*W*ac.sh; y += Math.cos(local*29)*0.008*H*ac.sh; rot += Math.sin(local*23)*0.7*ac.sh; } }
-  const am = uAt(e.ak, local);   // the AI director's camera keyframes
-  if(am){ scale *= am.s; rot += am.r; x += am.x*W; y += am.y*H; }
-  const u = uAt(e.uk, local);
-  if(u){ scale *= u.s; rot += u.r; }
-  const cs0 = csOf(e, local); let stab = null;
-  if(cs0.stab > 0 && !o.noStab){ stab = stabAt(sources[e.src], srcPos(e, local)); scale *= 1 + 0.12*cs0.stab; }
-  const G = csGeom(e, scale, local), c = G.c, dw = G.dw, dh = G.dh, [ccx, ccy] = csCam(e, local, c);
-  if(stab){ x += stab[0]*dw*cs0.stab; y += stab[1]*dh*cs0.stab; }
-  let px = W/2 - ccx*dw; px = panClamp(px, W, dw) + x;
-  let py = H/2 - ccy*dh; py = panClamp(py, H, dh) + y;
-  const rb = Math.max(W/G.sw, H/G.sh)*1.12, fade = csFade(c, local, e.end - e.start);
-  let zb = o.noFx ? 0 : (kf(K.zblur,local) || 0);
-  if(!o.noFx && rateAt(e, local) >= 1.8) zb += 0.35;   // motion blur when the shot runs fast
-  const br = kf(K.bright,local);
-  const still = (e.flick && flickPool.length) || e.black;   // a flicker's still / the black end: filling the frame
-  return { el:texOf(e, local), rect: still ? [0,0,W,H] : [px,py,dw,dh], rot: still ? 0 : rot*Math.PI/180, zb: zb + (o.zb||0), db: o.db || [0,0], rgb: (o.noFx ? 0 : (kf(K.rgb,local)||0)) + (o.rgb||0) + (ac ? ac.rgb : 0),
-    expo, bright: (br===undefined ? 1 : br) * (e.type==='break' ? 0.88 : 1) * fade, alpha: (o.alpha ?? 1) * (u ? Math.max(0, Math.min(1, u.o)) : 1),
-    off: u ? [u.x*W, u.y*H] : [0,0], clip: u ? 1 : 0, uo: u ? Math.max(0, Math.min(1, u.o)) : 1,
-    tf: csMat(c), bg: !c.fit ? [0,0,0,-1] : c.bg === 'blur' ? [0,0,0,1] : [...hexRgb(c.bgc), CANVAS_PATS.includes(c.bg) ? 2 + CANVAS_PATS.indexOf(c.bg) : 0], bgr: [W/2 - G.sw*rb/2, H/2 - G.sh*rb/2, G.sw*rb, G.sh*rb],
-    bd: c.fit && c.bd > 0 ? [...hexRgb(c.bdc), c.bd*0.04*W] : [0,0,0,0], ad: [c.bri, c.con, c.sat, c.warm], ad2: [c.hi || 0, c.sh || 0, c.hue || 0, (c.sharp || 0) + upSharp(e, dh)], be: c.beauty || 0 };
-}
-// a clip smaller than it is shown (a 480p or 720p video in a 1080p or 4K Reel): sharpened in step with how much it is
-// enlarged, so the chosen quality looks like that quality (a clip at its own size or larger: untouched)
-function upSharp(e, dh){ const src = sources[e.src], h = src && (src.h || src.w); if(!h || !(dh > 0)) return 0; const up = dh / h; return up > 1.15 ? Math.min(0.55, (up - 1) * 0.3) : 0; }
+const ROTI = [[1,0,0,1],[0,1,-1,0],[-1,0,0,-1],[0,-1,1,0]];
 /* ---- Reverse: a shot played backwards ----
  * The preview plays it from its frames, decoded once at a small size (rc); the export decodes it forwards in windows of
  * a dozen frames (a ring of canvases, so a long or 4K shot never fills the memory) and hands them out backwards. ---- */
 const REV_MAX = 8;   // seconds of clip a shot may play backwards
-function revFrame(e, local){
-  const rc = e.rc, st = srcPos(e, local), k = Math.max(0, Math.min(rc.frames.length - 1, Math.round((st - rc.a)/rc.dt)));
-  return rc.frames[k] || e.el;
-}
 async function revCache(e){
   const need = e.sp.pos(e.end - e.start)*e.scaleR, key = e.src + '|' + e.in.toFixed(3) + '|' + need.toFixed(3);
   if(e.rc && e.rc.key === key) return;
@@ -7508,16 +5636,6 @@ async function revCache(e){
     const frames = []; for await (const wc of sink.canvasesAtTimestamps(ts)) frames.push(wc ? await createImageBitmap(wc.canvas) : null);
     e.rc = { key, a: e.in, dt, frames };
   } finally { try{ input.dispose(); }catch(err){} }
-}
-async function shotReverse(){
-  if(!edit.length || kind === 'talk') return false; stopAll();
-  const i = segAt(pos), e = edit[i];
-  if(e.cs && e.cs.rev){ shotSet({ rev: false }); if(e.rc){ e.rc.frames.forEach(f => f && f.close && f.close()); e.rc = null; } prepare(i, pos).then(redrawFrame); return true; }
-  if(e.sp.pos(e.end - e.start)*e.scaleR > REV_MAX){ notify('This shot is too long to reverse (up to ' + REV_MAX + ' s of clip).'); return false; }
-  shotSet({ rev: true }); tasks.start('rev', 'clips', 'Reversing the shot', 'Shot ' + (i + 1));
-  try{ await revCache(e); tasks.done('rev', 'Shot ' + (i + 1) + ' plays backwards'); }
-  catch(err){ console.warn('reverse', err); tasks.fail('rev', 'Could not read this clip backwards. The paused frame still shows it.'); }
-  await prepare(i, pos); redrawFrame(); return true;
 }
 // reversed shots get their frames again when they change (Slip, Trim, a new mix) or a saved Reel opens
 setInterval(() => { if(playing || exporting || recording) return; for(const e of edit) if(e.cs && e.cs.rev && !e._revBusy){
@@ -7537,45 +5655,13 @@ async function* revFramesExport(sink, tsDesc){
     for(let q = got.length - 1; q >= 0; q--) yield got[q] ? { canvas: got[q] } : null;
   }
 }
-// mosaic and magnifier of the shot on screen: pixels (shared by both renderers)
-function lensOf(e){ const c = csOf(e), W = out.width, H = out.height;
-  return { mz: c.mz ? [c.mz.x*W, c.mz.y*H, c.mz.w*W, c.mz.h*H] : [0,0,0,0], mzc: c.mz ? Math.max(3, (c.mz.s || 0.035)*W) : 1,
-    mg: c.mg ? [c.mg.x*W, c.mg.y*H, c.mg.r*W, Math.max(1.1, c.mg.z || 2)] : [0,0,0,1] }; }
 /* ---- Beat shapes and beat effects: the shot shown through a shape that steps on its beats ----
  * boxgrow: a small box, bigger on the next beat, then the whole frame · grid: 2x2 (3x3 on long shots) windows open one a
  * beat · strips: 3 strips one a beat · circle / heartbeat / starbeat: the shape pulses on each beat · frame: the shot in
  * a white-edged frame on its own blurred copy, bumping on the beats · mirror, kaleido · triple: the shot three times,
  * one band a beat · vhs: retro tape. Shot without beats (talking): a step every 0.6 s. Drawn by the WebGL renderer. */
 const SHAPE_K = { boxgrow:1, grid:2, strips:3, circle:4, heartbeat:5, starbeat:6, frame:7, mirror:8, kaleido:9, triple:10, vhs:11 };
-const shotBeats = e => { const L = e.end - e.start, b = (e.beatsIn || []).filter(x => x > 0.08 && x < L - 0.05); if(b.length) return b; const o = []; for(let x = 0.6; x < L - 0.1; x += 0.6) o.push(x); return o; };
-function shapeAt(e, local, B){
-  const k = SHAPE_K[e.efx]; if(!k) return null;
-  const W = out.width, H = out.height, bts = shotBeats(e), past = bts.filter(b => local >= b), n = past.length, since = n ? local - past[n-1] : local;
-  const step = (levels) => { const a = levels[Math.min(n, levels.length - 1)], b0 = n ? levels[Math.min(n - 1, levels.length - 1)] : a*0.7, q = Math.min(1, since/0.16); return b0 + (a - b0)*EASE.outBack(q); };
-  const bump = n ? Math.exp(-since/0.12) : 0;
-  let lv = 1, cells = 0;
-  if(k === 1) lv = step([0.4, 0.62, 0.84, 1]);
-  else if(k === 2){ cells = (e.end - e.start) > 2.4 && bts.length >= 6 ? 3 : 2; lv = Math.min(cells*cells, 1 + n); }
-  else if(k === 3){ cells = 3; lv = Math.min(3, 1 + n); }
-  else if(k === 4) lv = 0.5*(1 + 0.14*bump);
-  else if(k === 5) lv = 0.36*(1 + 0.16*bump);
-  else if(k === 6) lv = 0.42*(1 + 0.16*bump);
-  else if(k === 7) lv = 0.8*(1 + 0.035*bump);
-  else if(k === 10) lv = Math.min(3, 1 + n);
-  // the shape's centre: on the subject, kept so the shape stays in the frame
-  let cx = W/2, cy = H/2;
-  if(k === 1 || (k >= 4 && k <= 6)){ const [px,py,dw,dh] = B.rect, [ax, ay] = camAt(e, local), off = B.off || [0,0];
-    const sx = px + ax*dw + off[0], sy = py + ay*dh + off[1], m = k === 1 ? lv*0.5 : 0.25;
-    cx = Math.min(W*(1 - m), Math.max(W*m, sx)); cy = Math.min(H*(1 - m), Math.max(H*m, sy)); }
-  return { a: [k, lv, cx, cy], b: [cells, 0, 0, 0] };
-}
 // beat effects that ride on the picture's own settings: an RGB split or a blur on each beat
-function beatFxOf(e, local){
-  if(e.efx !== 'rgbpulse' && e.efx !== 'blurpulse' && e.efx !== 'vhs') return null;
-  if(e.efx === 'vhs') return { rgb: 5 + 3*Math.abs(Math.sin(local*7)), zb: 0 };
-  let r = 0; for(const b of shotBeats(e)){ const d = local - b; if(d >= 0 && d < 0.4) r = Math.max(r, Math.exp(-d/0.09)); }
-  return e.efx === 'rgbpulse' ? { rgb: 18*r, zb: 0 } : { rgb: 0, zb: 1.4*r };
-}
 function drawFrameGL(t){
   const W=out.width, H=out.height, i = segAt(t), e = edit[i], local = t - e.start, pe = edit[i-1], pl = pe ? pe.end-pe.start : 0;
   const d = trDur(e), p = d ? Math.min(1, local/d) : 1, q = EASE.outCubic(p);
@@ -7873,18 +5959,6 @@ const CAP_TPL = {
   diwali: ['शुभ दीपावली 🪔', '#diwali #happydiwali #festivaloflights #reels'],
 };
 let tplName = '', capEdited = false;
-function captionOf(){
-  const t = CAP_TPL[tplName] || ['', kind === 'talk' ? '#reels #creator #reelsindia' : '#reels #reelsinstagram #trending #explorepage'];
-  const tplHook = tplName && TEMPLATES[tplName] ? TEMPLATES[tplName].hook : undefined;
-  const hook = hookText && hookText !== tplHook ? hookText.trim() : '';
-  const songName = kind !== 'talk' && song && song.name ? song.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() : '';
-  const lines = [];
-  if(hook) lines.push(hook === hook.toUpperCase() ? hook.charAt(0) + hook.slice(1).toLowerCase() : hook);   // the screen's CAPITALS read as shouting in a caption
-  if(t[0]) lines.push(t[0]);
-  if(songName && !/^(audio|song|track|music|rec|recording|voice)\s*\d*$/i.test(songName)) lines.push('🎵 ' + songName);
-  if(!lines.length) lines.push('✨');
-  return lines.join('\n') + '\n\n' + t[1];
-}
 function fillCaption(){
   const box = $('postcap'); if(!box) return;
   box.hidden = false; if(!capEdited) $('postcapt').value = captionOf(); $('postcapst').textContent = '';
@@ -8019,19 +6093,6 @@ async function recordExport(){
 // include). The voice stays (talking videos, voiceovers); with nothing else there is no sound track at all. The message
 // says which song and from where, so the beat cuts line up when the sound is added in Instagram.
 let noSong = false;
-function exportSound(){
-  if(!noSong) return { buf, gain: normGain };
-  const c = getCtx();
-  const one = (x, sr, g) => { const b = c.createBuffer(2, x.length, sr); for(let k=0;k<2;k++){ const d = b.getChannelData(k); for(let i=0;i<x.length;i++) d[i] = x[i]*g; } return { buf: b, gain: 1 }; };
-  if(kind === 'talk' && talk) return one(talk.voice, talk.sr, 1);
-  if(vo){ let s2 = 0, n = 0; for(let i=0;i<vo.pcm.length;i+=4){ const x = vo.pcm[i]; if(Math.abs(x) > 0.01){ s2 += x*x; n++; } } return one(vo.pcm, vo.sr, 0.2/Math.max(0.003, Math.sqrt(s2/Math.max(1, n)))); }
-  return null;
-}
-function noSongTip(){
-  if(kind === 'talk') return 'your voice is in the video; add any song as Instagram\'s sound, quietly under it.';
-  const nm = song ? song.name.replace(/\.[^.]+$/, '') : 'the song';
-  return 'in Instagram tap "Add audio", choose "' + nm + '" and start it at ' + fmt(secStart).replace(/\.\d+$/, '') + (vo ? ' (your voiceover is in the video)' : '') + ' — the cuts land on its beats.';
-}
 $('nosong').addEventListener('change', e => { noSong = e.target.checked; }, SIG);
 // a check that may never answer on some browsers gets a time limit (then the export takes the other way)
 const inTime = (p, ms, fallback) => Promise.race([Promise.resolve(p).catch(() => fallback), new Promise(r => setTimeout(() => r(fallback), ms))]);
@@ -8336,12 +6397,6 @@ document.addEventListener('visibilitychange', ()=>{
   edit.forEach(x => { x._cued = false; x._rolled = false; });
   const i = segAt(pos); prepare(i, pos).then(() => { if(!playing){ try{ drawFrame(pos); }catch(e){} } }).catch(() => {});
 }, SIG);
-async function autoExport(cloud = false){
-  if(exportBusy) return null; exportKeep = true; exportP = 0; lastVideo = null;
-  // cloud: also kept in My Reels, as the website's Export sheet does (when the account has room and the switch is on)
-  try{ await runExport(!!cloud && !!cloudInfo && cloudInfo.used < cloudInfo.limit && xq.my); } finally { exportKeep = false; }
-  return lastVideo;
-}
 async function runExport(toCloud){
   if(recording || exportBusy) return;
   if(root.classList.contains('aineed') && !$('aiaskgo').dataset.change){ $('aiaskgo').click(); return; }   // no Reel without its Shubix AI (the creator closed the question)
@@ -8399,7 +6454,6 @@ const xq = { res: '1080', fps: 30, nowm: false, my: false };
 try{ const v = JSON.parse(localStorage.getItem('studio-export') || 'null'); if(v && XQ[v.res]) xq.res = v.res; if(v && (v.fps === 25 || v.fps === 30 || v.fps === 60)) xq.fps = v.fps; if(v && typeof v.nowm === 'boolean') xq.nowm = v.nowm; }catch(e){}
 wmOff = false;   // set from the person's plan when the sheet opens (sheetOpen)
 let can4k = null, cloudInfo = null, cloudAt = 0;
-function exportDims(){ const [W0,H0] = SIZES[aspect], k = XQ[xq.res].scale; return [Math.round(W0*k/2)*2, Math.round(H0*k/2)*2]; }
 function planPaint(){
   const lb = $('look'); if(lb) for(const b of lb.querySelectorAll('[data-l]')){ const k = b.dataset.l, on = isLocked('look', k); b.classList.toggle('crowned', on); b.title = on ? PLAN_NAME[lockNeed('look', k)] + ' filter: try it, export asks' : ''; }
   if(edit.length){ renderEDL(true); renderOvList(); }
@@ -8445,9 +6499,11 @@ function planGate(list){
     const d = document.createElement('div'); d.className = 'askbg';
     // as the design (frame 9): ✕, a crown, what it is, what is in it, Upgrade Now · Take them out
     d.innerHTML = `<div class="ask lockpop" role="alertdialog" aria-modal="true" aria-labelledby="lkt"><button type="button" class="${Button.close} absolute top-3 right-3" aria-label="Close">✕</button><div class="lkcrown" aria-hidden="true">👑</div><h3 class="lkt" id="lkt"></h3><p class="gt"></p><ul class="gl"></ul><div class="askrow"><button type="button" class="${Button.primary}">Take them out and export</button><a class="${Button.secondary}" href="/pricing">See plans</a></div></div>`;
-    d.querySelector('.lkt').textContent = 'Your Reel uses features your plan does not include';   // as board 38
-    d.querySelector('.gt').textContent = 'They are taken out when you export.';
-    const ul = d.querySelector('.gl'); for(const x of list.slice(0, 8)){ const li = document.createElement('li'); li.textContent = x.name + ' · ' + PLAN_NAME[x.need]; ul.appendChild(li); }
+    // its words and list: Shared/core make-flow.ts planGateAsk (the Android app's Export says the same)
+    const g = planGateAsk(list);
+    d.querySelector('.lkt').textContent = g.title;   // as board 38
+    d.querySelector('.gt').textContent = g.note;
+    const ul = d.querySelector('.gl'); for(const t of g.list){ const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }
     const [no, fix] = d.querySelectorAll('button'), done = v => { d.remove(); res(v); };
     no.onclick = () => done(false); fix.onclick = () => { list.forEach(x => x.fix()); done(true); }; d.onclick = e => { if(e.target === d) done(false); };
     // Upgrade Now: Pricing with the Reel saved, Back opens it again (a plain link lost it, 2026-11-28)
@@ -8643,17 +6699,6 @@ async function frameSource(file, player, w, h, dur){
 // a canvas as pixels (the shared reader's Pic)
 const picOf = c => ({ width: c.width, height: c.height, data: c.getContext('2d', {willReadFrequently:true}).getImageData(0, 0, c.width, c.height).data });
 const greyOf = c => greyPic(picOf(c));
-// how much a shot zooms between two of its frames (scale and a small shift together: drifting sideways is not zooming)
-function zoomBetween(ca, cb){
-  if(!ca || !cb) return 1;
-  const a = greyOf(ca), b = greyOf(cb), A = a.Y, B = b.Y, FW = a.FW, FH = a.FH; let best = Infinity, zoom = 1;
-  if(Math.abs(a.mean - b.mean) > 0.08) return 1;   // the light changed (a fade, a flash): not a zoom to judge
-  for(let sc=0.85; sc<=1.25; sc+=0.02) for(let dx=-6; dx<=6; dx+=2) for(let dy=-6; dy<=6; dy+=2){ let s2=0, n=0;
-    for(let y=FH*0.25;y<FH*0.75;y+=2) for(let x=FW*0.25;x<FW*0.75;x+=2){ const sx=Math.round(FW/2+(x-FW/2)/sc)+dx, sy=Math.round(FH/2+(y-FH/2)/sc)+dy; if(sx<0||sy<0||sx>=FW||sy>=FH) continue; s2+=Math.abs(B[Math.round(y)*FW+Math.round(x)]-A[sy*FW+sx]); n++; }
-    if(n && s2/n < best){ best = s2/n; zoom = sc; } }
-  return zoom;
-}
-const refKeyOf = f => f ? f.name + '|' + f.size + '|' + (f.lastModified || 0) : '';
 async function analyzeReference(file, onP){
   const url = URL.createObjectURL(file);
   try{
@@ -8692,21 +6737,6 @@ async function analyzeReference(file, onP){
     return { name: file.name, key: refKeyOf(file), audio: refAudio, w, h, size: file.size, samples, music, ...read };
   } finally { setTimeout(()=>URL.revokeObjectURL(url), 1000); }
 }
-function describeRef(R){
-  const L = R.look || {}, words = [];
-  if(L.sat < 0.05) words.push('black & white'); else if(L.sat > 0.42) words.push('saturated'); else if(L.sat < 0.22) words.push('muted colours');
-  if(L.sat >= 0.05){ if(L.warm > 0.07) words.push('warm'); else if(L.warm < -0.05) words.push('cool'); if(L.split > 0.25) words.push('teal-orange'); }
-  if(L.std > 0.25) words.push('high contrast'); if(L.p5 > 0.12) words.push('faded blacks'); if(L.vig > 0.25) words.push('vignette'); if(L.grain > 0.01) words.push('film grain');
-  const tr = Object.entries(R.trans).sort((a,b)=>b[1]-a[1]).map(([k,v])=>Math.round(v*100)+'% '+REF_KINDS[k]).join(', ');
-  const pace = R.medianBeats ? 'a cut every ' + R.medianBeats + ' beat' + (R.medianBeats===1?'':'s') + ' (' + Math.round(R.onBeat*100) + '% on the beat)' : 'a cut every ' + R.medianSec.toFixed(1) + ' s';
-  return (R.learned ? 'typically ' : R.cuts.length + ' cuts in ' + R.dur.toFixed(0) + ' s · ') + pace + (R.energy !== 'steady' ? ' · pace ' + R.energy : '') + ' · ' + (tr || 'no cuts') +
-    (R.zoomShare > 0.15 ? ' · zooms in ' + Math.round(R.zoomShare*100) + '% of shots' : '') + ((R.boxes || []).length ? ' · photo boxes' : '') + (words.length ? ' · ' + words.join(', ') : '');
-}
-// Copy a Reel with the Reel's own song (the usual case: its song comes with it): every shot at its own time, to the frame,
-// not fitted again to beats found in the song: a cut on each eighth note, a stutter of a tenth of a second and a flicker
-// land exactly where they were. Another song: copyPlan (the shots' lengths in beats, on that song's beats).
-const copyTimed = () => mode === 'copy' && !!refProfile && !refProfile.learned && !!song && !!song.file && (refProfile.moments || []).some(m => m.at !== undefined)
-  && ((!!refProfile.key && refKeyOf(song.file) === refProfile.key) || refAlign() !== null);
 // The same song given as its own file (an mp3, another length, from the song's start): the Reel's sound found in it, to a
 // millisecond (songAlign.ts), so every cut lands at its own moment of the song all the same. null: not the same music.
 // Where the Reel's first frame is in the song (s): 0 for the Reel's own file.
@@ -8728,137 +6758,11 @@ function refAlign(){
   return out;
 }
 const refSongAt = () => { const a = refAlign(); return a ? a.at : 0; };
-function copyPlanTimed(){
-  const R = refProfile, M = R.moments, dur = buf.duration, off = (secStart || 0) - refSongAt(), out = [];   // the Reel's time + its start in the song - the part's start
-  const typeAt = t => { const b = basePlan.find(s=>Math.abs(s.start - t) < 0.06); return b ? b.type : 'cut'; };
-  M.forEach((m, i) => {
-    const a = Math.max(0, m.at - off), b = Math.min(dur, m.at + m.sec - off);
-    if(b - a < 1/30 - 1e-3 || a >= dur - 1/30) return;
-    out.push({ start: out.length ? a : 0, end: b, type: out.length ? typeAt(a) : (basePlan[0] ? basePlan[0].type : 'cut'), fx: 'Hard cut', ref: i, flick: !!m.flick, black: !!m.black });
-  });
-  if(!out.length) return copyPlan();
-  for(let i=1;i<out.length;i++) out[i].start = out[i-1].end;   // no gaps
-  out[out.length-1].end = dur;   // the song goes on past the last shot read: the last shot holds
-  return out;
-}
-// the edit's cut points: the reference's sequence of shot lengths (in beats), on this song's beats; its drops and breaks stay
-function copyPlan(){
-  const R = refProfile, dur = buf.duration, P0 = period || 0.5;
-  const bt = beats.map(b=>b-1/30).filter(b=>b>0.2 && b<dur-0.3);
-  const keep = basePlan.filter(s=>s.type==='drop' || s.type==='break').map(s=>s.start);
-  const seq = R.shotBeats.length ? R.shotBeats.slice(1) : [], wantAt = k => R.medianBeats ? (seq.length ? seq[(k) % seq.length] : R.medianBeats) : 0;
-  const typeAt = t => { const b = basePlan.find(s=>Math.abs(s.start - t) < 0.06); return b ? b.type : 'cut'; };
-  // which of the reference's shots shot k copies: the hook, then its sequence over and over
-  const nRef = R.medianBeats ? (R.shotBeats || []).length : (R.shotSec || []).length;
-  const refIdx = k => nRef < 2 ? 0 : k === 0 ? 0 : R.medianBeats ? 1 + (k-1) % (nRef-1) : k % nRef;
-  // as long as the reference's own longest shot (a calm Reel's 5 s shot stays 5 s), never under 3.5 s nor over 12 s
-  const LMAX = Math.min(12, Math.max(3.5, ...(R.medianBeats ? (R.shotBeats || []).map(b=>b*P0) : (R.shotSec || []))) + 0.05);
-  const out = []; let start = 0, k = 0;
-  while(start < dur - 0.3){
-    let len = R.medianBeats ? (k === 0 ? (R.hookBeats || wantAt(0)) : wantAt(k-1))*P0 : (k === 0 ? R.hookSec : R.shotSec[k % R.shotSec.length]);
-    // pace curve: a rising Reel gets shorter shots towards the end (already in its sequence when it repeats; scaled here)
-    len = Math.min(LMAX, Math.max(0.1, len));   // a stutter of a tenth of a second stays one
-    let end = start + len;
-    const drop = keep.find(t => t > start + 0.08 && t < end + 0.5*P0);
-    if(drop !== undefined && drop - start < 0.5*len && out.length){ out[out.length-1].end = drop; start = drop; continue; }   // a sliver before a drop joins the shot before it
-    if(drop !== undefined) end = drop;
-    else if(bt.length){
-      // on the beat; a shot shorter than a beat (the Reel's eighth-note cuts, its stutters) on half beats
-      const half = len < 0.9*P0, grid = half ? bt.concat(bt.slice(1).map((x,i)=>(x + bt[i])/2)) : bt, step = half ? P0/2 : P0;
-      const b = grid.reduce((q,x)=>Math.abs(x-end) < Math.abs(q-end) ? x : q, grid[0]); if(Math.abs(b-end) < 0.6*step && b > start + Math.min(0.25, 0.6*len)) end = b; }
-    if(end > dur - 0.35) end = dur;
-    out.push({ start, end, type: k === 0 ? (basePlan[0] ? basePlan[0].type : 'cut') : typeAt(start), fx: 'Hard cut', ref: refIdx(k) });
-    start = end; k++;
-  }
-  return out;
-}
-// the reference's mix of transitions and effects, placed where they suit (energetic ones on drops and hits, soft ones
-// on calm, long shots), counted so the shares match
-const REF_TR = { hard:'hard', dissolve:'dissolve', fade:'dip', flash:'flash', whip:'whip', zoom:'zoom', glitch:'glitch', spin:'spin', iris:'iris', diamond:'diamond', heart:'heart', star:'star', wipe:'wipe', bars:'bars', blur:'blur',
-  burn:'burn', zoomblur:'zoomblur', doors:'doors', wave:'wave', flashblur:'flashblur', stretch:'stretch', zoomout:'zoomout', slideleft:'slideleft', slideright:'slideright', panels:'panels', hpanels:'hpanels', vpanels:'vpanels' };
 let copyBudget = null;
-function copyStyle(){
-  const R = refProfile, n = plan.length - 1; if(n < 1) return;
-  const kinds = Object.keys(R.trans), want = {};
-  let acc = 0; kinds.forEach(k=>{ want[k] = Math.floor(R.trans[k]*n); acc += want[k]; });
-  kinds.map(k=>[k, R.trans[k]*n - want[k]]).sort((a,b)=>b[1]-a[1]).slice(0, n-acc).forEach(([k])=>{ want[k]++; });
-  const energy = i => { const s = plan[i]; return (s.type==='drop' ? 3 : s.type==='hit' ? 2 : s.type==='break' ? -1 : 0) - 0.3*(s.end-s.start); };
-  const idx = plan.map((s,i)=>i).slice(1), free = new Set(idx);
-  plan.forEach((s,i)=>{ s.tr = i===0 ? 'hard' : 'hard'; s.efx = i===0 ? 'none' : 'none'; s.sp = SPEED.normal; });
-  const place = (k, order) => { let c = want[k] || 0; for(const i of order){ if(!c) break; if(!free.has(i)) continue;
-      if(plan[i-1] && plan[i-1].tr === REF_TR[k] && k !== 'hard') continue; plan[i].tr = REF_TR[k]; free.delete(i); c--; }
-    for(const i of order){ if(!c) break; if(free.has(i)){ plan[i].tr = REF_TR[k]; free.delete(i); c--; } } };
-  const hot = [...idx].sort((a,b)=>energy(b)-energy(a)), calm = [...idx].sort((a,b)=>energy(a)-energy(b));
-  // every kind the style has (styleKindOrder: the strong ones on the strongest shots), its newer kinds too
-  styleKindOrder(kinds).forEach(({ k, hot: h }) => { if(REF_TR[k]) place(k, h ? hot : calm); });
-  // zooms inside shots: on that share of shots, the longest first
-  const longI = [...plan.keys()].filter(i=>plan[i].end-plan[i].start >= 0.9), zn = Math.round(Math.min(1, R.zoomShare)*longI.length);
-  longI.sort((a,b)=>(plan[b].end-plan[b].start)-(plan[a].end-plan[a].start)).slice(0, zn).forEach(i=>{ plan[i].efx = (plan[i].end-plan[i].start) > 1.2 ? 'pan' : 'punch-soft'; });
-  copyBudget = {}; Object.entries(want).forEach(([k,v])=>{ if(k!=='hard') copyBudget[REF_TR[k]] = v; });
-  copyShots();
-  // a learned style's effects inside shots (its Reels' RGB splits, mirrors, strobes, light leaks), on its share of shots
-  if(R.learned) styleFxShots(plan, R.fx, k => isLocked('fx', k)).forEach(([i, k]) => { plan[i].efx = k; });
-}
-// The exact copy: each shot does what the reference's shot at the same place did (copyPlan's s.ref), measured shot by
-// shot: the transition into it, its camera move (zoom, position, turn and its ease, as keyframes), a shake, a zoom.
-// The shares above stay for shots the reference has no reading of (past its 40th shot, or a style without shots).
-// A learned style keeps the transition shares (what Reels of its kind have in common, moved by the creator's
-// corrections) and takes the rhythm and camera moves of its most typical Reel.
-const copyExact = () => mode === 'copy' && !!refProfile && (refProfile.moments || []).length >= 2;
-function copyShots(){
-  if(!copyExact()) return;
-  const M = refProfile.moments, clip = (x, a, b) => Math.min(b, Math.max(a, Number.isFinite(+x) ? +x : a));
-  plan.forEach((s,i)=>{
-    const m = M[s.ref ?? i]; if(!m) return;
-    const len = s.end - s.start;
-    if(i > 0 && !refProfile.learned){ const tr = refTrOf(m, REF_TR, k => !isLocked('tr', k)); s.tr = tr; s.trByRef = tr !== 'hard'; }
-    s.efx = 'none'; s.ak = []; s.flick = !!m.flick; s.black = !!m.black && copyTimed();   // the black end only where the Reel had it
-    if(s.flick || s.black) return;   // a flicker: a new still of the clips on every frame (flickPick), no move of its own
-    if(Array.isArray(m.move) && m.move.length >= 2 && len >= 0.3){
-      const ez = m.move.length === 2 ? (m.ease || 'inOut') : 'lin';   // more keys: the path's own shape is in them
-      s.ak = coverMove(m.move.map(k=>({ t: +(clip(k.f, 0, 1)*len).toFixed(3), s: clip(k.s, 0.4, 2.5), x: clip(k.x, -0.6, 0.6), y: clip(k.y, -0.6, 0.6), r: clip(k.r, -60, 60), o: 1, ez })));
-    } else if(m.zoom === 'in' || m.zoom === 'out') s.efx = len > 1.2 ? 'pan' : 'punch-soft';
-    if(m.shake && !s.ak.length) s.efx = 'shake';
-    // an effect read in the shot itself (RGB split, mirror, strobe): the studio's own, when the plan has it
-    if(REF_FX.includes(m.fx) && !isLocked('fx', m.fx)) s.efx = m.fx;
-    // a black-and-white shot of the Reel: this one too (the per-shot B&W of the finish, cs.sat -1)
-    if(m.mono) s.cs = { ...(s.cs || {}), sat: -1 };
-    // a shot held tilted, its corners showing: the same turn
-    if(Number.isFinite(m.tilt) && !s.efx.startsWith('shake')) s.ak = tiltMove(s.ak, m.tilt, len, t => ({ t, s: 1, x: 0, y: 0, r: 0, o: 1, ez: 'lin' }));
-    // its speed: the reference's ramp (five speeds over the shot) or its freeze (plays, then the picture stops), as a curve
-    const cv = Array.isArray(m.spd) && m.spd.length === 5 && len >= 0.6 ? m.spd : m.frz !== undefined && len >= 0.6 ? [0, 0.25, 0.5, 0.75, 1].map(f => f < m.frz ? 1 : 0.2) : null;
-    if(cv){ const curve = { a: cv[0], b: cv[1], c: cv[2], d: cv[3], e: cv[4] }; s.cs = { ...(s.cs || {}), curve }; s.sp = curveSpeed(len, curve); s.spByRef = true; }
-  });
-}
 // How close the new Reel is to the one copied, shot by shot (shown under it, and read by the checks): each shot's
 // length (half or double the reference's = 0), the transition into it, whether its camera moves, and the colour look
 // measured on the rendered edit. The last shot is not counted (the song's end cuts it).
 let copyLookScore = null;
-function copyMatch(){
-  const R = refProfile; if(mode !== 'copy' || !R || !edit.length) return null;
-  const M = R.moments || [], P0 = period || 0.5, r = x => Math.round(x*100), timed = copyTimed();
-  let pace = 0, pn = 0, tr = 0, tn = 0, mv = 0, mn = 0;
-  edit.forEach((e,i)=>{
-    const m = M[e.ref ?? i]; if(!m || i === edit.length - 1) return;
-    const want = timed ? m.sec : R.medianBeats && m.beats ? m.beats*P0 : m.sec, got = e.end - e.start;
-    if(want > 0){ pace += Math.max(0, 1 - Math.abs(Math.log2(got/want))); pn++; }
-    if(i > 0 && !R.learned){ tr += e.tr === refTrOf(m, REF_TR, () => true) ? 1 : 0; tn++; }
-    const wantMove = !!(m.move && m.move.length >= 2) || m.zoom === 'in' || m.zoom === 'out', gotMove = !!(e.ak && e.ak.length >= 2) || ['pan','punch-soft','pan-soft'].includes(e.efx);
-    mv += wantMove === gotMove ? 1 : 0; mn++;
-  });
-  if(!pn) return null;
-  // a learned style: the edit's transition shares against the style's (half the summed difference = 0)
-  if(R.learned && edit.length > 2){ const got = {}, n = edit.length - 1; edit.slice(1).forEach(e=>{ got[e.tr] = (got[e.tr]||0) + 1/n; });
-    const want = {}; Object.entries(R.trans || {}).forEach(([k,v])=>{ const t = REF_TR[k] || 'hard'; want[t] = (want[t]||0) + v; });
-    let l1 = 0; new Set([...Object.keys(got), ...Object.keys(want)]).forEach(k=>{ l1 += Math.abs((got[k]||0) - (want[k]||0)); }); tr = 1 - l1/2; tn = 1; }
-  // shots the edit does not have count as misses (an edit with a third of the Reel's cuts is not 90% alike)
-  const o0 = (secStart || 0) - (timed ? refSongAt() : 0), inSong = timed ? M.filter(m => m.at - o0 < buf.duration - 0.05 && m.at + m.sec - o0 > 0).length : 0;
-  const cover = inSong ? Math.min(1, edit.length/inSong) : 1;
-  const parts = { rhythm: cover*pace/pn, transitions: tn ? tr/tn : 1, moves: mn ? mv/mn : 1, look: copyLookScore };
-  const w = { rhythm: 0.35, transitions: 0.3, moves: 0.15, look: 0.2 }; let s = 0, ws = 0;
-  for(const k of Object.keys(w)) if(parts[k] !== null && parts[k] !== undefined){ s += w[k]*parts[k]; ws += w[k]; }
-  return { total: r(s/ws), rhythm: r(parts.rhythm), transitions: r(parts.transitions), moves: r(parts.moves), look: parts.look === null ? null : r(parts.look), shots: pn };
-}
 // the create flow's "Style found" panel (markup.ts #fstyle): the Reel's cuts, pace, moves, transitions and look as read,
 // and, once the Reel is made, how close it came (copyMatch). Hidden for a learned style (not a Reel picked here).
 const styleRows = R => refStyleRows(R);   // (video-engine refReader.ts: the Android app shows the same rows)
@@ -8881,51 +6785,6 @@ function showCopyMatch(){
 // them exactly as the reference was measured, correct the grade, measure again. The edit's crops, zooms and effects are
 // part of what is measured, so the result lands on the reference's numbers, not just near them.
 let copyLookKey = '', copyLookBusy = false;
-// the reference's looks with their moments, inside this edit's length (at most 16, spread): the copy is measured at the
-// same moments, so the same picture is compared (null: an older reading, or too few)
-function copyLookPoints(R){
-  if(!edit.length || !R || !R.lookAt || R.lookAt.length < 3) return null;
-  const len = edit[edit.length-1].end - edit[0].start, ok = R.lookAt.filter(p => p.t > 0.05 && p.t < len - 0.05);
-  if(ok.length < 3) return null;
-  const n = Math.min(16, ok.length); return Array.from({ length: n }, (_, i) => ok[Math.floor(i*ok.length/n)]);
-}
-async function renderedLook(pts, each){
-  if(!edit.length) return null;
-  const sv = showSafe, h = hookText, res = []; showSafe = false; hookText = '';
-  try{
-    if(pts) for(const p of pts){ const t = edit[0].start + p.t; await prepare(segAt(t), t); drawFrame(t); res.push(lookOfImage(out, out.width, out.height)); }
-    else for(const f of [0.06, 0.15, 0.24, 0.33, 0.42, 0.51, 0.6, 0.69, 0.78, 0.87, 0.95]){
-      const e = edit[Math.min(edit.length-1, Math.floor(f*edit.length))], L = e.end - e.start, t = e.start + Math.min(L - 0.03, Math.max(0.75, 0.9*L));   // after the shot's own flash / leak
-      await prepare(segAt(t), t); drawFrame(t); res.push(lookOfImage(out, out.width, out.height));
-    }
-  } finally { showSafe = sv; hookText = h; }
-  return each ? res : avgLook(res);
-}
-async function copyLook(){
-  const R = refProfile; if(!R || !R.look || copyLookBusy || look !== 'copy') return;
-  const pts = copyLookPoints(R), T = pts ? avgLook(pts.map(p => p.look)) : R.look, cl = (x,a,b)=>Math.min(b, Math.max(a, x)), mono = T.sat < 0.05 ? 1 : 0;
-  const key = R.name + '|' + R.dur + '|' + sources.map(fpOf).join(';') + '|' + aspect;
-  if(key === copyLookKey && GRADES.copy) return;
-  const G = { con:1, sat:1, bri:1, warm:0, teal:0, mono, lift:0, vig:0, grain:0 };
-  GRADES.copy = { ...G };
-  if(!edit.length || !buf || playing || recording) return;
-  copyLookBusy = true;
-  try{
-    for(let pass=0; pass<4; pass++){
-      // each of the reference's moments against the copy at that moment (lookStep: the median of what they agree on);
-      // an older reading without its moments: the averages, as one pair
-      const k = pass === 0 ? 1 : 0.85, Os = pts ? await renderedLook(pts, true) : null, O = Os ? null : await renderedLook(null);
-      if(Os ? Os.length < 2 : !O) break;
-      Object.assign(G, lookStep(Os ? pts.map(p => p.look) : [T], Os || [O], G, k, pass === 0));
-      GRADES.copy = { ...G };
-    }
-    copyLookKey = key;
-    // how close the look came: brightness, contrast, colour and warmth, each within 0.15 of the reference = 100%
-    { const O = await renderedLook(pts); if(O) copyLookScore = ['mean','std','sat','warm'].reduce((q,k)=>q + Math.max(0, 1 - Math.abs((O[k]||0) - (T[k]||0))/0.15), 0)/4; showCopyMatch(); }
-  } finally { copyLookBusy = false; }
-  LOOKS.copy = { name: 'Copied', filter: 'contrast(' + G.con.toFixed(2) + ') saturate(' + (mono ? 0 : G.sat).toFixed(2) + ') brightness(' + G.bri.toFixed(2) + ')', grain: G.grain };
-  if(!playing && !recording) captureLoop();
-}
 $('reffile').addEventListener('change', async e=>{
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return;
   if(refUrl) URL.revokeObjectURL(refUrl); refUrl = URL.createObjectURL(f); refFileKept = f; refStage = { p: 0, what: '' }; refFailed = false;   // (the new design's screens play it and say how far the reading is)
@@ -9025,10 +6884,8 @@ function refWordsOn(){ try{ return localStorage.getItem('shubix-ref-words') !== 
 function refLookApply(R){
   const D = R.design, L = reelLen(); if(!D || !L) return;
   R.designDone = true;
-  const k = L / Math.max(0.5, R.dur), base = Math.min(R.w, R.h*0.5625);
-  // its sizes: letters (about 3/4 of the font size) and emoji, measured on the reference, in the studio's own units
-  const sizeOf = (hf, emoji) => clip(emoji ? hf*R.h/(base*0.16) : hf*R.h/0.75/(base*0.075), 0.4, 2.6);
-  const timing = (ov, x) => { const whole = x.t0 <= 0.05 && x.t1 >= R.dur - 0.05; ov.all = whole; ov.t0 = whole ? 0 : Math.max(0, Math.min(L - 0.5, x.t0*k)); ov.t1 = whole ? L : Math.min(L, Math.max(ov.t0 + 0.5, x.t1*k)); ov.ref = true; };
+  // its sizes and times on the Reel made: video-engine refReader.ts, one copy with the Android app's
+  const place = refDesignPlace(R, L), sizeOf = place.sizeOf, timing = (ov, x) => Object.assign(ov, place.timing(x));
   overlays = overlays.filter(o => !o.ref);   // an earlier reference's texts go
   // its texts as on the Reel, their words too (the server leaves out Instagram's marks and @names: never a watermark);
   // "Copy its texts" off (2026-11-27, the creator's choice, kept): none of them
@@ -9056,17 +6913,6 @@ function refLookApply(R){
  * change made to a shot's transition, effect or speed is sent too, so the learned styles follow the creator's taste. */
 const STYLE_KINDS = { wedding: 'Wedding', travel: 'Travel', festival: 'Festival', dance: 'Dance', talking: 'Talking', product: 'Product', food: 'Food', fitness: 'Fitness', vlog: 'Vlog', birthday: 'Birthday', car: 'Car & bike', shop: 'Shop & opening', event: 'Event & party', other: 'Other' };
 let learnedKind = '', editsQ = [], editsT = 0;
-const clip = (x, a, b) => Math.min(b, Math.max(a, Number.isFinite(x) ? x : a));
-function fingerprintOf(R){
-  const tr = {}; for(const [k, v] of Object.entries(R.trans || {})) if(Object.keys(REF_KINDS).includes(k)) tr[k] = clip(v, 0, 1);
-  const L = R.look || null, look = L ? Object.fromEntries(['mean','std','sat','warm','p5','p95','vig','grain','split'].filter(k => Number.isFinite(L[k])).map(k => [k, clip(L[k], k === 'warm' || k === 'vig' || k === 'split' ? -1 : 0, k === 'sat' ? 2 : 1)])) : null;
-  return { dur: clip(R.dur, 1, 600), bpm: clip(R.bpm || 0, 0, 300), medianBeats: clip(R.medianBeats || 0, 0, 64), medianSec: clip(R.medianSec || 0, 0, 60), hookBeats: clip(R.hookBeats || 0, 0, 64), hookSec: clip(R.hookSec || 0, 0, 60),
-    onBeat: clip(R.onBeat || 0, 0, 1), energy: ['steady','rising','falling'].includes(R.energy) ? R.energy : 'steady', zoomShare: clip(R.zoomShare || 0, 0, 1), trans: tr, look,
-    // the effects in its shots (share of shots), and a Reel of one take: it teaches its look, moves and speed, not a pace
-    fx: Object.fromEntries(Object.entries(R.fx || {}).filter(([k]) => REF_FX.includes(k)).map(([k, v]) => [k, clip(v, 0, 1)])), ...((R.cuts || []).length < 2 ? { oneTake: true } : {}),
-    shotBeats: (R.shotBeats || []).slice(0, 300).map(x => clip(x, 0, 64)), shotSec: (R.shotSec || []).slice(0, 300).map(x => clip(x, 0, 60)),
-    moments: cleanMoments(R.moments, 200) };
-}
 // everything the reader measured in a Reel, for the style library (styles.ts Reading): kept beside its fingerprint, so
 // the styles are learned again from it without the Reel. Not its sound (refAudio) and never the video.
 const READER_VERSION = 'web-2026-12-15';
@@ -9219,8 +7065,6 @@ if(new URLSearchParams(location.search).get('teach') === '1') setTimeout(() => {
  * A template of a kind (Wedding, Travel, a festival, Product, Food, Gym, Birthday, Day in my life) puts on the learned
  * style of that kind (the Reels the administrator taught, with everyone's corrections), when there is one: the edit
  * follows its pace and transitions, nothing about it is shown (silentStyle). A Reel being copied comes first. */
-const TPL_STYLE = { wedding: 'wedding', travel: 'travel', tripphotos: 'travel', ganpati: 'festival', diwali: 'festival', navratri: 'festival', holi: 'festival', padwa: 'festival', eid: 'festival',
-  christmas: 'festival', newyear: 'festival', product: 'product', sale: 'product', recipe: 'food', gym: 'fitness', birthday: 'birthday', bdayphotos: 'birthday', dayinlife: 'vlog', cardelivery: 'car', opening: 'shop', party: 'event' };
 let styleGen = 0;
 async function styleForTemplate(name){
   const k = TPL_STYLE[name], g = ++styleGen, shown = mode === 'copy' ? (refProfile && refProfile.shown) || 'auto' : mode;
@@ -9286,12 +7130,9 @@ function voStat(t){ $('vostat').textContent = t; }
 // people speak), all (every shot's sound, a little under the song)
 // sfx: the automatic sound effects, on by default and few (sfxEvents: a boom on the drop, a whoosh now and then, at most
 // one every 6 s); off in one tap (Music → Sound effects), and more can be added by hand
-const AU0 = { mvol: 1, mfin: 0, mfout: 0, mfoutManual: false, vfx: 'none', ai: true, clip: 'mute', sfx: true, sfxv: 0.6, mcut: [], moff: [] };   // mcut: where the song was split (s); moff: its parts taken out (silent), [from, to]
-const musicOut = () => au.mfoutManual ? au.mfout : (au.ai ? 0.8 : 0);
+const AU0 = { mvol: 1, mfin: 0, mfout: 0, mfoutManual: false, vfx: 'none', ai: true, clip: 'mute', sfx: true, sfxv: 0.6, mcut: [], moff: [] };
 let au = { ...AU0 }, clipMixKey = '';
 const fxCache = new Map();
-function voPcm(){ if(!vo) return null; if(au.vfx === 'none') return vo.pcm;
-  const k = vo.key + '|' + au.vfx + '|' + denoiseOn; if(!fxCache.has(k)){ fxCache.clear(); fxCache.set(k, voiceFx(vo.pcm, vo.sr, au.vfx)); } return fxCache.get(k); }
 // a shot's own sound, decoded once per clip (null: the clip has no sound)
 async function clipPcm(si){
   const s = sources[si]; if(!s) return null; if(s.pcm !== undefined) return s.pcm;
@@ -9302,12 +7143,9 @@ async function clipPcm(si){
   try{ s.pcm = await clipMono(s.file, most).catch(e => { if(s.edFile && s.edAudio) return clipMono(new File([s.edFile], 'copy.' + (/webm/.test(s.edFile.type) ? 'webm' : 'mp4'), { type: s.edFile.type })); throw e; }); }catch(e){ s.pcm = null; }
   return s.pcm;
 }
-const csVoiced = e => !!(e.cs && (e.cs.vol > 0 || (e.cs.kx || []).some(k => k.vol > 0)));   // the shot's own sound plays (its volume, or a volume keyframe)
-const clipVoiced = () => kind !== 'talk' && edit.some(e => csVoiced(e));
 /* ---- text to speech (the server's AI voices, lib/tts/client.ts): each piece of speech starts at its time and is mixed like the
  * voiceover (the voice changer works on it too; the song steps back while it speaks) ---- */
 let ttsClips = [], ttsSeq = 0;
-const ttsPcm = (c) => { if(!c.pcm) return null; if(au.vfx === 'none') return c.pcm; const k = 'tts' + c.id + '|' + au.vfx; if(!fxCache.has(k)) fxCache.set(k, voiceFx(c.pcm, c.sr, au.vfx)); return fxCache.get(k); };
 async function ttsMake(c, quiet){
   if(c.pcm || !tts) return; const id = 'tts' + c.id;
   if(!quiet) tasks.start(id, 'voice', 'Making the voice', '"' + c.text.slice(0, 40) + (c.text.length > 40 ? '…' : '') + '"');
@@ -9332,10 +7170,6 @@ async function addTtsAtPlayhead(text, voice){
   if(ttsClips.length <= before) throw new Error('The voice could not be generated. Please try another voice or shorter text.');
   saveNow();
   return { id: ttsClips[ttsClips.length - 1].id, at: ttsClips[ttsClips.length - 1].at, duration: ttsClips[ttsClips.length - 1].pcm ? ttsClips[ttsClips.length - 1].pcm.length / ttsClips[ttsClips.length - 1].sr : 0 };
-}
-function clearTts(){
-  if(!ttsClips.length) return false;
-  ttsClips = []; ttsList(); applyVo(); clipMixKey = ''; if(!playing) redrawFrame(); saveNow(); return true;
 }
 async function setCaptions(enabled, language, translation){
   capsOn = !!enabled;
@@ -9368,17 +7202,6 @@ voicesPaint();
 $('ttsadd').addEventListener('click', ttsAdd, SIG);
 $('dublang').addEventListener('change', e => { dubLang = e.target.value; makeDub(); }, SIG);
 $('dubvoice').addEventListener('change', e => { dubVoice = e.target.value; if(dubLang) makeDub(); }, SIG);
-// the mix is made again only when something in it changed (called before playing and exporting)
-async function ensureMix(){
-  if(kind === 'talk' || !baseBuf) return;
-  const shots = clipVoiced() ? edit.filter(e => csVoiced(e)) : [];
-  for(const e of shots) await clipPcm(e.src);
-  for(const c of ttsClips) if(!c.pcm) try{ await ttsMake(c, false); }catch(e){}
-  for(const L of layers){ const M = lmedia[L.m]; if(L.vol > 0 && M && M.kind === 'video' && M.pcm === undefined){ try{ M.pcm = await clipMono(M.file); }catch(e){ M.pcm = null; } } }
-  const key = JSON.stringify([au, vo && vo.key, ttsClips.map(c => [c.id, c.at, !!c.pcm]), layers.map(L => [L.id, L.t0, L.t1, L.in, L.vol]), denoiseOn, baseBuf.length, shots.map(e => [e.start, e.end, e.src, e.in, e.scaleR, speedKey(e.sp), e.cs.vol, e.cs.fin, e.cs.fout, !!e.cs.enh, e.cs.kx ? JSON.stringify(e.cs.kx.filter(k => 'vol' in k)) : 0])]);
-  const key2 = key + JSON.stringify([sfxEvents(), au.sfx, au.sfxv, edit.map(e => e.cs ? [e.cs.mus, e.cs.pitch] : 0)]);
-  if(key2 !== clipMixKey){ clipMixKey = key2; applyVo(); }
-}
 /* ---- sound effects, made on the phone (no files): whoosh, pop, boom, camera click, riser, ding.
  * Automatic ones follow the edit (a whoosh into a push / swipe / whip / zoom / spin, a boom on a flash into a drop, a
  * click on a photo snap or a freeze, a pop when a text or sticker pops in); the creator adds more at the playhead. ---- */
@@ -9386,49 +7209,7 @@ let sfxList = [], sfxSeq = 0;
 const SFX_NAMES = { whoosh: 'Whoosh', pop: 'Pop', boom: 'Boom', click: 'Camera click', riser: 'Riser', ding: 'Ding', swish: 'Swish', impact: 'Impact', glitch: 'Glitch', laser: 'Laser', heartbeat: 'Heartbeat', tick: 'Tick', chime: 'Chime', drop: 'Bass drop', rewind: 'Rewind', notify: 'Notification' };
 Object.entries(SFX_REC).forEach(([k, v]) => { SFX_NAMES[k] = v.name; });   // and the recorded ones (CC0, core/lib/sfx-recorded)
 const sfxCache = new Map();
-function sfxSynth(kind, sr){
-  const rec = sfxRecorded(kind, sr); if(rec) return rec;
-  const key = kind + sr; if(sfxCache.has(key)) return sfxCache.get(key);
-  const len = { whoosh: 0.42, pop: 0.09, boom: 0.9, click: 0.09, riser: 1.2, ding: 0.7, swish: 0.22, impact: 0.6, glitch: 0.35, laser: 0.3, heartbeat: 0.8, tick: 0.03, chime: 1.4, drop: 1.4, rewind: 0.7, notify: 0.45 }[kind] || 0.3, n = Math.round(len*sr), y = new Float32Array(n);
-  let seed = 7; const rnd = () => { seed = (seed*16807) % 2147483647; return seed/2147483647*2 - 1; };
-  let lp = 0, ph = 0;
-  for(let i = 0; i < n; i++){ const t = i/sr, f = t/len;
-    if(kind === 'whoosh'){ const cut = 400 + 5000*Math.sin(Math.PI*f), a = Math.exp(-2*Math.PI*cut/sr); lp = (1 - a)*rnd() + a*lp; y[i] = lp*Math.sin(Math.PI*f)**1.5*1.6; }
-    else if(kind === 'pop'){ ph += 2*Math.PI*(700 - 450*f)/sr; y[i] = Math.sin(ph)*Math.exp(-t/0.025); }
-    else if(kind === 'boom'){ ph += 2*Math.PI*(70 - 30*f)/sr; y[i] = Math.sin(ph)*Math.exp(-t/0.28) + rnd()*0.3*Math.exp(-t/0.03); }
-    else if(kind === 'click'){ y[i] = rnd()*(Math.exp(-t/0.004) + (t > 0.045 ? 0.7*Math.exp(-(t - 0.045)/0.006) : 0)); }
-    else if(kind === 'riser'){ const a = Math.exp(-2*Math.PI*(300 + 6000*f*f)/sr); lp = (1 - a)*rnd() + a*lp; ph += 2*Math.PI*(200 + 900*f*f)/sr; y[i] = (lp*1.4 + Math.sin(ph)*0.25)*f*f; }
-    else if(kind === 'ding'){ y[i] = (Math.sin(2*Math.PI*1320*t) + 0.5*Math.sin(2*Math.PI*1980*t))*Math.exp(-t/0.18)*0.7; }
-    else if(kind === 'swish'){ const a = Math.exp(-2*Math.PI*(2500 + 6000*f)/sr); lp = (1 - a)*rnd() + a*lp; y[i] = (rnd() - lp)*Math.sin(Math.PI*f)**2; }
-    else if(kind === 'impact'){ ph += 2*Math.PI*(55 - 20*f)/sr; y[i] = Math.tanh(2*Math.sin(ph))*Math.exp(-t/0.2) + rnd()*0.6*Math.exp(-t/0.015); }
-    else if(kind === 'glitch'){ const blk = Math.floor(t*40); ph += 2*Math.PI*(200 + (blk*397 % 1800))/sr; y[i] = ((blk % 3) ? Math.sign(Math.sin(ph))*0.5 : rnd()*0.7)*(blk % 5 === 4 ? 0 : 1); }
-    else if(kind === 'laser'){ ph += 2*Math.PI*(2400*Math.exp(-f*3) + 200)/sr; y[i] = Math.sign(Math.sin(ph))*0.4*Math.exp(-t/0.15); }
-    else if(kind === 'heartbeat'){ const b = (x, at) => { const d = x - at; return d < 0 ? 0 : Math.sin(2*Math.PI*55*d)*Math.exp(-d/0.06); }; y[i] = b(t, 0) + 0.8*b(t, 0.22); }
-    else if(kind === 'tick'){ y[i] = Math.sin(2*Math.PI*3200*t)*Math.exp(-t/0.004); }
-    else if(kind === 'chime'){ y[i] = [1, 1.5, 2, 2.67].reduce((s, m, k) => s + Math.sin(2*Math.PI*880*m*t)*Math.exp(-Math.max(0, t - k*0.08)/0.5)*(t >= k*0.08 ? 1 : 0), 0)*0.3; }
-    else if(kind === 'drop'){ ph += 2*Math.PI*(180*Math.exp(-f*4) + 35)/sr; y[i] = Math.sin(ph)*(1 - f)**0.5; }
-    else if(kind === 'rewind'){ const a = Math.exp(-2*Math.PI*(800 + 3000*(1 - f))/sr); lp = (1 - a)*rnd() + a*lp; ph += 2*Math.PI*(1400 - 1000*f)/sr; y[i] = (lp + 0.25*Math.sin(ph)*Math.sin(2*Math.PI*18*t))*Math.sin(Math.PI*f); }
-    else if(kind === 'notify'){ const tone = t < 0.15 ? 988 : 1319, d = t < 0.15 ? t : t - 0.15; y[i] = Math.sin(2*Math.PI*tone*t)*Math.exp(-d/0.12)*0.6; } }
-  let pk = 0; for(const v of y) pk = Math.max(pk, Math.abs(v)); for(let i = 0; i < n; i++) y[i] *= 0.5/Math.max(1e-6, pk);
-  sfxCache.set(key, y); return y;
-}
 const WHOOSH_TR = ['whip','swipeup','slideleft','slideright','slideup','slidedown','zoom','spin','zoomout','dropin'];
-function sfxEvents(){
-  const out = sfxList.map(x => ({ at: x.at, kind: x.kind }));
-  // the automatic sounds, as an editor uses them: a boom on the drop, a whoosh into a whip or a swipe now and then (4 s
-  // apart at least), a click on a photo snap or a freeze, a pop on a text that pops in; at most one every 6 s of the
-  // Reel in all (a whoosh on every swipe is what made them sound home-made, so they were off until now)
-  if(au.sfx && kind !== 'talk' && edit.length){
-    const len = edit[edit.length-1].end - edit[0].start, cap = Math.max(2, Math.round(len/6)), t0 = edit[0].start;
-    let n = 0, lastW = -9;
-    edit.forEach((e, i) => { if(!i || n >= cap) return;
-      if(e.type === 'drop'){ out.push({ at: e.start, kind: 'boom' }); n++; lastW = e.start; }
-      else if(WHOOSH_TR.includes(e.tr) && e.start - lastW >= 4){ out.push({ at: Math.max(0, e.start - 0.2), kind: 'whoosh' }); lastW = e.start; n++; }
-      if(n < cap && (e.efx === 'snap' || (e.sp && e.sp.label === 'Freeze frame'))){ out.push({ at: e.start, kind: 'click' }); n++; } });
-    for(const o of overlays) if(n < cap && o.anim === 'pop' && !o.all && o.t0 > 0.05 && o.t0 < t0 + len){ out.push({ at: o.t0, kind: 'pop' }); n++; } }
-  return out;
-}
-function sfxAdd(k){ if(!SFX_NAMES[k] || !buf) return; sfxList.push({ id: ++sfxSeq, at: +(playing ? curTime() : pos).toFixed(2), kind: k }); sfxUI(); clipMixKey = ''; ensureMix(); notify(SFX_NAMES[k] + ' added at ' + (playing ? curTime() : pos).toFixed(1) + ' s'); }
 function sfxUI(){ const box = $('sfxlist'); if(!box) return; box.innerHTML = '';
   for(const x of sfxList){ const b = document.createElement('button'); b.type = 'button'; b.className = `${Chip}`; b.textContent = SFX_NAMES[x.kind] + ' · ' + x.at.toFixed(1) + ' s ×'; b.title = 'Remove';
     b.addEventListener('click', () => { sfxList = sfxList.filter(y => y !== x); sfxUI(); clipMixKey = ''; ensureMix(); }); box.appendChild(b); } }
@@ -9438,232 +7219,30 @@ $('sfxadd').addEventListener('click', e => { const b = e.target.closest('[data-s
 $('sfxon').addEventListener('change', e => { au = { ...au, sfx: e.target.checked }; clipMixKey = ''; ensureMix(); }, SIG);
 $('sfxv').addEventListener('input', e => { au = { ...au, sfxv: +e.target.value }; const o = e.target.parentElement.querySelector('output'); if(o) o.textContent = Math.round(au.sfxv*100) + '%'; clipMixKey = ''; }, SIG);
 $('sfxv').addEventListener('change', () => ensureMix(), SIG);
-function applyVo(){   // (the name stays: everything that changes the sound calls it)
-  if(kind === 'talk' || !baseBuf) return;
-  const shots = edit.filter(e => csVoiced(e) && sources[e.src] && sources[e.src].pcm);
-  const lyVoiced = layers.filter(L => L.vol > 0 && lmedia[L.m] && lmedia[L.m].pcm);
-  const speech = ttsClips.filter(c => c.pcm);
-  const fxEv = sfxEvents(), musShots = edit.some(e => e.cs && e.cs.mus !== undefined && e.cs.mus !== 1);
-  const offs = (au.moff || []).filter(r => r[1] > r[0]);
-  const plain = !vo && !shots.length && !speech.length && !lyVoiced.length && au.mvol === 1 && !au.mfin && !musicOut() && !fxEv.length && !musShots && !offs.length;
-  if(plain){ buf = baseBuf; normGain = baseNorm; return; }
-  const B = baseBuf, sr = B.sampleRate, N = B.length, v = voPcm() || new Float32Array(0), vr = vo ? vo.sr : sr;
-  // voice loudness: its speaking parts at about -14 dBFS
-  let s2 = 0, n = 0; for(let i=0;i<v.length;i+=4){ const x = v[i]; if(Math.abs(x) > 0.01){ s2 += x*x; n++; } }
-  const gv = 0.2/Math.max(0.003, Math.sqrt(s2/Math.max(1, n)));
-  const mix = getCtx().createBuffer(2, N, sr), dn = Math.exp(-1/(0.08*sr)), up = Math.exp(-1/(0.4*sr));
-  // the music's volume with its fade in / out
-  const fi = Math.round(au.mfin*sr), fo = Math.round(musicOut()*sr), mv = (i) => au.mvol * (fi && i < fi ? i/fi : 1) * (fo && i > N - fo ? Math.max(0, (N - i)/fo) : 1);
-  // the shots' own sound (mono), placed where each shot plays, at its speed; silent while a shot is frozen
-  const cs = new Float32Array(N);
-  for(const e of shots){ const P = sources[e.src].pcm, c = csOf(e), a = Math.round(e.start*sr), b = Math.min(N, Math.round(e.end*sr)), L = e.end - e.start;
-    // the shot's loudness: about -16 dBFS at volume 100%, short fades at its cuts
-    let q2 = 0, qn = 0; const i0 = Math.round(e.in*P.sr), i1 = Math.min(P.x.length, i0 + Math.round(L*P.sr*2)); for(let k=i0;k<i1;k+=8){ q2 += P.x[k]*P.x[k]; qn++; }
-    const norm = Math.min(6, 0.16/Math.max(0.002, Math.sqrt(q2/Math.max(1, qn)))), ramp = Math.round(0.012*sr);
-    const vk = !!(c.kx && c.kx.some(k => 'vol' in k)); let gain = (vk ? csOf(e, 0).vol : c.vol)*norm;   // volume keyframes: read every 256 samples
-    const seg = new Float32Array(Math.max(0, b - a));
-    for(let i=a;i<b;i++){ const l = (i - a)/sr; if(vk && !((i - a) & 255)) gain = csOf(e, l).vol*norm; if(rateAt(e, l) <= 0) continue;
-      const k = Math.floor(srcPos(e, l)*P.sr); if(k < 0 || k >= P.x.length) continue;
-      const edge = Math.min(1, (i - a)/ramp, (b - i)/ramp) * csFade(c, l, L);
-      seg[i - a] = P.x[k]*gain*edge; }
-    const ps0 = c.pitch ? pitchShift(seg, sr, Math.pow(2, c.pitch/12)) : seg, ps = c.enh ? voiceFx(ps0, sr, 'enhance') : ps0;   // the shot's own pitch (semitones), its voice enhanced
-    for(let i=0;i<ps.length;i++) cs[a + i] += ps[i]; }
-  for(const L of lyVoiced){ const P = lmedia[L.m].pcm, a = Math.round(L.t0*sr), b = Math.min(N, Math.round(L.t1*sr)), ramp = Math.round(0.02*sr);
-    let q2 = 0, qn = 0; for(let k=0;k<P.x.length;k+=16){ q2 += P.x[k]*P.x[k]; qn++; } const g = L.vol*Math.min(6, 0.16/Math.max(0.002, Math.sqrt(q2/Math.max(1, qn))));
-    for(let i=a;i<b;i++){ const k = Math.floor((L.in + (i - a)/sr)*P.sr); if(k >= P.x.length) break; cs[i] += P.x[k]*g*Math.min(1, (i - a)/ramp, (b - i)/ramp); } }
-  // text to speech: each at its time, at the voiceover's loudness (resampled with a straight line between samples)
-  for(const c of speech){ const P = ttsPcm(c), a = Math.round(c.at*sr), r = c.sr/sr; let q2 = 0, qn = 0;
-    for(let k=0;k<P.length;k+=4){ if(Math.abs(P[k]) > 0.01){ q2 += P[k]*P[k]; qn++; } } const g = 0.2/Math.max(0.003, Math.sqrt(q2/Math.max(1, qn)));
-    for(let i=a;i<N;i++){ const t = (i - a)*r, k = Math.floor(t); if(k + 1 >= P.length) break; cs[i] += (P[k] + (P[k+1] - P[k])*(t - k))*g; } }
-  // sound effects: on top of everything (not ducked); the music under a shot: each shot's own music volume, eased
-  const fxa = new Float32Array(N);
-  for(const ev of fxEv){ const y = sfxSynth(ev.kind, sr), a = Math.round((ev.kind === 'riser' ? ev.at - y.length/sr : ev.at)*sr); for(let i=0;i<y.length;i++){ const j = a + i; if(j >= 0 && j < N) fxa[j] += y[i]*au.sfxv; } }
-  let mg = null;
-  if(musShots || offs.length){ mg = new Float32Array(N); const k = Math.exp(-1/((offs.length ? 0.02 : 0.12)*sr)); let g = 1;   // a part taken out: a quick 20 ms fade
-    let tg = 1; for(let i=0;i<N;i++){ if(!(i & 255)){ const t = i/sr, e = edit[segAt(t)]; tg = offs.some(r => t >= r[0] && t < r[1]) ? 0 : e && e.cs && e.cs.mus !== undefined ? e.cs.mus : 1; } g = tg + (g - tg)*k; mg[i] = g; } }
-  let env = 1, lv = 0;
-  for(let c=0;c<2;c++){ const src = B.getChannelData(Math.min(c, B.numberOfChannels-1)), d = mix.getChannelData(c); env = 1; lv = 0;
-    for(let i=0;i<N;i++){
-      const j = Math.floor(i*vr/sr), x = (v[j] || 0)*gv;
-      lv = Math.max(Math.abs(x) + Math.abs(cs[i])*0.6, lv*0.9995);           // a follower of the voice (and the shots' sound)
-      const target = lv > 0.04 ? 0.22 : 0.75; env = target < env ? target + (env - target)*dn : target + (env - target)*up;
-      d[i] = src[i]*baseNorm*mv(i)*(mg ? mg[i] : 1)*env + x + cs[i] + fxa[i];
-    } }
-  buf = mix; normGain = 1;
-}
-/* ---- voice changer (on the phone): deep, chipmunk, robot, radio, echo ---- */
-// pitch without changing the length: two crossfaded read heads sliding through a short delay line
-function pitchShift(x, sr, ratio){
-  const W = Math.round(0.05*sr), y = new Float32Array(x.length); let ph = 0; const step = (1 - ratio)/W;
-  for(let i=0;i<x.length;i++){
-    ph += step; ph -= Math.floor(ph);
-    const d1 = ph*W, d2 = ((ph + 0.5) % 1)*W, g1 = 1 - Math.abs(2*ph - 1), g2 = 1 - g1;
-    const r = (d) => { const p = i - d, k = Math.floor(p), f = p - k; return k < 0 ? 0 : (x[k] || 0)*(1 - f) + (x[k+1] || 0)*f; };
-    y[i] = r(d1)*g1 + r(d2)*g2;
-  }
-  return y;
-}
-function voiceFx(x, sr, fx){
-  if(fx === 'deep') return pitchShift(x, sr, 0.74);
-  if(fx === 'chipmunk') return pitchShift(x, sr, 1.55);
-  const y = new Float32Array(x.length);
-  if(fx === 'robot'){ const p = pitchShift(x, sr, 0.92); for(let i=0;i<x.length;i++) y[i] = p[i]*(0.55 + 0.45*Math.sin(2*Math.PI*55*i/sr))*1.4; return y; }
-  if(fx === 'radio'){ // telephone band (300-3400 Hz) and a little crunch
-    let lp = 0, hp = 0, px = 0; const a1 = Math.exp(-2*Math.PI*3400/sr), a2 = Math.exp(-2*Math.PI*300/sr);
-    for(let i=0;i<x.length;i++){ lp = (1 - a1)*x[i] + a1*lp; hp = a2*(hp + lp - px); px = lp; y[i] = Math.tanh(hp*3)*0.6; } return y; }
-  if(fx === 'enhance'){ // voice enhance (as CapCut's): rumble out (high-pass 90 Hz), the voice's presence (2-5 kHz) up, gently levelled, peaks at -1 dB
-    let hp = 0, px = 0, lo = 0, lo2 = 0, env = 0; const ah = Math.exp(-2*Math.PI*90/sr), aL = Math.exp(-2*Math.PI*5000/sr), aH = Math.exp(-2*Math.PI*2000/sr), att = Math.exp(-1/(0.005*sr)), rel = Math.exp(-1/(0.12*sr));
-    for(let i=0;i<x.length;i++){ hp = ah*(hp + x[i] - px); px = x[i]; lo = (1 - aL)*hp + aL*lo; lo2 = (1 - aH)*hp + aH*lo2;
-      const v = hp + 0.45*(lo - lo2), a = Math.abs(v); env = a > env ? att*env + (1 - att)*a : rel*env + (1 - rel)*a;
-      y[i] = v*(env > 0.12 ? Math.pow(0.12/env, 0.5) : 1); }
-    let pk = 0; for(let i=0;i<y.length;i++) pk = Math.max(pk, Math.abs(y[i])); if(pk > 0){ const g = Math.min(4, 0.89/pk); for(let i=0;i<y.length;i++) y[i] *= g; } return y; }
-  if(fx === 'echo'){ const d = Math.round(0.24*sr); for(let i=0;i<x.length;i++) y[i] = x[i] + (i >= d ? y[i-d]*0.42 : 0); return y; }
-  return x;
-}
-
-/* ---- AI touch-ups: after the edit is made, the AI uses the same clip tools a person would ----
- * - a clip that would lose most of its picture to the crop (a landscape clip in a Reel) and has no face to follow is
- *   fitted whole on a blurred copy of itself
- * - a dark shot gets brighter (a very bright one a little darker)
- * - a shot where someone speaks keeps its own sound under the music (the music steps back)
- * - one strong hit or drop, past the opening, plays backwards
- * - the last shot fades out with the music
- * What the AI set is listed in cs.auto; anything the creator changes is theirs and stays. Off: au.ai = false. ---- */
-// the AI's shot settings, each a known field of the clip tools in its range (the server checked them too)
-const AI_CS = c => { const o = {}, n = (k, a, b) => { const v = Number(c[k]); if(Number.isFinite(v) && v) o[k] = Math.min(b, Math.max(a, v)); };
-  if([90,180,270].includes(c.rot)) o.rot = c.rot; for(const k of ['fh','fv','fit','enh']) if(c[k] === true) o[k] = true;
-  if(o.fit){ if(c.bg === 'blur' || c.bg === 'color' || CANVAS_PATS.includes(c.bg)) o.bg = c.bg; if(/^#[0-9a-f]{6}$/i.test(c.bgc || '')) o.bgc = c.bgc; n('bd', 0, 1); if(/^#[0-9a-f]{6}$/i.test(c.bdc || '')) o.bdc = c.bdc; }
-  n('stab', 0, 1); n('smooth', 0, 1); n('bri', -1, 1); n('con', -1, 1); n('sat', -1, 1); n('warm', -1, 1); n('hi', -1, 1); n('sh', -1, 1); n('hue', -1, 1); n('sharp', 0, 1); n('vig', 0, 1); n('beauty', 0, 1); n('fin', 0, 1.5); n('fout', 0, 1.5);
-  // reverse, zoom, the clip's sound, and the mask / green screen / curves / HSL objects (the server checked their fields)
-  if(c.rev === true) o.rev = true; n('zoom', 1, 3); n('pitch', -12, 12); for(const k of ['vol','mus']) if(Number.isFinite(Number(c[k])) && c[k] !== undefined) o[k] = Math.min(2, Math.max(0, Number(c[k])));
-  for(const k of ['mk','ck','cv','hsl','kx']) if(c[k] && typeof c[k] === 'object') o[k] = JSON.parse(JSON.stringify(c[k]));
-  return o; };
 // the shot's picture as the phone knows it (the ranking AI's frames, the faces, the scan's light): told to the director,
 // and its look for the shot fitted to it (Shared/video-engine lookFit.ts)
 function shotPic(s, a, b, st){ return pictureOf(aiOn && s.ai ? s.ai.frames : null, s.faces, a, b, st ? st.b : undefined, out.height/out.width); }
 function shotPicWords(s, a, b, st){ const w = pictureWords(shotPic(s, a, b, st)); return Object.keys(w).length ? w : {}; }
-function dirLookFit(e, look){
-  if(!look.mk && !look.ck && !look.cv && !look.hsl && !(look.bri < 0)) return look;
-  const s = sources[e.src]; if(!s) return look;
-  const need = e.sp.pos(e.end - e.start)*e.scaleR, st = s.samples && s.samples.length ? windowStats(s, e.in, e.in + need) : null;
-  return fitLook(look, shotPic(s, e.in, e.in + need, st)).look;
-}
-function csAutoSet(e, patch){
-  e.cs = e.cs || {}; const auto = e.cs.auto || [];
-  for(const k in patch){ if(k in e.cs && !auto.includes(k)) continue; e.cs[k] = patch[k]; if(!auto.includes(k)) auto.push(k); }
-  if(auto.length) e.cs.auto = auto; if(!Object.keys(e.cs).length) e.cs = undefined;
-}
-function csAutoClear(e){ if(!e.cs || !e.cs.auto) return; for(const k of e.cs.auto) delete e.cs[k]; delete e.cs.auto; if(!Object.keys(e.cs).length) e.cs = undefined; }
-/* a slowed shot glides (Smooth slow-mo, as an editor turns it on in CapCut) whenever its clip has fewer real pictures than
- * the Reel shows: 30 fps footage at half speed showed every picture twice, 60 fps at a quarter four times, and the shot
- * stepped (24 iPhone clips, 43% of the Reel's frames repeated, 2026-12-01). Not a choice of the AI tools: every Reel, AI
- * tools on or off. A shot whose clip fills it (60 fps at half speed under a 30 fps Reel) is left as it is: blending real
- * pictures only ghosts them. A freeze (speed 0) stays a freeze. Smooth set by hand (on or off) is the person's. */
-const clipFps = s => s.edFile ? (s.edFps || 30) : (s.facts && s.facts.fps || 30);
-function blendNeeded(e, fps, outFps){ const len = e.end - e.start;
-  for(let k = 0; k < 24; k++){ const r = rateAt(e, (k + 0.5)/24*len); if(r > 0 && r*fps < outFps*0.9) return true; } return false; }
 // the create flow's "Smooth slow motion" switch (on unless turned off, kept on this device): off, slowed shots keep their
 // real pictures (no automatic blending; smooth set by hand on a shot stays)
 let smoothAuto = (() => { try { return localStorage.getItem('shubix.smoothSlow') !== '0'; } catch { return true; } })();
 function setSmoothAuto(on){ smoothAuto = !!on; try { localStorage.setItem('shubix.smoothSlow', on ? '1' : '0'); } catch {} if(edit && edit.length){ smoothSlowShots(); try { redrawFrame(); } catch {} } }
-function smoothShot(e, outFps){ const s = sources[e.src]; if(!s) return;
-  if(e.cs && e.cs.auto && e.cs.auto.includes('smooth')){ delete e.cs.smooth; e.cs.auto = e.cs.auto.filter(k => k !== 'smooth'); if(!e.cs.auto.length) delete e.cs.auto; if(!Object.keys(e.cs).length) e.cs = undefined; }
-  if(!smoothAuto) return;
-  if(!e.black && !(e.cs && e.cs.rev) && blendNeeded(e, clipFps(s), outFps)) csAutoSet(e, { smooth: 1 }); }
-// every shot again (the Reel made, a speed changed, the export's frame rate chosen)
-function smoothSlowShots(){ const outFps = Math.max(30, xq.fps || 30); edit.forEach(e => smoothShot(e, outFps)); }
-function speechShare(s, a, b){ const S = s.speech; if(!S) return 0; const i0 = Math.max(0, Math.floor(a/S.hop)), i1 = Math.min(S.p.length, Math.ceil(b/S.hop)); let n = 0; for(let i=i0;i<i1;i++) if(S.p[i] > 0.5) n++; return i1 > i0 ? n/(i1 - i0) : 0; }
-function autoTools(){
-  if(kind === 'talk' || !edit.length) return;
-  edit.forEach(csAutoClear);
-  smoothSlowShots();
-  if(!au.ai){ if(au.clip === 'all') edit.forEach(e => csAutoSet(e, { vol: 0.7 })); clipMixKey = ''; return; }
-  const W = out.width, H = out.height;
-  edit.forEach((e) => {
-    const s = sources[e.src]; if(!s || !s.w) return;
-    const keep = Math.min(W/s.w, H/s.h)/Math.max(W/s.w, H/s.h);   // the share of the picture a filled frame keeps
-    if(keep < 0.5 && !(e.face > 0.3)) csAutoSet(e, { fit: true, bg: 'blur' });
-    const need = e.sp.pos(e.end - e.start)*e.scaleR, st = s.samples && s.samples.length ? windowStats(s, e.in, e.in + need) : null;
-    if(st && st.b < 0.3) csAutoSet(e, { bri: +Math.min(0.4, (0.42 - st.b)*1.4).toFixed(2), con: 0.08 });
-    else if(st && st.b > 0.82) csAutoSet(e, { bri: -0.12 });
-    // the clips' own sound, as chosen (a shot's own volume set by hand always stays)
-    if(au.clip === 'all') csAutoSet(e, { vol: 0.7 });
-    // (and the song lowered under the voices: board 28's "Lower under voices")
-    else if(au.clip === 'voices' && speechShare(s, e.in, e.in + need) > 0.4) csAutoSet(e, { vol: 0.9, mus: 0.35 });
-  });
-  // the AI director's own look for a shot (mirror, black and white, a framed photo, a fade...), like a person's clip tools
-  // fitted to the shot's picture first (lookFit.ts): a mask round the subject, a key only on a green screen, gentle curves
-  edit.forEach((e, i) => { const d = dirSlotOf(i); if(d && d.cs) csAutoSet(e, dirLookFit(e, AI_CS(d.cs))); });
-  const cand = edit.map((e, i) => ({ e, i })).filter(({ e, i }) => i > 2 && e.start > 3 && (e.type === 'drop' || e.type === 'hit') && e.end - e.start >= 0.5 && e.end - e.start <= 1.6
-    && (e.mot || 0) > 0.45 && e.sp.label === '1×' && e.efx !== 'snap' && !(e.cs && 'rev' in e.cs));
-  if(cand.length) csAutoSet(cand[Math.floor(cand.length/2)].e, { rev: true });
-  const last = edit[edit.length - 1]; csAutoSet(last, { fout: +Math.min(0.6, (last.end - last.start)*0.5).toFixed(2) });
-  clipMixKey = ''; renderEDL(true); if(!playing) redrawFrame();
-}
 // where people speak in each clip (Silero VAD on the phone): only for "Keep voices only" (the one place it is used,
 // autoTools). With the clips' sound muted (the default) or all kept, neither the speech model (1.3 MB) is downloaded nor
 // every clip's sound decoded (slow and heavy on an iPhone); choosing "Keep voices only" reads it then.
 let speechBusy = false;
-async function speechScan(){
-  if(speechBusy || !speechProbs || kind === 'talk' || !au.ai || au.clip !== 'voices') return; speechBusy = true; let found = false;
-  try{ for(const s of sources){ if(s.speech !== undefined || s.removed) continue;
-      const P = await clipPcm(sources.indexOf(s)); if(!P){ s.speech = null; continue; }
-      try{ const p = await speechProbs(P.x, P.sr); s.speech = { p, hop: 512/16000 }; found = found || p.some(x => x > 0.5); }catch(e){ s.speech = null; } }
-  } finally { speechBusy = false; }
-  if(found && edit.length) autoTools();
-}
 
 /* =============== STORY -> REEL (on the phone) ===============
  * A written story becomes a narrated Reel: each sentence is spoken by an AI voice (the server's: the whole story in one request, charged once), the
  * narration is the Reel's voiceover (the song, if any, plays quietly under it), each sentence is a scene cut from the
  * creator's clips or photos (a soft zoom or drift on each shot, a dissolve between scenes), and the captions are the
  * story's own words timed to the speech (Text & shapes: an animated card per scene instead, cards.ts, no captions). ---- */
-let story = null;   // { scenes: [{ a, b, text }], dur }
-const storySentences = (t) => (t.replace(/\s+/g, ' ').match(/[^.!?।]+[.!?।]*/g) || []).map(s => s.trim()).filter(s => s.length > 1);
-async function storyVoice(text, voice, onP, speakAll){
-  const ss = storySentences(text); if(!ss.length) throw new Error('Write a few sentences first.');
-  const parts = []; let sr = 22050;
-  // Story Maker: the whole story spoken in one request, charged once (lib/tts/client.ts speakStory); else sentence by sentence
-  if(speakAll){ onP && onP(0.1); for(const r of await speakAll(ss)){ parts.push(r.pcm); sr = r.sr; } onP && onP(1); }
-  else {
-    if(!tts) throw new Error('Text to speech is not available here.');
-    for(let k=0;k<ss.length;k++){ const r = await tts.speak(ss[k], voice, (p) => onP && onP((k + (p.stage === 'speak' ? p.p : p.p*0.5))/ss.length, p.stage)); parts.push(r.pcm); sr = r.sr; }
-  }
-  // the speech of each sentence without its silent ends, then a short pause; a breath before the first and after the last
-  const trim = (x) => { let a = 0, b = x.length; while(a < b && Math.abs(x[a]) < 0.01) a++; while(b > a && Math.abs(x[b-1]) < 0.01) b--; return x.subarray(Math.max(0, a - Math.round(0.03*sr)), Math.min(x.length, b + Math.round(0.05*sr))); };
-  const lead = Math.round(0.35*sr), gap = Math.round(0.32*sr), tail = Math.round(0.8*sr), cut = parts.map(trim);
-  const N = lead + cut.reduce((q, x) => q + x.length, 0) + gap*(cut.length - 1) + tail, pcm = new Float32Array(N), scenes = [], words = [];
-  let o = lead;
-  cut.forEach((x, k) => { pcm.set(x, o); const a = o/sr, b = (o + x.length)/sr; scenes.push({ a, b, text: ss[k] });
-    // each word's time: its share of the sentence's letters (the voice speaks at an even pace)
-    const ws = ss[k].split(/\s+/).filter(Boolean), L = ws.reduce((q, w) => q + w.length + 1, 0); let c = 0;
-    for(const w of ws){ const s0 = a + (b - a)*c/L; c += w.length + 1; words.push({ text: w, start: s0, end: a + (b - a)*c/L }); }
-    o += x.length + gap; });
-  return { pcm, sr, scenes, words, dur: N/sr };
-}
+let story = null;
 // a quiet track the length of the story, for a Reel without a song (the edit needs a sound to follow)
 function silentWav(sec, name = 'Story.wav'){
   const sr = 22050, n = Math.ceil(sec*sr), b = new ArrayBuffer(44 + n*2), v = new DataView(b), s = (o, t) => { for(let i=0;i<t.length;i++) v.setUint8(o + i, t.charCodeAt(i)); };
   s(0, 'RIFF'); v.setUint32(4, 36 + n*2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr*2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n*2, true);
   return new File([b], name, { type: 'audio/wav', lastModified: Date.now() });
-}
-// the edit of a story: the scenes cover the whole Reel, each in shots of about 3 s, clips taken in turn
-function storyEdit(){
-  if(!story || !sources.length || !buf || kind === 'talk') return false;
-  const D = buf.duration, n = sources.length, list = [], sc = story.scenes;
-  const at = (j) => j ? (sc[j-1].b + sc[j].a)/2 : 0;
-  sc.forEach((s, j) => { const a = at(j), b = j < sc.length - 1 ? at(j + 1) : D;
-    // Text & shapes: one shot per scene, the card played from where its group of sentences starts (no move: the words stay still to read)
-    if(story.cards){ const g = Math.floor(j / (story.per || 1)), first = g*(story.per || 1);
-      list.push({ start: a, end: b, type: 'hit', fx: 'Story', tr: j === first ? (j ? 'dissolve' : 'fadein') : 'hard', efx: 'none', sp: 'normal', src: Math.min(n - 1, g), in: a - at(first), scaleR: 1, cx: 0.5, cy: 0.5, face: 0, fs: 0 }); return; }
-    const parts = Math.max(1, Math.round((b - a)/3.2));
-    for(let k=0;k<parts;k++) list.push({ start: a + (b - a)*k/parts, end: a + (b - a)*(k + 1)/parts, type: k ? 'cut' : 'hit', fx: 'Story', tr: k ? 'hard' : j ? 'dissolve' : 'fadein',
-      efx: (j + k) % 2 ? 'pan-soft' : 'punch-soft', sp: 'normal', src: story.per ? Math.min(n - 1, Math.floor(j / story.per)) : (j + k) % n, in: 0, scaleR: 1, cx: 0.5, cy: 0.45, face: 0, fs: 0 }); });
-  if(!restoreEdit(list)) return false;
-  if(!story.cards) edit.forEach((e, i) => { if(!repick(i, false, e.src)) repick(i, false); });
-  assignPlayers(); edit.forEach(e => { e.cam = null; e.kf = keyframesFor(e); camAt(e, 0); }); renderEDL(); autoTools();
-  $('s3').classList.remove('locked'); $('s3').classList.add('done'); ['play','remix','export','cover'].forEach(id => $(id).disabled = false);
-  captureLoop(); editGen++; return true;
 }
 // Manual edit (the + sheet's second way, 2026-12-13): the creator's clips whole, in the order picked, each with its own
 // sound; no song, no cuts on the beat, no opening text. They cut, add music and texts in the editor themselves.
@@ -9712,17 +7291,6 @@ async function storyRun(text, voice, songFile, clipFiles, onStage, per, opts = {
   // the captions are the story's words; Text & shapes has its words on the cards (the captions stay one tap away)
   if(!opts.cards){ $('caps').checked = true; capsOn = true; $('caprow').hidden = false; await loadCaptions(); }
   afterVo();
-}
-// No song (Music Reel: "No song? Use my clips' own sound"): clips where people talk make a talking Reel (their voice leads, pauses cut); otherwise the
-// loudest clip's own sound becomes the song. 'none': no clip has any sound.
-async function autoSound(){
-  let talkShare = 0, loud = -1, loudV = 0;
-  for(let i=0;i<sources.length;i++){ const P = await clipPcm(i); if(!P) continue;
-    let q = 0, n = 0; for(let k=0;k<P.x.length;k+=32){ q += P.x[k]*P.x[k]; n++; } const r = Math.sqrt(q/Math.max(1, n)); if(r > loudV){ loudV = r; loud = i; }
-    if(speechProbs){ try{ const p = await speechProbs(P.x, P.sr); sources[i].speech = { p, hop: 512/16000 }; talkShare = Math.max(talkShare, p.filter(x => x > 0.5).length/Math.max(1, p.length)); }catch(e){} } }
-  if(talkShare >= 0.3){ setKind('talk'); return 'talk'; }
-  if(loud >= 0 && loudV > 0.003){ await extractAudio(loud); return 'extract'; }
-  return 'none';
 }
 // Extract audio: a clip's own sound becomes the Reel's song (its beats lead the cuts, as with any song)
 async function extractAudio(si){
@@ -9774,10 +7342,6 @@ async function recordVoiceover(){
   vo = { raw: pcm, sr, key: Date.now().toString(36) }; await cleanVo();
   applyVo(); afterVo();
 }
-async function cleanVo(){
-  if(!vo) return; try{ vo.clean = await denoise(vo.raw, vo.sr); }catch(e){ vo.clean = null; }
-  Object.defineProperty(vo, 'pcm', { configurable: true, get(){ return denoiseOn && this.clean ? this.clean : this.raw; } });
-}
 function afterVo(){
   voStat(vo ? 'Voiceover ✓ ' + fmt(vo.pcm.length/vo.sr).replace(/\.\d+$/, '') + ' · the song steps back while you speak' : '');
   $('vodel').hidden = !vo; capAll = null; capWords = null; capLines = null; if(capsOn) loadCaptions(); redraw();
@@ -9809,12 +7373,6 @@ const tplReady = fetch('/api/templates').then(r => r.ok ? r.json() : null).then(
   try{ localStorage.setItem(TPL_KEY, JSON.stringify({ at: Date.now(), templates: r.templates })); }catch(e){}
 }).catch(() => {});
 let tplWaiting = null, tplGen = 0, tplNeed = false;
-function placeTemplateTexts(t){
-  const L = reelLen(); if(!t.texts || !L) return;
-  overlays = overlays.filter(o => !o.tpl);   // texts of an earlier template go
-  for(const x of t.texts(L)){ const ov = addOverlay({ ...x, all: !!x.all }); ov.tpl = true; if(x.at){ ov.t0 = Math.max(0, x.at[0]); ov.t1 = Math.min(L, x.at[1]); ov.all = false; } }
-  ovSel = -1; renderOvList(); redraw();
-}
 function useTemplate(name){
   const t = TEMPLATES[name]; if(!t || recording) return;
   tplName = name;
@@ -9853,12 +7411,8 @@ const PDB = 'brs-projects';
 // the Reel's name: "Shubix 1", "Shubix 2"… for a new one (the next number among this phone's drafts), changed by
 // tapping it in the editor's head; it names the draft, the Reel in My Reels and the exported video file
 let reelTitle = '';
-const fileTitle = () => (reelTitle || 'Reel').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Reel';
-async function nextUntitled(){
-  let n = 0;
-  try{ const all = await idb('meta', 'readonly', st => st.getAll()); for(const m of all || []){ const x = /^Shubix (\d+)$/.exec(m && m.name || ''); if(x) n = Math.max(n, +x[1]); } }catch(e){}
-  return 'Shubix ' + (n + 1);
-}
+// the file's name without its ending (Shared/core make-flow.ts reelFileName, as the Android app's)
+const fileTitle = () => reelFileName(reelTitle).replace(/\.mp4$/, '');
 function setReelTitle(t){
   const v = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 60);
   if(!v || v === reelTitle) return false;
@@ -9873,18 +7427,11 @@ if(location.pathname.startsWith('/create') && location.pathname !== '/create/edi
 // a saved Reel, opened: its edit is kept as it was saved (no new plan, no rebuild when the clips' check or the beats
 // finish) until the creator asks for a change that needs one (Change Reel, a style, the chat, clips, the song or its part)
 let keepSaved = false;
-function remakeOk(){ if(!restoring) keepSaved = false; }
-const fileFp = f => f ? [f.name, f.size, f.lastModified].join('|') : '';
 let voF = null; const voFile = () => (voF && voF.name === 'voiceover-' + vo.key + '.f32') ? voF : (voF = new File([vo.raw], 'voiceover-' + vo.key + '.f32', { type: 'application/octet-stream', lastModified: parseInt(vo.key, 36) || 1 }));
 function pdb(){ return new Promise((res, rej) => { const r = indexedDB.open(PDB, 2);
   r.onupgradeneeded = () => { const d = r.result; if(!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'id' }); if(!d.objectStoreNames.contains('files')) d.createObjectStore('files');
     if(!d.objectStoreNames.contains('songs')) d.createObjectStore('songs', { keyPath: 'fp' }); };
   r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
-function idb(store, mode, fn){ return pdb().then(d => new Promise((res, rej) => { const t = d.transaction(store, mode), req = fn(t.objectStore(store));
-  t.oncomplete = () => { d.close(); res(req && 'result' in req ? req.result : undefined); }; t.onerror = () => { d.close(); rej(t.error); }; t.onabort = () => { d.close(); rej(t.error || new Error('storage full')); }; })); }
-function editOf(){
-  return kind === 'talk' ? [] : edit.map(e => ({ start: e.start, end: e.end, type: e.type, fx: e.fx, tr: e.tr, efx: e.efx, sp: speedKey(e.sp), src: e.src, in: e.in, scaleR: e.scaleR, cx: e.cx, cy: e.cy, face: e.face, fs: e.fs, uk: e.uk && e.uk.length ? e.uk : undefined, acc: e.acc && e.acc.length ? e.acc : undefined, ak: e.ak && e.ak.length ? e.ak : undefined, cs: e.cs ? JSON.parse(JSON.stringify(e.cs)) : undefined, flick: e.flick || undefined, trd: e.trd ?? undefined, trRev: e.trRev || undefined, black: e.black || undefined, lock: e.lock || undefined }));
-}
 function stateOf(){
   return { kind, song: song && song.file ? { fp: fileFp(song.file), name: song.name } : null, sec: { len: sec.len, auto: sec.auto, start: sec.start, fit: fitOn() },
     clips: sources.map(s => ({ fp: fileFp(s.file), name: s.name, ...(keepable(s.file) ? {} : { big: true }) })),
@@ -10003,10 +7550,10 @@ async function resumeOffer(){
   // (begun = a song or clips in it: a new page always has a new id of its own, and comparing ids hid this offer always)
   if(song || sources.length) return;
   // what is waiting, in plain words: its name, its clips and length, when it was saved
-  const n = (p.state && Array.isArray(p.state.clips)) ? p.state.clips.length : 0, mins = Math.max(0, Math.round((Date.now() - (p.updated || Date.now()))/60000));
-  const ago = mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : mins < 1440 ? Math.round(mins/60) + ' h ago' : new Date(p.updated).toLocaleDateString([], { day: 'numeric', month: 'short' });
-  const v = await askCredits({ title: 'Pick up where you left off?', text: '“' + (p.name || 'Your Reel') + '” is saved on this device with its song, clips and edits.',
-    list: [n ? n + (n === 1 ? ' clip' : ' clips') + (p.dur ? ' · ' + fmt(p.dur).replace(/\.\d+$/, '') : '') : '', 'Saved ' + ago].filter(Boolean), bal: null, ok: 'Continue editing', no: 'Start a new Reel', skip: () => !!(song || sources.length) || root.classList.contains('made') });
+  // (the question and its words: Shared/core make-flow.ts resumeAsk, as the Android app's)
+  const say = x => fillWords(x.t, x.v), n = (p.state && Array.isArray(p.state.clips)) ? p.state.clips.length : 0;
+  const r = resumeAsk({ name: p.name, clips: n, seconds: p.dur || undefined, ago: say(agoWords(p.updated || Date.now())) });
+  const v = await askCredits({ title: say(r.title), text: say(r.body), list: r.list.map(say), bal: null, ok: say(r.ok), no: say(r.cancel), skip: () => !!(song || sources.length) || root.classList.contains('made') });
   if(v === undefined) return;   // a new Reel was begun meanwhile: not asked (and the old one is still in My Reels)
   // Continue: where it was left: the editor for a made Reel, its steps (the clips) for one not made yet
   const made = !!(p.state && Array.isArray(p.state.edit) && p.state.edit.length && p.state.made !== false);
@@ -10099,21 +7646,12 @@ async function openProject(id){
       location.replace('/create/' + slug + '?p=' + encodeURIComponent(proj.id) + '&step=' + (song ? 'clips' : 'choose'));
     } }
 }
-function restoreEdit(list){
-  if(!list.every(x => sources[x.src])) return false;
-  stopAll(); const uc = sources.map(() => 0);
-  edit = list.map(x => { const e = { ...x, el: sources[x.src].els[(uc[x.src]++) % 3], dirWhy: '', why: '' }; e.sp = speedFor(x.sp, e); e.kf = keyframesFor(e); e.beatsIn = beats.filter(b => b > e.start + 0.12 && b < e.end - 0.05).map(b => b - e.start); return e; });
-  plan = edit.map(e => ({ start: e.start, end: e.end, type: e.type, fx: e.fx, sp: e.sp, tr: e.tr, efx: e.efx, acc: e.acc, ak: e.ak, ref: e.ref, flick: e.flick, trd: e.trd, trRev: e.trRev, black: e.black }));
-  setCanvas(); edit.forEach(e => camAt(e, 0)); renderEDL(); drawMusic(); captureLoop(); editGen++;
-  flickBuild();   // a saved flicker montage: its stills again
-  return true;
-}
 { const q = new URLSearchParams(location.search).get('p'); if(q && typeof indexedDB !== 'undefined') openProject(q); else { keptSweep(); if(new URLSearchParams(location.search).get('from') !== 'manual') resumeOffer(); } }
 
 /* ---- My music: the songs used lately, on this phone, picked again in one tap ----
  * Each song is kept once (with the saved Reels' files) together with its finished analysis (beats, drops, AI check), so
  * picking it again is instant. Up to 12; the oldest go (their file too, unless a saved Reel uses it). */
-const RECENT_MAX = 12;
+const RECENT_MAX = RECENT_SONGS_MAX;   // (Shared/core beat-sync.ts: one number with the Android app)
 // the analysis kept with a song is from this beat tracker (a hash of songAnalysis' own code): when song.ts changes, a song
 // picked again is read again, not shown with the old beats (QA 2026-11-19: a song kept from before the 44.1 kHz fix still
 // had a beat every 0.8 s, its beat is 0.33 s)
@@ -10135,13 +7673,6 @@ async function keepSongParts(sg){
   try{ const fp = fileFp(sg.file), rec = await idb('songs', 'readonly', s => s.get(fp)); if(!rec) return;
     const keys = Object.keys(sg.partR || {}).slice(-4), parts = {}; for(const k of keys) parts[k] = sg.partR[k];
     sg.partR = parts; await idb('songs', 'readwrite', s => s.put({ ...rec, parts })); }catch(e){ console.info('song part not kept:', e && e.message); }
-}
-async function forgetSong(fp, quiet){
-  await idb('songs', 'readwrite', s => s.delete(fp));
-  const metas = await idb('meta', 'readonly', s => s.getAll()) || [];
-  const used = metas.some(p => p.state && ((p.state.song && p.state.song.fp === fp) || (p.state.clips || []).some(c => c.fp === fp)));
-  if(!used) await idb('files', 'readwrite', s => s.delete('f:' + fp));
-  if(!quiet) listRecent();
 }
 // a recent song heard before it is chosen: its play button (one at a time; choosing a song, leaving or the list
 // drawn again stops it)
@@ -10202,6 +7733,9 @@ listRecent();
 
 const aiPrice = () => ({ on: !!aiOn && !aiLocked, cost: aiCostOf('reel'), chat: aiCostOf('small'), balance: aiBal(), low: !!aiOn && !aiLocked && (IN_APP || planNow !== 'free') && !!aiCostOf('reel') && aiBal() !== null && aiBal() < aiCostOf('reel') && lowAsked !== reelIdNow() });
 root.__studio = {
+  // was this Reel made by Shubix AI? (false: the Free edit, too few credits, Shubix AI off): Your Reel is ready says
+  // "made by Shubix AI" only then (it said so over a Free edit made after the too-few-credits popup)
+  get aiMade(){ return kind === 'talk' || manual ? undefined : !!reelId && aiReel === reelId; },   // (a Talking or Manual Reel: not asked)
   // a Talking Reel: what Shubix did to the talk (null for any other Reel)
   get talkDone(){ if(kind !== 'talk' || !talkStat) return null; const sel = $('caplang'), o = sel && sel.selectedOptions && sel.selectedOptions[0];
     return { ...talkStat, lines: capsOn && capLines ? capLines.length : 0, lang: o && o.value ? o.textContent.trim() : '' }; },

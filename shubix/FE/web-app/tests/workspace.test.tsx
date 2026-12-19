@@ -27,8 +27,10 @@ vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api"
 import BrandsPage from "@/app/brands/page";
 import TemplatesPage from "@/app/templates/page";
 import VoicesPage from "@/app/voices/page";
+import { ScreenKitProvider } from "@shubix/ui/screenKit";
+import { webScreenKit } from "@/lib/screenKit";
 
-const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ScreenKitProvider kit={webScreenKit}>{ui}</ScreenKitProvider></QueryClientProvider>);
 
 const voiceProfile = { id: "v1", name: "Warm", voice: null, language: "en", speed: 1, pitch: 0, energy: "medium", emotion: "friendly", pauseStyle: "natural", pronunciations: { Namora: "Nuh-more-uh" } };
 
@@ -56,7 +58,7 @@ describe("Voices page", () => {
     wrap(<VoicesPage />);
     await userEvent.click(await screen.findByRole("button", { name: /New voice profile/ }));
     await userEvent.type(screen.getByPlaceholderText(/My Marathi voice/), "Crisp");
-    await userEvent.type(screen.getByLabelText("Pronunciation"), "GIF = jif");
+    await userEvent.type(screen.getByPlaceholderText("Namora = Nuh-more-uh"), "GIF = jif");
     await userEvent.click(screen.getByRole("button", { name: "Save voice profile" }));
     await waitFor(() => expect(api.createVoice).toHaveBeenCalled());
     expect(api.createVoice.mock.calls[0][0]).toMatchObject({ name: "Crisp", pronunciations: { GIF: "jif" }, language: "en" });

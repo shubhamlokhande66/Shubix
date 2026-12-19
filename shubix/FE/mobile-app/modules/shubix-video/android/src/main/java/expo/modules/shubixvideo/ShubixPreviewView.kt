@@ -37,7 +37,17 @@ class ShubixPreviewView(context: Context, appContext: AppContext) : ExpoView(con
     surface.holder.addCallback(object : SurfaceHolder.Callback {
       override fun surfaceCreated(holder: SurfaceHolder) { surfaceReady = true; waiting?.let { (c, at) -> waiting = null; load(c, at) } }
       override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
-      override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceReady = false }
+      // another screen over the app (the gallery, Files) takes the surface away: a player left on it fails on the GPU when the
+      // app comes back ("Error processing video frames", 2026-12-19 on Your Reel is ready). So it lets go now and the Reel
+      // waits, at the same time, for the new surface (paused, as coming back to the screen is).
+      override fun surfaceDestroyed(holder: SurfaceHolder) {
+        surfaceReady = false
+        val c = reel ?: return
+        val p = player ?: return
+        val at = p.currentPosition.coerceAtLeast(0L) / 1000.0
+        release(); retries = 0
+        waiting = c to at
+      }
     })
   }
   private val tick = object : Runnable {

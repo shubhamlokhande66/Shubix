@@ -94,11 +94,13 @@ const PAGES: Record<string, PageMeta> = {
   "/rewards": { title: "Invite & earn", tk: "nav.rewards" },
   "/pricing": { title: "Pricing & plans", tk: "nav.pricing", credits: true },
   "/credits": { title: "Your credits", tk: "pricing.yourCredits", credits: true },
+  "/about": LEGAL,
   "/terms": LEGAL,
   "/privacy": LEGAL,
   "/refunds": LEGAL,
   "/delete-account": LEGAL,
   "/contact": { title: "Contact us", tk: "nav.contact" },
+  "/guides": { title: "Guides", tk: "legal.guides", back: "/" },
   "/settings": { title: "AI settings", admin: true },
   "/voices": { title: "Voice profiles", tk: "nav.voices" },
   "/trends": { title: "My trends", admin: true },
@@ -106,7 +108,7 @@ const PAGES: Record<string, PageMeta> = {
 };
 
 /** What the phone top bar shows on each page (the designs). */
-export const pageMeta = (pathname: string): PageMeta => PAGES[pathname] ?? { title: "Shubix" };
+export const pageMeta = (pathname: string): PageMeta => PAGES[pathname] ?? (pathname.startsWith("/guides/") ? { ...PAGES["/guides"], back: "/guides" } : { title: "Shubix" });
 
 /** Phones: the bottom tab bar on every page but the studio (/create/…, /editor, which keeps the whole screen for its
  * own tool bars) and the admin pages. */

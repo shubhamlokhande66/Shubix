@@ -97,24 +97,24 @@ export function useAuthForm(onDone: (signedUp: boolean) => void) {
 export function useForgotFlow(onDone: () => void) {
   const { api, refresh } = useApi(), text = useText();
   const [step, setStep] = useState<"email" | "code">("email");
-  const [email, setEmail] = useState(""), [code, setCode] = useState(""), [password, setPassword] = useState("");
+  const [email, setEmail] = useState(""), [codeNow, setCode] = useState(""), [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>) => { setError(null); setBusy(true); try { await fn(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); } };
   const wait = useCountdown();
   const send = () => (emailOk(email) ? run(async () => { const r = await api.auth.forgot(email.trim()); wait.start(r.wait ?? 60); setStep("code"); }) : setError(text("auth.badEmail")));
-  const reset = () => {
+  const reset = (code = codeNow) => {   // (code: the sixth digit just typed, before the state has it)
     if (!/^\d{6}$/.test(code.trim())) return setError(text("auth.enterSixDigits"));
     if (!passwordOk(password)) return setError(text("auth.shortPassword"));
     return run(async () => { await api.auth.reset(email.trim(), code.trim(), password); await refresh(); onDone(); });
   };
-  return { step, setStep, email, setEmail, code, setCode, password, setPassword, error, busy, send, reset, wait: wait.left, t: text };
+  return { step, setStep, email, setEmail, code: codeNow, setCode, password, setPassword, error, busy, send, reset, wait: wait.left, t: text };
 }
 
 /** Verify the email with the 6-digit code from the sign-up email. */
 export function useVerifyFlow(onDone: () => void) {
   const { api, me, refresh } = useApi(), text = useText();
-  const [code, setCode] = useState(""), [error, setError] = useState<string | null>(null), [note, setNote] = useState<string | null>(null), [busy, setBusy] = useState(false);
-  const verify = async () => {
+  const [codeNow, setCode] = useState(""), [error, setError] = useState<string | null>(null), [note, setNote] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const verify = async (code = codeNow) => {   // (code: the sixth digit just typed, before the state has it)
     if (!/^\d{6}$/.test(code.trim())) return setError(text("auth.enterSixDigits"));
     setError(null); setBusy(true);
     try { await api.auth.verify(code.trim()); await refresh(); onDone(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
@@ -129,7 +129,7 @@ export function useVerifyFlow(onDone: () => void) {
       if (r.sent === false) setError(text("auth.codeNotSent")); else setNote(text("auth.codeResent"));
     } catch (e) { const w = waitOf(e); if (w) startWait(w); else setError(errorMessage(e)); }
   };
-  return { email: me?.user?.email ?? "", code, setCode, error, note, busy, verify, resend, wait: wait.left, t: text };
+  return { email: me?.user?.email ?? "", code: codeNow, setCode, error, note, busy, verify, resend, wait: wait.left, t: text };
 }
 
 /** Sign out on this device. */

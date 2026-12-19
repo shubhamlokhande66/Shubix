@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 
 // A shot in slow motion plays a moment with smooth movement in it (a walk, an entrance), as an editor picks it: not a still
 // picture (slowed, nothing changes; the old rule looked for motion 0.18) nor the most frantic one.

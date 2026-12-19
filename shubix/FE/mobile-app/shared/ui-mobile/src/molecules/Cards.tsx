@@ -115,17 +115,6 @@ export function DraftCard({ name, thumb, duration, edited, onPress, onMore, more
   );
 }
 
-/** A short tip: a coloured icon, the number and the tip, one line of why (two a row). */
-export function TipCard({ n, icon, color, title, text, width }: { n: number; icon: IconName; color: string; title: string; text: string; width: number }) {
-  return (
-    <View className="min-w-0 gap-1.5 rounded-2xl border border-border bg-surface p-3" style={{ width }}>
-      <Icon name={icon} size={26} stroke={2} color={color} />
-      <Text className="text-[13px] font-extrabold leading-[17px] text-foreground">{n}. {title}</Text>
-      <Text className="text-[12px] leading-[16px] text-muted">{text}</Text>
-    </View>
-  );
-}
-
 /** The empty card: a round icon, a line, a hint and the next step. */
 export function EmptyState({ title, hint, action, icon = "sparkle" }: { title: string; hint?: string; action?: ReactNode; icon?: IconName }) {
   const look = useColors();

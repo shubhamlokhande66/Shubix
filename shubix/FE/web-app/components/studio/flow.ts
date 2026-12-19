@@ -647,8 +647,9 @@ export function initFlow(root: HTMLElement): () => void {
         })();
         return;
       }
-      // too few credits: said at once, before any waiting (Top up, or a free edit)
-      if (live()?.aiPrice?.().low) { void live()!.askLow!().then(() => { if (live()?.aiPrice?.().low) return; const g = $<HTMLButtonElement>("fgen"); g.disabled = false; g.click(); }); return; }   // (Free edit goes on; Top up and closing it do not)
+      // too few credits: said at once, before any waiting (Top up, or a free edit); never for the Free edit chosen before Make
+      // (on a plan its button did nothing once the credits were used up, 2026-12-19)
+      if (root.dataset.how !== "free" && live()?.aiPrice?.().low) { void live()!.askLow!().then(() => { if (live()?.aiPrice?.().low) return; const g = $<HTMLButtonElement>("fgen"); g.disabled = false; g.click(); }); return; }   // (Free edit goes on; Top up and closing it do not)
       // still being read: the one popup shows it now, and this goes on by itself when it is done
       if (!stopped().song && !stopped().clips && (working.size > 0 || aiRunning() || !made())) { wantGen = true; apply(); return; }
       // Free: first, once per Reel, Shubix AI (the plans, credits) or the Free edit (the phone's own edit), or ✕ to stay here
@@ -780,7 +781,7 @@ export function initFlow(root: HTMLElement): () => void {
     if (d.state === "start") { $("fdone").hidden = true; exporting(0); $("fexp").hidden = false; setText($("fexpcancel"), "Cancel export");
       // as the board: what is being made (quality · frame rate · length)
       const q = root.querySelector<HTMLElement>('#xres [aria-pressed="true"]')?.dataset.r, f = root.querySelector<HTMLElement>('#xfps [aria-pressed="true"]')?.dataset.f, dur = (root as unknown as { __studio?: { dur?: number } }).__studio?.dur ?? 0;
-      setText($("fexpinfo"), q && f ? `${q === "4k" ? "4K" : q + "p"} · ${f} fps · ${Math.floor(dur / 60)}:${String(Math.round(dur % 60)).padStart(2, "0")}` : ""); }
+      setText($("fexpinfo"), q && f ? `${q === "4k" ? "4K" : q + "p"} · ${f} fps · ${Math.floor(Math.round(dur) / 60)}:${String(Math.round(dur) % 60).padStart(2, "0")}` : ""); }
     else if (d.state === "progress") exporting(d.p ?? 0);
     else { $("fexp").hidden = true; if (d.state === "done") showDone(d.title); }
   }, sig);

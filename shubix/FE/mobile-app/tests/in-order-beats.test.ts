@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { momentsFound, shotWords } from "@mobile/video-engine";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 
 // "In my order" keeps the song's cuts inside a clip that has footage for them (agreed with ChatGPT, 2026-11-20): before,
 // each clip was one shot, so 6 clips on a fast 22 s song with 15 cuts gave 6 shots of 3.7 s and the Reel did not cut on

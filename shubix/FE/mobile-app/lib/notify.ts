@@ -36,6 +36,15 @@ export async function askNotify() {
   } catch { /* not on this phone */ }
 }
 
+/** The first opening's Welcome (components/organisms/Welcome.tsx, "Allow"): asked now, and not again by askNotify. */
+export async function askNotifyNow() {
+  try {
+    if (web) return;
+    await SecureStore.setItemAsync(ASKED, "1");
+    await allowed();
+  } catch { /* not on this phone */ }
+}
+
 /** In the app's frame: a tap on a notification opens its page; the bell's new messages told once each. */
 export function useNotes(signedIn: boolean) {
   const notes = useQuery({ queryKey: ["notifications"], queryFn: mobileApi.notifications, enabled: signedIn && !web, staleTime: 60_000, refetchInterval: 5 * 60_000, retry: false });

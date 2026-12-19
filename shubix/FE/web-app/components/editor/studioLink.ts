@@ -36,7 +36,7 @@ export function press(root: HTMLElement, selector: string): boolean {
 
 const txt = (root: HTMLElement, sel: string) => root.querySelector(sel)?.textContent?.trim() ?? "";
 
-export type RvApi = { rv?: { seen: boolean; two: boolean; on: "ai" | "mine"; editing: boolean; dur: number; shots: number }; rvShow?: (w: "ai" | "mine") => boolean; rvEdit?: () => void; rvChanged?: () => boolean; rvKeep?: () => void; rvThrow?: () => void; rvBack?: () => void };
+export type RvApi = { rv?: { seen: boolean; two: boolean; on: "ai" | "mine"; editing: boolean; dur: number; shots: number }; rvShow?: (w: "ai" | "mine") => boolean; rvEdit?: () => void; rvChat?: () => void; rvChatDone?: () => void; rvChanged?: () => boolean; rvKeep?: () => void; rvThrow?: () => void; rvBack?: () => void };
 export const rvOf = (root: HTMLElement) => studioOf(root) as (Studio & RvApi) | undefined;
 
 function read(root: HTMLElement): EditorState {

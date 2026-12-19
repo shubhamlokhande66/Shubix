@@ -93,6 +93,7 @@ const PAGES: Record<string, PageMeta> = {
   "/rewards": { title: "Invite & earn", tk: "nav.rewards" },
   "/pricing": { title: "Pricing & plans", tk: "nav.pricing", credits: true },
   "/credits": { title: "Your credits", tk: "pricing.yourCredits", credits: true },
+  "/about": LEGAL,
   "/terms": LEGAL,
   "/privacy": LEGAL,
   "/refunds": LEGAL,

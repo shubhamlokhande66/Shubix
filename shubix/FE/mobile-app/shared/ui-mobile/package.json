@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mobile/ui-core": "workspace:*"
+    "@mobile/ui-core": "workspace:*",
+    "@shubix/ui": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=19",

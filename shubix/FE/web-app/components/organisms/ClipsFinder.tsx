@@ -1,5 +1,6 @@
 "use client";
 
+import { CAPTION_LANGS, DUB_LANGS } from "@shubix/video-engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KindStory } from "@/components/molecules/KindStory";
@@ -29,8 +30,8 @@ type Stage = { label: string; pct: number } | null;
 
 const LENGTHS: { value: Length; label: string }[] = [{ value: "short", label: "15–35 s" }, { value: "medium", label: "30–60 s" }, { value: "long", label: "55–90 s" }];
 /** AI dub: the talk said again in another language by an AI voice (the studio's own list) */
-const DUBS = [["", "Off"], ["hi", "Hindi"], ["mr", "Marathi"], ["en", "English"], ["hinglish", "Hinglish"], ["gu", "Gujarati"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"], ["pa", "Punjabi"]] as const;
-const LANGS = [["", "Auto"], ["en", "English"], ["hi", "Hindi"], ["mr", "Marathi"], ["gu", "Gujarati"], ["ta", "Tamil"], ["te", "Telugu"], ["bn", "Bengali"]] as const;
+const DUBS = [["", "Off"], ...DUB_LANGS] as const;   // (video-engine dub.ts: the one list, website and app)
+const LANGS = CAPTION_LANGS;   // (video-engine dub.ts: the one list, website and app)
 const MAX_MINUTES = 120, ONE_REEL_MAX = 180;   // one Reel: up to 3 minutes of talking (its captions are read in one part)
 type Way = "one" | "many";
 

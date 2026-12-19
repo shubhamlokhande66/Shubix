@@ -75,6 +75,10 @@ export type TplCapStyle = keyof typeof TPL_CAP_STYLES;
 export type TplBg = keyof typeof TPL_BGS;
 export type TplTextStyle = keyof typeof TPL_TEXT_STYLES;
 export type TplAnim = keyof typeof TPL_ANIMS;
+/** A template's kind of Reel: its learned style (Admin → My trends) and Shubix AI's trend for it. One list for the
+ * website's studio (styleForTemplate) and the Android app's engine (templateKind); each had its own copy. */
+export const TPL_STYLE: Readonly<Record<string, string>> = { wedding: "wedding", travel: "travel", tripphotos: "travel", ganpati: "festival", diwali: "festival", navratri: "festival", holi: "festival", padwa: "festival", eid: "festival",
+  christmas: "festival", newyear: "festival", product: "product", sale: "product", recipe: "food", gym: "fitness", birthday: "birthday", bdayphotos: "birthday", dayinlife: "vlog", cardelivery: "car", opening: "shop", party: "event" };
 export const TPL_LIMITS = { templates: 200, texts: 8, name: 40, text: 160, line: 80 } as const;
 
 const at = (p: number, s = 0): TplEdge => ({ p, s });

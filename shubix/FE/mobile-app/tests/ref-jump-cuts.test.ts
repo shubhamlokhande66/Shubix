@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { frameCuts } from "../shared/video-engine/src/refReader";
+import { frameCuts } from "@mobile/video-engine";
 
 /** Copy a Reel reads a jump inside one clip (the same shot later on, only its subject moved: a tripod, a talking head)
  * as the cut it is, and never reads motion or a flash as one (2026-11-30: the copy missed 15 of 27 such cuts). */

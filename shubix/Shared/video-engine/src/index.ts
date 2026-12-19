@@ -1289,6 +1289,9 @@ export * from "./short";
 export * from "./clear";
 export * from "./exportCheck";
 export * from "./colorMatch";
+export * from "./narration";
+export * from "./songTip";
+export * from "./styleWish";
 export * from "./retakes";
 export * from "./lookFit";
 export * from "./story";
@@ -1305,3 +1308,12 @@ export * from "./refCopy";
 export * from "./refread";
 export * from "./songAlign";
 export * from "./refReader";
+// the Reel brain's pure helpers, one copy for the website and the Android app
+export * from "./reelPure";
+// making the Reel (makeEditNow, the story's edit, the review), one copy for the website and the Android app
+export * from "./reelBrain";
+// the edit's core (the picker, the song's parts, the camera, Copy a Reel, the undo history), one copy for the website and the app
+export * from "./editBrain";
+export * from "./coreBrain";
+export * from "./dub";
+export * from "./partsBrain";

@@ -17,7 +17,8 @@ const nextConfig: NextConfig = {
   // and a cloudflared tunnel to this computer, to open it from anywhere while testing
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*", "*.trycloudflare.com"],
   // the code shared with BE/api (Shared/core) is TypeScript: compile it with the app
-  transpilePackages: ["@shubix/core", "@shubix/validations", "@shubix/utils", "@shubix/video-engine"],
+  // Shared/ui: the screens written once for the website and the Android app, in React Native, drawn here by react-native-web
+  transpilePackages: ["@shubix/core", "@shubix/validations", "@shubix/utils", "@shubix/video-engine", "@shubix/ui", "react-native-web"],
   // the API is BE/api (NestJS): the browser keeps calling /api on this origin, so the session cookie stays first-party.
   // Rewrites stream the request body, but Next.js caps a proxied body at 10 MB by default (the rest was cut off):
   // a clip sent to be converted (/api/studio/convert, up to 95 MB) and a finished Reel saved to My Reels pass whole.
@@ -59,6 +60,7 @@ const nextConfig: NextConfig = {
   },
   turbopack: {
     resolveAlias: {
+      "react-native": "react-native-web",
       fs: { browser: "./lib/empty.ts" },
       path: { browser: "./lib/empty.ts" },
       crypto: { browser: "./lib/empty.ts" },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { frameTone, matchTones, toneOf, type ShotTone } from "@mobile/video-engine";
-import { world } from "./edit-repairs.test";
+import { world } from "./helpers/world";
 
 // Colour match (Shared/video-engine colorMatch.ts): shots from different clips evened out toward the Reel's middle look.
 const shot = (o: Partial<ShotTone> = {}): ShotTone => ({ b: 0.45, sd: 0.2, sat: 0.3, warm: 0.02, secs: 1.5, ...o });

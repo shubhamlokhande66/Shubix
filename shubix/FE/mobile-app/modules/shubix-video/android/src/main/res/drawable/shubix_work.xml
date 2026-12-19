@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The work notice's small icon: a Reel's frame with a spark (Shubix at work). Android draws it in one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <!-- the frame (a tall Reel), its inside left open -->
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:fillType="evenOdd"
+      android:pathData="M7,2h10a3,3 0,0 1,3 3v14a3,3 0,0 1,-3 3H7a3,3 0,0 1,-3 -3V5a3,3 0,0 1,3 -3zM7,4a1,1 0,0 0,-1 1v14a1,1 0,0 0,1 1h10a1,1 0,0 0,1 -1V5a1,1 0,0 0,-1 -1z" />
+  <!-- the spark -->
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M12,7.2l1.15,3.05l3.05,1.15l-3.05,1.15l-1.15,3.05l-1.15,-3.05l-3.05,-1.15l3.05,-1.15z" />
+</vector>

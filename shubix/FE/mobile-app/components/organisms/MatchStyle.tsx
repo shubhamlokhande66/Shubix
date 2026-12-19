@@ -173,12 +173,13 @@ export function RefBar({ info, song, onPress }: { info: RefInfo; song: string; o
 }
 
 /** the AI strip on Your clips: how many shots the copy wants */
-export function ShotsStrip({ shots, clips }: { shots: number; clips: number }) {
+export function ShotsStrip({ shots, clips, onChat }: { shots: number; clips: number; onChat?: () => void }) {
   const words = useStudioText();
   return (
     <View className="mb-3 flex-row items-center gap-2.5 rounded-[14px] border border-accent/35 bg-accent/10 px-3 py-2.5">
       <View className="h-8 w-8 items-center justify-center overflow-hidden rounded-[10px]"><Gold /><Text className="text-[14px] font-extrabold text-[#1a1405]">✦</Text></View>
       <View className="flex-1"><Text className="text-[13px] font-bold text-foreground">{words("Shubix AI matches its shots")}</Text><Text className="text-[11.5px] text-muted">{shotsNeeded(shots, clips)}</Text></View>
+      {clips > 0 && onChat && <Pressable onPress={onChat} accessibilityRole="button" className="h-8 items-center justify-center overflow-hidden rounded-[10px] px-3"><Gold /><Text className="text-[12.5px] font-extrabold text-on-accent">✦ {words("Chat")}</Text></Pressable>}
     </View>
   );
 }

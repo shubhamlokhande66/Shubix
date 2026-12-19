@@ -6,6 +6,7 @@
  * the captions. */
 import { Directory, File, Paths } from "expo-file-system";
 import { sentencesOf } from "@mobile/core/lib/story-style";
+import { stitchNarration } from "@mobile/video-engine";
 import { pcmOfWav } from "./nativeEngine";
 import { readMono, serverCall } from "./engine";
 
@@ -60,18 +61,8 @@ export async function storyNarration(id: string, text: string, voice: string, so
   const j = await serverCall("/api/studio/story/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sentences: ss, voice }) }) as { parts?: string[] };
   const parts = (j.parts ?? []).map((b) => { const u = fromBase64(b); return pcmOfWav(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer); });
   if (parts.length !== ss.length || !parts.length) throw new Error("The narration could not be made. Please try again.");
-  const sr = parts[0].sr;
-  // (as the website's storyVoice: each sentence without its silent ends, then a short pause; a breath before and after)
-  const trim = (x: Float32Array) => { let a = 0, b = x.length; while (a < b && Math.abs(x[a]) < 0.01) a++; while (b > a && Math.abs(x[b - 1]) < 0.01) b--; return x.subarray(Math.max(0, a - Math.round(0.03 * sr)), Math.min(x.length, b + Math.round(0.05 * sr))); };
-  const lead = Math.round(0.35 * sr), gap = Math.round(0.32 * sr), tail = Math.round(0.8 * sr), cut = parts.map((p) => trim(p.pcm));
-  const N = lead + cut.reduce((q, x) => q + x.length, 0) + gap * (cut.length - 1) + tail, pcm = new Float32Array(N), scenes: StoryScene[] = [], words: StoryWord[] = [];
-  let o = lead;
-  cut.forEach((x, k) => {
-    pcm.set(x, o); const a = o / sr, b = (o + x.length) / sr; scenes.push({ a, b, text: ss[k] });
-    const ws = ss[k].split(/\s+/).filter(Boolean), L = ws.reduce((q, w) => q + w.length + 1, 0); let c = 0;
-    for (const w of ws) { const s0 = a + (b - a) * c / L; c += w.length + 1; words.push({ text: w, start: s0, end: a + (b - a) * c / L }); }
-    o += x.length + gap;
-  });
+  // joined with each scene's and word's time: the website's storyVoice numbers, one copy (video-engine narration.ts)
+  const { pcm, sr, scenes, words } = stitchNarration(parts.map((p) => p.pcm), parts[0].sr, ss), N = pcm.length;
   say("voice", 0.7, "Setting the sound");
   if (song) {   // the song under the voice, softly, faded out at the end
     const s = await readMono(song.uri), step = s.sr / sr, fade = Math.round(1.5 * sr);

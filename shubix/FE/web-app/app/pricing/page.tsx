@@ -7,7 +7,6 @@ import { api, errorMessage } from "@/lib/api";
 import { useCredits, useList, useMe, useText } from "@/hooks/useApi";
 import { paidOrder, pay } from "@/lib/cashfree";
 import { cn } from "@/lib/cn";
-import type { Credits } from "@/types/api";
 import { Badge, Button, buttonClass, Card, Icon, Spinner } from "@/components/atoms";
 import { ErrorBanner } from "@/components/molecules";
 import { SectionHeading } from "@/components/molecules/SectionHeading";
@@ -15,47 +14,14 @@ import { PlanAction, PlanCard, rupees } from "@/components/organisms/pricing/Pla
 import { Checkout } from "@/components/organisms/pricing/Checkout";
 import { OfferStrip } from "@/components/molecules/OfferStrip";
 import { UpgradeReason } from "@/components/organisms/pricing/UpgradeReason";
+import { CreditCostList, MyCreditsCard } from "@shubix/ui/credits";
 
 const day = (d: string | null) => (d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
 
 
-function MyCredits({ c }: { c: Extract<Credits, { enabled: true }> }) {
-  const text = useText();
-  return (
-    <Card as="section" aria-label={text("pricing.yourCredits")} className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex flex-col">
-          <span className="text-[13px] font-semibold text-muted">{text("pricing.yourCredits")}</span>
-          <span className="flex items-center gap-2 font-[family-name:var(--font-display)] text-[28px] font-semibold leading-tight tabular-nums">
-            <Icon name="bolt" size={26} stroke={2.2} color="var(--accent)" />
-            {c.balance.toLocaleString("en-IN")}
-          </span>
-        </div>
-        <Badge tone="brand" className="h-8 px-3 text-[12.5px]">
-          <Icon name="crown" size={14} />
-          {text("pricing.planBadge", { plan: c.planName })}
-        </Badge>
-      </div>
-      <p className="m-0 text-[12.5px] text-muted">
-        {c.plan !== "free" && c.planEnds ? `${text("pricing.activeUntil", { date: day(c.planEnds) })} · ` : ""}
-        {c.plan !== "free" && c.renews ? `${text("pricing.renews", { date: day(c.renews) })} · ` : ""}
-        {c.extra > 0 ? text("pricing.extraLeft", { n: c.extra.toLocaleString("en-IN") }) : c.plan === "free" ? text("pricing.freeNote") : ""}
-      </p>
-      {c.history.length > 0 && (
-        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
-          {c.history.slice(0, 5).map((h, i) => (
-            <li key={i} className="flex items-center justify-between gap-3 py-2 text-[13px]">
-              <span className="min-w-0 truncate text-muted">{h.reason}</span>
-              <span className={cn("shrink-0 font-bold tabular-nums", h.delta > 0 && "text-success")}>
-                {h.delta > 0 ? `+${h.delta.toLocaleString("en-IN")}` : h.delta < 0 ? `−${Math.abs(h.delta).toLocaleString("en-IN")}` : "0"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
-}
+
+/** the accent icon the shared credits cards draw (Shared/ui credits) */
+const AccentIcon = (p: { name: string; size: number; stroke?: number }) => <Icon {...p} color="var(--accent)" />;
 
 /** The studio sent them here (?back=): their Reel is saved, this goes back to it (a whole page load: the studio's own setup).
  * Kept in this tab too: Cashfree's own page comes back to /pricing?order=… without it. */
@@ -232,7 +198,7 @@ export default function PricingPage() {
 
       {/* your credits and top-ups */}
       <section aria-label="Credits" className={cn("grid gap-5", mine && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]")}>
-        {mine && <MyCredits c={mine} />}
+        {mine && <MyCreditsCard c={mine} say={text} Icon={AccentIcon} />}
         <div id="topup" ref={scrollWhenAsked} className="scroll-mt-24">
         <Card as="section" aria-label="Top up" className="flex h-full flex-col gap-4">
           <SectionHeading title={text("pricing.topUpTitle")} sub={text("pricing.topUpSub")} />
@@ -261,23 +227,7 @@ export default function PricingPage() {
       {/* what a credit buys */}
       <section aria-labelledby="costs-h" className="flex flex-col gap-5">
         <SectionHeading id="costs-h" title={text("pricing.costsTitle")} sub={text("pricing.costsSub")} center />
-        <Card className="!p-2 md:!p-3">
-          <ul className="m-0 grid list-none gap-x-6 p-0 lg:grid-cols-2">
-            {p.creditCosts.filter((c) => c.id.startsWith("studio_") || c.credits > 0).filter((c) => !["clip_reel", "version", "story_render", "preview"].includes(c.id)).map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 border-b border-border px-3 py-3.5 last:border-b-0 lg:[&:nth-last-child(2):nth-child(odd)]:border-b-0">
-                <span className="flex min-w-0 items-center gap-2.5 text-[14px] font-semibold">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent/12 text-accent">
-                    <Icon name={c.credits === 0 ? "sparkle" : "bolt"} size={15} stroke={2} />
-                  </span>
-                  <span className="min-w-0">{c.action}</span>
-                </span>
-                <Badge tone={c.credits === 0 ? "success" : "brand"} className="h-7 shrink-0 px-3 text-[12px]">
-                  {c.credits === 0 ? text("pricing.costFree") : c.credits === 1 ? text("pricing.costCredit") : text("pricing.costCredits", { n: c.credits })}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <CreditCostList costs={p.creditCosts} say={text} Icon={AccentIcon} />
       </section>
 
       {/* questions */}

@@ -37,7 +37,7 @@ export function createHost(initial, io = {}){
     aiSpent: () => io.spent && io.spent(), creditsChanged: () => {}, newId: () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36), openPricing: () => {} });
   ES.aiStopper = new AbortController();
   // what is kept outside the state
-  Object.assign(values, { ac: new AbortController(), fxCache: new Map(), sfxCache: new Map(), isPhotoMode: () => !!ES.photoMode, clipNames: () => ES.sources.filter(s => !s.removed).map(s => s.name), curTime: () => ES.pos });
+  Object.assign(values, { ac: new AbortController(), fxCache: new Map(), sfxCache: new Map(), isPhotoMode: () => !!ES.photoMode, rlog: (what, text, data) => { console.warn(text, data === undefined ? "" : JSON.stringify(data)); }, clipNames: () => ES.sources.filter(s => !s.removed).map(s => s.name), curTime: () => ES.pos });
   // the chat and the tools: their rules are the brain's, and nothing is drawn here
   const hist = { u: [], r: [], cur: null, cand: '', base: '' }, ready = () => Promise.resolve();
   Object.assign(values, { hist, HIST_MAX: 60, chatSize, toSlots, parseDirectorVisualIntent, aiFreeChats: () => (ES.aiInfo && Number(ES.aiInfo.freeChats)) || 0,
@@ -138,7 +138,9 @@ export function createHost(initial, io = {}){
     ES.aiInfo = await r.json(); ES.aiOn = !!(ES.aiInfo && ES.aiInfo.available && ES.aiInfo.planAi !== false);
     return ES.aiOn;
   }
-  const aiBusy = () => !!(ES.aiBusy || ES.dirBusy || ES.paceBusy || (ES.aiOn && brain.aiReelOk() && ES.aiGaveUp !== brain.reelIdNow() && ES.edit.length && !(ES.director && ES.director.key === brain.dirKey() && !ES.director.interim) && ES.dirFailedKey !== brain.dirKey()));
+  // (a Talking Reel has no director's plan: its edit is the talk, buildTalk. Waiting for one held the Making screen at 92%
+  // for 4 min after every step was done, owner's phone 2026-12-19)
+  const aiBusy = () => !!(ES.aiBusy || ES.dirBusy || ES.paceBusy || ES.talkBusy || (ES.kind !== 'talk' && ES.aiOn && brain.aiReelOk() && ES.aiGaveUp !== brain.reelIdNow() && ES.edit.length && !(ES.director && ES.director.key === brain.dirKey() && !ES.director.interim) && ES.dirFailedKey !== brain.dirKey()));
   /** Next after the clips: Shubix AI's question, then its work. false: the person closed the question */
   async function runAi(wait = (ms) => new Promise(r => setTimeout(r, ms))){
     if(!ES.aiOn) return true;

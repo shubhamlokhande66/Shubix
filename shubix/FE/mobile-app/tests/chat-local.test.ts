@@ -17,8 +17,12 @@ function brain(over: Record<string, unknown> = {}, state: Record<string, unknown
     makeEdit: () => { if (ES.slowAll) (ES.edit as { sp: unknown }[]).forEach((e) => { e.sp = SLOW; }); },
     ...over,
   };
-  const EH = new Proxy(base, { get: (t, k: string) => (k in t ? t[k] : () => undefined) });
-  return { ES, chat: createChatBrain(ES, EH) };
+  // as the brain's EH (engine/brain/index.ts): a part's own functions are found there too (the shared chatApp asks for the
+  // app's chatSend through it)
+  let chat: ReturnType<typeof createChatBrain>;
+  const EH = new Proxy(base, { get: (t, k: string) => (k in t ? t[k] : chat && (chat as Record<string, unknown>)[k] !== undefined ? (chat as Record<string, unknown>)[k] : () => undefined) });
+  chat = createChatBrain(ES, EH);
+  return { ES, chat };
 }
 
 describe("Ask Shubix: a change made without Shubix AI reaches the phone", () => {

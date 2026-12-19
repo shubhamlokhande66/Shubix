@@ -17,8 +17,7 @@ function clock(d: Date): string {
 
 function eta(seconds: number): string {
   if (seconds < 60) return `${Math.max(Math.round(seconds), 1)}s`;
-  const m = Math.floor(seconds / 60);
-  const s = Math.round(seconds % 60);
+  const r = Math.round(seconds), m = Math.floor(r / 60), s = r % 60;  // rounded first: never "2m 60s"
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m ${s.toString().padStart(2, "0")}s`;
 }
 

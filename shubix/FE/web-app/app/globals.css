@@ -1,7 +1,9 @@
 @import "tailwindcss";
 @import "./sx.css";
+@import "../../../Shared/ui/src/web.css";
 @config "../tailwind.config.ts";
 @source "../../../Shared/ui-web/src";
+@source "../../../Shared/ui/src";
 
 /* the page behind a popup stays still */
 html:has([data-tasks]:not([hidden])), html:has(#cconf:not([hidden])), html:has([data-popup]) { overflow: hidden; }
