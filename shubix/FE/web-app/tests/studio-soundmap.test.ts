@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barCounter, describeCut, hitKind, repace, sectionsOf, soundMap, type Slot } from "@/components/studio/soundmap";
+import { barCounter, describeCut, hitKind, repace, sectionsOf, soundMap, type Slot } from "@shubix/video-engine";
 
 /** Fast Studio's ears: the sound map says what each moment of the song sounds like, so the AI can decide with it. */
 const SR = 22050;

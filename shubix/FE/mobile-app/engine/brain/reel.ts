@@ -3,7 +3,7 @@
 // in the app's own packages; the app's own parts (its screen, logs) come through EH as before.
 // @ts-nocheck
 import { createReelBrain as createSharedReelBrain } from '@mobile/video-engine';
-import { repace } from '../components/studio/soundmap';
+import { repace } from '@mobile/video-engine';
 import { TR_DUR } from '@mobile/core/lib/shaders';
 
 export function createReelBrain(ES, EH){ return createSharedReelBrain(ES, EH, { repace, TR_DUR }); }

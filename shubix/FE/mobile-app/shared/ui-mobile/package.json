@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@mobile/core": "link:../../../../Shared/core",
-    "@mobile/ui-core": "workspace:*",
+    "@mobile/ui-core": "link:../../../../Shared/ui-core",
     "@shubix/ui": "workspace:*"
   },
   "peerDependencies": {

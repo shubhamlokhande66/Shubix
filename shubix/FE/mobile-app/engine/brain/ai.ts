@@ -7,7 +7,7 @@
 import { createAiBrain as createSharedPart } from '@mobile/video-engine';
 import { songSample, toSlots } from './pure';
 import { momentsFound, compareMoments, applyCompared, keepOneComparison } from '@mobile/video-engine';
-import { sectionsOf } from '../components/studio/soundmap';
+import { sectionsOf } from '@mobile/video-engine';
 import { TEXT_TEMPLATES } from '@mobile/core/lib/text-templates';
 import { STICKERS } from '@mobile/core/lib/stickers';
 

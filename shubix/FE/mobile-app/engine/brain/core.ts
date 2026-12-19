@@ -6,7 +6,7 @@
 import { createCoreBrain as createSharedCoreBrain } from '@mobile/video-engine';
 import { safeMessage } from '@mobile/utils';
 import { srcPos, whatClip, velocitySpeed, rampSpeed, keyframesFor, crossesScene, srcPosF, TAIL, buildCapLines, panClamp, shotBeats, windowStats } from './pure';
-import { parseDirectorVisualIntent } from '../components/studio/visualIntent';
+import { parseDirectorVisualIntent } from '@mobile/core/lib/visual-intent';
 import { TR_DUR } from '@mobile/core/lib/shaders';
 import { autoHook } from '@mobile/core/lib/text-templates';
 import { boxShots, boxShotsAt, boxSources, boxCrop, boxLayers, BOX_ASPECT, POP_SIDE, popScore, popAlpha, popShots, popWindow, popLayer, popSteady, handleOf, endCardTime, MARK, END_LOGO, tintPulses, bwShots, clearOfFaces, textBoxEstimate, pictureOf, fitLook } from '@mobile/video-engine';

@@ -4,7 +4,7 @@
 import { DEFAULT_LOCKS, needMap } from "@mobile/core/lib/plan-locks";
 import { chatSize } from "@mobile/core/lib/chatSize";
 import { templateTexts } from "@mobile/core/lib/text-templates";
-import { parseDirectorVisualIntent } from "../components/studio/visualIntent";
+import { parseDirectorVisualIntent } from "@mobile/core/lib/visual-intent";
 import { toSlots, voiceBand } from "./pure";
 import { brainFromCopy } from "./index";
 

@@ -1317,3 +1317,5 @@ export * from "./editBrain";
 export * from "./coreBrain";
 export * from "./dub";
 export * from "./partsBrain";
+// what an editor hears in the song (the AI director decides with it), one copy for the website and the Android app
+export * from "./soundmap";

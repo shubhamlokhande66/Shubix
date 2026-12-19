@@ -1,5 +1,5 @@
-import { asksForAllClips } from "@shubix/core/lib/chatSize";
-import { COMMAND_EFFECTS, COMMAND_TRANSITIONS } from "@shubix/core/lib/chatCommands";
+import { asksForAllClips } from "./chatSize";
+import { COMMAND_EFFECTS, COMMAND_TRANSITIONS } from "./chatCommands";
 
 export type DirectorVisualIntent = {
   openingText?: string;

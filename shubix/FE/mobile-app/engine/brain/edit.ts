@@ -5,6 +5,6 @@
 import { createEditBrain as createSharedEditBrain } from '@mobile/video-engine';
 import { TR_DUR } from '@mobile/core/lib/shaders';
 import { sfxRecorded } from '@mobile/core/lib/sfx-recorded';
-import { describeCut, soundMap, sectionsOf } from '../components/studio/soundmap';
+import { describeCut, soundMap, sectionsOf } from '@mobile/video-engine';
 
 export function createEditBrain(ES, EH){ return createSharedEditBrain(ES, EH, { TR_DUR, sfxRecorded, describeCut, soundMap, sectionsOf }); }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOX_ASPECT, BOX_SLOTS, boxCrop, boxLayers, boxShots, boxSources, boxTimes, bumpAt } from "@shubix/video-engine";
-import { parseDirectorVisualIntent } from "../components/studio/visualIntent";
+import { parseDirectorVisualIntent } from "@shubix/core/lib/visual-intent";
 import { CHAT_COMMANDS } from "@shubix/core/lib/chatCommands";
 
 // Photo boxes (a creator's food Reel, 2026-11-26): five boxes with pictures from the other clips pop in on the beat over

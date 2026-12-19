@@ -113,8 +113,8 @@ importers:
         specifier: link:../../Shared/types
         version: link:../../Shared/types
       '@mobile/ui-core':
-        specifier: workspace:*
-        version: link:shared/ui-core
+        specifier: link:../../Shared/ui-core
+        version: link:../../Shared/ui-core
       '@mobile/ui-mobile':
         specifier: workspace:*
         version: link:shared/ui-mobile
@@ -314,20 +314,14 @@ importers:
         specifier: ^5.9.2
         version: 5.9.3
 
-  FE/mobile-app/shared/ui-core:
-    devDependencies:
-      typescript:
-        specifier: ^5.9.2
-        version: 5.9.3
-
   FE/mobile-app/shared/ui-mobile:
     dependencies:
       '@mobile/core':
         specifier: link:../../../../Shared/core
         version: link:../../../../Shared/core
       '@mobile/ui-core':
-        specifier: workspace:*
-        version: link:../ui-core
+        specifier: link:../../../../Shared/ui-core
+        version: link:../../../../Shared/ui-core
       '@shubix/ui':
         specifier: workspace:*
         version: link:../../../../Shared/ui

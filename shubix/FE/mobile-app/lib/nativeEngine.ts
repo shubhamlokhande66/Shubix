@@ -8,7 +8,7 @@ import initial from "../engine/brain/initial-state.json";
 import { goodSecs, limitStereo, seqFoot, srcPos, windowStats } from "../engine/brain/pure";
 import { avgLook, refDesignPlace } from "@mobile/video-engine";
 import { bestMoment, checkExportedReel, clipAdvice, instaCardStart, lookStats, lookStep, onsetCurve, reactionsOf, readReel, refStyleRows, stillEnd, type ExportExpect, type Pic } from "@mobile/video-engine";
-import { describeCut, soundMap } from "../engine/components/studio/soundmap";
+import { describeCut, soundMap } from "@mobile/video-engine";
 import { TTS_VOICES, voiceLanguage } from "../engine/lib/tts/voices";
 import { DUB_LANGS, DUB_MAX_SECONDS, dubSegments, placeDub, resample } from "../engine/brain/dub";
 

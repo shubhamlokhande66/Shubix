@@ -42,7 +42,7 @@ import { MAIN_VERT, MAIN_FRAG, PASS_VERT, GRADE_FRAG, PIC_FRAG, PIC_FX, TR_DUR }
 import { needMap, planRank, PLAN_NAME, DEFAULT_LOCKS } from '@shubix/core/lib/plan-locks';
 import { DEFAULT_TEMPLATES, liveTemplates, edgeAt } from '@shubix/core/lib/studio-templates';
 import { songAnalysis } from '@shubix/core/engine/studio/song';
-import { soundMap, describeCut, sectionsOf, repace } from './soundmap';
+import { soundMap, describeCut, sectionsOf, repace } from '@shubix/video-engine';
 import { shapeInside, SHAPE_REACH } from './refread';
 import { readReel, greyOf as greyPic, lookStats as lookStatsOf, avgLook, lookStep, REF_KINDS, refStyleRows, refDesignPlace } from '@shubix/video-engine';
 import { onsetCurve, alignInSong, refineAlign } from './songAlign';
@@ -56,7 +56,7 @@ import { isHidden, whenVisible, isReclaimed, titleProgress, titleDone, askToNoti
 let readyToldGen = '', bgSeq = 0; if(typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if(isHidden()) bgSeq++; });
 // the file the decoders read: an iPhone 4K HDR 60 fps clip's edit copy (H.264, 1080p, 30 fps) when it has one
 const decFile = s => s.edFile || s.file;
-import { parseDirectorVisualIntent } from './visualIntent';
+import { parseDirectorVisualIntent } from '@shubix/core/lib/visual-intent';
 import { bootPart } from '../../lib/boot';
 
 export function initStudio(root, deps) {

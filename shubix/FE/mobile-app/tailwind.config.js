@@ -1,4 +1,4 @@
-const { palette, light, surfaces, radii } = require("./shared/ui-core/src/tokens.json");
+const { palette, light, surfaces, radii } = require("../../Shared/ui-core/src/tokens.json");
 // the website's colour names (Shared/ui-web/src/tailwind.ts): bg-surface, text-accent, border-border… Each one is a CSS
 // variable that the look sets (shared/ui-mobile/src/theme.tsx: Light or Dark); a colour that is #rrggbb in both looks
 // keeps its opacity classes (bg-accent/15); rgba with commas, which the phone reads too (rgb(r g b / a) turns black there)

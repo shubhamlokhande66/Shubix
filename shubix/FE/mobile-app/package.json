@@ -17,7 +17,7 @@
     "@mobile/core": "link:../../Shared/core",
     "@mobile/hooks": "workspace:*",
     "@mobile/types": "link:../../Shared/types",
-    "@mobile/ui-core": "workspace:*",
+    "@mobile/ui-core": "link:../../Shared/ui-core",
     "@mobile/ui-mobile": "workspace:*",
     "@mobile/utils": "link:../../Shared/utils",
     "@mobile/validations": "link:../../Shared/validations",

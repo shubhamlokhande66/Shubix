@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDirectorVisualIntent } from "./visualIntent";
+import { parseDirectorVisualIntent } from "@shubix/core/lib/visual-intent";
 
 describe("AI Director visual intent", () => {
   it("extracts exact opening text from a natural-language edit request", () => {

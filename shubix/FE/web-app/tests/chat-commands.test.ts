@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { CHAT_COMMANDS, COMMAND_EFFECTS, COMMAND_TRANSITIONS, choicesFor, commandsFor } from "@shubix/core/lib/chatCommands";
-import { parseDirectorVisualIntent } from "../components/studio/visualIntent";
+import { parseDirectorVisualIntent } from "@shubix/core/lib/visual-intent";
 
 // Ask Shubix's "/" commands: a choice's sentence does exactly that choice (the transition or the effect it names, on
 // every clip), and every name is one the studio has, on the website and in the app.
