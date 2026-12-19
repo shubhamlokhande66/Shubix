@@ -27,6 +27,11 @@ describe("Making", () => {
   it("a step is ticked only when its work is over (the website hears the words and cuts together)", () => {
     expect(marks(view("talk", { clips: run(0.4), ai: run() }))).toBe("clips:now ai:now finish:wt");
   });
+  it("the circle counts every step that is ticked", () => {
+    const v = view("beat", { beats: done, clips: done });
+    expect(marks(v)).toBe("song:ok beats:ok clips:ok ai:now");
+    expect(v.pct).toBe(75);
+  });
   it("the circle never goes back", () => {
     expect(view("beat", { song: run(0.1) }, { peak: 50 }).pct).toBe(50);
   });

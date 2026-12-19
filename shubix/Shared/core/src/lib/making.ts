@@ -71,7 +71,9 @@ export function makingView(a: { steps: readonly StepLine[]; work: Record<string,
   // between two steps nothing says it runs, the work goes on all the same: the next one spins, never a still circle
   // (owner, 2026-12-14 and 2026-12-15)
   if (!state.includes("now")) { const next = state.indexOf("wt"); if (next >= 0) state[next] = "now"; }
-  const pct = Math.max(a.peak ?? 0, makingPercent(ids, work, a.now));
+  // a step shown ticked counts whole (three ticks of four stood at 50%: a step that was not needed says no "done", phone 2026-12-19)
+  const counted = Object.fromEntries(ids.map((id, i) => [id, state[i] === "ok" ? { done: true, run: false, p: 1 } : work[id] ?? { done: false, run: false, p: null }]));
+  const pct = Math.max(a.peak ?? 0, makingPercent(ids, counted, a.now));
   const guessing = ids.some((id) => work[id]?.run && work[id].p === null);
   const from = ids.indexOf(a.aiStep);
   return {

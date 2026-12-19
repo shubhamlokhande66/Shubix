@@ -94,7 +94,7 @@ type Stage = MakingStage;
 function MakingPage({ title, head, line, pc, steps, credits, tips, tipsTitle, note, cancel, onCancel }: { title: string; head: string; line: string; pc: number; steps: Stage[]; credits: string; tips: [string, string][]; tipsTitle: string; note: string; cancel: string; onCancel?: () => void }) {
   const insets = useSafeAreaInsets();
   return (
-    <View className="flex-1" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }} accessibilityLiveRegion="polite">
+    <View className="flex-1" style={{ paddingBottom: insets.bottom }} accessibilityLiveRegion="polite">{/* (the app's frame already leaves the room at the top) */}
       <View className="h-[54px] flex-row items-center gap-3 px-3">
         <Pressable onPress={onCancel} disabled={!onCancel} accessibilityRole="button" accessibilityLabel={cancel} className="h-[38px] w-[38px] items-center justify-center rounded-xl bg-foreground/[0.08]"><Text className="text-[16px] text-foreground">✕</Text></Pressable>
         <Text numberOfLines={1} accessibilityRole="header" className="flex-1 font-display text-[17px] font-extrabold text-foreground">{title}</Text>
